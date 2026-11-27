@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.55" stop-color="#0F1215" stop-opacity="0"/>
+      <stop offset="0.8" stop-color="#0F1215" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#0F1215" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1D966D"/><stop offset="0.5" stop-color="#F7931E"/><stop offset="1" stop-color="#ECE423"/></linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#fade)"/>
+  <rect x="0" y="1048" width="1080" height="32" fill="url(#bar)"/>
+  <g font-family="Myanmar Text" fill="#FFFFFF">
+    <text x="70" y="700" font-size="30" fill="#F7931E" font-weight="bold">Mahar POS</text>
+    <text x="70" y="770" font-size="64" font-weight="bold">ပြင်ပြီးရင် QR ဘောက်ချာ</text>
+    <text x="70" y="850" font-size="44" fill="#ECE423">ပြင်ပြီးရင် Telegram ကနေ သိမယ်</text>
+    <rect x="70" y="905" width="520" height="80" rx="40" fill="#1D966D"/>
+    <text x="105" y="960" font-size="38" font-weight="bold">app.maharpos.shop · အခမဲ့</text>
+  </g>
+</svg>

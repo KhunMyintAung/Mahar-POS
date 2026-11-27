@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Mahar Mini POS — Thai Facebook post</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800;900&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Facebook feed photo, 4:5 portrait (1080 x 1350). */
+  :root {
+    --green: #12A150; --green-dark: #0C7A3B; --green-deep: #062E1A; --ink: #03170d;
+    --orange: #F7941D; --orange-soft: #FFB861; --mint: #8AD9AE; --cream: #FFF8EC;
+    --th: "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+    --en: "Poppins", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    font-family: var(--th); color: #fff;
+    background:
+      radial-gradient(900px 600px at 85% -10%, rgba(247,148,29,.28), transparent 60%),
+      radial-gradient(800px 700px at -10% 110%, rgba(18,161,80,.45), transparent 60%),
+      linear-gradient(160deg, var(--green-deep), var(--ink));
+    position: relative;
+  }
+  .brand { position: absolute; top: 56px; left: 64px; display: flex; align-items: center; gap: 18px; }
+  .brand img { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .brand b { font-family: var(--en); font-size: 38px; font-weight: 800; letter-spacing: -.5px; }
+  .brand span { display: block; font-family: var(--en); font-size: 20px; color: var(--mint); font-weight: 600; }
+  .free {
+    position: absolute; top: 66px; right: 64px; background: var(--orange); color: var(--ink);
+    font-weight: 800; font-size: 30px; padding: 14px 30px; border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(247,148,29,.35);
+  }
+  .eyebrow { position: absolute; top: 196px; left: 64px; font-family: var(--en); font-size: 20px; font-weight: 600;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--mint); }
+  .f small { display: block; font-size: 21px; font-weight: 500; color: #a9cdb8; line-height: 1.35; }
+  h1 { position: absolute; top: 232px; left: 64px; width: 580px; font-size: 92px; line-height: 1.15; font-weight: 900; white-space: nowrap; }
+  h1 em { font-style: normal; color: var(--orange-soft); }
+  .lead { position: absolute; top: 470px; left: 64px; width: 560px; white-space: nowrap; font-size: 26px; line-height: 1.6; color: #d9efe2; }
+
+  /* phones: real app screenshots (1080 x 1920) */
+  .phone {
+    position: absolute; width: 350px; height: 652px; background: #0b0f0d; border-radius: 52px; padding: 13px;
+    box-shadow: 0 40px 90px rgba(0,0,0,.55), inset 0 0 0 3px #2b3530;
+  }
+  .phone::before { display: none;
+    content: ""; position: absolute; top: 24px; left: 50%; width: 92px; height: 24px; margin-left: -46px;
+    background: #0b0f0d; border-radius: 999px; z-index: 2;
+  }
+  .phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 40px; }
+  .phone.front { top: 214px; right: 118px; transform: rotate(-3deg); z-index: 2; }
+  .phone.back { top: 300px; right: -64px; transform: rotate(8deg) scale(.9); z-index: 1; filter: brightness(.82); }
+  .glow { position: absolute; top: 330px; right: 40px; width: 520px; height: 520px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(18,161,80,.45), transparent 65%); }
+
+  /* features */
+  .features { position: absolute; top: 640px; left: 64px; width: 540px; display: grid; gap: 14px; }
+  .f { display: flex; align-items: center; gap: 18px; font-size: 28px; font-weight: 700; line-height: 1.35; }
+  .f i {
+    flex: none; width: 52px; height: 52px; border-radius: 16px; background: rgba(138,217,174,.16);
+    border: 2px solid rgba(138,217,174,.45); display: grid; place-items: center;
+  }
+  .f i svg { width: 28px; height: 28px; stroke: var(--mint); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .cta {
+    position: absolute; left: 64px; right: 64px; bottom: 64px; height: 132px; border-radius: 34px;
+    background: var(--cream); color: var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 44px;
+  }
+  .cta b { font-size: 38px; font-weight: 900; }
+  .cta small { display: block; font-size: 24px; color: #4b5e53; font-weight: 600; }
+  .cta .url { font-family: var(--en); font-size: 36px; font-weight: 800; color: var(--green-dark); }
+</style>
+</head>
+<body>
+  <div class="brand"><img src="logo.png" alt=""><div><b>Mahar Mini POS</b><span>maharpos.shop</span></div></div>
+  <div class="free">ร้านมือถือ · ร้านซ่อม</div>
+
+  <div class="eyebrow">For Phone Shops</div>
+  <h1>ร้านมือถือ<br><em>ใช้ฟรี</em></h1>
+  <p class="lead">ขายมือถือ งานซ่อม และเงินทุกกระเป๋า<br>ครบในมือถือเครื่องเดียว เลิกจดสมุดได้เลย</p>
+
+  <div class="glow"></div>
+  <div class="phone back"><img src="app-home-th.png" alt=""></div>
+  <div class="phone front"><img src="app-repair-th.png" alt=""></div>
+
+  <div class="features">
+    <div class="f"><i><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></i><div>ใบรับซ่อม<small>ลูกค้าสแกน QR เช็กสถานะเองได้</small></div></div>
+    <div class="f"><i><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></i><div>สต็อกมือถือ และ IMEI<small>ติดตามเครื่องทีละเครื่อง</small></div></div>
+    <div class="f"><i><svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></i><div>รับซื้อมือถือมือสอง<small>ซื้อ ตรวจ ซ่อม แล้วขายต่อ</small></div></div>
+    <div class="f"><i><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/><path d="M7 9h4M7 13h10"/></svg></i><div>ขายอุปกรณ์เสริม<small>สแกนบาร์โค้ด พิมพ์ใบเสร็จ</small></div></div>
+    <div class="f"><i><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/><path d="M3 7l3-4h12l3 4M16 13h2"/></svg></i><div>เงินสด พร้อมเพย์ ธนาคาร<small>แยกยอดทุกกระเป๋า</small></div></div>
+    <div class="f"><i><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6"/></svg></i><div>รายงานกำไรรายวัน<small>ภาษาไทย · เงินบาท (THB)</small></div></div>
+  </div>
+
+  <div class="cta">
+    <div><b>สมัครฟรี ใช้ได้ทันที</b><small>ไม่ต้องติดตั้ง ใช้ผ่านเบราว์เซอร์</small></div>
+    <div class="url">app.maharpos.shop</div>
+  </div>
+</body>
+</html>

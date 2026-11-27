@@ -33,6 +33,7 @@ export async function recordMoneyService(
     cashWalletId: string;
     amount: bigint;
     fee: bigint;
+    feeWalletId?: string;
     customerName?: string;
     customerPhone?: string;
     note?: string;
@@ -41,12 +42,17 @@ export async function recordMoneyService(
   if (opts.amount <= 0n) throw new ApiError(422, "Amount must be greater than zero");
   if (opts.fee < 0n) throw new ApiError(422, "The fee cannot be negative");
   if (opts.accountWalletId === opts.cashWalletId) throw new ApiError(422, "Choose two different wallets");
-  const [account, cash] = await Promise.all([
+  const [account, cash, feeWallet] = await Promise.all([
     tx.wallet.findFirst({ where: { id: opts.accountWalletId, businessId: opts.businessId, deletedAt: null } }),
     tx.wallet.findFirst({ where: { id: opts.cashWalletId, businessId: opts.businessId, deletedAt: null } }),
+    opts.feeWalletId
+      ? tx.wallet.findFirst({ where: { id: opts.feeWalletId, businessId: opts.businessId, deletedAt: null } })
+      : Promise.resolve(null),
   ]);
   if (!account || !cash) throw new ApiError(404, "Wallet not found");
+  if (opts.feeWalletId && !feeWallet) throw new ApiError(404, "Fee wallet not found");
   if (account.currency !== cash.currency) throw new ApiError(422, "Both wallets must be in the same currency");
+  if (feeWallet && feeWallet.currency !== cash.currency) throw new ApiError(422, "The fee wallet must be in the same currency");
   const date = businessDateOf(new Date());
   const branchId = cash.branchId ?? account.branchId;
   if (branchId) await assertDateOpen(tx, branchId, date);
@@ -62,6 +68,7 @@ export async function recordMoneyService(
       cashWalletId: cash.id,
       amount: opts.amount,
       fee: opts.fee,
+      feeWalletId: opts.feeWalletId || null,
       customerName: opts.customerName?.trim() || null,
       customerPhone: opts.customerPhone?.trim() || null,
       note: opts.note?.trim() || null,

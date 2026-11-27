@@ -1,0 +1,3 @@
+Local demo shop (localhost only, test data)
+username: thaidemo
+password: Demo-w2XY5hMC8R2d

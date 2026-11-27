@@ -1279,10 +1279,13 @@ model MoneyService {
   kind            String
   /// The KBZPay / Wave wallet the money went out of or came into.
   accountWalletId String
-  /// The drawer the customer's cash went into or came out of; the fee lands here too.
+  /// The drawer the customer's cash went into or came out of.
   cashWalletId    String
   amount          BigInt
   fee             BigInt    @default(0)
+  /// Which wallet the fee (shop's income) was added into. Null on older records: it went
+  /// into cashWalletId.
+  feeWalletId     String?
   /// The fee's income entry.
   feeIncomeId     String?
   customerName    String?
