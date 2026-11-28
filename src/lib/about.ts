@@ -2,15 +2,13 @@ export interface AboutContent {
   appName: string;
   version: string;
   description: string;
-  developer: string;
-  developerPhoto: string;
-  developerPhotoSource: string;
-  location: string;
-  phone: string;
+  /** Shown as Viber. The primary telephone published on https://maharshwe.shop. */
+  viber: string;
+  /** Viber chat for `viber`. Empty when no official number is published. */
+  viberUrl: string;
+  /** Official Telegram bot, not a personal account. */
   telegram: string;
   community: string;
-  tiktok: string;
-  facebook: string;
   website: string;
   customerLiveUrl: string;
   copyright: string;
@@ -23,18 +21,16 @@ export interface AboutContent {
 export const DEFAULT_ABOUT: AboutContent = {
   appName: "Mahar Mini POS",
   version: "1.0.0",
-  description: "Developed by Mahar Shwe Mobile for simple, private business records and Mini Mart operations.",
-  developer: "Khun Myint Aung",
-  developerPhoto: "/khun-myint-aung.jpg",
-  developerPhotoSource: "https://www.facebook.com/Mychoicemylife2018",
-  location: "Hsisheng Township, Shan State, Taunggyi",
-  phone: "",
-  telegram: "@Mylifemychoice68",
+  description:
+    "Mahar Mini POS is free cloud software for phone shops, repair shops, and small businesses. Each shop keeps sales, stock, wallets, and reports in its own private workspace.",
+  // 09 778 394 052 is the primary telephone on https://maharshwe.shop (09 799 519 545 is also
+  // published there). No Viber community is published, so this opens a chat to that number.
+  viber: "09 778 394 052",
+  viberUrl: "viber://chat?number=%2B959778394052",
+  telegram: "@maharshwebot",
   community: "https://t.me/+2gc9ml7iMgk1ZThl",
-  tiktok: "@maharshwemobile",
-  facebook: "https://www.facebook.com/Mychoicemylife2018",
-  website: "https://maharshwe.shop",
-  customerLiveUrl: "https://maharshwe.shop/#live",
+  website: "https://maharpos.shop",
+  customerLiveUrl: "https://maharpos.shop/#shops",
   copyright: "",
   kbzName: "Khun Myint Aung (*******4052)",
   kbzPayload: "hQZLQlpQYXlhQE8C8FACEFECMTFXFgl3g5QFLSYGEBAfnwgEAQGfJAEwF519efdc3ff89=",
@@ -45,11 +41,6 @@ export const DEFAULT_ABOUT: AboutContent = {
 export function telegramUrl(value: string) {
   if (/^https?:\/\//i.test(value)) return value;
   return value ? `https://t.me/${value.replace(/^@/, "")}` : "";
-}
-
-export function tiktokUrl(value: string) {
-  if (/^https?:\/\//i.test(value)) return value;
-  return value ? `https://www.tiktok.com/@${value.replace(/^@/, "")}` : "";
 }
 
 export function externalUrl(value: string) {

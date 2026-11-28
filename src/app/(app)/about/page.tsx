@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import QRCode from "qrcode";
 import {
-  ExternalLink, Globe2, HeartHandshake, MapPin, MessageCircle, MessageSquareHeart,
+  ExternalLink, Globe2, HeartHandshake, MessageCircle, MessageSquareHeart,
   QrCode, ShieldCheck, Smartphone, Star, Trophy,
 } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtDateTime } from "@/lib/format";
 import { Button, cn, useToast } from "@/components/ui";
 import type { Donation as GivenDonation } from "@/lib/community";
-import { DEFAULT_ABOUT, externalUrl, telegramUrl, tiktokUrl } from "@/lib/about";
+import { DEFAULT_ABOUT, externalUrl, telegramUrl } from "@/lib/about";
 import { useAuth } from "@/components/AppShell";
 import { CustomerLive } from "@/components/CustomerLive";
 
@@ -162,7 +162,7 @@ function UserFeedback({ list }: { list: ShownFeedback[] }) {
 }
 
 export default function AboutPage() {
-  // Fixed content, not a per-shop document. This page is about the app and who made it,
+  // Fixed content, not a per-shop document. This page is about the product,
   // which is the same for every business — reading it from settings only invited each shop
   // to rewrite it, and left a page of fields to maintain for no one's benefit.
   const about = DEFAULT_ABOUT;
@@ -181,48 +181,28 @@ export default function AboutPage() {
       ].filter((item) => item.payload);
 
   const links = [
-    { label: "Manual", value: "User manual · အသုံးပြုနည်း", href: "/manual" },
-    { label: "Facebook", value: "My Choice My Life", href: externalUrl(about.facebook) },
-    { label: "TikTok", value: about.tiktok, href: tiktokUrl(about.tiktok) },
+    { label: "Viber", value: about.viber, href: about.viberUrl },
+    { label: "Community", value: "Mahar POS Community", href: externalUrl(about.community) },
     { label: "Telegram", value: about.telegram, href: telegramUrl(about.telegram) },
-    { label: "Community", value: "Join Telegram Community", href: externalUrl(about.community) },
-    { label: "Website", value: about.website, href: externalUrl(about.website) },
+    { label: "Website", value: "maharpos.shop", href: externalUrl(about.website) },
+    { label: "Manual", value: "User manual", href: "/manual" },
   ].filter((link) => link.value && link.href);
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <section className="relative flex min-h-80 items-end overflow-hidden bg-gray-950 px-5 py-7 text-white sm:min-h-96 sm:px-8">
-        <Image
-          src={about.developerPhoto || "/khun-myint-aung.jpg"}
-          alt={about.developer || "Developer"}
-          fill
-          priority
-          className="object-cover object-[58%_62%]"
-        />
-        <div className="absolute inset-0 bg-black/55" />
-        <div className="relative max-w-3xl">
-          <span className="text-xs font-bold uppercase text-teal-100">About Us</span>
-          <div className="mt-3 flex items-center gap-3">
-            <Image src="/mahar-pos-logo.svg" alt="Mahar Shwe Mobile" width={56} height={56} className="rounded-lg bg-white p-1" />
-            <div>
-              <h1 className="text-2xl font-bold sm:text-3xl">{about.appName}</h1>
-              <p className="text-sm text-teal-100">Developed by {about.developer} · Version {about.version}</p>
-            </div>
+      <section className="bg-teal-950 px-5 py-8 text-white sm:px-8">
+        <span className="text-xs font-bold uppercase tracking-wide text-teal-200">About Us</span>
+        <div className="mt-4 flex items-center gap-4">
+          <Image src="/mahar-pos-logo.svg" alt="Mahar POS" width={64} height={64} className="rounded-xl bg-white p-1.5" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{about.appName}</h1>
+            <p className="mt-1 text-sm text-teal-100">Version {about.version}</p>
           </div>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-teal-50">{about.description}</p>
-          {about.location && (
-            <div className="mt-4 flex flex-wrap gap-3 text-xs font-semibold">
-              <span className="flex items-center gap-1.5"><MapPin size={15} /> {about.location}</span>
-              <span className="flex items-center gap-1.5"><ShieldCheck size={15} /> Private business workspace</span>
-            </div>
-          )}
-          {about.developerPhotoSource && (
-            <a href={about.developerPhotoSource} target="_blank" rel="noreferrer"
-              className="mt-3 inline-flex items-center gap-1 text-xs text-teal-100 hover:text-white">
-              <ExternalLink size={13} /> Photo source: Facebook
-            </a>
-          )}
         </div>
+        <p className="mt-5 max-w-2xl text-sm leading-6 text-teal-50">{about.description}</p>
+        <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-teal-100">
+          <ShieldCheck size={15} /> Private business workspace
+        </p>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
@@ -235,8 +215,8 @@ export default function AboutPage() {
           <div className="divide-y divide-gray-100 dark:divide-gray-800">
             {links.map((link) => (
               <a href={link.href} target="_blank" rel="noreferrer" key={link.label}
-                className="grid min-h-14 grid-cols-[5rem_1fr_auto] items-center gap-3 px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">
-                <span className="text-xs font-semibold text-gray-500">{link.label}</span>
+                className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">
+                <span className="whitespace-nowrap text-xs font-semibold text-gray-500">{link.label}</span>
                 <b className="min-w-0 truncate">{link.value}</b>
                 <ExternalLink size={16} />
               </a>
@@ -281,7 +261,7 @@ export default function AboutPage() {
       <UserFeedback list={community.feedback} />
 
       <p className="pb-2 text-center text-xs text-gray-400">
-        {about.copyright || `© ${new Date().getFullYear()} ${about.appName} · Developed by ${about.developer}`}
+        {about.copyright || `© ${new Date().getFullYear()} ${about.appName}`}
       </p>
     </div>
   );
