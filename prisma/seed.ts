@@ -1,38 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { DEFAULT_ROLES } from "../src/lib/permissions";
 
 const prisma = new PrismaClient();
-
-const DEFAULT_ROLES = [
-  { name: "Owner", description: "Full system access", perms: "ALL" },
-  { name: "Admin", description: "Daily operations management", perms: "ADMIN" },
-  { name: "Cashier", description: "Cash and wallet operations", perms: "CASHIER" },
-  { name: "Accountant", description: "Accounting and reports", perms: "ACCOUNTANT" },
-  { name: "Viewer", description: "Read-only access", perms: "VIEWER" },
-];
-
-// Keep in sync with src/lib/permissions.ts
-const ALL = [
-  "dashboard.view",
-  "wallet.view","wallet.create","wallet.adjust","wallet.transfer","wallet.withdraw","wallet.reconcile","wallet.reverse",
-  "credit.view","credit.create","credit.collect",
-  "payable.view","payable.create","payable.pay",
-  "income_expense.view","income_expense.create",
-  "customer.view","customer.manage",
-  "report.view","report.export",
-  "daily_close.view","daily_close.create","daily_close.approve","daily_close.reopen",
-  "settings.manage","users.manage","audit.view",
-  "item.view","item.manage","stock.view","stock.adjust",
-  "purchase.view","purchase.create","purchase.cancel",
-  "sale.view","sale.create","sale.cancel",
-];
-const PERM_SETS: Record<string, string[]> = {
-  ALL,
-  ADMIN: ALL.filter((p) => p !== "settings.manage"),
-  CASHIER: ["dashboard.view","wallet.view","wallet.transfer","wallet.withdraw","income_expense.view","income_expense.create","credit.view","credit.collect","payable.view","payable.pay","customer.view"],
-  ACCOUNTANT: ["dashboard.view","wallet.view","wallet.reconcile","wallet.withdraw","credit.view","credit.create","credit.collect","payable.view","payable.create","payable.pay","income_expense.view","income_expense.create","customer.view","customer.manage","report.view","report.export","daily_close.view","daily_close.create","daily_close.approve","audit.view"],
-  VIEWER: ["dashboard.view","wallet.view","credit.view","payable.view","income_expense.view","customer.view","report.view","daily_close.view"],
-};
 
 function today(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon" }).format(new Date());
@@ -68,7 +38,7 @@ async function main() {
         businessId: business.id,
         name: r.name,
         description: r.description,
-        permissions: JSON.stringify(PERM_SETS[r.perms]),
+        permissions: JSON.stringify(r.permissions),
         isSystem: true,
       },
     });
