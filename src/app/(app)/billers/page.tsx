@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { api } from "@/lib/client";
+import { api, ApiClientError } from "@/lib/client";
 import { roundUpBill } from "@/lib/billRound";
 import { canRecordOtherDay } from "@/lib/backdate";
 import { OtherDayConfirm } from "@/components/OtherDayConfirm";
@@ -85,6 +85,8 @@ const KIND_LABEL: Record<string, string> = {
 
 export default function BillersPage() {
   const [billers, setBillers] = useState<Biller[] | null>(null);
+  // A 403 leaves billers null, which would spin forever. Remember it and show no-access instead.
+  const [accessDenied, setAccessDenied] = useState(false);
   const [totalFloat, setTotalFloat] = useState("0");
   const [txns, setTxns] = useState<Txn[]>([]);
   // The day's history, one kind at a time: what was sold, what float was bought, or all.
@@ -117,6 +119,7 @@ export default function BillersPage() {
   const [form, setForm] = useState({ name: "", type: "TOPUP_CARD", openingBalance: "", notes: "", sellPercent: "", refillPercent: "", refillMode: "DISCOUNT" as RefillMode });
   const { push } = useToast();
   const { hasPerm, me } = useAuth();
+  const canViewBillers = hasPerm("biller.view");
   // Top-up card amounts the shop sells: tapped to make up the sold amount. Editable by
   // whoever manages billers ("1000, 3000, 5000, 10000").
   const [cardAmounts, setCardAmounts] = useState<number[]>([]);
@@ -153,8 +156,9 @@ export default function BillersPage() {
   const [countForm, setCountForm] = useState<Record<string, string>>({});
   const [cardsText, setCardsText] = useState<string | null>(null);
   useEffect(() => {
+    if (!canViewBillers) return;
     api<{ amounts: number[]; onHand: Record<string, Record<string, number>> }>("/api/v1/billers/cards").then((d) => { setCardAmounts(d.amounts); setOnHand(d.onHand ?? {}); }).catch(() => {});
-  }, []);
+  }, [canViewBillers]);
   async function saveCount() {
     if (!counting) return;
     setBusy(true);
@@ -184,17 +188,31 @@ export default function BillersPage() {
   const otherDayOk = canRecordOtherDay(me?.user.roleName);
 
   const load = useCallback(() => {
+    if (!canViewBillers) return;
     api<{ billers: Biller[]; totalFloat: string }>("/api/v1/billers?all=1")
       // A to Z by name, ignoring capitals, so "mpt" and "MPT" sit together.
-      .then((d) => { setBillers([...d.billers].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }))); setTotalFloat(d.totalFloat); })
-      .catch((e) => push(e.message, "error"));
+      .then((d) => {
+        setAccessDenied(false);
+        setBillers([...d.billers].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })));
+        setTotalFloat(d.totalFloat);
+      })
+      .catch((e) => {
+        // Stop the spinner. A 403 is shown on the page, so it is not also toasted
+        // (a toast here fires twice under React strict mode).
+        setBillers([]);
+        if (e instanceof ApiClientError && e.status === 403) {
+          setAccessDenied(true);
+          return;
+        }
+        push(e instanceof Error ? e.message : "Failed", "error");
+      });
     const params = new URLSearchParams({ date, pageSize: "200", ...(filter ? { billerId: filter } : {}) });
     api<{ txns: Txn[]; summary: Summary }>(`/api/v1/billers/txns?${params}`)
       .then((d) => { setTxns(d.txns); setSummary(d.summary); })
       .catch(() => {});
     api<Wallet[]>("/api/v1/wallets").then(setWallets).catch(() => {});
     api<{ onHand: Record<string, Record<string, number>> }>("/api/v1/billers/cards").then((d) => setOnHand(d.onHand ?? {})).catch(() => {});
-  }, [push, filter, date]);
+  }, [push, filter, date, canViewBillers]);
 
   useEffect(load, [load]);
 
@@ -426,6 +444,7 @@ export default function BillersPage() {
   // float, or forgotten) stands apart without shouting.
   const soldFrom = new Set(txns.filter((t) => t.kind === "SALE" && !t.voidedAt).map((t) => t.billerId));
 
+  if (!canViewBillers || accessDenied) return <Empty message="You don't have permission for that." />;
   if (!billers) return <Spinner />;
 
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { autoCorrectDevice } from "@/lib/autoCorrect";
 import { CheckCircle2, ChevronDown, Clock3, PackageCheck, Phone, Plus, Printer, Search, Wrench } from "lucide-react";
-import { api } from "@/lib/client";
+import { api, ApiClientError } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, cn, useToast } from "@/components/ui";
 import { RepairPartPicker } from "@/components/RepairPartPicker";
@@ -196,9 +196,8 @@ export default function RepairsPage() {
   const [suggestions, setSuggestions] = useState<Suggestions>({ brands: [], pairs: [] });
   // The Service Tech users a job can be given to.
   const [technicians, setTechnicians] = useState<{ id: string; name: string }[] | null>(null);
-  useEffect(() => {
-    api<{ serviceTechs: { id: string; name: string }[] }>("/api/v1/repairs/technicians").then((d) => setTechnicians(d.serviceTechs)).catch(() => {});
-  }, []);
+  // A 403 leaves jobs null, which would spin forever. Remember it and show no-access instead.
+  const [accessDenied, setAccessDenied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [quickSaving, setQuickSaving] = useState<string | null>(null);
   // The row whose problem text is shown in full in the list.
@@ -221,9 +220,14 @@ export default function RepairsPage() {
   const [voucherText, setVoucherText] = useState<Pick<RepairVoucherSettings, "tagline" | "terms" | "qrCaption"> | null>(null);
   const { push } = useToast();
   const { hasPerm, defaultBranchId, me } = useAuth();
+  const canViewRepairs = hasPerm("repair.view");
   // Handing a phone back and marking it paid take money into a wallet; someone who cannot
   // see wallets (a technician) is not offered either.
   const canTakeMoney = hasPerm("wallet.view");
+  useEffect(() => {
+    if (!canViewRepairs) return;
+    api<{ serviceTechs: { id: string; name: string }[] }>("/api/v1/repairs/technicians").then((d) => setTechnicians(d.serviceTechs)).catch(() => {});
+  }, [canViewRepairs]);
   const moves = (from: string) => nextStatuses(from).filter((s) => canTakeMoney || s !== "DELIVERED");
 
   function openVoucher(job: Job) {
@@ -277,11 +281,21 @@ export default function RepairsPage() {
     // A month picked: the list shows that month's devices too. A search looks through every
     // month, so a customer's old job is still found.
     if (month && !q.trim()) params.set("listMonth", "1");
+    if (!canViewRepairs) return;
     api<{ jobs: Job[]; summary: Summary }>(`/api/v1/repairs?${params}`)
-      .then((d) => { setJobs(d.jobs); setSummary(d.summary); })
-      .catch((e) => push(e.message, "error"));
+      .then((d) => { setAccessDenied(false); setJobs(d.jobs); setSummary(d.summary); })
+      .catch((e) => {
+        // Stop the spinner. A 403 is shown on the page, so it is not also toasted
+        // (a toast here fires twice under React strict mode).
+        setJobs([]);
+        if (e instanceof ApiClientError && e.status === 403) {
+          setAccessDenied(true);
+          return;
+        }
+        push(e instanceof Error ? e.message : "Failed", "error");
+      });
     if (canTakeMoney) api<Wallet[]>("/api/v1/wallets").then(setWallets).catch(() => {});
-  }, [push, q, status, month, canTakeMoney]);
+  }, [push, q, status, month, canTakeMoney, canViewRepairs]);
 
   useEffect(load, [load]);
 
@@ -529,6 +543,7 @@ export default function RepairsPage() {
     }
   }
 
+  if (!canViewRepairs || accessDenied) return <Empty message="You don't have permission for that." />;
   if (!jobs) return <Spinner />;
 
   const balance = working
