@@ -192,8 +192,16 @@ export default function AboutPage() {
     <div className="mx-auto max-w-6xl space-y-3">
       <section className="bg-teal-950 px-5 py-8 text-white sm:px-8">
         <span className="text-xs font-bold uppercase tracking-wide text-teal-200">About Us</span>
-        <div className="mt-4 flex items-center gap-4">
-          <Image src="/mahar-pos-logo.svg" alt="Mahar POS" width={64} height={64} className="rounded-xl bg-white p-1.5" />
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <Image
+            src="/mahar-pos-official-logo.png"
+            alt="Mahar POS"
+            width={739}
+            height={642}
+            priority
+            unoptimized
+            className="h-auto w-40 shrink-0 rounded-xl bg-white sm:w-52"
+          />
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{about.appName}</h1>
             <p className="mt-1 text-sm text-teal-100">Version {about.version}</p>
