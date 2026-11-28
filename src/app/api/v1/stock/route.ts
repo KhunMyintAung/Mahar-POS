@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { canSeeCost } from "@/lib/permissions";
@@ -10,6 +11,7 @@ import { audit } from "@/lib/audit";
 import { cleanImeis, receiveSerials, removeSerials, trackedItemIds } from "@/services/serialService";
 import { dateRangeUtc, isValidBusinessDate, isValidMonth, monthRangeUtc } from "@/lib/dates";
 import { notifyAuditFeed, stockMoveNotice } from "@/lib/telegramNotify";
+import { applyStockCost } from "@/lib/repairCostItems";
 
 // GET: stock levels (with item info); ?movements=1 returns movements instead — the latest
 // 100, or every one in a day (?date=YYYY-MM-DD) or a month (?month=YYYY-MM).
@@ -159,15 +161,21 @@ export const POST = withAuth("stock.adjust", async ({ req, user }) => {
       createdById: user.id,
     });
 
-    // A part fitted to a phone is a cost of that repair, so it lands on the job and shows
-    // up in what the repair actually made.
-    // A part brought back comes off it again, never below nothing.
+    // A part fitted to a phone is a cost of that repair. The line is appended to the ones
+    // already on the job (a single old total becomes a "Parts" line first), and partsCost
+    // stays their sum. Putting the part back takes that line off again.
+    let costItems: { id: string; name: string; amount: string }[] | undefined;
     if (job) {
-      const cost = r.item.costPrice * BigInt(-quantity);
-      const { partsCost } = await tx.repairJob.findUniqueOrThrow({ where: { id: job.id }, select: { partsCost: true } });
+      const applied = applyStockCost(job.costItems, job.partsCost, {
+        name: r.item.name,
+        unitAmount: r.item.costPrice,
+        count: Math.abs(quantity),
+        direction: returning ? "remove" : "add",
+      });
+      costItems = applied.items;
       await tx.repairJob.update({
         where: { id: job.id },
-        data: { partsCost: partsCost + cost < 0n ? 0n : partsCost + cost },
+        data: { partsCost: applied.partsCost, costItems: applied.items as unknown as Prisma.InputJsonValue },
       });
     }
 
@@ -176,11 +184,11 @@ export const POST = withAuth("stock.adjust", async ({ req, user }) => {
       action: "ADJUST", module: "stock", resourceType: "Item", resourceId: body.itemId,
       reason: notes, after: { reasonType: body.reasonType, quantity, qtyAfter: r.qtyAfter, repairJob: job?.jobNo },
     });
-    return { ...r, notes };
+    return { ...r, notes, costItems };
   });
   notifyAuditFeed(user.businessId, stockMoveNotice({
     itemName: result.item.name, label, quantity, qtyAfter: result.qtyAfter, createdByName: user.name,
     detail: result.notes.startsWith(label) ? result.notes.slice(label.length).replace(/^ — /, "") : result.notes,
   }), undefined, user.id);
-  return json({ qtyAfter: result.qtyAfter }, { status: 201 });
+  return json({ qtyAfter: result.qtyAfter, costItems: result.costItems }, { status: 201 });
 });

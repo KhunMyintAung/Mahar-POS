@@ -16,6 +16,9 @@ import { REPAIR_STATUS_MM } from "@/lib/repairStatus";
 import { DEFAULT_REPAIR_VOUCHER } from "@/lib/repairVoucherSettings";
 import { targetPaperWidth } from "@/lib/printSettings";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
+import { buildTextReceipt, buildTextRepair } from "@/lib/thermalReceipt";
+import { htmlToSlipText } from "@/lib/thirdPartyPrint";
+import { sendToPrintApp, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
@@ -51,6 +54,10 @@ export function openPrintWindow(): Window | null {
 function printWindow(targetWindow: Window | null, html: string, title: string): boolean {
   if (cloudPrintActive()) {
     void sendToCloudPrinter(title, html);
+    return true;
+  }
+  if (thirdPartyPrintActive()) {
+    void sendToPrintApp(title, htmlToSlipText(html));
     return true;
   }
   const popup = targetWindow || window.open("", "_blank", "width=430,height=760");
@@ -110,6 +117,10 @@ function brandBlock(shop: { name: string; logo?: string; phone?: string; address
 
 /** The sale receipt, as the multishop app prints it. */
 export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null = null): boolean {
+  if (thirdPartyPrintActive()) {
+    void sendToPrintApp(sale.txnNo, buildTextReceipt(sale));
+    return true;
+  }
   const items = sale.lines.map((item) => {
     const meta = [
       item.warranty ? `${item.warrantyUntil ? "✔ " : ""}${item.warranty}${item.warrantyUntil ? ` (until ${new Date(item.warrantyUntil).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })})` : ""}` : "",
@@ -171,6 +182,10 @@ export function printPurchaseVoucher(p: PurchaseSlipData, targetWindow: Window |
 /** The repair voucher, as the multishop app prints it, with this app's QR to the customer's
  *  status page, its "paid" stamp and the shop's own terms from Settings. */
 export async function printRepairVoucher(repair: RepairVoucherData, targetWindow: Window | null = null): Promise<boolean> {
+  if (thirdPartyPrintActive()) {
+    void sendToPrintApp(repair.jobNo, buildTextRepair(repair));
+    return true;
+  }
   const cloud = cloudPrintActive();
   const popup = targetWindow ?? openPrintWindow();
   if (!popup && !cloud) return false;

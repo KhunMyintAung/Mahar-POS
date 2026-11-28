@@ -1,4 +1,6 @@
 import type { ReceiptData } from "@/components/SaleReceipt";
+import type { RepairVoucherData } from "@/components/RepairVoucher";
+import { REPAIR_STATUS_LABELS, type RepairStatus } from "@/lib/repairStatus";
 
 /** The slip as plain text, for a 58mm Bluetooth thermal printer.
  *
@@ -96,6 +98,49 @@ export function buildTextReceipt(data: ReceiptData, width = WIDTH_58MM): string 
   // Blank lines so the last line clears the tear-off edge on printers with no cutter.
   lines.push("", "", "");
 
+  return lines.join("\n");
+}
+
+/** A repair voucher or receipt as plain text, for the same Bluetooth print app. */
+export function buildTextRepair(data: RepairVoucherData, width = WIDTH_58MM): string {
+  const rule = "-".repeat(width);
+  const lines: string[] = [];
+  const receipt = data.status === "DELIVERED";
+  const push = (text: string) => {
+    for (const part of wrap(text, width)) lines.push(part);
+  };
+
+  lines.push(centre(data.shopName || "Mahar Mini POS", width));
+  if (data.shopPhone) lines.push(centre(data.shopPhone, width));
+  if (data.shopAddress) push(data.shopAddress);
+  if (data.tagline) lines.push(centre(data.tagline, width));
+  lines.push(centre(receipt ? "Repair Receipt" : "Repair Voucher", width));
+  lines.push(rule);
+  lines.push(data.jobNo.length > width ? data.jobNo.slice(0, width) : data.jobNo);
+  const day = data.at.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}/.test(day)) lines.push(day);
+  if (data.customerName) push(`Customer: ${data.customerName}`);
+  if (data.customerPhone) push(data.customerPhone);
+  const device = [data.deviceBrand, data.deviceModel].filter(Boolean).join(" ");
+  if (device) push(device);
+  if (data.imei) push(`IMEI: ${data.imei}`);
+  if (data.problem) push(data.problem);
+  if (data.accessories) push(`With: ${data.accessories}`);
+  const status = REPAIR_STATUS_LABELS[data.status as RepairStatus] ?? data.status;
+  lines.push(status.length > width ? status.slice(0, width) : status);
+  lines.push(rule);
+
+  const charged = data.finalCost > 0 ? data.finalCost : data.estimatedCost;
+  lines.push(row(data.finalCost > 0 ? "Charge" : "Estimated", charged > 0 ? money(charged) : "-", width));
+  lines.push(row(data.finalCost > 0 ? "Paid" : "Deposit", money(data.paidAmount), width));
+  if (charged > 0) lines.push(row("Balance", money(Math.max(0, charged - data.paidAmount)), width));
+  lines.push(rule);
+  if (!receipt && data.terms?.length) {
+    for (const term of data.terms) push(term);
+  } else {
+    lines.push(centre("Thank you", width));
+  }
+  lines.push("", "", "");
   return lines.join("\n");
 }
 

@@ -7,7 +7,9 @@ import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, cn, useToast } from "@/components/ui";
 import { RepairPartPicker } from "@/components/RepairPartPicker";
+import { RepairCostLines } from "@/components/RepairCostLines";
 import { RepairDailyProfit } from "@/components/RepairDailyProfit";
+import { costItemsPayload, costLineError, linesFromJob, linesTotalMinor, mergeServerLines, newCostItemId, minorToInput, type CostDraft } from "@/lib/repairCostItems";
 import { parseRepairFlow, REPAIR_FLOW_KEY, type RepairParts } from "@/lib/repairFlow";
 import { Paginated } from "@/components/Pager";
 import { useAuth } from "@/components/AppShell";
@@ -62,6 +64,8 @@ interface Job {
   deviceBrand: string; deviceModel: string; imei?: string;
   accessories?: string; problem: string; intakeCondition?: string; notes?: string;
   estimatedCost: string; partsCost: string; finalCost: string;
+  /** Lines the cost is made of, when the job has them. */
+  costItems?: unknown;
   depositAmount: string; paidAmount: string;
   receivedAt: string; deliveredAt?: string; promisedAt?: string | null;
   trackToken?: string | null; receivedByName?: string;
@@ -204,12 +208,13 @@ export default function RepairsPage() {
   // The row whose problem text is shown in full in the list.
   const [openProblem, setOpenProblem] = useState<string | null>(null);
   const [working, setWorking] = useState<Job | null>(null);
-  const [move, setMove] = useState({ status: "", finalCost: "", partsCost: "", walletId: "", notes: "" });
+  const [move, setMove] = useState({ status: "", finalCost: "", walletId: "", notes: "" });
+  const [moveLines, setMoveLines] = useState<CostDraft[]>([]);
   const [form, setForm] = useState(blankForm);
   const [paying, setPaying] = useState<Job | null>(null);
-  const [pay, setPay] = useState({ finalCost: "", partsCost: "", walletId: "" });
-  // Parts taken from stock for the job being paid, by name, to show what the cost is made of.
-  const [payParts, setPayParts] = useState<string[]>([]);
+  const [pay, setPay] = useState({ finalCost: "", walletId: "" });
+  // Every cost line on the job being paid. Adding one appends; it does not replace the list.
+  const [payLines, setPayLines] = useState<CostDraft[]>([]);
   const [editing, setEditing] = useState<Job | null>(null);
   // The repair the owner is about to delete, and why.
   const [deleting, setDeleting] = useState<Job | null>(null);
@@ -359,10 +364,9 @@ export default function RepairsPage() {
 
   function startPay(job: Job) {
     setPaying(job);
-    setPayParts([]);
+    setPayLines(linesFromJob(job.costItems, job.partsCost));
     setPay({
       finalCost: String((Number(job.finalCost) || Number(job.estimatedCost) || 0) / 100),
-      partsCost: Number(job.partsCost) ? String(Number(job.partsCost) / 100) : "",
       walletId: wallets.find((w) => w.currency === "MMK")?.id ?? "",
     });
   }
@@ -373,7 +377,7 @@ export default function RepairsPage() {
     try {
       const paid = await api<Job>(`/api/v1/repairs/${paying.id}/pay`, {
         method: "POST",
-        body: { finalCost: pay.finalCost || undefined, partsCost: pay.partsCost || undefined, walletId: pay.walletId || undefined },
+        body: { finalCost: pay.finalCost || undefined, costItems: costItemsPayload(payLines), walletId: pay.walletId || undefined },
       });
       setPaying(null);
       // Straight to the voucher, which now reads ရှင်းပြီး, ready to print.
@@ -474,11 +478,11 @@ export default function RepairsPage() {
 
   function startMove(job: Job, to?: string) {
     setWorking(job);
+    setMoveLines(linesFromJob(job.costItems, job.partsCost));
     setMove({
       status: to ?? moves(job.status)[0] ?? "",
       // Pre-filled with whatever is known: the final charge if set, otherwise the quote.
       finalCost: String((Number(job.finalCost) || Number(job.estimatedCost) || 0) / 100),
-      partsCost: Number(job.partsCost) ? String(Number(job.partsCost) / 100) : "",
       walletId: wallets.find((w) => w.currency === "MMK")?.id ?? "",
       notes: "",
     });
@@ -514,7 +518,7 @@ export default function RepairsPage() {
         body: {
           status: move.status,
           finalCost: move.finalCost || undefined,
-          partsCost: move.partsCost || undefined,
+          costItems: costItemsPayload(moveLines),
           walletId: move.walletId || undefined,
           notes: move.notes || undefined,
         },
@@ -761,33 +765,31 @@ export default function RepairsPage() {
         {paying && (() => {
           const charge = Math.round(Number(pay.finalCost || 0) * 100);
           const toCollect = Math.max(0, charge - Number(paying.paidAmount));
-          const cost = Math.round(Number(pay.partsCost || 0) * 100);
+          const cost = Number(linesTotalMinor(payLines));
+          const costProblem = costLineError(payLines);
           return (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  label="Final charge"
-                  value={pay.finalCost}
-                  inputMode="decimal"
-                  disabled={paying.status === "DELIVERED"}
-                  onChange={(e) => setPay({ ...pay, finalCost: e.target.value })}
-                />
-                {/* What the repair cost the shop (parts bought for it…), so the profit is known. */}
-                <Input label={partsFlow === "job" ? "Parts bought (cost)" : "Cost (parts)"} value={pay.partsCost} inputMode="decimal" placeholder="0" onChange={(e) => setPay({ ...pay, partsCost: e.target.value })} />
-              </div>
+              <Input
+                label="Final charge"
+                value={pay.finalCost}
+                inputMode="decimal"
+                disabled={paying.status === "DELIVERED"}
+                onChange={(e) => setPay({ ...pay, finalCost: e.target.value })}
+              />
+              {/* What the repair cost the shop, one part per line, so the next one is added. */}
               {paying.status !== "DELIVERED" && partsFlow === "stock" && (
                 <RepairPartPicker
                   jobId={paying.id}
                   branchId={paying.branchId}
-                  onAdded={(partCost, partName) => {
-                    // The part's cost is on the job now; the box shows the new total.
-                    setPay((p) => ({ ...p, partsCost: String(Number(p.partsCost || 0) + Number(partCost) / 100) }));
-                    setPayParts((list) => [...list, partName]);
+                  onAdded={(partCost, partName, serverItems) => {
+                    setPayLines((prev) => serverItems
+                      ? mergeServerLines(serverItems, prev)
+                      : [...prev, { id: newCostItemId(), name: partName, amount: minorToInput(partCost.toString()), pending: true }]);
                     push(`${partName} taken from stock`);
                   }}
                 />
               )}
-              {payParts.length > 0 && <p className="text-xs text-gray-500">{`From stock: ${payParts.join(", ")}`}</p>}
+              <RepairCostLines lines={payLines} onChange={setPayLines} />
               {charge > 0 && (
                 <div className="flex justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm dark:bg-emerald-900/20">
                   <span>Profit</span>
@@ -811,7 +813,7 @@ export default function RepairsPage() {
               )}
               <div className="flex justify-end gap-2 pt-1">
                 <Button variant="secondary" onClick={() => setPaying(null)}>Cancel</Button>
-                <Button onClick={savePay} disabled={busy || charge <= 0 || (toCollect > 0 && !pay.walletId)}>
+                <Button onClick={savePay} disabled={busy || charge <= 0 || (toCollect > 0 && !pay.walletId) || Boolean(costProblem)}>
                   {busy ? "Saving…" : "Mark as paid"}
                 </Button>
               </div>
@@ -891,10 +893,8 @@ export default function RepairsPage() {
             <Select label="Move to" value={move.status} onChange={(e) => setMove({ ...move, status: e.target.value })}>
               {moves(working.status).map((s) => <option key={s} value={s}>{REPAIR_STATUS_LABELS[s]}</option>)}
             </Select>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input label="Parts cost" value={move.partsCost} onChange={(e) => setMove({ ...move, partsCost: e.target.value })} />
-              <Input label="Final charge" value={move.finalCost} onChange={(e) => setMove({ ...move, finalCost: e.target.value })} />
-            </div>
+            <Input label="Final charge" value={move.finalCost} onChange={(e) => setMove({ ...move, finalCost: e.target.value })} />
+            <RepairCostLines lines={moveLines} onChange={setMoveLines} />
 
             {move.status === "DELIVERED" && (
               <>
@@ -920,7 +920,7 @@ export default function RepairsPage() {
             <Input label="Notes" value={move.notes} onChange={(e) => setMove({ ...move, notes: e.target.value })} />
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="secondary" onClick={() => setWorking(null)}>Cancel</Button>
-              <Button onClick={applyMove} disabled={busy || !move.status}>{busy ? "Saving…" : "Save"}</Button>
+              <Button onClick={applyMove} disabled={busy || !move.status || Boolean(costLineError(moveLines))}>{busy ? "Saving…" : "Save"}</Button>
             </div>
           </div>
         )}
