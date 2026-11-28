@@ -107,7 +107,7 @@ export default function FeaturesPage() {
 
       <div className="flex flex-col items-center text-center">
         <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
-          <Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={52} height={52} />
+          <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={52} height={52} />
         </div>
         <h1 className="mt-4 text-3xl font-bold">What is Mahar Mini POS?</h1>
         {/* A constant, not JSX text: the translator matches whole strings, and JSX would

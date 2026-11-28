@@ -1,19 +1,44 @@
 import type { ReceiptData } from "@/components/SaleReceipt";
+import type { RepairVoucherData } from "@/components/RepairVoucher";
+import { REPAIR_STATUS_LABELS, type RepairStatus } from "@/lib/repairStatus";
 
-/** The slip as plain text, for a 58mm Bluetooth thermal printer.
+/** The slip as plain text for RawBT and the share-to-print-app path.
  *
  *  A counter's printer is an Xprinter-class roll printer paired over Bluetooth, and those
  *  are not printers as far as a browser is concerned — there is no driver behind
  *  window.print(), so the browser offers Save as PDF and nothing else. The way through on
  *  Android is RawBT, which every shop with one of these already has: it takes the text
- *  over a rawbt: link and does the talking to the printer.
+ *  over a rawbt: link and does the talking to the printer. The share sheet sends the same
+ *  text. The PC print window is a separate HTML page and does not use this file.
  *
  *  So the output is columns of characters, not a layout. 58mm at the usual font is 32
- *  characters, which is why every width here is counted rather than styled.
+ *  characters, and 80mm at that same font is 48 (576 dots / 12). The device's choice is
+ *  localStorage `mahar.paperWidth` (Settings → Printing). Callers that omit the width,
+ *  including `buildTextReceipt(sale)`, follow that choice.
  */
 
 /** Characters across a 58mm roll in the printer's normal font. */
 export const WIDTH_58MM = 32;
+/** Characters across an 80mm roll in that same font. */
+export const WIDTH_80MM = 48;
+
+/** Same key as getPaperWidth() in printSettings.ts. Kept here so a text slip does not
+ *  pull in the browser print helpers. */
+const PAPER_KEY = "mahar.paperWidth";
+
+export function columnsForPaper(paper: 58 | 80): number {
+  return paper === 80 ? WIDTH_80MM : WIDTH_58MM;
+}
+
+/** Columns for the paper this device chose. 58mm when nothing is stored or storage is blocked. */
+export function deviceTextColumns(): number {
+  try {
+    const storage = (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage;
+    return storage?.getItem(PAPER_KEY) === "80" ? WIDTH_80MM : WIDTH_58MM;
+  } catch {
+    return WIDTH_58MM;
+  }
+}
 
 function money(value: number): string {
   return Math.round(value).toLocaleString("en-US");
@@ -25,21 +50,21 @@ function money(value: number): string {
  *  worse than a name that has lost a letter — one is a wrong number, the other is still
  *  recognisable to whoever is holding the goods.
  */
-export function row(left: string, right: string, width = WIDTH_58MM): string {
+export function row(left: string, right: string, width = deviceTextColumns()): string {
   const room = width - right.length - 1;
   if (room < 1) return right.slice(-width);
   const name = left.length > room ? left.slice(0, room) : left;
   return name + " ".repeat(width - name.length - right.length) + right;
 }
 
-export function centre(text: string, width = WIDTH_58MM): string {
+export function centre(text: string, width = deviceTextColumns()): string {
   if (text.length >= width) return text.slice(0, width);
   const left = Math.floor((width - text.length) / 2);
   return " ".repeat(left) + text;
 }
 
 /** Break a long product name over as many lines as it needs. */
-export function wrap(text: string, width = WIDTH_58MM): string[] {
+export function wrap(text: string, width = deviceTextColumns()): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const lines: string[] = [];
@@ -60,7 +85,7 @@ export function wrap(text: string, width = WIDTH_58MM): string[] {
   return lines;
 }
 
-export function buildTextReceipt(data: ReceiptData, width = WIDTH_58MM): string {
+export function buildTextReceipt(data: ReceiptData, width = deviceTextColumns()): string {
   const rule = "-".repeat(width);
   const lines: string[] = [];
 
@@ -96,6 +121,49 @@ export function buildTextReceipt(data: ReceiptData, width = WIDTH_58MM): string 
   // Blank lines so the last line clears the tear-off edge on printers with no cutter.
   lines.push("", "", "");
 
+  return lines.join("\n");
+}
+
+/** A repair voucher or receipt as plain text, for the same Bluetooth print app. */
+export function buildTextRepair(data: RepairVoucherData, width = deviceTextColumns()): string {
+  const rule = "-".repeat(width);
+  const lines: string[] = [];
+  const receipt = data.status === "DELIVERED";
+  const push = (text: string) => {
+    for (const part of wrap(text, width)) lines.push(part);
+  };
+
+  lines.push(centre(data.shopName || "Mahar Mini POS", width));
+  if (data.shopPhone) lines.push(centre(data.shopPhone, width));
+  if (data.shopAddress) push(data.shopAddress);
+  if (data.tagline) lines.push(centre(data.tagline, width));
+  lines.push(centre(receipt ? "Repair Receipt" : "Repair Voucher", width));
+  lines.push(rule);
+  lines.push(data.jobNo.length > width ? data.jobNo.slice(0, width) : data.jobNo);
+  const day = data.at.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}/.test(day)) lines.push(day);
+  if (data.customerName) push(`Customer: ${data.customerName}`);
+  if (data.customerPhone) push(data.customerPhone);
+  const device = [data.deviceBrand, data.deviceModel].filter(Boolean).join(" ");
+  if (device) push(device);
+  if (data.imei) push(`IMEI: ${data.imei}`);
+  if (data.problem) push(data.problem);
+  if (data.accessories) push(`With: ${data.accessories}`);
+  const status = REPAIR_STATUS_LABELS[data.status as RepairStatus] ?? data.status;
+  lines.push(status.length > width ? status.slice(0, width) : status);
+  lines.push(rule);
+
+  const charged = data.finalCost > 0 ? data.finalCost : data.estimatedCost;
+  lines.push(row(data.finalCost > 0 ? "Charge" : "Estimated", charged > 0 ? money(charged) : "-", width));
+  lines.push(row(data.finalCost > 0 ? "Paid" : "Deposit", money(data.paidAmount), width));
+  if (charged > 0) lines.push(row("Balance", money(Math.max(0, charged - data.paidAmount)), width));
+  lines.push(rule);
+  if (!receipt && data.terms?.length) {
+    for (const term of data.terms) push(term);
+  } else {
+    lines.push(centre("Thank you", width));
+  }
+  lines.push("", "", "");
   return lines.join("\n");
 }
 

@@ -1,4 +1,4 @@
-const CACHE = "mahar-pos-v6";
+const CACHE = "mahar-pos-v7";
 const STATIC = [
   "/offline.html",
   "/mahar-icon-192.png",
