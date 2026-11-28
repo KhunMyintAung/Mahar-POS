@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildTextRepair, buildTextReceipt, rawbtUrl } from "@/lib/thermalReceipt";
 import type { ReceiptData } from "@/components/SaleReceipt";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
-import {
-  effectiveThirdPartyPrint, htmlToSlipText, parseThirdPartyPrint, shouldSendToPrintApp,
-} from "@/lib/thirdPartyPrint";
+import { htmlToSlipText, parseThirdPartyPrint, selectPrintPath } from "@/lib/thirdPartyPrint";
 
 const sale: ReceiptData = {
   txnNo: "SAL-1", at: "2026-08-13T07:20:00.000Z", shopName: "Mahar Shwe Mobile",
@@ -14,18 +12,21 @@ const sale: ReceiptData = {
 };
 
 describe("third-party print setting", () => {
-  it("stays off until a phone shop turns it on", () => {
+  it("stays off until the shop turns it on, whatever the shop type", () => {
     expect(parseThirdPartyPrint(undefined)).toEqual({ enabled: false, app: "rawbt" });
-    expect(parseThirdPartyPrint({ enabled: true, app: "share" })).toEqual({ enabled: true, app: "share" });
+    // A mini mart saves the same setting a phone shop does. Nothing strips it.
+    const miniMart = parseThirdPartyPrint({ enabled: true, app: "share" });
+    expect(miniMart).toEqual({ enabled: true, app: "share" });
     expect(parseThirdPartyPrint({ enabled: true, app: "something-else" }).app).toBe("rawbt");
   });
 
-  it("does nothing for a mini mart, and yields to the counter printer", () => {
+  it("uses the print app on a phone, the old window on a computer, and Cloud Print first", () => {
     const on = parseThirdPartyPrint({ enabled: true, app: "rawbt" });
-    expect(effectiveThirdPartyPrint(on, false).enabled).toBe(false);
-    expect(shouldSendToPrintApp(on, true, false)).toBe(true);
-    expect(shouldSendToPrintApp(on, true, true)).toBe(false);
-    expect(shouldSendToPrintApp(on, false, false)).toBe(false);
+    expect(selectPrintPath({ enabled: on.enabled, phone: true, cloudPrint: false })).toBe("print-app");
+    expect(selectPrintPath({ enabled: on.enabled, phone: false, cloudPrint: false })).toBe("browser");
+    expect(selectPrintPath({ enabled: on.enabled, phone: true, cloudPrint: true })).toBe("cloud");
+    expect(selectPrintPath({ enabled: on.enabled, phone: false, cloudPrint: true })).toBe("cloud");
+    expect(selectPrintPath({ enabled: false, phone: true, cloudPrint: false })).toBe("browser");
   });
 
   it("hands RawBT the slip as a link, with every item still in the text", () => {

@@ -41,7 +41,7 @@ interface Me {
   edition: "FULL" | "PLAY";
   /** This shop's phones send slips to its counter printer (lib/cloudPrint.ts). */
   cloudPrint?: boolean;
-  /** Phone-shop print app (lib/thirdPartyPrint.ts). A mini mart may carry the value; printing ignores it. */
+  /** Print app for phones (lib/thirdPartyPrint.ts). Any shop can turn it on. */
   thirdPartyPrint?: { enabled?: boolean; app?: string };
 }
 
@@ -237,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setCloudPrintAllowed(me?.cloudPrint ?? false);
-    setThirdPartyPrintState(me?.thirdPartyPrint, me ? isPhoneShop(me.modules) : false);
+    setThirdPartyPrintState(me?.thirdPartyPrint);
   }, [me]);
 
   if (loading || !me) {

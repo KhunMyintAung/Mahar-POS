@@ -1,18 +1,19 @@
-/** A phone shop's slips on a Bluetooth printer, through an app the phone already has.
+/** Slips on a Bluetooth printer, through an app the phone already has.
  *
  *  Mahar Mini POS on Android is a Trusted Web Activity: the site runs in a Chrome window,
- *  not in a native printer SDK. The page cannot open a Bluetooth socket itself. What it
- *  can do, from the Print button, is hand the slip to an app that can:
+ *  not in a native printer SDK. The page cannot open a Bluetooth socket itself. What a
+ *  phone can do, from the Print button, is hand the slip to an app that can:
  *
  *  - RawBT (and other apps that register the rawbt: link) receives the slip as text.
- *    The usual free app in Myanmar phone shops. Pair the printer in that app once.
+ *    Pair the printer in that app once.
  *  - Share opens Android's share sheet, so any ESC/POS or Bluetooth print app the
  *    phone offers can take the same text. No vendor is hard-wired, and nothing is paid
  *    for inside this app.
  *
- *  The choice is a shop setting (third_party_print), shown for a phone shop. A mini mart
- *  keeps the browser print dialog. When Cloud Print is on for this phone, the slip still
- *  goes to the counter printer; this path is the phone's own printer.
+ *  The choice is a shop setting (third_party_print). Any shop can turn it on, including
+ *  a mini mart, and they can do that from a computer. It changes printing only on a
+ *  phone. A computer keeps the print window it already had. When Cloud Print is on for
+ *  that phone, the slip still goes to the counter printer.
  */
 
 export const THIRD_PARTY_PRINT_KEY = "third_party_print";
@@ -34,14 +35,17 @@ export function parseThirdPartyPrint(raw: unknown): ThirdPartyPrintSetting {
   };
 }
 
-/** Mini marts are unchanged: the setting does nothing unless this is a phone shop. */
-export function effectiveThirdPartyPrint(setting: ThirdPartyPrintSetting, phoneShop: boolean): ThirdPartyPrintSetting {
-  return phoneShop ? setting : { ...setting, enabled: false };
-}
+/** Where a Print click goes. Shop type is not an input: a mini mart and a phone shop
+ *  follow the same rule.
+ *
+ *  Cloud Print wins when it is taking slips from this device. Otherwise a phone whose
+ *  shop turned the print app on uses that app, and a computer keeps the browser dialog. */
+export type PrintPath = "cloud" | "print-app" | "browser";
 
-/** Cloud print (the shop's counter printer) wins when it is on. */
-export function shouldSendToPrintApp(setting: ThirdPartyPrintSetting, phoneShop: boolean, cloudPrint: boolean): boolean {
-  return effectiveThirdPartyPrint(setting, phoneShop).enabled && !cloudPrint;
+export function selectPrintPath(input: { enabled: boolean; phone: boolean; cloudPrint: boolean }): PrintPath {
+  if (input.cloudPrint) return "cloud";
+  if (input.phone && input.enabled) return "print-app";
+  return "browser";
 }
 
 /** A slip page, as lines of text a thermal app can print. Scripts and styles are dropped,

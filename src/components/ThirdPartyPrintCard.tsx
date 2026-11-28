@@ -5,18 +5,18 @@ import { Printer } from "lucide-react";
 import { api } from "@/lib/client";
 import { Button, Card, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
-import { buildTextReceipt } from "@/lib/thermalReceipt";
+import { printSaleReceipt } from "@/lib/slipPrint";
 import {
   DEFAULT_THIRD_PARTY_PRINT, parseThirdPartyPrint, THIRD_PARTY_PRINT_KEY, type ThirdPartyApp, type ThirdPartyPrintSetting,
 } from "@/lib/thirdPartyPrint";
-import { sendToPrintApp, setThirdPartyPrintState } from "@/lib/thirdPartyPrintSend";
+import { setThirdPartyPrintState } from "@/lib/thirdPartyPrintSend";
 
 const APPS: { id: ThirdPartyApp; title: string; body: string }[] = [
-  { id: "rawbt", title: "RawBT (Bluetooth printer)", body: "Print opens RawBT, the usual free Bluetooth print app. Pair the printer in RawBT once." },
-  { id: "share", title: "Share to another app", body: "Print opens the Android share sheet, so any ESC/POS or Bluetooth print app can take the slip." },
+  { id: "rawbt", title: "RawBT (Bluetooth printer)", body: "On a phone, Print opens RawBT, the usual free Bluetooth print app. Pair the printer in RawBT once." },
+  { id: "share", title: "Share to another app", body: "On a phone, Print opens the Android share sheet, so any ESC/POS or Bluetooth print app can take the slip." },
 ];
 
-/** Settings → Printing, for a phone shop: hand slips to a print app on this phone. */
+/** Settings → Printing, for every shop: a phone can hand slips to a print app. */
 export function ThirdPartyPrintCard() {
   const [setting, setSetting] = useState<ThirdPartyPrintSetting | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export function ThirdPartyPrintCard() {
       .then((d) => {
         const next = parseThirdPartyPrint(d.settings[THIRD_PARTY_PRINT_KEY] ?? DEFAULT_THIRD_PARTY_PRINT);
         setSetting(next);
-        setThirdPartyPrintState(next, true);
+        setThirdPartyPrintState(next);
       })
       .catch((e) => push(e.message, "error"));
   }, [push]);
@@ -37,14 +37,14 @@ export function ThirdPartyPrintCard() {
     if (!setting || busy) return;
     const prev = setting;
     setSetting(next);
-    setThirdPartyPrintState(next, true);
+    setThirdPartyPrintState(next);
     setBusy(true);
     try {
       await api("/api/v1/settings", { method: "PUT", body: { key: THIRD_PARTY_PRINT_KEY, value: next } });
       push("Saved");
     } catch (e) {
       setSetting(prev);
-      setThirdPartyPrintState(prev, true);
+      setThirdPartyPrintState(prev);
       push(e instanceof Error ? e.message : "Failed", "error");
     } finally {
       setBusy(false);
@@ -56,7 +56,10 @@ export function ThirdPartyPrintCard() {
       push("Turn the print app on first", "error");
       return;
     }
-    const text = buildTextReceipt({
+    // Same choice as Print: a phone uses the app (unless Cloud Print is on); a computer
+    // opens the print window it already used.
+    setThirdPartyPrintState(setting);
+    printSaleReceipt({
       txnNo: "TEST-0001", at: new Date().toISOString(),
       shopName: me?.business?.name ?? "Mahar Mini POS",
       shopPhone: me?.business?.phone ?? undefined,
@@ -65,7 +68,6 @@ export function ThirdPartyPrintCard() {
       lines: [{ name: "Test print", quantity: 1, unitPrice: 1000 }],
       subtotal: 1000, discount: 0, total: 1000, paid: 1000, change: 0, credit: 0,
     });
-    void sendToPrintApp("Test print", text, setting.app);
   }
 
   if (!setting) return null;
@@ -75,7 +77,7 @@ export function ThirdPartyPrintCard() {
         <div>
           <h3 className="text-sm font-semibold">Third-party print app</h3>
           <p className="mt-1 text-xs text-gray-500">
-            Hand receipts, repair tickets and labels to a Bluetooth print app on this phone, instead of only the browser print dialog.
+            On a phone, Print can hand the slip to a Bluetooth print app. A computer keeps the usual print window. You can turn this on here and print from the phone later.
           </p>
         </div>
         <Button variant={setting.enabled ? "primary" : "secondary"} disabled={busy} onClick={() => void save({ ...setting, enabled: !setting.enabled })}>
@@ -100,7 +102,7 @@ export function ThirdPartyPrintCard() {
         ))}
       </div>
       <p className="text-xs text-gray-500">
-        RawBT is the usual free app. Install it and pair the printer there. This app runs as a website inside the Android window, so it sends the slip with a link or the share sheet rather than a built-in printer driver. When Cloud Print is on for this phone, slips still go to the counter printer.
+        RawBT is the usual free app. Install it on the phone and pair the printer there. A computer still uses the print window. This site cannot talk to a Bluetooth printer itself, so a phone sends the slip with a link or the share sheet. When Cloud Print is on for that phone, the slip still goes to the counter printer.
       </p>
       <Button variant="secondary" disabled={!setting.enabled} onClick={testPrint}>
         <Printer size={16} className="mr-1 inline" />Test with print app

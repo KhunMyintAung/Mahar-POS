@@ -2,32 +2,36 @@
 
 /** The phone's side of the third-party print app (see lib/thirdPartyPrint.ts).
  *
- *  Print asks this only when the shop is a phone shop, the setting is on, and Cloud Print
- *  is not taking the slip. The call itself just hands over text: a rawbt: link, or the
- *  share sheet. Both have to run in the click, before any wait, or the browser drops them.
+ *  Print asks this only on a phone, when the shop has turned it on, and Cloud Print is
+ *  not taking the slip. A computer never asks. The call itself just hands over text: a
+ *  rawbt: link, or the share sheet. Both have to run in the click, before any wait, or
+ *  the browser drops them.
  */
 
-import { cloudPrintActive } from "@/lib/cloudPrintSend";
+import { cloudPrintActive, isPhoneDevice } from "@/lib/cloudPrintSend";
 import { rawbtUrl } from "@/lib/thermalReceipt";
 import {
-  DEFAULT_THIRD_PARTY_PRINT, effectiveThirdPartyPrint, parseThirdPartyPrint,
-  shouldSendToPrintApp, type ThirdPartyApp, type ThirdPartyPrintSetting,
+  DEFAULT_THIRD_PARTY_PRINT, parseThirdPartyPrint, selectPrintPath,
+  type ThirdPartyApp, type ThirdPartyPrintSetting,
 } from "@/lib/thirdPartyPrint";
 
 export const PRINT_APP_EVENT = "mahar:print-app";
 export type PrintAppNotice = { ok: boolean; message: string };
 
 let setting: ThirdPartyPrintSetting = DEFAULT_THIRD_PARTY_PRINT;
-let phoneShop = false;
 
-/** From the signed-in shop, and again when Printing saves the choice. */
-export function setThirdPartyPrintState(next: unknown, isPhoneShop: boolean) {
+/** From the signed-in shop, and again when Printing saves the choice. Any shop may set it. */
+export function setThirdPartyPrintState(next: unknown) {
   setting = parseThirdPartyPrint(next);
-  phoneShop = isPhoneShop;
 }
 
+/** True only when this Print should leave the browser and go to RawBT or Share. */
 export function thirdPartyPrintActive(): boolean {
-  return shouldSendToPrintApp(setting, phoneShop, cloudPrintActive());
+  return selectPrintPath({
+    enabled: setting.enabled,
+    phone: isPhoneDevice(),
+    cloudPrint: cloudPrintActive(),
+  }) === "print-app";
 }
 
 function notify(detail: PrintAppNotice) {
@@ -45,7 +49,7 @@ function openRawbt(text: string) {
 
 /** Hand one slip to the print app. `app` overrides the saved choice, for the test button. */
 export async function sendToPrintApp(title: string, text: string, app?: ThirdPartyApp): Promise<boolean> {
-  const chosen = app ?? effectiveThirdPartyPrint(setting, phoneShop).app;
+  const chosen = app ?? setting.app;
   if (chosen === "share" && typeof navigator.share === "function") {
     try {
       await navigator.share({ title, text });

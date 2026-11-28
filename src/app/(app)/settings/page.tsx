@@ -253,8 +253,8 @@ export default function SettingsPage() {
       {current === "printing" && <>
       <PrinterPaperCard />
 
-      {/* A Bluetooth print app is a phone-shop need. A mini mart keeps the dialog it has. */}
-      {phoneShop && <ThirdPartyPrintCard />}
+      {/* Any shop, including a mini mart. A phone uses it; a computer still prints as before. */}
+      <ThirdPartyPrintCard />
 
       {featureEnabled("repair") && <RepairVoucherSettingsCard />}
 
