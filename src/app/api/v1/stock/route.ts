@@ -8,7 +8,7 @@ import { assertBranchAccess } from "@/lib/tenant";
 import { moveStock } from "@/services/stockService";
 import { audit } from "@/lib/audit";
 import { cleanImeis, receiveSerials, removeSerials, trackedItemIds } from "@/services/serialService";
-import { dateRangeUtc, isValidBusinessDate, isValidMonth, monthRangeUtc } from "@/lib/dates";
+import { filterByBusinessPeriod, periodFetchRange } from "@/lib/movementPeriod";
 import { notifyAuditFeed, stockMoveNotice } from "@/lib/telegramNotify";
 
 // GET: stock levels (with item info); ?movements=1 returns movements instead — the latest
@@ -18,9 +18,10 @@ export const GET = withAuth("stock.view", async ({ req, user }) => {
   if (sp.get("movements") === "1") {
     const date = sp.get("date");
     const month = sp.get("month");
-    const range = date && isValidBusinessDate(date) ? dateRangeUtc(date)
-      : month && isValidMonth(month) ? monthRangeUtc(month)
-      : null;
+    // A day is the same calendar day the month table prints ("28 Nov"), cut out of
+    // that month. The two views cannot disagree about whether the day had movements.
+    const period = date || month || "";
+    const range = period ? periodFetchRange(period) : null;
     const movements = await prisma.stockMovement.findMany({
       where: {
         businessId: user.businessId,
@@ -32,7 +33,7 @@ export const GET = withAuth("stock.view", async ({ req, user }) => {
       orderBy: { createdAt: "desc" },
       take: range ? 5000 : 100,
     });
-    return json(movements);
+    return json(range ? filterByBusinessPeriod(movements, period) : movements);
   }
 
   const items = await prisma.item.findMany({

@@ -24,7 +24,7 @@ export default function TelegramPage() {
   const [saved, setSaved] = useState<SaveResult | null>(null);
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
-  const { hasPerm } = useAuth();
+  const { hasPerm, featureEnabled } = useAuth();
 
   const load = useCallback(() => {
     api<TelegramStatus>("/api/v1/telegram/link").then(setTg).catch((e) => push(e.message, "error"));
@@ -72,7 +72,7 @@ export default function TelegramPage() {
 
       <Card className="space-y-3">
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          Each person uses their <b>own</b> Telegram bot to record Income, Expense, Transfer, Withdraw, Top-up and credit entries from a chat quick-start menu — no need to open the app.
+          Each person uses their <b>own</b> Telegram bot to record {["Income", "Expense", "Transfer", "Withdraw", featureEnabled("biller") ? "Top-up" : "", featureEnabled("credit") ? "credit" : ""].filter(Boolean).join(", ")} entries from a chat quick-start menu — no need to open the app.
         </p>
         <ol className="list-decimal space-y-1 pl-5 text-xs text-gray-500">
           <li>Open Telegram and message <b>@BotFather</b></li>

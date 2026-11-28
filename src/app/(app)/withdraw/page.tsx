@@ -128,7 +128,7 @@ export default function WithdrawPage() {
       </PageHeader>
 
       {items.length === 0 ? (
-        <Card><Empty message="No withdrawals yet" /></Card>
+        <Card><Empty message="No withdrawals yet" actionLabel="New withdrawal" onAction={() => setShowNew(true)} /></Card>
       ) : (
         <Table headers={["Txn", "Date", "Wallet", "Reason", "Amount", ""]} rightAlign={[4]}>
           {items.map((item) => (

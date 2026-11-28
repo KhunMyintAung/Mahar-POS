@@ -97,7 +97,7 @@ export default function CustomersPage() {
       )}
 
       {!contacts ? <Spinner /> : shown.length === 0 ? (
-        <Card><Empty message="No contacts found" /></Card>
+        <Card><Empty message={q.trim() ? "No contact matches that search" : "No contacts yet"} actionLabel={!q.trim() && hasPerm("customer.manage") ? "New contact" : undefined} onAction={() => setShowNew(true)} /></Card>
       ) : (
         <Table headers={["Name", "Phone", "Type", "Sold / bought", ...(showRec ? ["They owe us"] : []), ...(showPay ? ["We owe them"] : []), "Notes"]}
           rightAlign={[3, 4, ...(showRec && showPay ? [5] : [])]}>

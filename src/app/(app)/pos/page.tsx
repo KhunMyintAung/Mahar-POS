@@ -605,7 +605,7 @@ export default function PosPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         {/* On a wide screen the items stay in view beside the cart, as tall as it, and the
             grid scrolls inside: down to the bottom of the screen, never stopping short. */}
-        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:col-span-3 lg:flex lg:max-h-[calc(100dvh-4.5rem)] lg:flex-col lg:self-start">
+        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:col-span-3 lg:self-start">
           <div className="grid shrink-0 gap-2 sm:grid-cols-[1fr_12rem]">
             <div className="relative">
               <Search size={16} className="absolute left-3 top-3 text-gray-400" />
@@ -634,7 +634,7 @@ export default function PosPage() {
               {categories.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
           </div>
-          <div className="grid max-h-[42dvh] grid-cols-2 content-start gap-2 overflow-y-auto sm:max-h-[55dvh] sm:grid-cols-3 lg:max-h-none lg:min-h-0 lg:flex-1 xl:grid-cols-4">
+          <div className="grid max-h-[42dvh] grid-cols-2 content-start gap-2 overflow-y-auto sm:max-h-[55dvh] sm:grid-cols-3 lg:max-h-[calc(100dvh-8.5rem)] lg:grid-cols-2 xl:grid-cols-3">
             {groupByModel(filtered).map((g) => {
               // A model with variants is one tile; the variant is picked from it.
               if (g.items.length > 1) {
@@ -661,7 +661,7 @@ export default function PosPage() {
                       </div>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-bold tabular-nums text-blue-600">{low === high ? fmtMoney(low.toString()) : `${fmtMoney(low.toString())}+`}</span>
+                      <span className="text-sm font-bold tabular-nums text-blue-600">{low === high ? fmtMoney(low.toString(), "MMK") : `${fmtMoney(low.toString(), "MMK")}+`}</span>
                       <span className={cn("shrink-0 text-[11px]", left <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>
                         stock {left}
                       </span>
@@ -698,7 +698,7 @@ export default function PosPage() {
                     </div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-bold tabular-nums text-blue-600">{fmtMoney(item.sellingPrice)}</span>
+                    <span className="text-sm font-bold tabular-nums text-blue-600">{fmtMoney(item.sellingPrice, "MMK")}</span>
                     <span className={cn("shrink-0 text-[11px]", available <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>
                       stock {available}
                     </span>
@@ -738,7 +738,7 @@ export default function PosPage() {
           )}
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
           {cart.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Tap items to add them</p>
+            <p className="py-6 text-center text-sm text-gray-400">Add items from the list</p>
           ) : (
             <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800 lg:max-h-none lg:overflow-visible">
               {cart.map((line) => (
@@ -774,7 +774,7 @@ export default function PosPage() {
                         Price
                         <input
                           aria-label={`Selling price for ${line.item.name}`}
-                          value={line.unitPrice.toString()}
+                          value={line.unitPrice.toLocaleString("en-US")}
                           onChange={(event) => {
                             const value = Math.max(0, readAmount(event.target.value));
                             setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, unitPrice: value } : entry));
@@ -922,9 +922,13 @@ export default function PosPage() {
               )}
             </div>
             <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-[11px] dark:bg-gray-800 sm:text-xs">
-              {(["full", "partial", "credit"] as const).map((mode) => (
-                <button key={mode} onClick={() => setPayMode(mode)} className={cn("min-h-9 min-w-0 flex-1 rounded-md px-1 py-1.5 font-medium capitalize sm:px-2", payMode === mode ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
-                  {mode === "full" ? "Full" : mode === "partial" ? "Partial" : "Credit"}
+              {([
+                ["full", "Full", "bg-emerald-600 text-white"],
+                ["partial", "Partial", "bg-blue-600 text-white"],
+                ["credit", "Credit", "bg-amber-600 text-white"],
+              ] as const).map(([mode, label, on]) => (
+                <button key={mode} type="button" onClick={() => setPayMode(mode)} className={cn("min-h-9 min-w-0 flex-1 rounded-md px-1 py-1.5 font-semibold sm:px-2", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-gray-300")}>
+                  {label}
                 </button>
               ))}
             </div>
@@ -1029,9 +1033,9 @@ export default function PosPage() {
               <Input label="Item name" value={outsideForm.name} autoFocus onChange={(e) => setOutsideForm({ ...outsideForm, name: e.target.value })} />
               {/* A phone gets the warranty picker in the cart, and its warranty card. */}
               <Select label="What is it?" value={outsideForm.kind} onChange={(e) => setOutsideForm({ ...outsideForm, kind: e.target.value as OutsideKind })}>
-                <option value="">Other (accessory, part…)</option>
-                <option value="NEW">Phone — new (warranty card)</option>
-                <option value="SECOND">Phone — second-hand (warranty card)</option>
+                <option value="">Other item</option>
+                {phoneShop && <option value="NEW">Phone — new (warranty card)</option>}
+                {phoneShop && <option value="SECOND">Phone — second-hand (warranty card)</option>}
               </Select>
               <div className="grid grid-cols-3 gap-2">
                 <Input label="Qty" value={outsideForm.quantity} inputMode="numeric" onChange={(e) => setOutsideForm({ ...outsideForm, quantity: e.target.value })} />

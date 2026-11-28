@@ -9,7 +9,7 @@ import {
   LayoutDashboard, Wallet, HandCoins, FileBarChart,
   Users, UserCog, IdCard, Settings, ScrollText, Info, Menu, X, LogOut,
   Receipt, Plus, ShoppingCart, Package, Truck, MessageCircle,
-  Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
+  Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award, Banknote,
 } from "lucide-react";
 import { api } from "@/lib/client";
 import { ToastProvider, cn, useToast } from "./ui";
@@ -159,6 +159,7 @@ const NAV: NavItem[] = [
   { href: "/customers", label: "Customers", icon: Users, perm: "customer.view", feature: "customers", section: "Workspace", group: "Customers" },
   { href: "/credit", label: "Credit & Payable", icon: HandCoins, perm: "credit.view", feature: "credit", section: "Workspace", parent: "/customers" },
   { href: "/wallets", label: "Wallets", icon: Wallet, perm: null, tabs: WALLET_TABS, section: "Money" },
+  { href: "/withdraw", label: "Withdraw", icon: Banknote, perm: "wallet.withdraw", feature: "withdraw", section: "Money", parent: "/wallets" },
   { href: "/income-expense", label: "Income & Expense", icon: Receipt, perm: "income_expense.view", feature: "incomeExpense", section: "Money" },
   { href: "/billers", label: "Top-up Billers", icon: Smartphone, perm: "biller.view", feature: "biller", section: "Money" },
   { href: "/reports", label: "Reports", icon: FileBarChart, perm: "report.view", feature: "reports", section: "Money" },
@@ -463,7 +464,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <>
                   <div className="mx-auto max-w-6xl"><AnnouncementBanner /></div>
                   {groupTabs && groupTabs.length > 1 && (
-                    <div className="no-print mx-auto mb-2.5 flex max-w-6xl gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+                    <div className="no-print mx-auto mb-2.5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
                       {groupTabs.map((t) => {
                         const on = pathname.startsWith(t.href);
                         return (
@@ -471,8 +472,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                             key={t.href}
                             href={t.href}
                             className={cn(
-                              "flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition",
-                              on ? "bg-white text-navy-900 shadow ring-1 ring-gold-500/40 dark:bg-gray-900 dark:text-gold-400" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                              "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition",
+                              on ? "bg-navy-800 text-white shadow dark:bg-navy-900 dark:text-gold-300" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
                             )}
                           >
                             <t.icon size={16} />{t.label}

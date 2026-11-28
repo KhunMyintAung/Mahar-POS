@@ -270,7 +270,7 @@ export default function ItemsPage() {
             )}
             {view === "items" && canStock && showCost && (
               <span className="whitespace-nowrap text-sm text-gray-500">
-                <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString())}</b>
+                <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString(), "MMK")}</b>
               </span>
             )}
             {view === "items" && lowCount > 0 && (
@@ -392,7 +392,7 @@ export default function ItemsPage() {
         <Card><Empty message="No items found" /></Card>
       ) : (
         <Paginated rows={groupByModel(shownItems)} resetKey={[category, q]}>{(pageGroups) => (
-        <Table headers={["", "Item", "Stock", "Category", "Unit", "Cost", "Price", "SKU", ""]} rightAlign={[2, 5, 6]}>
+        <Table headers={["", "Item", "Stock", "Category", "Unit", "Cost", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
           {pageGroups.flatMap((g) => {
             // A model is one line, like any item; its variants open under it on View variants
             // (and while searching, so a match is never hidden).

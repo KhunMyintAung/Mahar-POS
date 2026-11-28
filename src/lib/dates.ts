@@ -6,14 +6,27 @@ export function todayBusinessDate(): string {
   return businessDateOf(new Date());
 }
 
-export function businessDateOf(d: Date): string {
-  const fmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ,
+/** YYYY-MM-DD in the business timezone. Built from the date parts, not from
+ *  `format()`, which some browsers reorder into M/D/YYYY for this locale. */
+export function businessDateOf(d: Date, timeZone = TZ): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  });
-  return fmt.format(d); // en-CA gives YYYY-MM-DD
+  }).formatToParts(d);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/** A business date, including the month/day/year string a US date field can submit. */
+export function canonicalBusinessDate(input: string): string | null {
+  const s = input.trim();
+  if (isValidBusinessDate(s)) return s;
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  if (!us) return null;
+  const iso = `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}`;
+  return isValidBusinessDate(iso) ? iso : null;
 }
 
 export function isValidBusinessDate(s: string): boolean {

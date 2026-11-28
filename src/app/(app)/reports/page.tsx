@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, Settings2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
-import { Button, Card, Input, Modal, Spinner, cn, useToast } from "@/components/ui";
+import { Button, Card, Input, Modal, Spinner, cn, exportButtonClass, useToast } from "@/components/ui";
+import { fmtBusinessDay } from "@/lib/format";
+import { todayBusinessDate } from "@/lib/dates";
 import { useAuth } from "@/components/AppShell";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
@@ -42,7 +44,7 @@ interface Report {
 }
 
 const big = (m: Money) => BigInt(m);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon" }).format(new Date());
+const today = () => todayBusinessDate();
 const tone = (m: Money) => (big(m) < 0n ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400");
 const field = "min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm";
 
@@ -72,6 +74,7 @@ export default function ReportsPage() {
   // The report and the query it answers, so a newer pick shows as loading.
   const [loaded, setLoaded] = useState<{ query: string; report: Report } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showQuietDays, setShowQuietDays] = useState(false);
 
   const query = useMemo(() => {
     const p = new URLSearchParams({ period: kind });
@@ -101,6 +104,7 @@ export default function ReportsPage() {
   const d = report?.distribution;
   const s = report?.settings;
   const parts = ([["sales", "Sales"], ["service", "Service"], ["topup", "Top-up"]] as const).filter(([k]) => report?.shown?.[k] ?? true);
+  const expenseName: Record<string, string> = { sales: "Cost of goods", service: "Service cost", topup: "Top-up cost" };
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -140,8 +144,8 @@ export default function ReportsPage() {
       >
         <div className="flex flex-wrap gap-2">
           {hasPerm("report.export") && (
-            <a href={`/api/v1/reports/csv?${query}`} className="inline-flex min-h-10 items-center rounded-lg bg-green-600 px-3 text-sm font-medium text-white hover:bg-green-700">
-              <FileSpreadsheet size={16} className="mr-1.5" />CSV
+            <a href={`/api/v1/reports/csv?${query}`} className={exportButtonClass}>
+              <FileSpreadsheet size={16} />Export CSV
             </a>
           )}
           {owner && <Button variant="secondary" aria-label="Report settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} /></Button>}
@@ -164,20 +168,34 @@ export default function ReportsPage() {
                     <th className="border-l border-gray-200 dark:border-gray-700" />
                   </tr>
                   <tr className="border-b border-gray-200 dark:border-gray-800">
-                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([, l]) => l), "Other Expense", "Total Expense", "Net Profit / Loss"].map((h, i, all) => (
+                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([k, l]) => expenseName[k] ?? l), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
                       <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === parts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-gray-700")}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-800 dark:bg-gray-900">
-                  {[...report.rows, { ...t, period: "Total" }].map((r) => {
+                  {(() => {
+                    const quiet = report.rows.filter((r) => big(r.inc.total) === 0n && big(r.exp.total) === 0n);
+                    const visible = showQuietDays ? report.rows : report.rows.filter((r) => big(r.inc.total) !== 0n || big(r.exp.total) !== 0n);
+                    return (<>
+                  {report.groupBy === "day" && quiet.length > 0 && (
+                    <tr>
+                      <td colSpan={parts.length * 2 + 6} className="bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-gray-900/40">
+                        {`${quiet.length} ${quiet.length === 1 ? "day" : "days"} with no income or expense.`}{" "}
+                        <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => setShowQuietDays((v) => !v)}>
+                          {showQuietDays ? "Hide them" : "Show them"}
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {[...visible, { ...t, period: "Total" }].map((r) => {
                     const total = r.period === "Total";
                     const empty = !total && big(r.inc.total) === 0n && big(r.exp.total) === 0n;
                     const cells = [...parts.map(([k]) => r.inc[k]), r.inc.other, r.inc.total, ...parts.map(([k]) => r.exp[k]), r.exp.other, r.exp.total];
                     const half = parts.length + 2;
                     return (
                       <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-gray-800/60", empty && "text-gray-400")}>
-                        <td className="whitespace-nowrap px-1.5 py-1.5">{report.groupBy === "day" && !total ? r.period.slice(5) : r.period}</td>
+                        <td className="whitespace-nowrap px-1.5 py-1.5">{report.groupBy === "day" && !total ? fmtBusinessDay(r.period, false) : r.period}</td>
                         {cells.map((v, i) => {
                           const tappable = i === parts.length && (report.otherIncomeBy?.[r.period]?.length ?? 0) > 0;
                           // The Service income cell opens the repair payments behind it.
@@ -197,6 +215,8 @@ export default function ReportsPage() {
                       </tr>
                     );
                   })}
+                    </>);
+                  })()}
                 </tbody>
               </table>
             </div>

@@ -62,12 +62,14 @@ export function NewSupplierModal({ open, onClose, onCreated }: { open: boolean; 
 
 /** The Suppliers tab of Purchases: each supplier with what was bought from them, a way to see
  *  those purchases, and a new purchase from them in one tap. */
-export function SupplierList({ suppliers, totals, onShowPurchases, onNewPurchase }: {
+export function SupplierList({ suppliers, totals, onShowPurchases, onNewPurchase, onAdd }: {
   suppliers: Supplier[];
   totals: Map<string, SupplierTotals>;
   onShowPurchases: (s: Supplier) => void;
   /** Left out when the user cannot record purchases. */
   onNewPurchase?: (s: Supplier) => void;
+  /** Shown in the empty list, when the user may add a supplier. */
+  onAdd?: () => void;
 }) {
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
@@ -86,7 +88,7 @@ export function SupplierList({ suppliers, totals, onShowPurchases, onNewPurchase
         className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:max-w-xs sm:text-sm"
       />
       {shown.length === 0 ? (
-        <Card><Empty message="No suppliers found" /></Card>
+        <Card><Empty message={needle ? "No supplier matches that search" : "No suppliers yet"} actionLabel={!needle && onAdd ? "New supplier" : undefined} onAction={onAdd} /></Card>
       ) : (
         <Table headers={["Name", "Phone", "Purchases", "Bought", "Expense", "Total", "Unpaid", ""]} rightAlign={[2, 3, 4, 5, 6]}>
           {shown.map((s) => {

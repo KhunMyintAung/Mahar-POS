@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/lib/client";
-import { fmtMoney } from "@/lib/format";
+import { fmtBusinessDay, fmtMoney } from "@/lib/format";
+import { todayBusinessDate } from "@/lib/dates";
 import { Card, StatCard, cn } from "@/components/ui";
 import { Paginated } from "@/components/Pager";
 
@@ -11,7 +12,7 @@ interface Entry {
   id: string; walletId: string; walletName: string; currency: string; direction: "DEBIT" | "CREDIT";
   amount: string; balanceAfter: string; refType: string; description: string | null; createdAt: string;
 }
-interface Totals { moneyIn: string; moneyOut: string; transfers: string; withdrawals: string; count: number }
+interface Totals { moneyIn: string; moneyOut: string; transfers: string; withdrawals: string; salesIn?: string; count: number }
 interface Day { date: string; totals: Record<string, Totals>; entries: Entry[] }
 
 /** What each kind of wallet movement is called on screen. */
@@ -30,7 +31,7 @@ const FILTERS: [string, string, (e: Entry) => boolean][] = [
   ["out", "Money out", (e) => e.direction === "CREDIT"],
 ];
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon" }).format(new Date());
+const today = () => todayBusinessDate();
 const shiftDay = (d: string, by: number) => {
   const x = new Date(`${d}T00:00:00Z`);
   x.setUTCDate(x.getUTCDate() + by);
@@ -58,7 +59,7 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{isToday ? "Today" : date} — money in &amp; out</h2>
+        <h2 className="text-base font-semibold">{isToday ? "Today" : fmtBusinessDay(date)} — money in &amp; out</h2>
         <div className="flex items-center gap-1">
           <button type="button" aria-label="Previous day" onClick={() => setDate(shiftDay(date, -1))} className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><ChevronLeft size={18} /></button>
           <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)}
@@ -70,7 +71,12 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
 
       {/* Money in, out and net; transfers and withdrawals only on a day that has them. */}
       <div className="grid grid-cols-3 gap-3">
-        <StatCard label="Money in" value={fmtMoney(mmk?.moneyIn ?? "0", "MMK")} tone="green" />
+        <StatCard
+          label="Money in"
+          value={fmtMoney(mmk?.moneyIn ?? "0", "MMK")}
+          tone="green"
+          sub={BigInt(mmk?.salesIn ?? "0") > 0n ? `Includes till sales ${fmtMoney(mmk?.salesIn, "MMK")}` : "Till sales, other income and transfers in"}
+        />
         <StatCard label="Money out" value={fmtMoney(mmk?.moneyOut ?? "0", "MMK")} tone="red" />
         <StatCard label="Net" value={fmtMoney((BigInt(mmk?.moneyIn ?? "0") - BigInt(mmk?.moneyOut ?? "0")).toString(), "MMK")} tone={BigInt(mmk?.moneyIn ?? "0") >= BigInt(mmk?.moneyOut ?? "0") ? "blue" : "red"} />
       </div>
