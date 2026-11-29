@@ -3,6 +3,8 @@
 import { zoneCookie } from "@/lib/zoneCookie";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
+import { useLanguage } from "@/components/LanguageProvider";
+import { googleButtonLocale, signInSeparator } from "@/lib/authUiLocale";
 
 /** "Continue with Google", on both the sign-in and sign-up pages — one button does both,
  *  since Google either matches an account or creates one.
@@ -39,6 +41,7 @@ function loadGsi(): Promise<GoogleId> {
 }
 
 export function GoogleSignIn({ label = "Continue with Google" }: { label?: string }) {
+  const language = useLanguage();
   const [mode, setMode] = useState<{ enabled: boolean; clientId: string | null } | null>(null);
   const [error, setError] = useState("");
   const holder = useRef<HTMLDivElement>(null);
@@ -71,12 +74,13 @@ export function GoogleSignIn({ label = "Continue with Google" }: { label?: strin
             .catch((e) => setError(e instanceof Error ? e.message : "Google sign-in failed"));
         },
       });
-      // In the app's language (Myanmar or English), not whatever the browser is set to.
-      const locale = document.documentElement.lang?.startsWith("my") ? "my" : "en";
+      // Follow MM/EN/TH changes; do not leave Thai on the English SDK fallback.
+      const locale = googleButtonLocale(language);
+      el.replaceChildren();
       google.accounts.id.renderButton(el, { type: "standard", theme: "outline", size: "large", text: "continue_with", shape: "rectangular", width: el.clientWidth || 320, locale });
     }).catch(() => { if (!cancelled) setError("Google sign-in could not load. Check your connection."); });
     return () => { cancelled = true; };
-  }, [clientId]);
+  }, [clientId, language]);
 
   if (!mode?.enabled) return null;
 
@@ -84,11 +88,11 @@ export function GoogleSignIn({ label = "Continue with Google" }: { label?: strin
     <>
       <div className="my-5 flex items-center gap-3">
         <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
-        <span className="text-xs text-gray-400">or</span>
+        <span data-no-i18n className="text-xs text-gray-400">{signInSeparator(language)}</span>
         <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
       </div>
       {clientId ? (
-        <div ref={holder} className="flex min-h-11 w-full justify-center" />
+        <div ref={holder} data-no-i18n className="flex min-h-11 w-full justify-center" />
       ) : (
         // A plain link, not fetch: this leaves the site for Google and comes back.
         <a
