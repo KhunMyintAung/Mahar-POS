@@ -14,6 +14,8 @@
 
 import { pageCss, printableMm, SLIP_LAYOUT_MM, slipZoom } from "@/lib/printSettings";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
+import { htmlToSlipText } from "@/lib/thirdPartyPrint";
+import { sendToPrintApp, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
 
 const FRAME_ID = "print-frame";
 
@@ -71,6 +73,10 @@ export async function printElement(slip: Element) {
   if (cloudPrintActive()) {
     // The station opens the app's stylesheets from the same site, so the links still work.
     await sendToCloudPrinter(document.title, frameDocument(slip));
+    return;
+  }
+  if (thirdPartyPrintActive()) {
+    await sendToPrintApp(document.title, htmlToSlipText(slip.outerHTML));
     return;
   }
   document.getElementById(FRAME_ID)?.remove();

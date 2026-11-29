@@ -5,7 +5,7 @@ import { ArrowLeftRight } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { PageHeader } from "@/components/PageHeader";
 
@@ -29,12 +29,13 @@ const num = (v: string) => parseFloat(v.replace(/,/g, "")) || 0;
  *  amount swaps between that account and the drawer; the fee is the shop's, filed as income
  *  (Transfer & Cash-out Fee) so it shows under Other income. */
 export default function MoneyServicePage() {
+  const cur = useCurrency();
   const [records, setRecords] = useState<Record_[] | null>(null);
   const [today, setToday] = useState<{ kind: Kind; count: number; amount: string; fee: string }[]>([]);
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [showNew, setShowNew] = useNewModal();
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ kind: "TRANSFER" as Kind, accountWalletId: "", cashWalletId: "", amount: "", fee: "", customerName: "", customerPhone: "", note: "" });
+  const [form, setForm] = useState({ kind: "TRANSFER" as Kind, accountWalletId: "", cashWalletId: "", feeWalletId: "", amount: "", fee: "", customerName: "", customerPhone: "", note: "" });
   const [voiding, setVoiding] = useState<Record_ | null>(null);
   const [reason, setReason] = useState("");
   const { push } = useToast();
@@ -44,8 +45,8 @@ export default function MoneyServicePage() {
     api<{ records: Record_[]; today: { kind: Kind; count: number; amount: string; fee: string }[] }>("/api/v1/money-service?pageSize=100")
       .then((d) => { setRecords(d.records); setToday(d.today); })
       .catch((e) => push(e.message, "error"));
-    api<Wallet[]>("/api/v1/wallets").then((list) => setWallets(list.filter((w) => w.currency === "MMK"))).catch(() => {});
-  }, [push]);
+    api<Wallet[]>("/api/v1/wallets").then((list) => setWallets(list.filter((w) => w.currency === cur))).catch(() => {});
+  }, [push, cur]);
 
   useEffect(load, [load]);
 
@@ -53,7 +54,7 @@ export default function MoneyServicePage() {
     // The account is the KBZPay / Wave wallet (a mobile wallet), the drawer the cash one.
     const account = wallets.find((w) => w.type === "MOBILE") ?? wallets.find((w) => w.type !== "CASH");
     const cash = wallets.find((w) => w.type === "CASH" && w.id !== account?.id) ?? wallets.find((w) => w.id !== account?.id);
-    setForm({ kind, accountWalletId: account?.id ?? "", cashWalletId: cash?.id ?? "", amount: "", fee: "", customerName: "", customerPhone: "", note: "" });
+    setForm({ kind, accountWalletId: account?.id ?? "", cashWalletId: cash?.id ?? "", feeWalletId: cash?.id ?? "", amount: "", fee: "", customerName: "", customerPhone: "", note: "" });
     setShowNew(true);
   }
 
@@ -174,6 +175,10 @@ export default function MoneyServicePage() {
             </Select>
             <Input label="Amount" value={form.amount} inputMode="decimal" autoFocus onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="100000" />
             <Input label="Fee (shop's income)" value={form.fee} inputMode="decimal" onChange={(e) => setForm({ ...form, fee: e.target.value })} placeholder="0" />
+            <Select label="Fee paid into" value={form.feeWalletId} onChange={(e) => setForm({ ...form, feeWalletId: e.target.value })}>
+              <option value="">Same as {transfer ? "cash taken into" : "cash paid out of"}</option>
+              {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>)}
+            </Select>
             <Input label="Customer name" value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} />
             <Input label="Customer phone" value={form.customerPhone} inputMode="tel" onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
           </div>
@@ -193,7 +198,12 @@ export default function MoneyServicePage() {
                   <div className="flex justify-between text-gray-500"><span>{cash.name}</span><span className="tabular-nums">−{(amount - fee).toLocaleString()}</span></div>
                 </>
               )}
-              {fee > 0 && <div className="flex justify-between text-green-600"><span>Fee into income</span><b className="tabular-nums">{fee.toLocaleString()}</b></div>}
+              {fee > 0 && (
+                <div className="flex justify-between text-green-600">
+                  <span>Fee into income · {walletName(form.feeWalletId || form.cashWalletId)}</span>
+                  <b className="tabular-nums">{fee.toLocaleString()}</b>
+                </div>
+              )}
             </div>
           )}
           <div className="flex justify-end gap-2">

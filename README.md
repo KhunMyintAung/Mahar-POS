@@ -31,7 +31,7 @@ Live: https://app.maharpos.shop · Landing: https://maharpos.shop · User guides
 - **Grand Admin Portal** (`/admin`) — Overview၊ Shops (Lock/Unlock)၊ Users (Disable / Sign out /
   Reset)၊ Activity၊ Email (Resend log နှင့် Broadcast)၊ App တွင်းကြေညာချက်
 - **Users & Roles** — Role အလိုက် Permission၊ ဆိုင်ခွဲ (Branch)
-- **PWA, Mobile, Myanmar / English** — ဖုန်းနှင့် Desktop၊ Home Screen App၊ ဘာသာစကား နှစ်မျိုး
+- **PWA, Mobile, Myanmar / English / Thai** — ဖုန်းနှင့် Desktop၊ Home Screen App၊ ဘာသာစကား သုံးမျိုး
 - **စာလုံးမှား Auto ပြင်** — `iphne 12promax` → `iPhone 12 Pro Max`
 
 ## Data လုံခြုံရေး
@@ -119,8 +119,8 @@ Policy မှာ မမျှဝေဘူးလို့ ကြေညာထာ�
 - Git
 
 ```powershell
-git clone https://github.com/maharshwemobile-lgtm/mahar-mini-pos.git
-cd mahar-mini-pos
+git clone https://github.com/KhunMyintAung/Mahar-POS.git
+cd Mahar-POS
 npm install
 Copy-Item .env.example .env
 ```
@@ -168,14 +168,31 @@ src/
 prisma/         PostgreSQL schema, migrations and seed data
 tests/          Automated tests
 public/         Public images, icons and PWA assets
+electron/       Windows desktop runtime, assets and builder config
+android/        Android TWA and Play Store documentation
+scripts/desktop/ Windows development/build verification helpers
+docs/           Architecture, GitHub, deployment and platform guides
+sites/          Public/marketing sites
+build/windows/  Generated Windows EXE (ignored by Git)
 ```
+
+Folder တာဝန်နှင့် source/generated boundaries အပြည့်အစုံကို
+[Project Architecture](docs/ARCHITECTURE.md)၊ platform လမ်းညွှန်များကို
+[Documentation Index](docs/README.md) တွင် ကြည့်ပါ။
 
 ## Deployment
 
-`.github/workflows/build-standalone.yml` က Next.js standalone package
-(`mahar-mini-pos-standalone.tar.gz`) ကို ဆောက်ပေးပါတယ်။ VPS ပေါ်မှာ
-Extract လုပ်၊ `.env.production` ထည့်ပြီး PM2 နဲ့ Run ပါ။ Domain၊ Nginx
-Config နှင့် Android TWA package များကို ဒီ Repo မှာ မထည့်ထားပါ။
+အဓိက repo က **KhunMyintAung/Mahar-POS**၊ production source branch က `main` ဖြစ်ပါတယ်။
+Existing `.github/workflows/build-standalone.yml` သည် manual-only Linux standalone
+build ဖြစ်ပါတယ်; tests/lint/full build ကို release မတိုင်မီ သီးခြားစစ်ပါ။
+Linux artifact ကို install မလုပ်မီ device worker၊ migrations၊ logo၊ CSS/JS/fonts၊
+verified run SHA နဲ့ checksum ပြည့်စုံအောင် စစ်/ဖြည့်ပြီး `app/` + `prisma/` bundle ထုတ်ပါ။
+Build artifact ရခြင်းသည် production deploy ပြီးခြင်း မဟုတ်ပါ။
+
+GitHub branch/PR အတွက် [GitHub Guide](docs/GITHUB.md)၊ backup၊ migration၊ PM2
+နဲ့ rollback အတွက် [Deployment Guide](docs/DEPLOYMENT.md) ကို လိုက်နာပါ။
+Windows App အတွက် [Windows Guide](docs/WINDOWS.md)၊ Android အတွက်
+[Play Store Guide](android/PLAY_STORE.md) ကို အသုံးပြုပါ။
 
 SSH private key၊ `.env.production`၊ Database URL၊ API Key၊ Password နှင့် Token
 များကို GitHub ထဲ မတင်ပါနှင့်။

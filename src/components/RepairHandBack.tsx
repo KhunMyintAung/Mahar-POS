@@ -5,10 +5,12 @@ import { CheckCircle2, Printer } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { Button, Input, Modal, Select, useToast } from "@/components/ui";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { REPAIR_STATUS_LABELS, REPAIR_STATUS_MM, type RepairStatus } from "@/lib/repairStatus";
 import { printRepairVoucher } from "@/lib/slipPrint";
+import { currencyLanguage, type AppLanguage } from "@/lib/currency";
 import { playSuccess } from "@/lib/sound";
+import { parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
 
 /** A repair voucher scanned at the till: the phone goes back to its owner in one step —
@@ -26,13 +28,21 @@ interface Wallet { id: string; name: string; currency: string }
 const kyat = (minor: string) => Number(minor) / 100;
 
 export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | null; wallets: Wallet[]; onClose: () => void }) {
+  const cur = useCurrency();
   const { me, hasPerm } = useAuth();
   const { push } = useToast();
   const [current, setCurrent] = useState<HandBackJob | null>(job);
   const [charge, setCharge] = useState("");
   const [walletId, setWalletId] = useState("");
   const [busy, setBusy] = useState(false);
-  const mmk = wallets.filter((w) => w.currency === "MMK");
+  const mmk = wallets.filter((w) => w.currency === cur);
+  // Record only (Settings → Repairs): handing back takes no money into a wallet.
+  const [recordOnly, setRecordOnly] = useState(false);
+  useEffect(() => {
+    api<{ settings: Record<string, unknown> }>(`/api/v1/settings?key=${REPAIR_FLOW_KEY}`)
+      .then((d) => setRecordOnly(parseRepairFlow(d.settings[REPAIR_FLOW_KEY]).money === "record"))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     // A fresh scan starts from that job's own figures.
@@ -44,10 +54,18 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
     return () => window.clearTimeout(t);
   }, [job]); // eslint-disable-line react-hooks/exhaustive-deps -- reset on a new scan only
 
+  // The language the shop's vouchers are in (Settings → Repair voucher), for the receipt.
+  const [voucherLang, setVoucherLang] = useState<AppLanguage | null>(null);
+  useEffect(() => {
+    api<{ printLanguage: AppLanguage }>("/api/v1/settings/repair-voucher")
+      .then((d) => setVoucherLang(d.printLanguage))
+      .catch(() => {});
+  }, []);
+
   if (!current) return null;
   const delivered = current.status === "DELIVERED";
   const cancelled = current.status === "CANCELLED";
-  const canHandBack = hasPerm("repair.update") && hasPerm("wallet.view");
+  const canHandBack = hasPerm("repair.update") && (hasPerm("wallet.view") || recordOnly);
   const chargeKyat = Number(charge) || 0;
   const paid = kyat(current.paidAmount);
   const balance = Math.max(0, chargeKyat - paid);
@@ -74,6 +92,8 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
       finalCost: kyat(j.finalCost),
       paidAmount: kyat(j.paidAmount),
       trackUrl: j.trackToken ? `${window.location.origin}/track/${j.trackToken}` : undefined,
+      currency: cur,
+      language: voucherLang ?? currencyLanguage(cur),
     };
   }
 
@@ -86,7 +106,7 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
         body: {
           status: "DELIVERED",
           finalCost: chargeKyat > 0 ? String(chargeKyat) : undefined,
-          walletId: balance > 0 ? walletId : undefined,
+          walletId: balance > 0 && !recordOnly ? walletId : undefined,
         },
       });
       playSuccess();
@@ -114,7 +134,7 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
             <p>{[current.customerName, current.customerPhone].filter(Boolean).join(" · ")}</p>
           )}
           <p className="text-gray-600 dark:text-gray-300">{current.problem}</p>
-          <p>Status: <b>{REPAIR_STATUS_LABELS[current.status as RepairStatus] ?? current.status}</b> <span className="text-gray-500">({REPAIR_STATUS_MM[current.status] ?? current.status})</span></p>
+          <p>Status: <b>{REPAIR_STATUS_LABELS[current.status as RepairStatus] ?? current.status}</b> {(voucherLang ?? currencyLanguage(cur)) === "mm" && <span className="text-gray-500">({REPAIR_STATUS_MM[current.status] ?? current.status})</span>}</p>
         </div>
 
         {delivered ? (
@@ -149,14 +169,15 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
               {paid > 0 && <div className="flex justify-between"><span>Already paid</span><span className="tabular-nums">{fmtMoney(current.paidAmount)}</span></div>}
               <div className="flex justify-between text-base font-bold"><span>To collect now</span><span className="tabular-nums">{balance.toLocaleString("en-US")} MMK</span></div>
             </div>
-            {balance > 0 && (
+            {recordOnly && <p className="text-xs text-amber-700 dark:text-amber-300">{"Record only: no money goes into a wallet. Type the day's repair money as Daily Service Income."}</p>}
+            {balance > 0 && !recordOnly && (
               <Select label="Receive into wallet" value={walletId} onChange={(e) => setWalletId(e.target.value)}>
                 {mmk.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </Select>
             )}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={onClose}>Cancel</Button>
-              <Button onClick={handBack} disabled={busy || needsCharge || (balance > 0 && !walletId)}>
+              <Button onClick={handBack} disabled={busy || needsCharge || (balance > 0 && !walletId && !recordOnly)}>
                 {busy ? "Saving…" : "Hand back"}
               </Button>
             </div>

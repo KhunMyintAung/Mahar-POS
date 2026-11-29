@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, Settings2 } from "lucide-react";
 import { api } from "@/lib/client";
-import { fmtMoney } from "@/lib/format";
-import { Button, Card, Input, Modal, Spinner, cn, useToast } from "@/components/ui";
+import { fmtBusinessDay, fmtMoney } from "@/lib/format";
+import { Button, Card, Input, Modal, Spinner, cn, exportButtonClass, useToast } from "@/components/ui";
+import { todayBusinessDate } from "@/lib/dates";
 import { useAuth } from "@/components/AppShell";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,7 +19,11 @@ type Kind = "day" | "month" | "year" | "range";
 type Money = string;
 type Sec = "sales" | "service" | "topup" | "general";
 interface Cols { sales: Money; service: Money; topup: Money; other: Money; total: Money }
-interface Row { period: string; inc: Cols; exp: Cols; net: Money; salary: Money; netProfit: Money }
+interface Margin { income: Money; cost: Money; profit: Money; percent: number | null }
+interface Row {
+  period: string; inc: Cols; exp: Cols; net: Money; salary: Money; netProfit: Money;
+  margin: { sales: Margin; service: Margin; topup: Margin; all: Margin };
+}
 interface Settings {
   salaryCategories: string[]; showShares: boolean; generalExpenseTo: Sec;
   reserve: { mode: "percent" | "amount"; value: number }; partners: { name: string; percent: number }[];
@@ -39,10 +44,19 @@ interface Report {
   /** What makes up Other income, per period and for "Total". */
   otherIncomeBy?: Record<string, { label: string; amount: Money }[]>;
   serviceBy?: Record<string, { date: string; label: string; amount: Money }[]>;
+  repairParts?: "stock" | "job";
+  days?: OffDayReport;
 }
+interface DayCounts { open: number; off: number; none: number; noneDates: string[]; offDates: string[] }
+interface OffDayReport {
+  config: { weekly: number[]; days: string[] };
+  period: DayCounts;
+  year: DayCounts & { year: string };
+}
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const big = (m: Money) => BigInt(m);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon" }).format(new Date());
+const today = () => todayBusinessDate();
 const tone = (m: Money) => (big(m) < 0n ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400");
 const field = "min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm";
 
@@ -72,6 +86,18 @@ export default function ReportsPage() {
   // The report and the query it answers, so a newer pick shows as loading.
   const [loaded, setLoaded] = useState<{ query: string; report: Report } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [showQuietDays, setShowQuietDays] = useState(false);
+
+  /** Marks a day off (or takes the mark away): owner only. */
+  async function setOff(date: string, off: boolean) {
+    try {
+      await api("/api/v1/reports/off-days", { method: "PUT", body: { date, off } });
+      load();
+    } catch (e) {
+      push(e instanceof Error ? e.message : "Failed", "error");
+    }
+  }
 
   const query = useMemo(() => {
     const p = new URLSearchParams({ period: kind });
@@ -101,6 +127,7 @@ export default function ReportsPage() {
   const d = report?.distribution;
   const s = report?.settings;
   const parts = ([["sales", "Sales"], ["service", "Service"], ["topup", "Top-up"]] as const).filter(([k]) => report?.shown?.[k] ?? true);
+  const expenseName: Record<string, string> = { sales: "Cost of goods", service: "Service cost", topup: "Top-up cost" };
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -140,8 +167,8 @@ export default function ReportsPage() {
       >
         <div className="flex flex-wrap gap-2">
           {hasPerm("report.export") && (
-            <a href={`/api/v1/reports/csv?${query}`} className="inline-flex min-h-10 items-center rounded-lg bg-green-600 px-3 text-sm font-medium text-white hover:bg-green-700">
-              <FileSpreadsheet size={16} className="mr-1.5" />CSV
+            <a href={`/api/v1/reports/csv?${query}`} className={exportButtonClass}>
+              <FileSpreadsheet size={16} />Export CSV
             </a>
           )}
           {owner && <Button variant="secondary" aria-label="Report settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} /></Button>}
@@ -164,20 +191,37 @@ export default function ReportsPage() {
                     <th className="border-l border-gray-200 dark:border-gray-700" />
                   </tr>
                   <tr className="border-b border-gray-200 dark:border-gray-800">
-                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([, l]) => l), "Other Expense", "Total Expense", "Net Profit / Loss"].map((h, i, all) => (
+                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([k, l]) => expenseName[k] ?? l), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
                       <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === parts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-gray-700")}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-800 dark:bg-gray-900">
-                  {[...report.rows, { ...t, period: "Total" }].map((r) => {
+                  {(() => {
+                    const quiet = report.rows.filter((r) => big(r.inc.total) === 0n && big(r.exp.total) === 0n);
+                    const visible = report.groupBy !== "day" || showQuietDays ? report.rows : report.rows.filter((r) => big(r.inc.total) !== 0n || big(r.exp.total) !== 0n);
+                    return (<>
+                  {report.groupBy === "day" && quiet.length > 0 && (
+                    <tr>
+                      <td colSpan={parts.length * 2 + 6} className="bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-gray-900/40">
+                        {`${quiet.length} ${quiet.length === 1 ? "day" : "days"} with no income or expense.`}{" "}
+                        <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => setShowQuietDays((v) => !v)}>
+                          {showQuietDays ? "Hide them" : "Show them"}
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {[...visible, { ...t, period: "Total" }].map((r) => {
                     const total = r.period === "Total";
                     const empty = !total && big(r.inc.total) === 0n && big(r.exp.total) === 0n;
                     const cells = [...parts.map(([k]) => r.inc[k]), r.inc.other, r.inc.total, ...parts.map(([k]) => r.exp[k]), r.exp.other, r.exp.total];
                     const half = parts.length + 2;
                     return (
                       <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-gray-800/60", empty && "text-gray-400")}>
-                        <td className="whitespace-nowrap px-1.5 py-1.5">{report.groupBy === "day" && !total ? r.period.slice(5) : r.period}</td>
+                        <td className="whitespace-nowrap px-1.5 py-1.5">
+                          {report.groupBy === "day" && !total ? fmtBusinessDay(r.period, false) : r.period}
+                          {report.groupBy === "day" && !total && <DayTag date={r.period} days={report.days} owner={owner} onSet={setOff} />}
+                        </td>
                         {cells.map((v, i) => {
                           const tappable = i === parts.length && (report.otherIncomeBy?.[r.period]?.length ?? 0) > 0;
                           // The Service income cell opens the repair payments behind it.
@@ -197,10 +241,16 @@ export default function ReportsPage() {
                       </tr>
                     );
                   })}
+                    </>);
+                  })()}
                 </tbody>
               </table>
             </div>
           </Card>
+
+          {report.days && <OffDaySummary days={report.days} owner={owner} onWeekly={() => setWeeklyOpen(true)} />}
+
+          <GrossMargin report={report} parts={parts} />
 
           {owner && (
             <Link href="/settings#sheets" className="no-print flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm hover:border-green-400 dark:border-gray-800 dark:bg-gray-900">
@@ -226,7 +276,7 @@ export default function ReportsPage() {
           {(serviceFor ? report?.serviceBy?.[serviceFor] ?? [] : []).map((l, i) => (
             <li key={i} className="flex justify-between gap-3 py-2">
               <span className="min-w-0">
-                {serviceFor && serviceFor.length !== 10 && <span className="mr-2 text-xs text-gray-500">{l.date.slice(5)}</span>}
+                {serviceFor && serviceFor.length !== 10 && <span className="mr-2 text-xs text-gray-500">{fmtBusinessDay(l.date, false)}</span>}
                 {l.label}
               </span>
               <b className={cn("shrink-0 tabular-nums", big(l.amount) < 0n && "text-red-600")}>{fmtMoney(l.amount)}</b>
@@ -235,8 +285,160 @@ export default function ReportsPage() {
         </ul>
       </Modal>
 
+      {owner && report?.days && (
+        <WeeklyOffModal key={weeklyOpen ? "open" : "shut"} open={weeklyOpen} onClose={() => setWeeklyOpen(false)} weekly={report.days.config.weekly} onSaved={load} />
+      )}
+
       {owner && <ReportSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={load} shown={report?.shown ?? { sales: true, service: true, topup: true }} />}
     </div>
+  );
+}
+
+/** Beside a day in the Daily summary: Off day, or No records (which the owner can mark off). */
+function DayTag({ date, days, owner, onSet }: { date: string; days?: OffDayReport; owner: boolean; onSet: (date: string, off: boolean) => void }) {
+  if (!days) return null;
+  const pill = "ml-1.5 rounded px-1 py-0.5 text-[10px] font-medium";
+  if (days.period.offDates.includes(date)) {
+    // A date marked off can be unmarked; a weekly off day is changed in its own setting.
+    const marked = days.config.days.includes(date);
+    return owner && marked
+      ? <button type="button" title="Take the off day mark away" className={cn(pill, "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200")} onClick={() => onSet(date, false)}>{"Off day"} ×</button>
+      : <span className={cn(pill, "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200")}>{"Off day"}</span>;
+  }
+  if (days.period.noneDates.includes(date)) {
+    return owner
+      ? <button type="button" className={cn(pill, "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200")} onClick={() => onSet(date, true)}>{"No records · Mark off"}</button>
+      : <span className={cn(pill, "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200")}>{"No records"}</span>;
+  }
+  return null;
+}
+
+/** Open days, off days and days with nothing recorded: this period and its year. */
+function OffDaySummary({ days, owner, onWeekly }: { days: OffDayReport; owner: boolean; onWeekly: () => void }) {
+  const stat = (label: string, n: number, cls = "") => (
+    <span className="whitespace-nowrap"><span className="text-gray-500">{label}</span> <b className={cn("tabular-nums", cls)}>{n}</b></span>
+  );
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{"Off days"}</h3>
+        {owner && (
+          <Button size="sm" variant="ghost" onClick={onWeekly}>
+            {days.config.weekly.length ? `${"Weekly off day"}: ${days.config.weekly.map((d) => WEEKDAYS[d]).join(", ")}` : "Weekly off day"}
+          </Button>
+        )}
+      </div>
+      <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className="w-full text-xs font-medium text-gray-500">{"This period"}</span>
+          {stat("Open days", days.period.open)}
+          {stat("Off day", days.period.off)}
+          {stat("No records", days.period.none, days.period.none > 0 ? "text-amber-600" : "")}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className="w-full text-xs font-medium text-gray-500">{days.year.year}</span>
+          {stat("Open days", days.year.open)}
+          {stat("Off day", days.year.off)}
+          {stat("No records", days.year.none, days.year.none > 0 ? "text-amber-600" : "")}
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-gray-500">{"A day with nothing recorded counts as Off day only once it is marked off, or falls on the weekly off day. Days to come are not counted."}</p>
+    </Card>
+  );
+}
+
+/** The weekdays the shop is shut every week. Owner only. */
+function WeeklyOffModal({ open, onClose, weekly, onSaved }: { open: boolean; onClose: () => void; weekly: number[]; onSaved: () => void }) {
+  const { push } = useToast();
+  const [picked, setPicked] = useState<number[]>(weekly);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      await api("/api/v1/reports/off-days", { method: "PUT", body: { weekly: picked } });
+      onSaved();
+      onClose();
+    } catch (e) {
+      push(e instanceof Error ? e.message : "Failed", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal open={open} onClose={onClose} title="Weekly off day">
+      <p className="mb-2 text-xs text-gray-500">{"The shop is shut on these days every week. A day worked anyway counts as open."}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {WEEKDAYS.map((name, d) => (
+          <label key={d} className="flex min-h-9 items-center gap-2 text-sm">
+            <input type="checkbox" checked={picked.includes(d)} onChange={(e) => setPicked(e.target.checked ? [...picked, d] : picked.filter((x) => x !== d))} />
+            {name}
+          </label>
+        ))}
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button disabled={busy} onClick={save}>Save</Button>
+      </div>
+    </Modal>
+  );
+}
+
+const pct = (m: Margin) => (m.percent === null ? "—" : `${m.percent.toFixed(1)}%`);
+
+/** Gross margin of each part of the shop: income less what the goods or work directly cost,
+ *  before rent, salary and other general expenses. How repair parts are costed (Settings →
+ *  Repairs) says how to read Service: bought into stock, they count when bought, so the
+ *  month is the unit that means something; bought per job, they count on the day paid. */
+function GrossMargin({ report, parts }: { report: Report; parts: readonly (readonly [Exclude<Sec, "general">, string])[] }) {
+  const rows = [...report.rows, { ...report.totals, period: "Total" }];
+  const byDay = report.groupBy === "day";
+  const stockParts = (report.repairParts ?? "stock") === "stock" && report.shown.service;
+  return (
+    <Card>
+      <h3 className="mb-1 text-sm font-semibold">{"Gross margin"}</h3>
+      <p className="mb-3 text-xs text-gray-500">{"Income less what the goods or work directly cost. Rent, salary and other general expenses are not taken off."}</p>
+      <div className="max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
+        <table className="w-full min-w-max text-xs lg:min-w-0">
+          <thead className="bg-gray-50 text-[11px] text-gray-500 dark:bg-gray-900/60 dark:text-gray-400">
+            <tr>
+              <th />
+              {[...parts.map(([, l]) => l), "All"].map((l) => (
+                <th key={l} colSpan={3} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide dark:border-gray-700">{l}</th>
+              ))}
+            </tr>
+            <tr className="border-b border-gray-200 dark:border-gray-800">
+              <th className="px-1.5 py-1.5 text-left font-medium">{byDay ? "Date" : "Month"}</th>
+              {[...parts, ["all", "All"] as const].flatMap(([k]) => [
+                <th key={`${k}c`} className="border-l border-gray-200 px-1.5 py-1.5 text-right font-medium dark:border-gray-700">{"Direct cost"}</th>,
+                <th key={`${k}p`} className="px-1.5 py-1.5 text-right font-medium">{"Gross profit"}</th>,
+                <th key={`${k}m`} className="px-1.5 py-1.5 text-right font-medium">{"Margin %"}</th>,
+              ])}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-800 dark:bg-gray-900">
+            {rows.map((r) => {
+              const total = r.period === "Total";
+              return (
+                <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-gray-800/60")}>
+                  <td className="whitespace-nowrap px-1.5 py-1.5">{byDay && !total ? fmtBusinessDay(r.period, false) : r.period}</td>
+                  {[...parts.map(([k]) => r.margin[k]), r.margin.all].flatMap((m, i) => [
+                    <td key={`${i}c`} className="border-l border-gray-100 px-1.5 py-1.5 text-right tabular-nums dark:border-gray-800">{fmtMoney(m.cost)}</td>,
+                    <td key={`${i}p`} className={cn("px-1.5 py-1.5 text-right tabular-nums", big(m.income) > 0n && tone(m.profit))}>{fmtMoney(m.profit)}</td>,
+                    <td key={`${i}m`} className={cn("px-1.5 py-1.5 text-right font-semibold tabular-nums", m.percent !== null && m.percent < 0 && "text-red-600 dark:text-red-400")}>{pct(m)}</td>,
+                  ])}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-gray-500">
+        {stockParts && <li>{"Repair parts count on the day they are bought (Settings → Repairs: From stock). A month that stocks up shows a lower Service margin, the next a higher one."}</li>}
+        {!stockParts && report.shown.service && <li>{"Repair parts count on the day the job is paid (Settings → Repairs: Bought per job)."}</li>}
+        {stockParts && byDay && <li>{"Day by day the margin swings with what was bought that day; read it by Month or Year."}</li>}
+        {report.shown.sales && <li>{"Daily Sale Income typed as a day's total has no cost behind it unless the stock bought is put into expense, so its margin shows too high."}</li>}
+      </ul>
+    </Card>
   );
 }
 

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="560" viewBox="0 0 300 560">
+  <!-- hair bun and long hair -->
+  <path d="M90 170 Q70 60 150 42 Q232 60 214 170 L224 330 Q150 300 78 330 Z" fill="#1A1210"/>
+  <circle cx="200" cy="66" r="34" fill="#1A1210"/>
+  <!-- flower in hair -->
+  <g transform="translate(206,50)">
+    <circle r="11" fill="#ECE423"/>
+    <circle cx="-14" cy="-6" r="8" fill="#F7931E"/><circle cx="14" cy="-6" r="8" fill="#F7931E"/>
+    <circle cx="-8" cy="10" r="8" fill="#F7931E"/><circle cx="8" cy="10" r="8" fill="#F7931E"/>
+  </g>
+  <!-- neck and face -->
+  <path d="M126 250 L124 300 Q150 312 176 300 L174 250 Z" fill="#E7B98A"/>
+  <ellipse cx="150" cy="205" rx="58" ry="66" fill="#EDC296"/>
+  <!-- thanaka cheeks -->
+  <ellipse cx="122" cy="222" rx="16" ry="10" fill="#F3E3B0" opacity="0.85"/>
+  <ellipse cx="178" cy="222" rx="16" ry="10" fill="#F3E3B0" opacity="0.85"/>
+  <!-- eyes, brows, smile -->
+  <path d="M120 196 Q130 188 140 196" stroke="#1A1210" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path d="M160 196 Q170 188 180 196" stroke="#1A1210" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path d="M120 194 Q130 200 140 194" stroke="#1A1210" stroke-width="2" fill="none" opacity="0.5"/>
+  <path d="M160 194 Q170 200 180 194" stroke="#1A1210" stroke-width="2" fill="none" opacity="0.5"/>
+  <circle cx="130" cy="200" r="3" fill="#1A1210"/><circle cx="170" cy="200" r="3" fill="#1A1210"/>
+  <path d="M138 236 Q150 248 162 236" stroke="#B5523B" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- blouse -->
+  <path d="M60 560 L70 340 Q90 300 126 300 L150 326 L174 300 Q210 300 230 340 L240 560 Z" fill="#1D966D"/>
+  <path d="M126 300 L150 326 L174 300" stroke="#0E5C43" stroke-width="5" fill="none"/>
+  <!-- longyi band -->
+  <rect x="60" y="470" width="180" height="90" fill="#F7931E"/>
+  <path d="M60 480 H240 M60 500 H240 M60 520 H240 M60 540 H240" stroke="#ECE423" stroke-width="3" opacity="0.8"/>
+</svg>

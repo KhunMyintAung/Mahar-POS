@@ -9,6 +9,15 @@ generator client {
   binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
+// The same schema run inside a phone or computer for "This device only" shops (no server):
+// a client with no native engine, used on PGlite (Postgres in the browser) by the device
+// engine (src/device, built by scripts/build-device.mjs).
+generator device {
+  provider   = "prisma-client-js"
+  output     = "../src/generated/device-prisma"
+  engineType = "client"
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -34,11 +43,56 @@ model Business {
   timezone  String   @default("Asia/Yangon")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  /// Paid (Pro) through this date; null or past = Free. A new shop gets a trial.
+  proUntil  DateTime?
+  /// The day a Pro-expiry reminder was last sent, so it is not repeated.
+  proRemindedOn DateTime?
+  /// The paid level — PRO or FULL (Fully Access). Null reads as PRO (a trial or an older shop).
+  proTier   String?
 
   branches Branch[]
   users    User[]
   roles    Role[]
   settings SystemSetting[]
+  proPayments ProPayment[]
+}
+
+/// A shop's request to pay for Pro: it picks a length, pays the operator (KBZ Pay), and uploads
+/// the slip. The operator reviews it in the admin portal and, on approval, the shop's Pro is
+/// extended by `months`. Nothing here charges a card; it only records a manual payment.
+model ProPayment {
+  id          String   @id @default(uuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+  /// Months of Pro this payment buys.
+  months      Int
+  /// What the shop was asked to pay, in minor units (kyat ×100): price × months.
+  amountMinor Int
+  /// The level bought: PRO or FULL (Fully Access).
+  tier        String   @default("PRO")
+  /// How they paid: KBZPAY (kyat) or PROMPAY (Thai PromptPay, in baht).
+  method      String   @default("KBZPAY")
+  /// For PromptPay: the baht the payer was asked to send (the kyat total at the day's rate).
+  amountThb   Int?
+  /// The payment-slip screenshot, a resized data URL (same as the shop logo).
+  slipUrl     String
+  /// PENDING until the operator reviews it, then APPROVED, REJECTED, or VOIDED (an approval
+  /// undone because it was a mistake).
+  status      String   @default("PENDING")
+  /// The operator's note — a reason when rejected or voided.
+  note        String?
+  /// The shop's Pro end date just before this payment was approved. Voiding the approval puts
+  /// it back exactly, so a mistaken approval loses nothing.
+  revertProUntil DateTime?
+  /// The shop's tier just before the approval, put back with it when the approval is voided.
+  revertProTier  String?
+  /// Who reviewed it (an admin), and when.
+  reviewedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([status])
 }
 
 model Branch {
@@ -158,6 +212,136 @@ model TelegramSession {
 }
 
 /**
+ * A customer who checked a repair on the shop's Telegram bot, to be told when it is ready.
+ * Removed once the device goes back or the job is cancelled.
+ */
+model RepairWatch {
+  id          String   @id @default(uuid())
+  repairJobId String
+  /// The staff member whose bot the customer wrote to; their bot sends the notice.
+  ownerUserId String
+  chatId      String
+  createdAt   DateTime @default(now())
+
+  @@unique([repairJobId, chatId])
+}
+
+/**
+ * A VPN access key sold on the shop's Telegram bot (one shop only, set on the server). The key
+ * itself lives on the Outline server; this is who bought it, until when, and its order.
+ */
+model VpnKey {
+  id             String    @id @default(uuid())
+  businessId     String
+  /// The VpnOrder it was bought with; one key per order.
+  orderId        String    @unique
+  /// The staff member whose bot sold it; their bot sends the reminders.
+  ownerUserId    String
+  chatId         String
+  outlineKeyId   String
+  planName       String
+  /// Per 30 days, as Outline counts it; null for no limit.
+  dataLimitBytes BigInt?
+  expiresAt      DateTime
+  remindedAt     DateTime?
+  /// Set when it ran out: the key is held at no data, then removed a week later.
+  disabledAt     DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([businessId, chatId])
+  @@index([expiresAt])
+}
+
+/// A VPN plan the shop sells on its bot. Kept apart from the shop's items: VPN is not a POS sale.
+model VpnPlan {
+  id         String   @id @default(uuid())
+  businessId String
+  name       String
+  days       Int
+  /// Per 30 days, as Outline counts it; null for no limit.
+  limitBytes BigInt?
+  price      BigInt
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([businessId])
+}
+
+/// A VPN purchase on the bot, paid first: NEW until staff check the money, then PAID or CANCELLED.
+/// Its own record, not an Online Shop order or a POS sale; the plan is copied in as it was sold.
+model VpnOrder {
+  id           String    @id @default(uuid())
+  businessId   String
+  orderNo      String
+  ownerUserId  String
+  chatId       String
+  customerName String
+  username     String?
+  planId       String
+  planName     String
+  days         Int
+  limitBytes   BigInt?
+  price        BigInt
+  status       String    @default("NEW")
+  /// The key this order extends, for a renewal.
+  renewKeyId   String?
+  keySent      Boolean   @default(false)
+  decidedById  String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([businessId, orderNo])
+  @@index([businessId, createdAt])
+}
+
+/// One browser or installed app that asked for the shop's notices as system pop-ups (Web Push).
+/// The endpoint is the browser's push service address for this device; p256dh and auth are
+/// the keys its messages are encrypted with. Removed when the push service says it is gone.
+model PushSubscription {
+  id         String    @id @default(uuid())
+  businessId String
+  userId     String
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  /// When a notice last reached the push service for it.
+  lastOkAt   DateTime?
+
+  @@index([businessId])
+  @@index([userId])
+}
+
+/// Voucher numbers set aside for one device while it was online, so repairs taken in
+/// without the internet keep the shop's normal sequence. A number not used is a gap.
+model RepairNumberBlock {
+  id         String   @id @default(uuid())
+  businessId String
+  userId     String
+  deviceId   String
+  first      Int
+  last       Int
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, deviceId])
+}
+
+/// One change made on a device without the internet and sent later: kept so sending it
+/// twice (a retry after a lost answer) records it once.
+model ClientOp {
+  clientRef  String   @id
+  businessId String
+  kind       String
+  refId      String?
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, createdAt])
+}
+
+/**
  * A device left in for repair.
  * The shop's promise to a customer: what was handed over, what is wrong with it, what it
  * will cost and when it will be ready. Money only moves when the phone goes back out, so
@@ -196,6 +380,12 @@ model RepairJob {
    */
   estimatedCost BigInt @default(0)
   partsCost     BigInt @default(0)
+  /**
+   * Each part or charge on its own line ({ id, name, amount }), so adding one keeps the
+   * others. amount is minor units, as a string. partsCost is their sum. An empty list is a
+   * job whose cost was entered as one total, before lines were kept.
+   */
+  costItems     Json   @default("[]")
   finalCost     BigInt @default(0)
   /**
    * Taken at drop-off and set against the final charge.
@@ -215,6 +405,16 @@ model RepairJob {
   promisedAt  DateTime?
   completedAt DateTime?
   deliveredAt DateTime?
+  /// The repair could not be done. Set with the CANNOT_REPAIR status and kept once the device
+  /// has gone back to its owner (DELIVERED), so "returned, not repaired" can still be told
+  /// from a repaired phone; cleared if the job goes back on the bench or is finished after all.
+  cannotRepair Boolean  @default(false)
+
+  /// The shop's own trade-in phone (ItemSerial) being made ready to sell: no customer, no
+  /// charge; its parts and repair fee go into the phone's cost.
+  serialId    String?
+  /// The repair fee for a shop phone, added to the phone's cost.
+  laborCost   BigInt    @default(0)
 
   createdById String?
   createdAt   DateTime  @default(now())
@@ -246,6 +446,10 @@ model Biller {
    * TOPUP_CARD sells pin-code cards; ELOAD sends credit straight to a number.
    */
   type           String    @default("TOPUP_CARD")
+  /// A logo the shop uploaded, as a data URL; the colour chip shows when empty.
+  logoUrl        String?
+  /// A colour the shop chose for the chip, overriding the name-matched one (hex).
+  color          String?
   currency       String    @default("MMK")
   openingBalance BigInt    @default(0)
   currentBalance BigInt    @default(0)
@@ -370,6 +574,10 @@ model Wallet {
   name           String
   code           String
   type           String    @default("CASH") // CASH BANK MOBILE AGENT CUSTOMER EXPENSE CLEARING CUSTOM
+  /// A logo the shop uploaded, as a data URL; the colour chip shows when empty.
+  logoUrl        String?
+  /// A colour the shop chose for the chip, overriding the name-matched one (hex).
+  color          String?
   currency       String    @default("MMK")
   openingBalance BigInt    @default(0)
   currentBalance BigInt    @default(0)
@@ -692,6 +900,9 @@ model Item {
   active       Boolean       @default(true)
   /// Each unit has its own IMEI or serial, recorded when it comes in and picked when sold.
   trackSerial  Boolean       @default(false)
+  /// False: the quantity is unlimited. It can always be sold and no stock is counted (a service,
+  /// a fee, anything the shop does not count).
+  trackStock   Boolean       @default(true)
   description  String?
   /// Shown in the shop's Online Shop, with its photos.
   onlineVisible Boolean      @default(false)
@@ -704,6 +915,8 @@ model Item {
   expiresAt    DateTime?     @db.Date
   /// A second-hand phone: how it looks and works ("Like new", "Small scratches"…).
   condition     String?
+  /// For a cover/case accessory: the phone it fits (iPhone 15). Free text.
+  fitsModel     String?
   /// A second-hand phone's battery health, 0–100 (%).
   batteryHealth Int?
   createdAt    DateTime      @default(now())
@@ -714,6 +927,8 @@ model Item {
   serials       ItemSerial[]
   movements     StockMovement[]
   purchaseLines PurchaseLine[]
+  transferLines StockTransferLine[]
+  countLines    StockCountLine[]
   saleLines     SaleLine[]
   images        ItemImage[]
 
@@ -767,6 +982,9 @@ model Purchase {
   payableId     String?
   /** What it was bought for: SALE (goods to sell) or SERVICE (repair parts). */
   line          String?
+  /// A second-hand phone bought from a person (trade-in): it waits in QC, and goes into sale
+  /// stock only once checked (and repaired, if it needs it). See src/services/tradeInService.ts.
+  tradeIn       Boolean   @default(false)
   date          String // YYYY-MM-DD
   reference     String?
   notes         String?
@@ -813,6 +1031,11 @@ model Sale {
   date          String
   reference     String?
   notes         String?
+  /// Set by the till for a sale rung up without the internet and sent later: the same
+  /// sale sent twice (a resend after a lost reply) is recorded once.
+  clientRef     String?
+  /// When a sale rung up without the internet was actually made at the till.
+  offlineAt     DateTime?
   createdById   String
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -821,6 +1044,7 @@ model Sale {
   lines SaleLine[]
 
   @@unique([businessId, txnNo])
+  @@unique([businessId, clientRef])
   @@index([businessId, branchId, date])
 }
 
@@ -860,12 +1084,23 @@ model ItemSerial {
   item       Item      @relation(fields: [itemId], references: [id])
   /// IMEI or serial number, spaces removed.
   imei       String
-  /// IN_STOCK, SOLD or REMOVED (damaged, used, returned to supplier).
+  /// IN_STOCK, SOLD or REMOVED (damaged, used, returned to supplier); a trade-in phone is
+  /// QC (bought, not checked yet) or IN_REPAIR first, and not in the shelf count until then.
   status     String    @default("IN_STOCK")
   purchaseId String?
   /// What this one unit cost when bought (minor units); a sale of it counts this cost, not
-  /// the item's average. Empty for units recorded without a purchase.
+  /// the item's average. Empty for units recorded without a purchase. For a trade-in phone it
+  /// includes what its repair cost (repairCost).
   cost       BigInt?
+  /// Trade-in: the repair that made it sellable — parts and repair fee, part of cost.
+  repairCost    BigInt    @default(0)
+  repairJobId   String?
+  /// Trade-in QC: grade (A best to D), body condition, battery health (%) and what was found.
+  qcGrade       String?
+  bodyCondition String?
+  batteryHealth Int?
+  qcNote        String?
+  qcAt          DateTime?
   saleId     String?
   saleLineId String?
   notes      String?
@@ -1050,10 +1285,13 @@ model MoneyService {
   kind            String
   /// The KBZPay / Wave wallet the money went out of or came into.
   accountWalletId String
-  /// The drawer the customer's cash went into or came out of; the fee lands here too.
+  /// The drawer the customer's cash went into or came out of.
   cashWalletId    String
   amount          BigInt
   fee             BigInt    @default(0)
+  /// Which wallet the fee (shop's income) was added into. Null on older records: it went
+  /// into cashWalletId.
+  feeWalletId     String?
   /// The fee's income entry.
   feeIncomeId     String?
   customerName    String?
@@ -1082,7 +1320,18 @@ model Staff {
   attendanceBonus BigInt @default(0)
   /// Kept from each month's salary; paid back after six months.
   deposit     BigInt    @default(0)
+  /// Hiring date (YYYY-MM-DD).
   startDate   String?
+  /// The last day worked, when they left (YYYY-MM-DD).
+  endDate     String?
+  /// NRC (national ID) number, date of birth and home address, for the staff file.
+  nrc         String?
+  dateOfBirth String?
+  address     String?
+  /// Who to call in an emergency: name and phone.
+  emergencyContact String?
+  /// Where the salary is paid when not in cash: KPay / Wave / bank account.
+  payAccount  String?
   /// The login this person uses, if any: a Service Tech's repair commission comes from it.
   userId      String?
   note        String?
@@ -1223,4 +1472,91 @@ model BossShareTake {
   voidedAt    DateTime?
 
   @@index([businessId, month])
+}
+
+/// Stock sent from one branch to another (STR-000001). Both sides move at once: out of the
+/// sending branch, into the receiving one, at the item's cost then. Cancelling sends it back.
+model StockTransfer {
+  id            String    @id @default(uuid())
+  businessId    String
+  txnNo         String
+  fromBranchId  String
+  toBranchId    String
+  date          String // YYYY-MM-DD
+  notes         String?
+  status        String    @default("COMPLETED") // COMPLETED CANCELLED
+  createdById   String
+  createdAt     DateTime  @default(now())
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelReason  String?
+
+  lines StockTransferLine[]
+
+  @@unique([businessId, txnNo])
+  @@index([businessId, date])
+}
+
+model StockTransferLine {
+  id         String        @id @default(uuid())
+  transferId String
+  transfer   StockTransfer @relation(fields: [transferId], references: [id])
+  itemId     String
+  item       Item          @relation(fields: [itemId], references: [id])
+  quantity   Int
+  /// The item's cost price when sent (minor units), for the value moved.
+  unitCost   BigInt        @default(0)
+  /// IMEI-tracked phones: the units sent, comma-separated.
+  imeis      String?
+
+  @@index([transferId])
+}
+
+/// A stock count (stocktake): the shelf counted against the books for one branch — every item,
+/// or one category. Each line keeps what the books said and what was found; finishing it
+/// corrects the stock (and the IMEIs) to what was counted. See src/services/stockCountService.ts.
+model StockCount {
+  id            String    @id @default(uuid())
+  businessId    String
+  txnNo         String
+  branchId      String
+  /// Counting one category (with its sub-categories) only; empty is every item.
+  categoryId    String?
+  categoryName  String?
+  status        String    @default("OPEN") // OPEN COMPLETED CANCELLED
+  notes         String?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  completedAt   DateTime?
+  completedById String?
+
+  lines StockCountLine[]
+
+  @@unique([businessId, txnNo])
+  @@index([businessId, status])
+}
+
+model StockCountLine {
+  id           String     @id @default(uuid())
+  countId      String
+  count        StockCount @relation(fields: [countId], references: [id])
+  itemId       String
+  item         Item       @relation(fields: [itemId], references: [id])
+  /// What the books said when the count began; replaced by the live figure when finished.
+  expectedQty  Int
+  /// What was found on the shelf; empty = not counted yet (left as it is when finished).
+  countedQty   Int?
+  /// IMEI-tracked phones: the numbers found on the shelf, comma-separated.
+  countedImeis String?
+  countedAt    DateTime?
+  /// Set when finished: the change made (counted − books) and the cost price per unit then.
+  adjustment   Int?
+  unitCost     BigInt     @default(0)
+  /// Why the count differs from the books, chosen while counting (a key from stockCountReasons.ts).
+  /// It goes into the stock movement's note when the count is finished.
+  reason       String?
+  /// A short remark the counter wrote about the difference; also goes into the movement's note.
+  note         String?
+
+  @@unique([countId, itemId])
 }

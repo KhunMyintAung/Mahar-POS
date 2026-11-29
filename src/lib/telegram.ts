@@ -13,6 +13,19 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 const tokenContext = new AsyncLocalStorage<string>();
 
+/** What the bot says to one chat while `fn` runs, in order — for the conversation log the
+ *  shop's reports bot gets. Sends to other chats are not kept. */
+const transcriptContext = new AsyncLocalStorage<{ chatId: string; lines: string[] }>();
+export async function withTranscript<T>(chatId: string, fn: () => Promise<T>): Promise<{ result: T; lines: string[] }> {
+  const store = { chatId, lines: [] as string[] };
+  const result = await transcriptContext.run(store, fn);
+  return { result, lines: store.lines };
+}
+function keep(chatId: string, text: string) {
+  const store = transcriptContext.getStore();
+  if (store && store.chatId === chatId && text) store.lines.push(text);
+}
+
 /** Run `fn` with `token` as the active bot for any sendMessage/etc. calls inside it. */
 export function withBotToken<T>(token: string, fn: () => Promise<T>): Promise<T> {
   return tokenContext.run(token, fn);
@@ -102,6 +115,7 @@ export async function sendMessage(
   text: string,
   opts?: { replyMarkup?: ReplyMarkup; parseMode?: "Markdown" | "HTML" }
 ) {
+  keep(chatId, text);
   return callBestEffort("sendMessage", {
     chat_id: chatId,
     text,
@@ -123,6 +137,31 @@ export async function sendPhoto(
     caption: opts?.caption,
     reply_markup: opts?.replyMarkup,
   });
+}
+
+/** An image made here (a QR code), uploaded with the message rather than sent by file_id. */
+export async function sendPhotoFile(
+  chatId: string,
+  png: Buffer,
+  opts?: { caption?: string; replyMarkup?: { inline_keyboard: InlineButton[][] } }
+) {
+  keep(chatId, `📷 ${opts?.caption ?? ""}`.trim());
+  try {
+    const form = new FormData();
+    form.set("chat_id", chatId);
+    form.set("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), "qr.png");
+    if (opts?.caption) form.set("caption", opts.caption);
+    if (opts?.replyMarkup) form.set("reply_markup", JSON.stringify(opts.replyMarkup));
+    const res = await fetch(`https://api.telegram.org/bot${activeToken()}/sendPhoto`, {
+      method: "POST", body: form, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.description ?? "sendPhoto failed");
+    return data.result;
+  } catch (e) {
+    console.error("[telegram] sendPhoto (upload) failed:", e instanceof Error ? e.message : e);
+    return undefined;
+  }
 }
 
 export async function sendDocument(
@@ -206,6 +245,8 @@ export interface TgMessage {
   photo?: TgPhotoSize[];
   /** A slip sent as a file rather than a photo. */
   document?: { file_id: string; mime_type?: string; file_name?: string };
+  /** The buttons under a message the bot sent, as they come back with a button press. */
+  reply_markup?: { inline_keyboard?: { text: string; callback_data?: string }[][] };
 }
 export interface TgCallbackQuery {
   id: string;

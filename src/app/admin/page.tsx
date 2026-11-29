@@ -2,20 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Activity, BarChart3, Bot, Building2, HeartHandshake, Mail, Megaphone, RefreshCw, Search, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
+import { Activity, BarChart3, Bot, Building2, CreditCard, HeartHandshake, Mail, Megaphone, RefreshCw, Search, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
 import { Button, Card, Input, Modal, Select, Spinner } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import { AdminShops } from "@/components/AdminShops";
+import { AdminProPayments } from "@/components/AdminProPayments";
 import { AdminEmail } from "@/components/AdminEmail";
 import { AdminOverview } from "@/components/AdminOverview";
 import { AdminAnnouncement } from "@/components/AdminAnnouncement";
 import { AdminCommunity } from "@/components/AdminCommunity";
 import { AdminAiQuestions } from "@/components/AdminAiQuestions";
 
-type Tab = "overview" | "shops" | "users" | "activity" | "email" | "announcement" | "community" | "ai";
+type Tab = "overview" | "shops" | "payments" | "users" | "activity" | "email" | "announcement" | "community" | "ai";
 const TABS: { key: Tab; label: string; icon: typeof Users }[] = [
   { key: "overview", label: "Overview", icon: BarChart3 },
   { key: "shops", label: "Shops", icon: Building2 },
+  { key: "payments", label: "Payments", icon: CreditCard },
   { key: "users", label: "Users", icon: Users },
   { key: "activity", label: "Activity", icon: Activity },
   { key: "email", label: "Email", icon: Mail },
@@ -236,7 +238,7 @@ export default function AdminPage() {
       <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
         <Card className="w-full max-w-sm space-y-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-white p-1 ring-1 ring-gray-100"><Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={28} height={28} /></div>
+            <div className="rounded-lg bg-white p-1 ring-1 ring-gray-100"><Image src="/mahar-mark.png" alt="Mahar Mini POS" width={28} height={28} /></div>
             <div>
               <h1 className="font-bold">Grand Admin Portal</h1>
               <p className="text-xs text-gray-500">Enter the passcode to continue</p>
@@ -274,7 +276,7 @@ export default function AdminPage() {
         <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4 dark:border-gray-800">
           <div className="flex min-w-0 items-center gap-3">
             <div className="rounded-lg bg-white p-1 ring-1 ring-gray-100">
-              <Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={28} height={28} />
+              <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={28} height={28} />
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-lg font-bold">Mahar Mini POS Admin</h1>
@@ -325,7 +327,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => openUserAudit("all")}
                   aria-label="Show all registered user details"
-                  className="text-left transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   {content}
                 </button>
@@ -339,7 +341,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => openUserAudit("today")}
                   aria-label="Show users registered today"
-                  className="text-left transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   {content}
                 </button>
@@ -353,7 +355,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={openActivityAudit}
                   aria-label="Show activity audit logs"
-                  className="text-left transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   {content}
                 </button>
@@ -368,6 +370,7 @@ export default function AdminPage() {
         </>}
 
         {tab === "shops" && <AdminShops />}
+        {tab === "payments" && <AdminProPayments />}
         {tab === "email" && <AdminEmail />}
         {tab === "announcement" && <AdminAnnouncement />}
         {tab === "community" && <AdminCommunity />}

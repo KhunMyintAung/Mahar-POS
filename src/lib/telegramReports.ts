@@ -1,6 +1,9 @@
+import { currencyLanguage } from "./currency";
+import { translateNotice } from "./telegramNoticeText";
 import { prisma } from "./prisma";
 import { sendMessageWith } from "./telegram";
-import { dateRangeUtc, todayBusinessDate } from "./dates";
+import { dateRangeUtc, shopClock, todayBusinessDate } from "./dates";
+import { inShopZone } from "./shopZone";
 import { computeDaySummary } from "@/services/summaryService";
 import { buildReport } from "@/services/reportService";
 
@@ -25,7 +28,7 @@ export interface TelegramReports {
   enabled: boolean;
   botToken: string | null;
   botUsername: string | null;
-  /** "HH:MM", shop time (Asia/Yangon). */
+  /** "HH:MM", on the shop's own clock. */
   dailyTime: string;
   targets: ReportTarget[];
   /** The business date the daily report last went out for, so it goes once a day. */
@@ -136,40 +139,45 @@ export async function buildDailyReport(businessId: string, date: string): Promis
     "💰 ဝင်ငွေ",
     ...parts.map(([k, label]) => col(label, t.inc[k])),
     col("အခြား ဝင်ငွေ", t.inc.other),
-    `   = ဝင်ငွေ စုစုပေါင်း: ${money(t.inc.total)} MMK`,
+    `   = ဝင်ငွေ စုစုပေါင်း: ${money(t.inc.total)} ${day.currency}`,
     "",
     "💸 ထွက်ငွေ",
     ...parts.map(([k, label]) => col(label, t.exp[k])),
     col("အခြား ထွက်ငွေ", t.exp.other),
-    `   = ထွက်ငွေ စုစုပေါင်း: ${money(t.exp.total)} MMK`,
+    `   = ထွက်ငွေ စုစုပေါင်း: ${money(t.exp.total)} ${day.currency}`,
     "",
-    `${t.net >= 0n ? "📈 အသားတင် အမြတ်" : "📉 အသားတင် အရှုံး"}: ${money(t.net)} MMK`,
+    `${t.net >= 0n ? "📈 အသားတင် အမြတ်" : "📉 အသားတင် အရှုံး"}: ${money(t.net)} ${day.currency}`,
     "",
     `🔧 ပြင်ဆင်မှု လက်ခံ: ${repairsIn} · ပြီး: ${repairsDone}`,
     "",
     "👛 လက်ရှိ Wallet များ:",
     ...wallets.map((w) => `   • ${w.name}: ${money(w.currentBalance)} ${w.currency}`),
   ];
-  if (summary.credit.outstanding > 0n) lines.push("", `🧾 ဖောက်သည် အကြွေး: ${money(summary.credit.outstanding)} MMK`);
-  if (summary.payable.outstanding > 0n) lines.push(`🏷️ ပေးသွင်းသူ ပေးရန်: ${money(summary.payable.outstanding)} MMK`);
-  return lines.join("\n");
+  if (summary.credit.outstanding > 0n) lines.push("", `🧾 ဖောက်သည် အကြွေး: ${money(summary.credit.outstanding)} ${day.currency}`);
+  if (summary.payable.outstanding > 0n) lines.push(`🏷️ ပေးသွင်းသူ ပေးရန်: ${money(summary.payable.outstanding)} ${day.currency}`);
+  // Written in Myanmar; a THB or USD shop reads it in its own language.
+  return translateNotice(lines.join("\n"), currencyLanguage(day.currency));
 }
 
 /** The shop's clock: today's business date and the time now as "HH:MM". */
 function shopNow(): { date: string; time: string } {
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Yangon", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
-  return { date: todayBusinessDate(), time };
+  return { date: todayBusinessDate(), time: shopClock() };
 }
 
 /** Called every minute: sends each shop's daily report once its time has come today. */
 export async function runDueDailyReports() {
   const rows = await prisma.systemSetting.findMany({ where: { key: TELEGRAM_REPORTS_KEY } });
-  const { date, time } = shopNow();
-  for (const row of rows) {
+  // Each shop by its own clock: a shop in Bangkok gets its report at its time, for its day.
+  for (const row of rows) await inShopZone(row.businessId, () => sendDueDailyReport(row));
+}
+
+async function sendDueDailyReport(row: { businessId: string; value: string }) {
+  {
+    const { date, time } = shopNow();
     let cfg: TelegramReports;
-    try { cfg = parseTelegramReports(JSON.parse(row.value)); } catch { continue; }
-    if (!cfg.enabled || !cfg.botToken || !cfg.targets.some((t) => t.daily)) continue;
-    if (time < cfg.dailyTime || cfg.lastDailySent === date) continue;
+    try { cfg = parseTelegramReports(JSON.parse(row.value)); } catch { return; }
+    if (!cfg.enabled || !cfg.botToken || !cfg.targets.some((t) => t.daily)) return;
+    if (time < cfg.dailyTime || cfg.lastDailySent === date) return;
     // Marked first, so a slow send can never go out twice from the next tick.
     await saveTelegramReports(row.businessId, { ...cfg, lastDailySent: date });
     try {

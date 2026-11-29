@@ -5,9 +5,10 @@ import { Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { useToast } from "@/components/ui";
+import type { RepairCostItem } from "@/lib/repairCostItems";
 
 interface Hit {
-  id: string; name: string; costPrice: string; trackSerial?: boolean;
+  id: string; name: string; costPrice: string; trackSerial?: boolean; trackStock?: boolean;
   stockLevels: { branchId: string; quantity: number }[];
 }
 
@@ -17,7 +18,8 @@ interface Hit {
 export function RepairPartPicker({ jobId, branchId, onAdded }: {
   jobId: string;
   branchId?: string;
-  onAdded: (cost: bigint, name: string) => void;
+  /** costItems is the job's whole list after this part was added, when the server sent it. */
+  onAdded: (cost: bigint, name: string, costItems?: RepairCostItem[]) => void;
 }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -30,7 +32,7 @@ export function RepairPartPicker({ jobId, branchId, onAdded }: {
       if (term.length < 2) { setHits([]); return; }
       api<{ items: Hit[] }>(`/api/v1/items?q=${encodeURIComponent(term)}`)
         // Phones go out with their IMEI from the Items page; parts here are counted ones.
-        .then((d) => setHits(d.items.filter((it) => !it.trackSerial).slice(0, 6)))
+        .then((d) => setHits(d.items.filter((it) => !it.trackSerial && it.trackStock !== false).slice(0, 6)))
         .catch(() => setHits([]));
     }, term.length < 2 ? 0 : 250);
     return () => clearTimeout(t);
@@ -43,11 +45,11 @@ export function RepairPartPicker({ jobId, branchId, onAdded }: {
     const level = it.stockLevels.find((l) => !branchId || l.branchId === branchId);
     setBusy(true);
     try {
-      await api("/api/v1/stock", {
+      const saved = await api<{ costItems?: RepairCostItem[] }>("/api/v1/stock", {
         method: "POST",
         body: { itemId: it.id, branchId: branchId ?? level?.branchId, quantity: 1, reasonType: "REPAIR_USE", repairJobId: jobId },
       });
-      onAdded(BigInt(it.costPrice), it.name);
+      onAdded(BigInt(it.costPrice), it.name, saved.costItems);
       setQ("");
       setHits([]);
     } catch (e) {

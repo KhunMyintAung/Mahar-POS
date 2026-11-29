@@ -8,7 +8,7 @@ import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Modal, Spinner, Badge, Table, Empty, useToast } from "@/components/ui";
 import { Paginated } from "@/components/Pager";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { type ReceiptData } from "@/components/SaleReceipt";
 import { receiptForSale, SaleReprintDialog } from "@/components/SaleReprint";
 import { PageHeader } from "@/components/PageHeader";
@@ -25,6 +25,7 @@ interface Sale {
 }
 
 export default function SalesPage() {
+  const cur = useCurrency();
   const [sales, setSales] = useState<Sale[] | null>(null);
   const [totals, setTotals] = useState({ amount: "0", profit: "0" });
   const [q, setQ] = useState("");
@@ -94,8 +95,8 @@ export default function SalesPage() {
               )}
             </div>
             <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-gray-300">
-              <span className="whitespace-nowrap"><span>Total sales</span>: <b className="tabular-nums text-gray-900 dark:text-gray-100">{fmtMoney(totals.amount, "MMK")}</b></span>
-              {showProfit && <span className="whitespace-nowrap"><span>Total profit</span>: <b className={`tabular-nums ${BigInt(totals.profit) >= 0n ? "text-green-600" : "text-red-600"}`}>{fmtMoney(totals.profit, "MMK")}</b></span>}
+              <span className="whitespace-nowrap"><span>Total sales</span>: <b className="tabular-nums text-gray-900 dark:text-gray-100">{fmtMoney(totals.amount, cur)}</b></span>
+              {showProfit && <span className="whitespace-nowrap"><span>Total profit</span>: <b className={`tabular-nums ${BigInt(totals.profit) >= 0n ? "text-green-600" : "text-red-600"}`}>{fmtMoney(totals.profit, cur)}</b></span>}
             </span>
           </>
         }
@@ -113,7 +114,7 @@ export default function SalesPage() {
               <td className="px-3 py-2">{s.customerName ?? "Walk-in"}</td>
               <td className="px-3 py-2 text-xs">
                 <button className="text-blue-600 hover:underline" onClick={() => setExpanded(expanded === s.id ? null : s.id)}>
-                  {`${s.lines.length} item(s)`}
+                  {`${s.lines.length} ${s.lines.length === 1 ? "item" : "items"}`}
                 </button>
                 {expanded === s.id && (
                   <ul className="mt-1 space-y-0.5 text-gray-500">
@@ -132,19 +133,19 @@ export default function SalesPage() {
               <td className="px-3 py-2 text-right tabular-nums text-green-600">{showProfit ? fmtMoney(s.profit) : "—"}</td>
               <td className="px-3 py-2"><Badge status={s.status === "CANCELLED" ? "VOID" : s.paymentStatus} /></td>
               <td className="px-3 py-2">
-                <div className="flex justify-end gap-1">
+                <div className="flex justify-end gap-3 text-xs font-medium">
                   {s.status === "COMPLETED" && (
-                    <Button size="sm" variant="secondary" onClick={() => openReprint(s)}>
-                      <Printer size={14} className="mr-1 inline" />Reprint
-                    </Button>
+                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-blue-700 dark:text-gray-300" onClick={() => openReprint(s)}>
+                      <Printer size={13} />Reprint
+                    </button>
                   )}
                   {s.status === "COMPLETED" && s.lines.some((l) => l.warranty && l.warrantyDays > 0) && (
-                    <Button size="sm" variant="secondary" onClick={() => setCardFor(receiptFor(s))}>
-                      <ShieldCheck size={14} className="mr-1 inline text-green-600" />Warranty
-                    </Button>
+                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-green-700 dark:text-gray-300" onClick={() => setCardFor(receiptFor(s))}>
+                      <ShieldCheck size={13} />Warranty
+                    </button>
                   )}
                   {s.status === "COMPLETED" && hasPerm("sale.cancel") && (
-                    <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setCancelTarget(s)}>Void</Button>
+                    <button type="button" className="text-red-600 hover:underline" onClick={() => setCancelTarget(s)}>Void</button>
                   )}
                 </div>
               </td>

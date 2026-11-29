@@ -7,27 +7,40 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Wallet, HandCoins, FileBarChart,
-  Users, UserCog, IdCard, Settings, ScrollText, Info, Menu, X, LogOut,
+  Users, UserCog, IdCard, Settings, ScrollText, Info, Menu, X, LogOut, HardDrive,
   Receipt, Plus, ShoppingCart, Package, Truck, MessageCircle,
-  Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
+  Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award, Banknote,
 } from "lucide-react";
 import { api } from "@/lib/client";
+import { setShopTimeZone } from "@/lib/format";
 import { ToastProvider, cn, useToast } from "./ui";
 import { CLOUD_PRINT_EVENT, setCloudPrintAllowed, type CloudPrintNotice } from "@/lib/cloudPrintSend";
+import { PRINT_APP_EVENT, setThirdPartyPrintState, type PrintAppNotice } from "@/lib/thirdPartyPrintSend";
 import { PwaInstall } from "./PwaInstall";
 import { SoundToggle } from "./SoundToggle";
 import { ThemeToggle } from "./ThemeToggle";
-import { LanguageSwitch } from "./LanguageProvider";
+import { LanguageSwitch, useAccountLanguage, useShowCurrency } from "./LanguageProvider";
 import { isPhoneShop, type FeatureKey, type FeatureVisibility, type ModuleMode } from "@/lib/modules";
 import { NEW_EVENT } from "@/lib/useNewModal";
 import { TopBarTitle } from "./PageHeader";
+import { PlanBanner } from "./PlanBanner";
+import { clearOfflineCaches, getNetMode, offlineReadyAt, prepareOffline, tellServiceWorker } from "@/lib/netMode";
+import { OFFLINE_EXTRA_URLS, posDataUrls } from "@/lib/posData";
+import { listRepairOps, syncRepairs, topUpNumbers } from "@/lib/offlineRepairs";
+import { isDeviceShop, refreshDeviceApp } from "@/lib/device";
+import { DeviceBackupReminder } from "./DeviceBackupReminder";
+import { turnPushOff } from "@/lib/pushClient";
+
+/** Parts that need a server, hidden in a shop kept on this device only. */
+const DEVICE_OFF: FeatureKey[] = ["onlineShop", "telegram", "users"];
+import { listQueued, syncQueued } from "@/lib/offlineSales";
 
 interface Me {
   user: {
     id: string; name: string; username: string; roleName: string;
     permissions: string[]; allBranches: boolean; branchIds: string[];
   };
-  business: { name: string; phone: string | null; address: string | null; currency: string; logoUrl: string | null } | null;
+  business: { name: string; phone: string | null; address: string | null; city?: string | null; currency: string; timezone?: string; logoUrl: string | null } | null;
   branches: { id: string; name: string; code: string }[];
   modules: {
     mode: ModuleMode;
@@ -38,8 +51,20 @@ interface Me {
     category: string;
   };
   edition: "FULL" | "PLAY";
+  /** Freemium: Pro while proUntil is in the future (a paid period or the free trial). */
+  plan?: {
+    plan: "FREE" | "PRO"; proUntil: string | null; daysLeft: number; priceMMK: number;
+    tier: "PRO" | "FULL"; tierPriceMMK: Record<"PRO" | "FULL", number>; termSavingMMK: Record<string, number>;
+    tierPriceTHB: Record<"PRO" | "FULL", number>; termSavingTHB: Record<string, number>;
+    pay: {
+      name: string; phone: string; method: string; note: string; kbzPayload: string;
+      promptPay: { name: string; payload: string };
+    };
+  };
   /** This shop's phones send slips to its counter printer (lib/cloudPrint.ts). */
   cloudPrint?: boolean;
+  /** Print app for phones (lib/thirdPartyPrint.ts). Any shop can turn it on. */
+  thirdPartyPrint?: { enabled?: boolean; app?: string };
 }
 
 /** The outcome of a slip a phone sent to the counter printer, as a toast. */
@@ -50,8 +75,16 @@ function CloudPrintNotices() {
       const { ok, message } = (e as CustomEvent<CloudPrintNotice>).detail;
       push(message, ok ? "success" : "error");
     };
+    const onPrintApp = (e: Event) => {
+      const { ok, message } = (e as CustomEvent<PrintAppNotice>).detail;
+      push(message, ok ? "success" : "error");
+    };
     window.addEventListener(CLOUD_PRINT_EVENT, onNotice);
-    return () => window.removeEventListener(CLOUD_PRINT_EVENT, onNotice);
+    window.addEventListener(PRINT_APP_EVENT, onPrintApp);
+    return () => {
+      window.removeEventListener(CLOUD_PRINT_EVENT, onNotice);
+      window.removeEventListener(PRINT_APP_EVENT, onPrintApp);
+    };
   }, [push]);
   return null;
 }
@@ -85,6 +118,11 @@ const AuthCtx = createContext<{
 
 export function useAuth() {
   return useContext(AuthCtx);
+}
+
+/** The shop's main currency (MMK, USD or THB): totals, the till and the dashboard count in it. */
+export function useCurrency(): string {
+  return useContext(AuthCtx).me?.business?.currency ?? "MMK";
 }
 
 /** What "+" creates, per section. A section is listed only if it has something to create:
@@ -159,6 +197,7 @@ const NAV: NavItem[] = [
   { href: "/customers", label: "Customers", icon: Users, perm: "customer.view", feature: "customers", section: "Workspace", group: "Customers" },
   { href: "/credit", label: "Credit & Payable", icon: HandCoins, perm: "credit.view", feature: "credit", section: "Workspace", parent: "/customers" },
   { href: "/wallets", label: "Wallets", icon: Wallet, perm: null, tabs: WALLET_TABS, section: "Money" },
+  { href: "/withdraw", label: "Withdraw", icon: Banknote, perm: "wallet.withdraw", feature: "withdraw", section: "Money", parent: "/wallets" },
   { href: "/income-expense", label: "Income & Expense", icon: Receipt, perm: "income_expense.view", feature: "incomeExpense", section: "Money" },
   { href: "/billers", label: "Top-up Billers", icon: Smartphone, perm: "biller.view", feature: "biller", section: "Money" },
   { href: "/reports", label: "Reports", icon: FileBarChart, perm: "report.view", feature: "reports", section: "Money" },
@@ -178,6 +217,8 @@ const FOLDED_SIDEBAR = ["/pos", "/repairs"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
+  useShowCurrency(me?.business?.currency ?? "MMK");
+  useAccountLanguage(me?.user.id, me?.business?.currency);
   const [loading, setLoading] = useState(true);
   const [drawer, setDrawer] = useState(false);
   // Sidebar groups opened or closed by hand (by label); otherwise a group is open while
@@ -194,25 +235,77 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const refreshAuth = useCallback(async () => {
     const next = await api<Me>("/api/v1/auth/me");
+    setShopTimeZone(next.business?.timezone);
     setMe(next);
   }, []);
 
+  // A shop kept on this device only (no account): its engine answers, no one signs in or out.
+  const [deviceShop] = useState(() => typeof window !== "undefined" && isDeviceShop());
+  const [deviceError, setDeviceError] = useState("");
+
   useEffect(() => {
     api<Me>("/api/v1/auth/me")
-      .then(setMe)
-      .catch(() => router.push("/login"))
+      // Before the first screen is drawn, so every time on it is in the shop's own zone.
+      .then((next) => { setShopTimeZone(next.business?.timezone); setMe(next); })
+      .catch((error) => {
+        if (isDeviceShop()) setDeviceError(error instanceof Error ? error.message : String(error));
+        else router.push("/login");
+      })
       .finally(() => setLoading(false));
   }, [router]);
 
+  // A device shop brings its kept app up to date when there is internet and a new version.
+  useEffect(() => {
+    if (!deviceShop || !navigator.onLine) return;
+    const timer = window.setTimeout(() => { refreshDeviceApp().catch(() => {}); }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [deviceShop]);
+
   async function logout() {
+    // This device's pop-ups were the person's: they stop with signing out.
+    await turnPushOff().catch(() => {});
     await api("/api/v1/auth/logout", { method: "POST" });
+    // The kept screens and data are this shop's; the next person to sign in starts clean.
+    // Sales kept on the device stay, under this user, until they sign in again.
+    await clearOfflineCaches();
     router.push("/login");
   }
+
+  // In sync mode, sales kept on the device while the internet was gone are sent by
+  // themselves: when it comes back, on opening the app, and once a minute.
+  const userId = me?.user.id;
+  const branchId = me?.branches[0]?.id ?? "";
+  useEffect(() => {
+    if (!userId || deviceShop) return;
+    tellServiceWorker();
+    const run = () => {
+      if (getNetMode() !== "sync" || !navigator.onLine) return;
+      // Sales first, then repairs: each queue keeps its own order.
+      const sales: Promise<unknown> = listQueued(userId).some((s) => s.status === "pending") ? syncQueued(userId).catch(() => {}) : Promise.resolve();
+      sales.then(async () => { if (listRepairOps(userId).some((o) => o.status === "pending")) await syncRepairs(userId); else await topUpNumbers(userId); }).catch(() => {});
+    };
+    run();
+    // Not online only: keep the till's offline copy current by itself (a new version of the
+    // app or new prices), so it works without the internet even if Get ready was never
+    // pressed again. At most every 10 minutes.
+    const refresh = window.setTimeout(() => {
+      const readyAt = offlineReadyAt();
+      if (getNetMode() === "online" || !navigator.onLine || (readyAt && Date.now() - readyAt < 10 * 60_000)) return;
+      prepareOffline(Object.values(posDataUrls(branchId)), OFFLINE_EXTRA_URLS).catch(() => {});
+    }, 5000);
+    window.addEventListener("online", run);
+    const timer = window.setInterval(run, 60_000);
+    return () => {
+      window.removeEventListener("online", run);
+      window.clearInterval(timer);
+      window.clearTimeout(refresh);
+    };
+  }, [userId, branchId, deviceShop]);
 
   const miniMartEnabled = me?.modules.miniMartEnabled ?? false;
   const walletsEnabled = me?.modules.walletsEnabled ?? true;
   const playEdition = me?.edition === "PLAY";
-  const featureEnabled = (feature: FeatureKey) => me?.modules.features[feature] ?? false;
+  const featureEnabled = (feature: FeatureKey) => (me?.modules.features[feature] ?? false) && !(deviceShop && DEVICE_OFF.includes(feature));
   const blockedModulePath = [...NAV, ...WALLET_TABS].some(
     (item) =>
       item.feature &&
@@ -226,7 +319,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setCloudPrintAllowed(me?.cloudPrint ?? false);
+    setThirdPartyPrintState(me?.thirdPartyPrint);
   }, [me]);
+
+  if (deviceError) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="font-medium">{"The shop on this device could not open."}</p>
+        <p className="max-w-sm text-sm text-gray-500">{deviceError}</p>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">{"Try again"}</button>
+      </div>
+    );
+  }
 
   if (loading || !me) {
     return (
@@ -345,6 +449,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         );
       })}
+      {deviceShop ? (
+        <p className="mt-2 flex items-center gap-3 border-t border-white/10 px-3 py-2 text-xs text-slate-400">
+          <HardDrive size={16} />{"This device only"}
+        </p>
+      ) : (
       <button
         type="button"
         onClick={logout}
@@ -352,6 +461,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <LogOut size={18} />Sign out
       </button>
+      )}
     </nav>
   );
 
@@ -379,7 +489,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               Telegram) are reachable however many menu items a shop has turned on. */}
           <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-white/5 bg-navy-900 text-white", !sidebarHidden && "lg:block")}>
             <div className="flex items-center gap-2.5 border-b border-white/10 p-4">
-              <div className="rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={24} height={24} /></div>
+              <div className="rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} /></div>
               <div className="min-w-0">
                 <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
                 <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
@@ -394,7 +504,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-navy-900 pb-[env(safe-area-inset-bottom)] text-white" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between border-b border-white/10 p-4">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={24} height={24} /></div>
+                    <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} /></div>
                     <div className="min-w-0">
                       <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
                       <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
@@ -447,9 +557,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <PwaInstall compact />
                 <SoundToggle />
                 <ThemeToggle />
-                <button onClick={logout} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800" title={`Sign out (${me.user.name} · ${me.user.roleName})`}>
-                  <LogOut size={18} />
-                </button>
+                {!deviceShop && (
+                  <button onClick={logout} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800" title={`Sign out (${me.user.name} · ${me.user.roleName})`}>
+                    <LogOut size={18} />
+                  </button>
+                )}
               </div>
               )}
             </header>
@@ -462,8 +574,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : (
                 <>
                   <div className="mx-auto max-w-6xl"><AnnouncementBanner /></div>
+                  {deviceShop && pathname === "/" && <div className="mx-auto max-w-6xl"><DeviceBackupReminder /></div>}
                   {groupTabs && groupTabs.length > 1 && (
-                    <div className="no-print mx-auto mb-2.5 flex max-w-6xl gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+                    <div className="no-print mx-auto mb-2.5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
                       {groupTabs.map((t) => {
                         const on = pathname.startsWith(t.href);
                         return (
@@ -471,8 +584,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                             key={t.href}
                             href={t.href}
                             className={cn(
-                              "flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition",
-                              on ? "bg-white text-navy-900 shadow ring-1 ring-gold-500/40 dark:bg-gray-900 dark:text-gold-400" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                              "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition",
+                              on ? "bg-navy-800 text-white shadow dark:bg-navy-900 dark:text-gold-300" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
                             )}
                           >
                             <t.icon size={16} />{t.label}
@@ -481,6 +594,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       })}
                     </div>
                   )}
+                  <PlanBanner plan={me?.plan} />
                   <TopBarTitle.Provider value={titleSlot}>{children}</TopBarTitle.Provider>
                 </>
               )}

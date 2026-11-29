@@ -1,13 +1,15 @@
 "use client";
 
+import { businessDateOf, todayBusinessDate } from "@/lib/dates";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/lib/client";
-import { fmtDateTime } from "@/lib/format";
-import { Button, Card, Input, Modal, Select, Table, Empty, cn, useToast } from "@/components/ui";
+import { fmtDateTime, fmtMoney } from "@/lib/format";
+import { categoryChoices, inCategoryChoice } from "@/lib/categoryChoice";
+import { Button, Card, Input, Modal, Select, Table, Empty, StatCard, cn, useToast } from "@/components/ui";
 import { Paginated } from "@/components/Pager";
 import { ImeiAdjustFields } from "@/components/ImeiTools";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { MOVEMENT_LABELS, STOCK_REASONS, type StockReason } from "@/lib/stockReasons";
 import { partModelCodes, repairFitsPart } from "@/lib/partMatch";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -16,9 +18,9 @@ import { useLanguage } from "@/components/LanguageProvider";
  *  happened, how many, IMEIs for a tracked phone, the repair job or walk-in a part went to —
  *  and the day's or month's stock movements. */
 
-/** Today and this month in the shop's own time zone, for the period picker. */
+/** Today in the shop's own time zone, always YYYY-MM-DD for the period picker. */
 function today(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return todayBusinessDate();
 }
 /** Moves a day ("YYYY-MM-DD") or a month ("YYYY-MM") back or forward. */
 function shiftPeriod(value: string, step: number): string {
@@ -129,8 +131,18 @@ export interface StockLevel {
 }
 interface Movement {
   id: string; type: string; quantity: number; qtyAfter: number; notes?: string;
-  createdAt: string; item: { name: string; sku: string };
+  createdAt: string;
+  /** For a delivery: what each unit was bought for, the purchase no and the supplier. */
+  bought?: { unitCost: string; txnNo: string; supplier?: string | null } | null;
+  item: { name: string; sku: string; costPrice?: string; category?: { name: string; parentName?: string | null } | null };
 }
+
+/** The shop's own day ("YYYY-MM-DD") a movement happened on. */
+const shopDay = (iso: string) =>
+  businessDateOf(new Date(iso));
+/** What the units moved are worth: a delivery at the price it was bought for, anything else at
+ *  the item's cost price now. In minor units. */
+const costOf = (m: Movement) => BigInt(Math.abs(m.quantity)) * BigInt(m.bought?.unitCost ?? m.item.costPrice ?? "0");
 
 /** Adjust one item's stock. Open it with the item; it closes itself, and calls onDone after a change. */
 export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { target: StockLevel | null; onClose: () => void; onDone: () => void }) {
@@ -140,10 +152,13 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
   // the same line.
   const repairOnly = !hasPerm("item.manage");
   // They can also bring an unused part back from a repair.
-  const reasons = repairOnly ? STOCK_REASONS.filter((r) => r.key === "REPAIR_USE" || r.key === "RETURN_IN") : STOCK_REASONS;
+  // A shop without repairs (a mini mart) is never offered "Used for repair".
+  const repairs = featureEnabled("repair");
+  const reasons = repairOnly ? STOCK_REASONS.filter((r) => r.key === "REPAIR_USE" || r.key === "RETURN_IN")
+    : repairs ? STOCK_REASONS : STOCK_REASONS.filter((r) => r.key !== "REPAIR_USE");
   const startOf = (l: StockLevel | null) => ({
     // Spare parts mostly leave for repairs; anything else starts on a correction.
-    ...blankAdjust, reasonType: (repairOnly || /spare|part|lcd|battery|အပို/i.test(l?.category ?? "") ? "REPAIR_USE" : "CORRECTION") as StockReason,
+    ...blankAdjust, reasonType: (repairOnly || (repairs && /spare|part|lcd|battery|အပို/i.test(l?.category ?? "")) ? "REPAIR_USE" : "CORRECTION") as StockReason,
   });
   const [adjust, setAdjust] = useState(() => startOf(adjustTarget));
   // A tracked phone moves by IMEI: the units picked or typed, and for a +/− correction which way.
@@ -326,29 +341,59 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
 
 /** The stock movements of a day or a month: in, out, sold, used in repairs, and each one. */
 export function StockMovements() {
-  const [movements, setMovements] = useState<Movement[]>([]);
+  const cur = useCurrency();
+  const { hasPerm, featureEnabled, me } = useAuth();
+  const repairs = featureEnabled("repair");
+  // Seen across every branch, a transfer between branches is one unit out and the same unit
+  // in: the shop's stock does not change, so the in and out totals leave it out.
+  const wholeShop = Boolean(me?.user.allBranches);
+  const seeCost = hasPerm("report.view") || hasPerm("item.manage");
+  const [allMovements, setMovements] = useState<Movement[]>([]);
   const [moveType, setMoveType] = useState("ALL");
+  // One category (Spare Parts, and every sub-category under it) or everything.
+  const [category, setCategory] = useState("ALL");
+  const categories = useMemo(() => categoryChoices(allMovements.map((m) => m.item)), [allMovements]);
+  const movements = useMemo(() => allMovements.filter((m) => inCategoryChoice(m.item, category)), [allMovements, category]);
   // Movements are looked at a day or a month at a time.
   const [periodKind, setPeriodKind] = useState<"day" | "month">("day");
   const [period, setPeriod] = useState(today);
+  const [loadError, setLoadError] = useState("");
 
   const load = useCallback(() => {
-    api<Movement[]>(`/api/v1/stock?movements=1&${period.length === 7 ? "month" : "date"}=${period}`).then(setMovements).catch(() => {});
+    api<Movement[]>(`/api/v1/stock?movements=1&${period.length === 7 ? "month" : "date"}=${period}`)
+      .then((rows) => { setMovements(rows); setLoadError(""); })
+      .catch((e) => setLoadError(e instanceof Error ? e.message : "Could not load movements"));
   }, [period]);
   useEffect(load, [load]);
 
   // The cards over the movement list: what came in, what went out, and the two outs a
   // phone shop watches, sales and parts used in repairs.
   const totals = useMemo(() => {
-    let stockIn = 0, stockOut = 0, sold = 0, repair = 0;
+    let stockIn = 0, stockOut = 0, sold = 0, repair = 0, damaged = 0, inValue = 0n, outValue = 0n;
     for (const m of movements) {
-      if (m.quantity > 0) stockIn += m.quantity; else stockOut -= m.quantity;
+      if (wholeShop && (m.type === "TRANSFER_IN" || m.type === "TRANSFER_OUT")) continue;
+      if (m.quantity > 0) { stockIn += m.quantity; inValue += costOf(m); } else { stockOut -= m.quantity; outValue += costOf(m); }
       if (m.type === "SALE") sold -= m.quantity;
       if (m.type === "SALE_RETURN") sold -= m.quantity;
       if (m.type === "REPAIR_USE") repair -= m.quantity;
+      if (m.type === "DAMAGE") damaged -= m.quantity;
     }
-    return { stockIn, stockOut, sold, repair };
-  }, [movements]);
+    return { stockIn, stockOut, sold, repair, damaged, inValue, outValue };
+  }, [movements, wholeShop]);
+
+  // A month, day by day: how many came in and went out, and what they are worth at cost.
+  const byDay = useMemo(() => {
+    const days = new Map<string, { stockIn: number; stockOut: number; inValue: bigint; outValue: bigint }>();
+    for (const m of movements) {
+      if (wholeShop && (m.type === "TRANSFER_IN" || m.type === "TRANSFER_OUT")) continue;
+      const d = shopDay(m.createdAt);
+      const row = days.get(d) ?? { stockIn: 0, stockOut: 0, inValue: 0n, outValue: 0n };
+      if (m.quantity > 0) { row.stockIn += m.quantity; row.inValue += costOf(m); } else { row.stockOut -= m.quantity; row.outValue += costOf(m); }
+      days.set(d, row);
+    }
+    return [...days].sort(([a], [b]) => b.localeCompare(a));
+  }, [movements, wholeShop]);
+  const [showDays, setShowDays] = useState(true);
 
   function choosePeriodKind(kind: "day" | "month") {
     setPeriodKind(kind);
@@ -366,7 +411,7 @@ export function StockMovements() {
               key={k}
               type="button"
               onClick={() => choosePeriodKind(k)}
-              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}
+              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-blue-600 text-white shadow" : "text-gray-500")}
             >
               {k === "day" ? "Day" : "Month"}
             </button>
@@ -394,28 +439,53 @@ export function StockMovements() {
             <Button size="sm" variant="secondary" onClick={() => choosePeriodKind(periodKind)}>{periodKind === "month" ? "This month" : "Today"}</Button>
           )}
         </div>
+        {(categories.length > 0 || category !== "ALL") && (
+          <select
+            aria-label="Category"
+            value={category}
+            onChange={(e) => { setCategory(e.target.value); setMoveType("ALL"); }}
+            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+          >
+            <option value="ALL">All categories</option>
+            {category !== "ALL" && !categories.includes(category) && <option value={category}>{category}</option>}
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Stock in</div>
-          <div className="text-xl font-bold tabular-nums text-green-600">+{totals.stockIn.toLocaleString()}</div>
-        </Card>
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Stock out</div>
-          <div className="text-xl font-bold tabular-nums text-red-600">−{totals.stockOut.toLocaleString()}</div>
-        </Card>
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Sold</div>
-          <div className="text-xl font-bold tabular-nums">{totals.sold.toLocaleString()}</div>
-        </Card>
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Used in repairs</div>
-          <div className="text-xl font-bold tabular-nums">{totals.repair.toLocaleString()}</div>
-        </Card>
+        <StatCard label="Stock in" value={`+${totals.stockIn.toLocaleString()}`} tone="green"
+          sub={seeCost ? fmtMoney(totals.inValue.toString(), cur) : undefined} />
+        <StatCard label="Stock out" value={`−${totals.stockOut.toLocaleString()}`} tone="red"
+          sub={seeCost ? fmtMoney(totals.outValue.toString(), cur) : undefined} />
+        <StatCard label="Sold" value={totals.sold.toLocaleString()} />
+        <StatCard label={repairs ? "Used in repairs" : "Damaged"}
+          value={(repairs ? totals.repair : totals.damaged).toLocaleString()} tone="amber" />
       </div>
 
-      {movements.length === 0 ? <Card><Empty message={periodKind === "month" ? "No movements this month" : "No movements on this day"} /></Card> : <>
+      {loadError ? <Card><Empty message={loadError} /></Card> : movements.length === 0 ? <Card><Empty message={periodKind === "month" ? "No movements this month" : "No movements on this day"} /></Card> : <>
+      {periodKind === "month" && (
+        <Card className="space-y-2 p-0">
+          <button type="button" onClick={() => setShowDays(!showDays)} className="flex w-full items-center justify-between px-4 pt-3 text-sm font-medium">
+            <span>{"Day by day"}</span>
+            <span className="text-xs text-blue-600">{showDays ? "Hide" : "Show"}</span>
+          </button>
+          {showDays && (
+            <Table headers={seeCost ? ["Day", "In", "Out", "In value", "Out value"] : ["Day", "In", "Out"]} rightAlign={seeCost ? [1, 2, 3, 4] : [1, 2]}>
+              {byDay.map(([d, r]) => (
+                <tr key={d}>
+                  <td className="px-3 py-2 text-sm tabular-nums">{d}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-green-600">{r.stockIn ? `+${r.stockIn.toLocaleString()}` : "—"}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-red-600">{r.stockOut ? `−${r.stockOut.toLocaleString()}` : "—"}</td>
+                  {seeCost && <td className="px-3 py-2 text-right tabular-nums">{r.inValue ? fmtMoney(r.inValue.toString(), cur) : "—"}</td>}
+                  {seeCost && <td className="px-3 py-2 text-right tabular-nums">{r.outValue ? fmtMoney(r.outValue.toString(), cur) : "—"}</td>}
+                </tr>
+              ))}
+            </Table>
+          )}
+          {seeCost && <p className="px-4 pb-3 text-xs text-gray-500">{"Purchases are valued at the price paid; everything else at the item’s cost price now."}</p>}
+        </Card>
+      )}
       {/* Filter by what happened: every part used in repairs, everything damaged… */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {["ALL", ...[...new Set(movements.map((m) => m.type))]].map((t) => (
@@ -437,8 +507,8 @@ export function StockMovements() {
           </button>
         ))}
       </div>
-      <Paginated rows={movementsShown} resetKey={[moveType, period]}>{(pageRows) => (
-      <Table headers={["Date", "Item", "Type", "Qty", "After", "Notes"]} rightAlign={[3, 4]}>
+      <Paginated rows={movementsShown} resetKey={[moveType, period, category]}>{(pageRows) => (
+      <Table headers={seeCost ? ["Date", "Item", "Type", "Qty", "Bought at", "After", "Notes"] : ["Date", "Item", "Type", "Qty", "After", "Notes"]} rightAlign={seeCost ? [3, 4, 5] : [3, 4]}>
         {pageRows.map((m) => (
           <tr key={m.id}>
             <td className="px-3 py-2 text-xs text-gray-500">{fmtDateTime(m.createdAt)}</td>
@@ -447,6 +517,14 @@ export function StockMovements() {
             <td className={cn("px-3 py-2 text-right font-medium tabular-nums", m.quantity > 0 ? "text-green-600" : "text-red-600")}>
               {m.quantity > 0 ? "+" : ""}{m.quantity}
             </td>
+            {seeCost && (
+              <td className="px-3 py-2 text-right tabular-nums">
+                {m.bought ? <>
+                  <div className="font-medium">{fmtMoney(m.bought.unitCost, cur)}</div>
+                  <div className="text-xs text-gray-500">{m.bought.txnNo}{m.bought.supplier ? ` · ${m.bought.supplier}` : ""}</div>
+                </> : <span className="text-gray-400">—</span>}
+              </td>
+            )}
             <td className="px-3 py-2 text-right tabular-nums">{m.qtyAfter}</td>
             <td className="px-3 py-2 text-xs text-gray-500">{m.notes ?? ""}</td>
           </tr>

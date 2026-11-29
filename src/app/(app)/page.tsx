@@ -1,12 +1,14 @@
 "use client";
 
+import { todayBusinessDate } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
-import { fmtMoney } from "@/lib/format";
+import { fmtBusinessDay, fmtMoney } from "@/lib/format";
 import { StatCard, Card, Select, Input, Spinner, useToast } from "@/components/ui";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
+import { CityPrompt } from "@/components/CityPrompt";
 
 interface Summary {
   wallets: { totalMmk: string; totalThb: string; thbWallets: number; lowBalance: { id: string; name: string; currentBalance: string; minBalance: string }[] };
@@ -36,13 +38,11 @@ interface DashData {
   service?: { charge: string; parts: string; expense?: string; profit: string; otherIncome?: string };
 }
 
-/** Today in the shop's time zone, to label the income card. */
-const todayDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-
 /** A total and the lines that make it up, in small type. */
 function DayLines({ title, total, lines, tone, empty }: {
   title: string; total: string; lines: { label: string; amount: string }[]; tone: "green" | "red"; empty: string;
 }) {
+  const cur = useCurrency();
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2">
@@ -50,7 +50,7 @@ function DayLines({ title, total, lines, tone, empty }: {
           <span aria-hidden className={tone === "green" ? "h-1.5 w-1.5 rounded-full bg-emerald-500/60" : "h-1.5 w-1.5 rounded-full bg-red-500/60"} />
           {title}
         </span>
-        <span className="text-lg font-bold tabular-nums">{fmtMoney(total, "MMK")}</span>
+        <span className="text-lg font-bold tabular-nums">{fmtMoney(total, cur)}</span>
       </div>
       {lines.length === 0 ? (
         <div className="text-xs text-gray-400">{empty}</div>
@@ -69,6 +69,7 @@ function DayLines({ title, total, lines, tone, empty }: {
 }
 
 export default function DashboardPage() {
+  const cur = useCurrency();
   const [data, setData] = useState<DashData | null>(null);
   const [date, setDate] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -98,16 +99,17 @@ export default function DashboardPage() {
 
   if (!data) return <Spinner />;
   const s = data.summary;
+  const todayDate = todayBusinessDate();
 
   return (
     <div className="mx-auto max-w-7xl space-y-3">
+      <CityPrompt />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageHeader title={<>Dashboard</>} />
-          <p className="text-sm text-gray-500 dark:text-gray-400">{data.date}</p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Input type="date" value={date || data.date} onChange={(e) => setDate(e.target.value)} />
+          <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} />
           <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             <option value="">All branches</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -120,7 +122,7 @@ export default function DashboardPage() {
         // small enough to sit above the cards, whole enough that nothing entered is missing.
         <Card className="grid gap-3 sm:grid-cols-2">
           <DayLines
-            title={data.date === todayDate ? "Today's Total Income" : "Total Income"}
+            title={data.date === todayDate ? "Today's total income" : "Total income"}
             total={data.income.total}
             lines={data.income.lines}
             tone="green"
@@ -128,7 +130,7 @@ export default function DashboardPage() {
           />
           {data.expense && (
             <DayLines
-              title={data.date === todayDate ? "Today's Expense" : "Expense"}
+              title="Other expense"
               total={data.expense.total}
               lines={data.expense.lines}
               tone="red"
@@ -141,9 +143,9 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {featureEnabled("pos") && data.pos && (
           <>
-            <StatCard label="Today's Sales" value={fmtMoney(data.pos.salesTotal, "MMK")} sub={`${data.pos.salesCount} sale(s)`} onClick={() => router.push("/sales")} />
+            <StatCard label="Till sales" value={fmtMoney(data.pos.salesTotal, cur)} sub={`${data.pos.salesCount} ${data.pos.salesCount === 1 ? "sale" : "sales"}`} onClick={() => router.push("/sales")} />
             {data.pos.salesProfit !== null && (
-              <StatCard label="Sales Profit" value={fmtMoney(data.pos.salesProfit, "MMK")} tone={BigInt(data.pos.salesProfit) >= 0n ? "green" : "red"} onClick={() => router.push("/sales")} />
+              <StatCard label="Sales Profit" value={fmtMoney(data.pos.salesProfit, cur)} tone={BigInt(data.pos.salesProfit) >= 0n ? "green" : "red"} onClick={() => router.push("/sales")} />
             )}
           </>
         )}
@@ -151,11 +153,11 @@ export default function DashboardPage() {
           <>
             <StatCard
               label="Repair income"
-              value={fmtMoney(data.service.charge, "MMK")}
-              sub={BigInt(data.service.otherIncome ?? "0") > 0n ? `Other income ${fmtMoney(data.service.otherIncome ?? "0", "MMK")}` : undefined}
+              value={fmtMoney(data.service.charge, cur)}
+              sub={BigInt(data.service.otherIncome ?? "0") > 0n ? `Other income ${fmtMoney(data.service.otherIncome ?? "0", cur)}` : undefined}
               onClick={() => router.push("/repairs")}
             />
-            <StatCard label="Repair profit" value={fmtMoney(data.service.profit, "MMK")} sub={`Repair expense ${fmtMoney(data.service.expense ?? "0", "MMK")}`} tone={BigInt(data.service.profit) >= 0n ? "green" : "red"} onClick={() => router.push("/repairs")} />
+            <StatCard label="Repair profit" value={fmtMoney(data.service.profit, cur)} sub={`Repair expense ${fmtMoney(data.service.expense ?? "0", cur)}`} tone={BigInt(data.service.profit) >= 0n ? "green" : "red"} onClick={() => router.push("/repairs")} />
           </>
         )}
         {featureEnabled("stock") && data.pos && (
@@ -166,41 +168,43 @@ export default function DashboardPage() {
             {data.pos.stockCost !== null && (
               <StatCard
                 label="Stock Value (cost)"
-                value={fmtMoney(data.pos.stockCost, "MMK")}
-                sub={`${data.pos.stockItems} item(s) in stock`}
+                value={fmtMoney(data.pos.stockCost, cur)}
+                sub={`${data.pos.stockItems} ${data.pos.stockItems === 1 ? "item" : "items"} in stock`}
                 onClick={() => router.push("/items")}
               />
             )}
             <StatCard
               label="Stock Value (retail)"
-              value={fmtMoney(data.pos.stockRetail, "MMK")}
+              value={fmtMoney(data.pos.stockRetail, cur)}
               sub={data.pos.stockCost !== null
-                ? `${fmtMoney(String(BigInt(data.pos.stockRetail) - BigInt(data.pos.stockCost)), "MMK")} if it all sells`
-                : `${data.pos.stockItems} item(s) in stock`}
+                ? `${fmtMoney(String(BigInt(data.pos.stockRetail) - BigInt(data.pos.stockCost)), cur)} above cost`
+                : `${data.pos.stockItems} ${data.pos.stockItems === 1 ? "item" : "items"} in stock`}
               tone="green"
               onClick={() => router.push("/items")}
             />
           </>
         )}
         {featureEnabled("wallets") && <>
-        <StatCard label="Total MMK Balance" value={fmtMoney(s.wallets.totalMmk, "MMK")} onClick={() => router.push("/wallets")} />
+        <StatCard label="Total MMK Balance" value={fmtMoney(s.wallets.totalMmk, cur)} onClick={() => router.push("/wallets")} />
         {/* A shop with no THB wallet has nothing to show here, so the card stays out of the way. */}
         {s.wallets.thbWallets > 0 && (
           <StatCard label="Total THB Balance" value={fmtMoney(s.wallets.totalThb, "THB")} onClick={() => router.push("/wallets")} />
         )}
         </>}
         {featureEnabled("credit") && <>
-        <StatCard label="Customer Receivable" value={fmtMoney(s.credit.outstanding, "MMK")} tone="blue" onClick={() => router.push("/credit")} />
-        <StatCard label="Business Payable" value={fmtMoney(s.payable.outstanding, "MMK")} tone="amber" onClick={() => router.push("/credit?tab=payable")} />
+        <StatCard label="Customer Receivable" value={fmtMoney(s.credit.outstanding, cur)} tone="blue" onClick={() => router.push("/credit")} />
+        <StatCard label="Business Payable" value={fmtMoney(s.payable.outstanding, cur)} tone="amber" onClick={() => router.push("/credit?tab=payable")} />
         </>}
         {featureEnabled("incomeExpense") && <>
-        <StatCard label="Today's Income" value={fmtMoney(s.general.otherIncome, "MMK")} tone="green" onClick={() => router.push("/income-expense")} />
-        <StatCard label="Today's Expense" value={fmtMoney(s.general.expense, "MMK")} tone="red" onClick={() => router.push("/income-expense")} />
-        <StatCard label="Net Cash Movement" value={fmtMoney(s.general.netCashMovement, "MMK")} tone={BigInt(s.general.netCashMovement) >= 0n ? "green" : "red"} />
+        <StatCard label="Other income" value={fmtMoney(s.general.otherIncome, cur)} tone="green" sub="Not from till sales" onClick={() => router.push("/income-expense")} />
+        {(!data.income || !data.expense) && (
+          <StatCard label="Other expense" value={fmtMoney(s.general.expense, cur)} tone="red" onClick={() => router.push("/income-expense")} />
+        )}
+        <StatCard label="Net cash movement" value={fmtMoney(s.general.netCashMovement, cur)} sub="Till sales and other wallet movement" tone={BigInt(s.general.netCashMovement) >= 0n ? "green" : "red"} onClick={featureEnabled("wallets") && hasPerm("wallet.view") ? () => router.push("/wallets") : undefined} />
         </>}
         {featureEnabled("credit") && <>
-        <StatCard label="Credit Collected Today" value={fmtMoney(s.credit.collected, "MMK")} tone="green" onClick={() => router.push("/credit")} />
-        <StatCard label="Payable Paid Today" value={fmtMoney(s.payable.paid, "MMK")} onClick={() => router.push("/credit?tab=payable")} />
+        <StatCard label="Credit Collected Today" value={fmtMoney(s.credit.collected, cur)} tone="green" onClick={() => router.push("/credit")} />
+        <StatCard label="Payable Paid Today" value={fmtMoney(s.payable.paid, cur)} onClick={() => router.push("/credit?tab=payable")} />
         </>}
       </div>
 
@@ -243,8 +247,6 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-      </div>
     </div>
   );
 }

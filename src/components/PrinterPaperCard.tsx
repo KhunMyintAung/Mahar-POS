@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
-import { Button, Card, cn, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { printSaleReceipt } from "@/lib/slipPrint";
 import { getPaperWidth, setPaperWidth, type PaperWidth } from "@/lib/printSettings";
@@ -45,10 +45,7 @@ export function PrinterPaperCard() {
 
   return (
     <Card className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold">Receipt printer paper</h3>
-        <p className="mt-1 text-xs text-gray-500">{phoneShop ? "For the printer on this device. Every voucher, receipt and warranty card is sized to it." : "For the printer on this device. Every receipt is sized to it."}</p>
-      </div>
+      <CardTitle icon={Printer} title="Receipt printer paper" hint={phoneShop ? "For the printer on this device. Every voucher, receipt and warranty card is sized to it." : "For the printer on this device. Every receipt is sized to it."} />
       <div className="grid grid-cols-2 gap-2">
         {([58, 80] as const).map((w) => (
           <button
@@ -71,6 +68,7 @@ export function PrinterPaperCard() {
             txnNo: "TEST-0001", at: new Date().toISOString(),
             shopName: me?.business?.name ?? "Mahar Mini POS", shopLogo: me?.business?.logoUrl ?? undefined,
             shopPhone: me?.business?.phone ?? undefined, shopAddress: me?.business?.address ?? undefined,
+            currency: me?.business?.currency,
             cashierName: me?.user.name, customerName: undefined,
             lines: [{ name: `Test print · ${width}mm paper`, quantity: 1, unitPrice: 10000 }, { name: "Sample item with a longer name", quantity: 2, unitPrice: 2500 }],
             subtotal: 15000, discount: 0, total: 15000, paid: 15000, change: 0, credit: 0,

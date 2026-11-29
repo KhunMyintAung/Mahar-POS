@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode } from "react";
-import { Check, Download, X } from "lucide-react";
+import { Check, Download, X, type LucideIcon } from "lucide-react";
 import { STATUS_COLORS } from "@/lib/format";
 import { playError, playSuccess } from "@/lib/sound";
 
@@ -21,28 +21,81 @@ export function StatCard({ label, value, sub, onClick, tone }: {
   label: string; value: ReactNode; sub?: ReactNode; onClick?: () => void;
   tone?: "green" | "red" | "blue" | "amber" | "default";
 }) {
-  // Each figure keeps its colour, but soft: pale shades and a faint line along the top, so
-  // the page reads easily instead of glaring.
   const tones: Record<string, string> = {
-    green: "text-emerald-700/85 dark:text-emerald-300/80",
-    red: "text-red-700/85 dark:text-red-300/80",
-    blue: "text-sky-700/85 dark:text-sky-300/80",
-    amber: "text-amber-700/85 dark:text-amber-300/80",
+    green: "text-emerald-800 dark:text-emerald-300",
+    red: "text-red-700 dark:text-red-300",
+    blue: "text-sky-800 dark:text-sky-300",
+    amber: "text-amber-800 dark:text-amber-300",
     default: "text-navy-900 dark:text-gray-100",
   };
+  const wash: Record<string, string> = {
+    green: "bg-emerald-50/80 dark:bg-emerald-950/30",
+    red: "bg-red-50/80 dark:bg-red-950/25",
+    blue: "bg-sky-50/80 dark:bg-sky-950/25",
+    amber: "bg-amber-50/80 dark:bg-amber-950/25",
+    default: "bg-white dark:bg-gray-900",
+  };
   const bars: Record<string, string> = {
-    green: "bg-emerald-400/45", red: "bg-red-400/45", blue: "bg-sky-400/45", amber: "bg-amber-400/45",
-    default: "bg-gold-500/40 dark:bg-gold-400/30",
+    green: "bg-emerald-600", red: "bg-red-600", blue: "bg-sky-600", amber: "bg-amber-500",
+    default: "bg-navy-800 dark:bg-gold-400",
   };
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="relative w-full overflow-hidden rounded-xl border border-gray-200/80 bg-white p-3 pt-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04),0_2px_6px_rgba(16,24,40,0.04)] transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 sm:p-4 sm:pt-[1.125rem]"
+      className={cn(
+        "relative w-full overflow-hidden rounded-xl border border-gray-200/80 p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition hover:border-gray-300 hover:shadow-md dark:border-gray-800 dark:hover:border-gray-700 sm:p-3.5",
+        wash[tone ?? "default"],
+      )}
     >
-      <span aria-hidden className={cn("absolute inset-x-0 top-0 h-[2px]", bars[tone ?? "default"])} />
-      <div className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</div>
-      <div className={cn("mt-1 text-lg font-bold tabular-nums sm:text-xl", tones[tone ?? "default"])}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{sub}</div>}
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", bars[tone ?? "default"])} />
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</div>
+      <div className={cn("mt-1 text-lg font-bold tabular-nums leading-tight sm:text-xl", tones[tone ?? "default"])}>{value}</div>
+      {sub && <div className="mt-1 text-xs leading-snug text-gray-500 dark:text-gray-400">{sub}</div>}
+    </button>
+  );
+}
+
+const TITLE_TONES = {
+  blue: "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300",
+  green: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  red: "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300",
+};
+
+/** The head of a card: its icon, title and a line on what it is for; children sit on the right. */
+export function CardTitle({ icon: Icon, title, hint, tone = "blue", className, children }: {
+  icon: LucideIcon; title: string; hint?: ReactNode; tone?: keyof typeof TITLE_TONES; className?: string; children?: ReactNode;
+}) {
+  return (
+    <div className={cn("flex gap-3", hint ? "items-start" : "items-center", className)}>
+      <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", TITLE_TONES[tone])}><Icon size={18} /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className={cn("text-[15px] font-semibold leading-snug", tone === "red" && "text-red-700 dark:text-red-400")}>{title}</h3>
+        {hint && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Progress from 0 to 1, with what is happening under it. */
+export function ProgressBar({ value, label }: { value: number; label?: ReactNode }) {
+  return (
+    <div>
+      <div className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+        <div className="h-full bg-blue-600 transition-all" style={{ width: `${Math.round(value * 100)}%` }} />
+      </div>
+      {label && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{label}</p>}
+    </div>
+  );
+}
+
+/** An on / off switch. */
+export function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+      className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", on ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700")}>
+      <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", on ? "left-5" : "left-0.5")} />
     </button>
   );
 }
@@ -55,10 +108,10 @@ export function Button({ children, onClick, type = "button", variant = "primary"
   title?: string; "aria-label"?: string;
 }) {
   const variants = {
-    primary: "bg-blue-600 text-white shadow-sm shadow-blue-600/25 hover:bg-blue-700 disabled:bg-blue-300 disabled:shadow-none",
-    secondary: "border border-gray-300 bg-white text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700",
-    danger: "bg-red-600 text-white shadow-sm shadow-red-600/25 hover:bg-red-700 disabled:bg-red-300 disabled:shadow-none",
-    ghost: "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800",
+    primary: "bg-blue-600 text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-400",
+    secondary: "border border-gray-300 bg-white text-gray-700 shadow-sm hover:bg-gray-50 disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:disabled:bg-gray-900 dark:disabled:text-gray-600",
+    danger: "bg-red-600 text-white shadow-sm shadow-red-600/20 hover:bg-red-700 disabled:bg-rose-100 disabled:text-rose-400 disabled:shadow-none dark:disabled:bg-rose-950/40 dark:disabled:text-rose-300/50",
+    ghost: "text-gray-600 hover:bg-gray-100 disabled:text-gray-300 dark:text-gray-300 dark:hover:bg-gray-800 dark:disabled:text-gray-600",
   };
   return (
     <button
@@ -68,7 +121,7 @@ export function Button({ children, onClick, type = "button", variant = "primary"
       title={title}
       aria-label={ariaLabel}
       className={cn(
-        "whitespace-nowrap rounded-lg font-medium transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60",
+        "whitespace-nowrap rounded-lg font-medium transition active:translate-y-px disabled:cursor-not-allowed",
         size === "sm" ? "min-h-9 px-2.5 py-1.5 text-xs" : "min-h-10 px-4 py-2 text-sm",
         variants[variant],
         className
@@ -169,7 +222,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
 function tableToCsv(table: HTMLTableElement, skipLast: boolean): string {
   const cell = (el: Element) => {
     const text = ((el as HTMLElement).innerText ?? el.textContent ?? "").split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" · ");
-    const amount = /^([-+]?[\d,]+(\.\d+)?)( ?(MMK|THB|Ks|ကျပ်))?$/.exec(text);
+    const amount = /^([-+]?[\d,]+(\.\d+)?)( ?(MMK|THB|USD|Ks|ကျပ်))?$/.exec(text);
     const plain = amount ? amount[1].replace(/,/g, "") : text;
     return /[",\r\n]/.test(plain) ? `"${plain.replace(/"/g, '""')}"` : plain;
   };
@@ -265,8 +318,17 @@ export function Table({ headers, children, rightAlign, csv, grid }: {
   );
 }
 
-export function Empty({ message }: { message: string }) {
-  return <div className="py-10 text-center text-sm text-gray-500 dark:text-gray-400">{message}</div>;
+/** The outline used for every "Export CSV" control, so lists don't mix a green button with a white one. */
+export const exportButtonClass =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 shadow-sm hover:border-gold-400 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800";
+
+export function Empty({ message, actionLabel, onAction }: { message: string; actionLabel?: string; onAction?: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+      <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">{message}</p>
+      {actionLabel && onAction && <Button onClick={onAction}>{actionLabel}</Button>}
+    </div>
+  );
 }
 
 export function Spinner() {

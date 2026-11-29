@@ -3,16 +3,22 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
-import { FileSpreadsheet, LayoutList, LocateFixed, Printer, Store, UserCircle } from "lucide-react";
-import { Button, Card, Input, Spinner, cn, useToast } from "@/components/ui";
+import { ChevronRight, FileSpreadsheet, LayoutList, LocateFixed, MapPin, Printer, ShieldCheck, Sparkles, Store, TriangleAlert, UserCircle } from "lucide-react";
+import { Button, Card, CardTitle, Input, Spinner, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { RepairVoucherSettingsCard } from "@/components/RepairVoucherSettingsCard";
 import { RepairFlowCard } from "@/components/RepairFlowCard";
+import { CurrencyCard } from "@/components/CurrencyCard";
 import { BusinessLogoCard } from "@/components/BusinessLogoCard";
 import { WarrantySettingsCard } from "@/components/WarrantySettingsCard";
 import { BranchesCard } from "@/components/BranchesCard";
 import { PrinterPaperCard } from "@/components/PrinterPaperCard";
+import { ThirdPartyPrintCard } from "@/components/ThirdPartyPrintCard";
 import { GsheetSyncCard } from "@/components/GsheetSyncCard";
+import { NetModeCard, PushNotifyCard } from "@/components/NetModeBar";
+import { DeviceShopCard } from "@/components/DeviceShopCard";
+import { DeviceShopAllowCard } from "@/components/DeviceShopAllowCard";
+import { isDeviceShop } from "@/lib/device";
 import {
   defaultFeaturesForMode,
   FEATURE_DEFINITIONS,
@@ -22,6 +28,7 @@ import {
   type FeatureVisibility,
 } from "@/lib/modules";
 import { PageHeader } from "@/components/PageHeader";
+import { ProUpgradeCard } from "@/components/ProUpgradeCard";
 interface SettingsData {
   business: { id: string; name: string; logoUrl?: string | null; phone?: string; address?: string; telegram?: string; website?: string; websiteLabel?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null; currency: string; timezone: string };
   settings: Record<string, Record<string, unknown>>;
@@ -41,6 +48,10 @@ export default function SettingsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState("shop");
+  // The Pro upgrade card shows only when the shop arrives from the upgrade link/banner (?upgrade=1),
+  // not on every visit to Settings.
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // The open tab lives in the URL hash, so a reload or a shared link lands on the same one.
   useEffect(() => {
@@ -73,17 +84,35 @@ export default function SettingsPage() {
 
   const load = useCallback(() => {
     api<SettingsData>("/api/v1/settings").then((d) => {
+      if (!d?.business) {
+        setLoadError("Could not load settings");
+        return;
+      }
       setData(d);
+      setLoadError(null);
       setBiz({
         name: d.business.name ?? "", phone: d.business.phone ?? "", address: d.business.address ?? "",
         telegram: d.business.telegram ?? "", website: d.business.website ?? "",
         websiteLabel: d.business.websiteLabel ?? "", city: d.business.city ?? "",
         latitude: d.business.latitude ?? null, longitude: d.business.longitude ?? null,
       });
-      setFeatures(parseModuleAccess(d.settings.modules ?? { miniMartEnabled: true }).features);
-    }).catch((e) => push(e.message, "error"));
+      setFeatures(parseModuleAccess(d.settings?.modules ?? { miniMartEnabled: true }).features);
+    }).catch((e) => {
+      const message = e instanceof Error ? e.message : "Could not load settings";
+      setLoadError(message);
+      push(message, "error");
+    });
   }, [push]);
   useEffect(load, [load]);
+
+  // The upgrade banner links here with ?upgrade=1; show the Pro card and bring it into view.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("upgrade") !== "1") return;
+    const reveal = setTimeout(() => { setShowUpgrade(true); setTab("shop"); }, 0);
+    const t = setTimeout(() => document.getElementById("upgrade")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    return () => { clearTimeout(reveal); clearTimeout(t); };
+  }, []);
 
   /** Pins the shop where this device is now and fills in the city (and the address, when it
    *  is still empty) from the map. */
@@ -109,11 +138,11 @@ export default function SettingsPage() {
     }, { enableHighAccuracy: true, timeout: 15000 });
   }
 
-  async function save(fn: () => Promise<unknown>) {
+  async function save(fn: () => Promise<unknown>, saved = "Settings saved") {
     setBusy(true);
     try {
       await fn();
-      push("Settings saved");
+      push(saved);
     } catch (e) {
       push(e instanceof Error ? e.message : "Failed", "error");
     } finally {
@@ -135,31 +164,30 @@ export default function SettingsPage() {
     }
   }
 
-  async function saveModules() {
-    setBusy(true);
-    try {
-      await api("/api/v1/settings", {
-        method: "PUT",
-        body: { key: "modules", value: moduleSettingFromFeatures(features) },
-      });
-      await refreshAuth();
-      push("Module setting saved");
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    } finally {
-      setBusy(false);
+  if (!data) {
+    if (loadError) {
+      return (
+        <div className="mx-auto max-w-3xl space-y-3">
+          <PageHeader title={<>Settings</>} />
+          <Card>
+            <p className="text-sm text-red-700 dark:text-red-400">{loadError}</p>
+            <Button className="mt-3" onClick={() => { setLoadError(null); load(); }}>Try again</Button>
+          </Card>
+        </div>
+      );
     }
+    return <Spinner />;
   }
-
-  if (!data) return <Spinner />;
 
   // One section at a time instead of one long page. Printing appears only for shops that
   // print vouchers or warranty cards.
   const hasPrinting = featureEnabled("pos") || featureEnabled("repair");
+  const deviceShop = isDeviceShop();
   const tabs = [
     { key: "shop", label: "Shop", icon: Store },
     ...(hasPrinting ? [{ key: "printing", label: "Printing", icon: Printer }] : []),
-    ...(featureEnabled("reports") ? [{ key: "sheets", label: "Google Sheet", icon: FileSpreadsheet }] : []),
+    // Google Sheet backup needs the server: not for a shop kept on this device only.
+    ...(featureEnabled("reports") && !deviceShop ? [{ key: "sheets", label: "Google Sheet", icon: FileSpreadsheet }] : []),
     { key: "menu", label: "Menu", icon: LayoutList },
     { key: "account", label: "Account", icon: UserCircle },
   ] as const;
@@ -176,7 +204,7 @@ export default function SettingsPage() {
             type="button"
             onClick={() => selectTab(t.key)}
             className={cn(
-              "flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition",
+              "flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:min-w-0 sm:flex-1",
               current === t.key ? "bg-white text-blue-600 shadow dark:bg-gray-900" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
             )}
           >
@@ -186,8 +214,28 @@ export default function SettingsPage() {
       </div>
 
       {current === "shop" && <>
+      {/* A quiet, always-there way in to the Pro screen: the big card stays hidden until this
+          (or the upgrade banner) opens it, but the plan and days left are always visible. */}
+      {!showUpgrade && me?.plan && (
+        <button
+          type="button"
+          onClick={() => { setShowUpgrade(true); setTimeout(() => document.getElementById("upgrade")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+          className="flex w-full items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3 text-left transition hover:bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 dark:hover:bg-blue-950/50"
+        >
+          <span className="flex items-center gap-2 font-medium text-blue-800 dark:text-blue-200">
+            <Sparkles size={16} className="shrink-0" />Mahar POS Pro
+          </span>
+          <span className="flex items-center gap-1 text-sm text-blue-700 dark:text-blue-300">
+            {me.plan.plan === "PRO"
+              ? `Pro · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left`
+              : "Free — upgrade"}
+            <ChevronRight size={16} />
+          </span>
+        </button>
+      )}
+      {showUpgrade && <ProUpgradeCard />}
       <Card>
-        <h3 className="mb-3 text-sm font-semibold">Business profile</h3>
+        <CardTitle icon={Store} title="Business profile" className="mb-3" />
         <div className="space-y-3">
           <Input label="Business name" value={biz.name} onChange={(e) => setBiz({ ...biz, name: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -203,10 +251,13 @@ export default function SettingsPage() {
 
           <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-sm font-medium">Shop location</div>
-                <div className="text-xs text-gray-500">
-                  {biz.latitude != null && biz.longitude != null ? `${biz.latitude}, ${biz.longitude}` : "Not pinned yet"}
+              <div className="flex items-center gap-2">
+                <MapPin size={16} className="shrink-0 text-gray-400" />
+                <div>
+                  <div className="text-sm font-medium">Shop location</div>
+                  <div className="text-xs text-gray-500">
+                    {biz.latitude != null && biz.longitude != null ? `${biz.latitude}, ${biz.longitude}` : "Not pinned yet"}
+                  </div>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -226,7 +277,7 @@ export default function SettingsPage() {
                 src={`https://www.openstreetmap.org/export/embed.html?bbox=${biz.longitude - 0.004},${biz.latitude - 0.003},${biz.longitude + 0.004},${biz.latitude + 0.003}&layer=mapnik&marker=${biz.latitude},${biz.longitude}`}
               />
             )}
-            <p className="text-xs text-gray-500">Press the button while you are at the shop. The repair QR page&apos;s location button opens this spot.</p>
+            <p className="text-xs text-gray-500">{phoneShop ? "Press the button while you are at the shop. The repair QR page's location button opens this spot." : "Press the button while you are at the shop. This is the spot shown for the shop."}</p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -234,12 +285,16 @@ export default function SettingsPage() {
             <Input label="Website button text" value={biz.websiteLabel} placeholder="Online Shop" onChange={(e) => setBiz({ ...biz, websiteLabel: e.target.value })} />
           </div>
           <p className="-mt-1 text-xs text-gray-500">
-            The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website.
+            {phoneShop
+              ? "The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website."
+              : "Shown where the shop links to its website, for example Visit our shop."}
           </p>
-          <p className="text-xs text-gray-500">{`Default currency: ${data.business.currency} · Time zone: ${data.business.timezone}`}</p>
+          <p className="text-xs text-gray-500">{`Time zone: ${data.business.timezone}`}</p>
           <Button disabled={busy} onClick={() => save(() => api("/api/v1/settings", { method: "PATCH", body: biz }))}>Save profile</Button>
         </div>
       </Card>
+
+      <CurrencyCard onSaved={() => { refreshAuth(); }} />
 
       <BusinessLogoCard initial={data.business.logoUrl ?? null} onSaved={() => { refreshAuth(); }} />
 
@@ -252,6 +307,9 @@ export default function SettingsPage() {
       {current === "printing" && <>
       <PrinterPaperCard />
 
+      {/* Any shop, including a mini mart. A phone uses it; a computer still prints as before. */}
+      <ThirdPartyPrintCard />
+
       {featureEnabled("repair") && <RepairVoucherSettingsCard />}
 
       {/* Phone warranties (new and second-hand); a mini mart sells none. */}
@@ -262,7 +320,7 @@ export default function SettingsPage() {
 
       {current === "menu" && (
       <Card>
-        <h3 className="text-sm font-semibold">Sidebar functions</h3>
+        <CardTitle icon={LayoutList} title="Sidebar functions" />
         {FEATURE_GROUPS.map((group) => (
           <div key={group} className="mt-4">
             <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">{group}</h4>
@@ -272,57 +330,55 @@ export default function SettingsPage() {
                 .map((item) => (
                 <div key={item.key} className="flex min-h-12 items-center justify-between gap-4 px-3 py-2">
                   <span className="text-sm font-medium text-gray-700 dark:text-gray-200">{item.label}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={features[item.key]}
-                    aria-label={`${item.label} ${features[item.key] ? "on" : "off"}`}
-                    onClick={() =>
-                      setFeatures((current) => ({
-                        ...current,
-                        [item.key]: !current[item.key],
-                      }))
-                    }
-                    className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-                      features[item.key] ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition ${
-                        features[item.key] ? "left-6" : "left-1"
-                      }`}
-                    />
-                  </button>
+                  <Switch
+                    on={features[item.key]}
+                    label={item.label}
+                    onChange={(on) => setFeatures((current) => ({ ...current, [item.key]: on }))}
+                  />
                 </div>
                 ))}
             </div>
           </div>
         ))}
-        <Button className="mt-3" disabled={busy} onClick={saveModules}>
+        <Button
+          className="mt-3"
+          disabled={busy}
+          onClick={() => save(async () => {
+            await api("/api/v1/settings", { method: "PUT", body: { key: "modules", value: moduleSettingFromFeatures(features) } });
+            await refreshAuth();
+          }, "Module setting saved")}
+        >
           Save sidebar functions
         </Button>
       </Card>
       )}
 
       {current === "account" && <>
-      <Card>
-        <h3 className="text-sm font-semibold">Privacy and account</h3>
+      {/* Online only / Sync later / Offline for this device's till; a shop kept on this device
+          only has no server to reach. */}
+      {deviceShop ? <DeviceShopCard /> : featureEnabled("pos") && <NetModeCard />}
+      {/* System pop-ups come from the server: not for a shop kept on this device only. */}
+      {!deviceShop && <PushNotifyCard />}
+      {!deviceShop && me?.user.roleName === "Owner" && <DeviceShopAllowCard />}
+
+      {!deviceShop && <Card>
+        <CardTitle icon={ShieldCheck} title="Privacy and account" />
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
           <Link className="font-medium text-blue-600 hover:text-blue-700" href="/privacy">Privacy policy</Link>
           <Link className="font-medium text-red-600 hover:text-red-700" href="/account-deletion">Request account deletion</Link>
         </div>
-      </Card>
+      </Card>}
 
-      {me?.user.roleName === "Owner" && (
+      {me?.user.roleName === "Owner" && !deviceShop && (
         <Card className="border-red-300 dark:border-red-900">
-          <h3 className="text-sm font-semibold text-red-700 dark:text-red-400">Delete this business</h3>
+          <CardTitle icon={TriangleAlert} tone="red" title="Delete this business" />
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
             Erases this business and everything in it — wallets and their history, credits,
             sales, purchases, stock, records, users and audit logs. It happens immediately
             and cannot be undone, and there is no copy afterwards.
           </p>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-            Type <b>{data.business.name}</b> to confirm.
+            {`Type ${data.business.name} to confirm.`}
           </p>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <div className="min-w-56 flex-1">
@@ -330,7 +386,7 @@ export default function SettingsPage() {
                 label="Business name"
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
-                placeholder={data.business.name}
+                placeholder="Type the business name"
               />
             </div>
             <Button

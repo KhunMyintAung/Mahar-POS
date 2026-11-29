@@ -1,6 +1,8 @@
-import { withAuth, json, ApiError } from "@/lib/api";
+import { z } from "zod";
+import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { canAccessBranch } from "@/lib/auth";
+import { withPaymentsSince } from "@/lib/purchasePaid";
 
 // One purchase as a voucher: what came in, from whom, at what cost, and how it was paid.
 // Opened from Purchases and from the "Stock purchase PUR-…" line in Income & Expense.
@@ -17,8 +19,9 @@ export const GET = withAuth("purchase.view", async ({ user, params }) => {
     prisma.user.findUnique({ where: { id: purchase.createdById }, select: { name: true } }),
     prisma.itemSerial.findMany({ where: { businessId: user.businessId, purchaseId: purchase.id }, select: { itemId: true, imei: true }, orderBy: { imei: "asc" } }),
   ]);
+  const [paid] = await withPaymentsSince(user.businessId, [purchase]);
   return json({
-    ...purchase,
+    ...paid,
     lines: purchase.lines.map((l) => ({ ...l, imeis: serials.filter((s) => s.itemId === l.itemId).map((s) => s.imei) })),
     business,
     supplierName: supplier?.name ?? null,
@@ -26,4 +29,19 @@ export const GET = withAuth("purchase.view", async ({ user, params }) => {
     walletName: wallet?.name ?? null,
     createdByName: createdBy?.name ?? null,
   });
+});
+
+// The supplier's own voucher number is set here, from the purchase voucher, rather than
+// crowding the new-purchase form. An empty value clears it.
+const patchSchema = z.object({ reference: z.string().trim().max(60) });
+
+export const PATCH = withAuth("purchase.create", async ({ req, user, params }) => {
+  const { reference } = await parseBody(req, patchSchema);
+  const purchase = await prisma.purchase.findFirst({
+    where: { id: params.id, businessId: user.businessId, deletedAt: null },
+    select: { id: true, branchId: true },
+  });
+  if (!purchase || !canAccessBranch(user, purchase.branchId)) throw new ApiError(404, "Purchase not found");
+  await prisma.purchase.update({ where: { id: purchase.id }, data: { reference: reference || null } });
+  return json({ ok: true, reference: reference || null });
 });

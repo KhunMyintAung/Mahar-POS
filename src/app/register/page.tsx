@@ -31,6 +31,7 @@ export default function RegisterPage() {
     username: "",
     email: "",
     phone: "",
+    city: "",
     currency: "MMK",
     businessCategory: "",
     password: "",
@@ -75,8 +76,10 @@ export default function RegisterPage() {
           username: form.username,
           email: form.email,
           phone: form.phone || undefined,
+          city: form.city.trim(),
           currency: form.currency,
-          timezone: "Asia/Yangon",
+          // Where the shop is, from this device's clock: a shop in Bangkok keeps Bangkok time.
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Yangon",
           password: form.password,
           businessCategory: form.businessCategory,
         },
@@ -96,7 +99,7 @@ export default function RegisterPage() {
       <Card className="w-full max-w-xl">
         <div className="mb-6 flex flex-col items-center gap-2 pt-2">
           <div className="rounded-xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
-            <Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={48} height={48} />
+            <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={48} height={48} />
           </div>
           <h1 className="text-xl font-bold">Create your Mahar Mini POS</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">Free private workspace for your business</p>
@@ -116,6 +119,14 @@ export default function RegisterPage() {
             value={form.phone}
             onChange={(event) => update("phone", event.target.value)}
             autoComplete="tel"
+          />
+          <Input
+            label="City / Town"
+            value={form.city}
+            onChange={(event) => update("city", event.target.value)}
+            autoComplete="address-level2"
+            maxLength={80}
+            required
           />
           <Select
             label="Business category"
@@ -153,6 +164,7 @@ export default function RegisterPage() {
               onChange={(event) => update("currency", event.target.value)}
             >
               <option value="MMK">MMK</option>
+              <option value="USD">USD</option>
               <option value="THB">THB</option>
             </Select>
           </div>
@@ -193,6 +205,7 @@ export default function RegisterPage() {
             disabled={
               loading ||
               !form.businessName ||
+              !form.city.trim() ||
               !form.businessCategory ||
               !form.username ||
               !form.email ||

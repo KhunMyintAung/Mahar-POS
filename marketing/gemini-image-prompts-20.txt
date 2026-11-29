@@ -1,0 +1,112 @@
+MAHAR POS — GEMINI IMAGE PROMPTS (20)
+=====================================
+
+How to use
+- Paste one prompt at a time into Gemini (image generation).
+- Ask for the size in the prompt (1:1 for Facebook/Instagram posts, 9:16 for TikTok/Reels/Status).
+- Do NOT ask Gemini to write Myanmar text inside the picture: it garbles it. Add Myanmar text
+  afterwards in Canva or CapCut (the posts in marketing/posts/ are built that way).
+- Keep one style per week so the posts look like one brand: dark charcoal, green #1D966D,
+  orange #F7931E, yellow #ECE423 (Mahar Shwe colours).
+
+---------------------------------------------------------------------------
+
+1. PHONE SHOP OWNER, EVENING (1:1)
+A Southeast Asian phone shop owner in his 30s, wearing a dark green polo shirt, smiling
+confidently behind a clean glass counter filled with smartphones. Warm evening light, dark
+charcoal background, subtle orange and yellow accent lights. Photorealistic, shallow depth of
+field, no text, no logos.
+
+2. MYANMAR WOMAN, PHONE IN HAND (1:1)
+A young Myanmar woman with her hair in a neat bun with a small yellow flower, wearing a
+green blouse and an orange longyi, looking at her smartphone and smiling. Thanaka on her
+cheeks. Soft studio lighting, dark charcoal background, photorealistic portrait, no text.
+
+3. REPAIR BENCH, CLOSE-UP (1:1)
+Close-up of a technician's hands repairing a smartphone on a workbench with a small
+precision screwdriver, a phone screen open, soft work light. Charcoal and green tones, clean,
+photorealistic, no text, no logos.
+
+4. RECEIPT COMING OUT OF A PRINTER (1:1)
+A small thermal receipt printer on a shop counter printing a receipt with a QR code, next to a
+smartphone. Warm shop light, dark background with orange accents. Photorealistic, no
+readable text.
+
+5. CUSTOMER HAPPY AT THE COUNTER (9:16)
+A Myanmar customer in a casual shirt holding her newly repaired phone, smiling at the shop
+owner across a counter. Bright, friendly shop interior, natural light, photorealistic, no
+text, no logos.
+
+6. TEA SHOP, PHONE BUZZING (1:1)
+A shop owner relaxing on a low stool at a Myanmar tea shop, holding a cup of tea, glancing
+at his phone with a small notification glow. Warm afternoon sunlight, street bokeh in the
+background. Photorealistic, no text.
+
+7. SHOP AT NIGHT, LIT SIGNBOARD (9:16)
+A small phone repair shop at night in a Myanmar town, glowing signboard with a green and
+yellow colour band (leave the sign blank, no text), a tidy counter visible through the
+window. Cinematic, photorealistic, no people.
+
+8. STOCK SHELF, ORGANISED (1:1)
+Neat shelves of phone accessories (chargers, earphones, cases, power banks) in a small shop,
+organised in rows, warm light. Photorealistic, no text, no logos.
+
+9. OLD NOTEBOOK VS PHONE (1:1)
+Split image: on the left a messy stack of paper notebooks and loose cash; on the right a
+clean smartphone glowing on a counter. Dark charcoal background, orange line dividing the
+two halves. No text.
+
+10. SHOP OWNER LOOKING RELIEVED (9:16)
+A shop owner in his 40s leaning back in a chair after closing, with a calm relieved smile,
+a tablet or phone on the desk, dim warm light. Photorealistic, no text.
+
+11. PHONE SCREEN ON A TABLE (1:1)
+An overhead shot of a smartphone lying on a dark wooden counter next to a cup of tea and a
+small cash tray. Soft directional light, clean composition, charcoal background. No text, no
+readable screen.
+
+12. FAMILY SHOP, TWO GENERATIONS (1:1)
+A father and his teenage daughter working together behind a phone shop counter, both
+smiling, the daughter showing something on a phone. Warm light, photorealistic, no text.
+
+13. TELEGRAM NOTIFICATION MOOD (9:16)
+Close-up of a smartphone on a bedside table at night, screen lighting the room softly in
+green, a cup of tea beside it. Calm, cosy mood, photorealistic, no readable text.
+
+14. CUSTOMER SEEING A REPAIR VOUCHER (9:16)
+A customer in a light blue shirt looking at a small printed voucher with a QR code in her
+hand, in a phone repair shop. Clean bright interior, photorealistic, no readable text.
+
+15. ACCESSORIES COLLAGE (1:1)
+Flat-lay of phone accessories (earphones, a charger, a power bank, a phone case) on a dark
+charcoal background with thin orange and yellow lines. Studio product photography, no text,
+no logos.
+
+16. MYANMAR MARKET STREET, PHONE SHOP FRONT (9:16)
+A bustling Myanmar town street with motorbikes, a small phone shop front with a clean
+signboard (blank, no text). Late afternoon light, photorealistic, no people in focus.
+
+17. SHOP OWNER, THUMBS UP (1:1)
+A shop owner in a dark green polo shirt giving a thumbs up in front of a neat phone shop
+counter. Friendly, confident mood, dark charcoal background. Photorealistic, no text.
+
+18. REPAIR MILESTONE: DONE (1:1)
+A repaired phone standing upright on a clean counter with a green tick mark glowing above it
+(an icon only, no words), warm light. Minimal, photorealistic, no text.
+
+19. BEFORE AND AFTER THE SHOP (9:16)
+Split image: left, a cluttered desk with papers and loose cash, dim; right, the same desk
+organised with a laptop and a phone, bright light. Dark charcoal and orange accents. No text.
+
+20. COMMUNITY, MANY PHONE SHOPS (1:1)
+Several small phone shop owners standing together in a row in front of their shops, smiling,
+in a Myanmar town, warm evening light. Friendly, photorealistic, no text, no logos.
+
+---------------------------------------------------------------------------
+
+Notes
+- Prompts 2, 5, 12, 14, 17 and 20 show people. Use a Myanmar look as described; do not ask for
+  any real person's face.
+- If Gemini adds a logo or text by itself, ask again with "no text, no logos, no letters".
+- Myanmar captions, the Mahar POS name and app.maharpos.shop are added afterwards in Canva or
+  CapCut.

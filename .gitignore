@@ -20,6 +20,10 @@
 # production
 /build
 /.deploy/
+/release/
+/electron/node_modules/
+/.desktop-check/
+/marketing/thai-fb/demo-login.txt
 
 # local databases
 *.db
@@ -30,6 +34,16 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.dump
+*.dump.partial
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
 
 # debug
 npm-debug.log*
@@ -47,3 +61,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# device engine (generated)
+/src/generated/
+/public/device/

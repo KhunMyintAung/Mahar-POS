@@ -9,7 +9,10 @@ import { PwaInstall } from "@/components/PwaInstall";
 import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { PageToggles } from "@/components/ThemeToggle";
 import { api } from "@/lib/client";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, HardDrive } from "lucide-react";
+import { isDeviceShop } from "@/lib/device";
+import { useInstalledApp } from "@/lib/installedApp";
+import { useDeviceShopAllowed } from "@/lib/deviceShopAllowed";
 
 /** The username is kept on this device so the next sign-in only needs the password, which
  *  the browser's own password manager saves (never this page). */
@@ -36,12 +39,16 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [shown, setShown] = useState(false);
   const [remember, setRemember] = useState(true);
+  const installed = useInstalledApp();
+  const deviceShopAllowed = useDeviceShopAllowed();
 
   useEffect(() => {
     // Read straight from the URL rather than through useSearchParams, which would make
     // this page dynamic and need a Suspense boundary for one query parameter. Deferred (a
     // timeout, which also runs in a background tab) so it is an ordinary update, not one during mount.
     const timer = window.setTimeout(() => {
+      // A shop kept on this device has no sign-in: it opens.
+      if (isDeviceShop()) return window.location.replace("/");
       const reason = new URLSearchParams(window.location.search).get("error");
       if (reason) setError(SIGN_IN_ERRORS[reason] ?? "Sign-in failed. Please try again.");
       try {
@@ -77,7 +84,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2 pt-2">
           <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
-            <Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={48} height={48} />
+            <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={48} height={48} />
           </div>
           <h1 className="text-xl font-bold">Mahar Mini POS</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">Sign in to your account</p>
@@ -91,14 +98,14 @@ export default function LoginPage() {
               {shown ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <label className="-mt-1 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Remember my username
-          </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="-mt-2 text-right">
-            <Link className="text-xs text-gray-500 hover:text-blue-600" href="/forgot-password">Forgot password?</Link>
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              Remember my username
+            </label>
+            <Link className="shrink-0 text-sm text-gray-500 hover:text-blue-600" href="/forgot-password">Forgot password?</Link>
           </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <Button type="submit" disabled={loading || !username || !password} className="w-full">
             {loading ? "Signing in…" : "Sign in"}
           </Button>
@@ -112,16 +119,23 @@ export default function LoginPage() {
             Create a free account
           </Link>
         </p>
+        {/* "This device only": only on a device the owner turned it on for (Settings → Account). */}
+        {installed && deviceShopAllowed && (
+          <Link href="/device-setup" className="mt-4 flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2.5 text-left text-sm hover:border-blue-300 dark:border-gray-700">
+            <HardDrive size={20} className="shrink-0 text-gray-500" />
+            <span>
+              <span className="block font-medium">{"No internet at the shop?"}</span>
+              <span className="block text-xs text-gray-500">{"Use on this device only: no account, works offline."}</span>
+            </span>
+          </Link>
+        )}
         <div className="mt-3 flex justify-center">
           <PwaInstall />
         </div>
-        <div className="mt-4 flex flex-wrap justify-center gap-4 text-xs">
+        <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-gray-100 pt-4 text-sm dark:border-gray-800">
           <a className="text-gray-500 hover:text-blue-600" href="https://maharpos.shop">Home page</a>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /manual is a route handler serving plain HTML */}
           <a className="text-gray-500 hover:text-blue-600" href="/manual">User manual</a>
-          <Link className="text-gray-500 hover:text-blue-600" href="/features">What is Mahar Mini POS?</Link>
-          <Link className="text-gray-500 hover:text-blue-600" href="/privacy">Privacy</Link>
-          <Link className="text-gray-500 hover:text-red-600" href="/account-deletion">Delete account</Link>
         </div>
       </Card>
     </main>

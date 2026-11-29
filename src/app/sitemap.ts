@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "./layout";
+import { SITE_URL } from "@/lib/site";
 
 /** The four pages worth indexing. /features is the one that should rank, so it carries the
  *  higher priority — the root only redirects a signed-out visitor to the login screen. */
