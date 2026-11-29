@@ -1,12 +1,14 @@
 "use client";
 
+import { shopZone } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import { correctProductName } from "@/lib/autoCorrect";
 import { Download, Plus } from "lucide-react";
 import { api } from "@/lib/client";
+import { getNetMode, isNetworkError } from "@/lib/netMode";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
-import { PHONE_CONDITIONS, isPhoneCategory, isSecondHandPhone } from "@/lib/itemCategoryPresets";
+import { PHONE_CONDITIONS, isCoverCategory, isMarginPriced, isPhoneCategory, isSecondHandPhone } from "@/lib/itemCategoryPresets";
 import { CATEGORY_SEP } from "@/lib/productCsv";
 import { Paginated } from "@/components/Pager";
 import { useAuth } from "@/components/AppShell";
@@ -18,6 +20,8 @@ import { repriced, validRule, type RepriceDirection, type RepriceMode, type Repr
 import { PageHeader } from "@/components/PageHeader";
 import { groupByModel, variantLabel, variantName } from "@/lib/variants";
 import { StockAdjustModal, StockMovements, type StockLevel } from "@/components/StockTools";
+import { StockTransfers } from "@/components/StockTransfers";
+import { StockCounts } from "@/components/StockCounts";
 import { ImeiListModal, ImeiMatches } from "@/components/ImeiTools";
 import { EXPIRY_WARN_DAYS, daysLeft } from "@/lib/expiry";
 import { useRefreshOnReturn } from "@/lib/useRefreshOnReturn";
@@ -25,11 +29,15 @@ import { useRefreshOnReturn } from "@/lib/useRefreshOnReturn";
 interface Item {
   id: string; name: string; sku: string; barcode?: string; active: boolean;
   costPrice: string; sellingPrice: string; minStock: number; trackSerial?: boolean;
+  /** False: unlimited quantity, no stock is counted. */
+  trackStock?: boolean;
   categoryId?: string | null; unitId?: string | null;
   category?: { name: string }; unit?: { name: string };
   stockLevels: { branchId: string; quantity: number }[];
   /** Variants: the model this item belongs to, and what sets it apart. */
   model?: string | null; variant?: string | null;
+  /** A cover/case accessory: the phone it fits. */
+  fitsModel?: string | null;
   /** Best before (a mini mart's food, drinks, medicine), as an ISO date. */
   expiresAt?: string | null;
   /** A second-hand phone: its condition and battery health (%). */
@@ -38,6 +46,18 @@ interface Item {
 /** "Good · Battery 87%" for a second-hand phone; empty when neither is set. */
 const conditionText = (it: { condition?: string | null; batteryHealth?: number | null }) =>
   [it.condition, it.batteryHealth != null ? `Battery ${it.batteryHealth}%` : ""].filter(Boolean).join(" · ");
+
+const money = (v: string | number) => Number(String(v).replace(/,/g, "")) || 0;
+/** Profit as a percent of the selling price (what is left after cost), for the pricing helper. */
+const marginPctOf = (cost: string | number, selling: string | number) => {
+  const s = money(selling), c = money(cost);
+  return s > 0 ? String(Math.round(((s - c) / s) * 100)) : "";
+};
+/** The cost that leaves `pct`% profit on `selling`. */
+const costForMargin = (selling: string | number, pct: string | number) => {
+  const s = money(selling), p = Number(pct) || 0;
+  return s > 0 ? String(Math.round(s * (1 - p / 100))) : "";
+};
 /** A soft tint for a stock count, so empty, running-low and healthy stock read at a glance:
  *  none left is red, at or under the minimum (or 2 when none is set) is amber, a few is
  *  plain, and plenty is green. */
@@ -52,7 +72,17 @@ const QtyPill = ({ qty, minStock }: { qty: number; minStock: number }) => (
   <span className={cn("inline-block min-w-8 rounded-md px-1.5 py-0.5 text-center", qtyTone(qty, minStock))}>{qty}</span>
 );
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon" }).format(new Date());
+/** The form's number boxes hold what was typed. A zero shows as an empty box with a grey 0, so
+ *  there is nothing to delete before typing; an empty box is saved as 0. */
+const moneyBox = (minor: string) => (BigInt(minor) === 0n ? "" : (Number(BigInt(minor)) / 100).toString());
+const minStockBox = (n: number) => (n === 0 ? "" : String(n));
+const minStockValue = (box: string) => Math.max(0, parseInt(box) || 0);
+
+const UnlimitedPill = () => (
+  <span className="inline-block rounded-md bg-blue-50 px-1.5 py-0.5 text-center text-xs text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">Unlimited</span>
+);
+
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: shopZone() }).format(new Date());
 /** Expired (red) or within a month of it (amber); nothing while there is time. */
 const ExpiryPill = ({ expiresAt }: { expiresAt: string }) => {
   const days = daysLeft(expiresAt, today());
@@ -129,7 +159,7 @@ export default function ItemsPage() {
   };
   const ruleProblem = rule.value.trim() === "" ? "Enter a number" : validRule(parsedRule);
 
-  const empty = { name: "", sku: "", barcode: "", categoryId: "", unitId: "", costPrice: "0", sellingPrice: "0", minStock: 0, trackSerial: false, model: "", variant: "", expiresAt: "", condition: "", batteryHealth: "" };
+  const empty = { name: "", sku: "", barcode: "", categoryId: "", unitId: "", costPrice: "", sellingPrice: "", minStock: "", trackSerial: false, trackStock: true, model: "", variant: "", expiresAt: "", condition: "", batteryHealth: "", fitsModel: "", profitPct: "" };
   // The item a new variant is copied from, so it can be put under the same model too.
   const [variantOf, setVariantOf] = useState<Item | null>(null);
   // Models whose variants are shown in the list (closed by default).
@@ -137,7 +167,7 @@ export default function ItemsPage() {
   const [form, setForm] = useState(empty);
   // Stock, merged in from the old Stock page: the movements tab, each item's stock levels,
   // a low-stock filter, and the Adjust and IMEI dialogs.
-  const [view, setView] = useState<"items" | "movements">("items");
+  const [view, setView] = useState<"items" | "movements" | "transfers" | "count">("items");
   const [levels, setLevels] = useState<Map<string, StockLevel>>(new Map());
   const [lowOnly, setLowOnly] = useState(false);
   const [expiringOnly, setExpiringOnly] = useState(false);
@@ -151,7 +181,16 @@ export default function ItemsPage() {
   const load = useCallback(() => {
     const params = new URLSearchParams({ pageSize: "1000" });
     if (q) params.set("q", q);
-    api<{ items: Item[] }>(`/api/v1/items?${params}`)
+    const all = "/api/v1/items?pageSize=1000";
+    const url = `/api/v1/items?${params}`;
+    api<{ items: Item[] }>(url)
+      .catch(async (e) => {
+        // No internet: the whole kept list, searched on this device.
+        if (getNetMode() === "online" || !isNetworkError(e) || url === all) throw e;
+        const words = q.trim().toLowerCase();
+        const kept = await api<{ items: Item[] }>(all);
+        return { items: kept.items.filter((it) => [it.name, it.sku, it.barcode, it.model, it.fitsModel].some((v) => v?.toLowerCase().includes(words))) };
+      })
       .then((d) => {
         setItems(d.items);
         // A bulk action only ever touches what is on screen.
@@ -178,11 +217,13 @@ export default function ItemsPage() {
           body: {
             name: form.name, barcode: form.barcode || undefined,
             categoryId: form.categoryId || null, unitId: form.unitId || null,
-            costPrice: form.costPrice, sellingPrice: form.sellingPrice, minStock: form.minStock,
+            costPrice: form.costPrice || "0", sellingPrice: form.sellingPrice || "0", minStock: minStockValue(form.minStock),
             trackSerial: form.trackSerial,
+            trackStock: form.trackStock,
             model: form.model, variant: form.model ? form.variant : "",
             expiresAt: form.expiresAt,
             condition: form.condition.trim(),
+            fitsModel: form.fitsModel.trim(),
             batteryHealth: form.batteryHealth === "" ? null : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
           },
         });
@@ -192,12 +233,16 @@ export default function ItemsPage() {
           method: "POST",
           body: {
             ...form,
+            costPrice: form.costPrice || "0",
+            sellingPrice: form.sellingPrice || "0",
+            minStock: minStockValue(form.minStock),
             barcode: form.barcode || undefined,
             categoryId: form.categoryId || undefined,
             unitId: form.unitId || undefined,
             model: form.model || undefined,
             variant: form.model ? form.variant || undefined : undefined,
             condition: form.condition.trim() || undefined,
+            fitsModel: form.fitsModel.trim() || undefined,
             batteryHealth: form.batteryHealth === "" ? undefined : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
           },
         });
@@ -247,6 +292,7 @@ export default function ItemsPage() {
   const stockOf = (it: Item) => it.stockLevels.reduce((a, l) => a + l.quantity, 0);
   const lowCount = items.filter(isLow).length;
   const stockValue = shownItems.reduce((sum, it) => sum + BigInt(it.costPrice) * BigInt(Math.max(0, stockOf(it))), 0n);
+  const stockQty = shownItems.reduce((sum, it) => sum + Math.max(0, stockOf(it)), 0);
   const chosen = items.filter((it) => selected.has(it.id));
   const chosenWithStock = chosen.filter((it) => stockOf(it) > 0);
 
@@ -256,10 +302,11 @@ export default function ItemsPage() {
         title={<>Items</>}
         lead={
           <>
+            {/* Two by two on a phone, so every tab is in sight; one row from tablet width. */}
             {canStock && (
-              <div className="flex shrink-0 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
-                {([["items", "Items"], ["movements", "Movements"]] as const).map(([k, label]) => (
-                  <button key={k} type="button" onClick={() => setView(k)} className={cn("rounded-md px-3 py-1 text-sm font-medium", view === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
+              <div className="grid w-full grid-cols-2 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800 sm:flex sm:w-auto sm:shrink-0">
+                {([["items", "Items"], ["movements", "Movements"], ["transfers", "Branch transfer"], ["count", "Stock count"]] as const).map(([k, label]) => (
+                  <button key={k} type="button" onClick={() => setView(k)} className={cn("whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium sm:py-1", view === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
                     {label}
                   </button>
                 ))}
@@ -270,7 +317,12 @@ export default function ItemsPage() {
             )}
             {view === "items" && canStock && showCost && (
               <span className="whitespace-nowrap text-sm text-gray-500">
-                <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString())}</b>
+                <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString(), "MMK")}</b>
+              </span>
+            )}
+            {view === "items" && canStock && (
+              <span className="whitespace-nowrap text-sm text-gray-500">
+                <span>Stock Qty:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{stockQty.toLocaleString("en-US")}</b>
               </span>
             )}
             {view === "items" && lowCount > 0 && (
@@ -306,7 +358,7 @@ export default function ItemsPage() {
         </div>}
       </PageHeader>
 
-      {view === "movements" ? <StockMovements /> : (<>
+      {view === "count" ? <StockCounts /> : view === "transfers" ? <StockTransfers /> : view === "movements" ? <StockMovements /> : (<>
       {q.trim() && [...levels.values()].some((l) => l.trackSerial) && <ImeiMatches query={q} />}
 
       {items.length > 0 && (
@@ -392,7 +444,7 @@ export default function ItemsPage() {
         <Card><Empty message="No items found" /></Card>
       ) : (
         <Paginated rows={groupByModel(shownItems)} resetKey={[category, q]}>{(pageGroups) => (
-        <Table headers={["", "Item", "Stock", "Category", "Unit", "Cost", "Price", "SKU", ""]} rightAlign={[2, 5, 6]}>
+        <Table headers={["", "Item", "Stock", "Category", "Unit", "Cost", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
           {pageGroups.flatMap((g) => {
             // A model is one line, like any item; its variants open under it on View variants
             // (and while searching, so a match is never hidden).
@@ -413,7 +465,7 @@ export default function ItemsPage() {
                   {g.model}
                   <span className="ml-2 text-xs font-normal text-gray-500">{`${g.items.length} variants`}</span>
                 </td>
-                <td className="px-3 py-2.5 text-right font-semibold tabular-nums"><QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} /></td>
+                <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{g.items.every((it) => it.trackStock === false) ? <UnlimitedPill /> : <QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} />}</td>
                 <td className="px-3 py-2.5 text-xs">{catLabel(g.items[0].categoryId, g.items[0].category?.name) ?? "—"}</td>
                 <td className="px-3 py-2.5 text-xs">{g.items[0].unit?.name ?? "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{showCost ? range((it) => it.costPrice) : "—"}</td>
@@ -449,10 +501,11 @@ export default function ItemsPage() {
                     {it.trackSerial && <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">IMEI</span>}
                   </button>
                   {conditionText(it) && <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>{conditionText(it)}</div>}
+                  {it.fitsModel && <div className={cn("text-xs font-normal text-blue-600 dark:text-blue-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
                 </td>
                 {/* Stock sits next to the name: it is what a shop checks first. */}
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
-                  <QtyPill qty={qty} minStock={it.minStock} />
+                  {it.trackStock === false ? <UnlimitedPill /> : <QtyPill qty={qty} minStock={it.minStock} />}
                 </td>
                 <td className="px-3 py-2.5 text-xs">{catLabel(it.categoryId, it.category?.name) ?? "—"}</td>
                 <td className="px-3 py-2.5 text-xs">{it.unit?.name ?? "—"}</td>
@@ -472,13 +525,16 @@ export default function ItemsPage() {
                         name: it.name, sku: it.sku, barcode: it.barcode ?? "",
                         // Start from what the item has, or saving the edit would clear them.
                         categoryId: it.categoryId ?? "", unitId: it.unitId ?? "",
-                        costPrice: (Number(BigInt(it.costPrice)) / 100).toString(),
-                        sellingPrice: (Number(BigInt(it.sellingPrice)) / 100).toString(),
-                        minStock: it.minStock,
+                        costPrice: moneyBox(it.costPrice),
+                        sellingPrice: moneyBox(it.sellingPrice),
+                        minStock: minStockBox(it.minStock),
                         trackSerial: Boolean(it.trackSerial),
+                        trackStock: it.trackStock !== false,
                         model: it.model ?? "", variant: it.variant ?? "",
                         expiresAt: it.expiresAt?.slice(0, 10) ?? "",
                         condition: it.condition ?? "",
+                        fitsModel: it.fitsModel ?? "",
+                        profitPct: marginPctOf(it.costPrice, it.sellingPrice),
                         batteryHealth: it.batteryHealth != null ? String(it.batteryHealth) : "",
                       });
                       setEditItem(it);
@@ -493,10 +549,12 @@ export default function ItemsPage() {
                       setForm({
                         ...empty,
                         categoryId: it.categoryId ?? "", unitId: it.unitId ?? "",
-                        costPrice: (Number(BigInt(it.costPrice)) / 100).toString(),
-                        sellingPrice: (Number(BigInt(it.sellingPrice)) / 100).toString(),
-                        minStock: it.minStock,
+                        costPrice: moneyBox(it.costPrice),
+                        sellingPrice: moneyBox(it.sellingPrice),
+                        profitPct: marginPctOf(it.costPrice, it.sellingPrice),
+                        minStock: minStockBox(it.minStock),
                         trackSerial: Boolean(it.trackSerial),
+                        trackStock: it.trackStock !== false,
                         model: it.model || it.name,
                       });
                       setEditItem(null);
@@ -516,7 +574,7 @@ export default function ItemsPage() {
                     {it.barcode && <span>{`Barcode ${it.barcode}`}</span>}
                     <span>{`Category ${catLabel(it.categoryId, it.category?.name) ?? "—"}`}</span>
                     <span>{`Cost ${costText(it.costPrice)} · Price ${fmtMoney(it.sellingPrice)}`}</span>
-                    <span>{`Min stock ${it.minStock}`}</span>
+                    {it.trackStock !== false && <span>{`Min stock ${it.minStock}`}</span>}
                     {it.expiresAt && <span>{`Expires ${it.expiresAt.slice(0, 10)}`}</span>}
                     {it.stockLevels.length > 1 && it.stockLevels.map((l) => (
                       <span key={l.branchId}>{`${branches.find((b) => b.id === l.branchId)?.name ?? "Branch"}: ${l.quantity}`}</span>
@@ -654,6 +712,9 @@ export default function ItemsPage() {
             </div>
             </>
           )}
+          {form.categoryId && isCoverCategory(catLabel(form.categoryId)) && (
+            <Input label="Fits phone" value={form.fitsModel} placeholder="iPhone 15" onChange={(e) => setForm({ ...form, fitsModel: e.target.value })} />
+          )}
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onBlur={() => setForm((f) => ({ ...f, name: correctProductName(f.name, phoneShop) }))} />
           {(isSecondHandPhone(catLabel(form.categoryId)) || form.condition || form.batteryHealth) && (
             // A second-hand phone: what a buyer asks first.
@@ -667,16 +728,47 @@ export default function ItemsPage() {
                 value={form.batteryHealth} onChange={(e) => setForm({ ...form, batteryHealth: e.target.value.replace(/\D/g, "").slice(0, 3) })} />
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="Cost price" value={form.costPrice} onChange={(e) => setForm({ ...form, costPrice: e.target.value })} inputMode="decimal" />
-            <Input label="Selling price" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} inputMode="decimal" />
-            <Input label="Min stock" type="number" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: parseInt(e.target.value) || 0 })} />
-          </div>
+          {form.categoryId && isMarginPriced(catLabel(form.categoryId)) ? (
+            // A cover / jelly / glass cost is often not known: type the selling price and the profit % and
+            // the cost fills in (profit is a share of the selling price). Typing the cost
+            // directly is fine too — then the profit % just shows what it works out to.
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Input label="Selling price" value={form.sellingPrice} placeholder="0" inputMode="decimal"
+                  onChange={(e) => { const sellingPrice = e.target.value; setForm((f) => ({ ...f, sellingPrice, ...(f.profitPct !== "" ? { costPrice: costForMargin(sellingPrice, f.profitPct) } : {}) })); }} />
+                <Input label="Profit %" value={form.profitPct} placeholder="0" inputMode="numeric"
+                  onChange={(e) => { const profitPct = e.target.value.replace(/[^\d]/g, "").slice(0, 3); setForm((f) => ({ ...f, profitPct, ...(profitPct !== "" ? { costPrice: costForMargin(f.sellingPrice, profitPct) } : {}) })); }} />
+                <Input label="Cost price" value={form.costPrice} placeholder="0" inputMode="decimal"
+                  onChange={(e) => { const costPrice = e.target.value; setForm((f) => ({ ...f, costPrice, profitPct: marginPctOf(costPrice, f.sellingPrice) })); }} />
+              </div>
+              {form.trackStock && (
+                <Input label="Min stock" type="number" min={0} inputMode="numeric" value={form.minStock} placeholder="0" onChange={(e) => setForm({ ...form, minStock: e.target.value })} />
+              )}
+            </>
+          ) : (
+            <div className={cn("grid gap-3", form.trackStock ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+              <Input label="Cost price" value={form.costPrice} placeholder="0" onChange={(e) => setForm({ ...form, costPrice: e.target.value })} inputMode="decimal" />
+              <Input label="Selling price" value={form.sellingPrice} placeholder="0" onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} inputMode="decimal" />
+              {form.trackStock && <Input label="Min stock" type="number" min={0} inputMode="numeric" value={form.minStock} placeholder="0" onChange={(e) => setForm({ ...form, minStock: e.target.value })} />}
+            </div>
+          )}
           {/* Best before: a mini mart's food, drinks and medicine. */}
           {(!phoneShop || form.expiresAt) && (
             <Input label="Expiry date (optional)" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
           )}
-          {(phoneShop || form.trackSerial) && <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+          <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4"
+              checked={!form.trackStock}
+              onChange={(e) => setForm({ ...form, trackStock: !e.target.checked, ...(e.target.checked ? { trackSerial: false, minStock: "" } : {}) })}
+            />
+            <span>
+              <span className="font-medium">No track stock</span>
+              <span className="block text-xs text-gray-500">Unlimited quantity: it can always be sold, and no stock is counted. For services, fees and the like.</span>
+            </span>
+          </label>
+          {form.trackStock && (phoneShop || form.trackSerial) && <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
             <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.trackSerial} onChange={(e) => setForm({ ...form, trackSerial: e.target.checked })} />
             <span>
               <span className="font-medium">Track IMEI / serial</span>

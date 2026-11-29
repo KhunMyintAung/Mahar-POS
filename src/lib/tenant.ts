@@ -3,8 +3,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/api";
 import { DEFAULT_ROLES } from "@/lib/permissions";
+import { trialUntil } from "@/lib/plan";
 import { addItemCategoryPresets, itemCategoryPresets } from "@/lib/itemCategoryPresets";
 import type { AuthUser } from "@/lib/auth";
+import type { Currency } from "@/lib/currency";
 import { ensureStandardCategories } from "@/lib/incomeCategories";
 import {
   moduleSetting,
@@ -19,8 +21,10 @@ export interface TenantRegistration {
   username: string;
   email: string;
   phone?: string;
+  /** The city or town the shop is in, as the owner typed it at sign-up. */
+  city?: string;
   password: string;
-  currency: "MMK" | "THB";
+  currency: Currency;
   timezone: string;
   businessCategory?: BusinessCategory;
   moduleMode?: ModuleMode;
@@ -67,8 +71,11 @@ export async function registerTenant(input: TenantRegistration) {
         data: {
           name: input.businessName,
           phone: input.phone,
+          city: input.city || undefined,
           currency: input.currency,
           timezone: input.timezone,
+          // Every new shop starts on a free Pro trial.
+          proUntil: trialUntil(),
         },
       });
       const branch = await tx.branch.create({

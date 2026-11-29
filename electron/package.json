@@ -1,0 +1,12 @@
+{
+  "name": "mahar-mini-pos-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mahar Mini POS Windows desktop client",
+  "author": "Mahar Shwe Mobile",
+  "license": "MIT",
+  "main": "main.js",
+  "dependencies": {
+    "node-thermal-printer": "^4.4.4"
+  }
+}

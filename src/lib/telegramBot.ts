@@ -2,7 +2,7 @@ import { prisma } from "./prisma";
 import { branchScope } from "./auth";
 import type { AuthUser } from "./auth";
 import { toMinor, isValidDecimalString } from "./money";
-import { fmtMoney } from "./format";
+import { fmtMoneyPlain } from "./format";
 import { todayBusinessDate } from "./dates";
 import { createIncomeExpenseEntry, recordFloatExpense } from "@/services/incomeExpenseService";
 import { createTransfer } from "@/services/walletService";
@@ -29,7 +29,10 @@ import { questionsNoticeGiven, recordAiQuestion } from "./aiQuestions";
 import type { FeatureKey, FeatureVisibility } from "./modules";
 import { loadModuleAccess } from "./moduleAccess";
 import { hiddenStandardKeys } from "./incomeCategories";
-import { handleCustomerUpdate } from "./telegramShop";
+import { handleCustomerUpdate, handleTopupDecision, staffReply } from "./telegramShop";
+import { notifyRepairWatchers } from "./repairWatch";
+import { handleVpnAdmin, handleVpnDecision, vpnAddPlanText, vpnAskPayment, vpnAskPlan, vpnEnabled, vpnSetPaymentText } from "./vpnShop";
+import { businessCurrency } from "@/services/currencyService";
 
 // ---------------------------------------------------------------------------
 // Session state: one row per (owner user, chat), tracking the guided-entry
@@ -148,7 +151,9 @@ function mainMenu(user: AuthUser, features: FeatureVisibility) {
   if (features.repair && can(user, "repair.view")) row5.push(btn("📊 ကျွန်ုပ်၏ ပြင်ဆင်မှုများ", "menu:myrepairs"));
   // Everyone can ask; what the answer may draw on is held to their own permissions.
   const row6 = [btn("🤖 AI ကို မေးရန်", "menu:ai")];
-  const rows = [row1, row2, row2b, row3, row4, row5, row6].filter((r) => r.length > 0);
+  // VPN keys, only on the one shop that sells them, kept apart from the POS (vpnShop.ts).
+  const row7 = vpnEnabled(user.businessId) && can(user, "settings.manage") ? [btn("🔐 VPN", "vpa:home")] : [];
+  const rows = [row1, row2, row2b, row3, row4, row5, row6, row7].filter((r) => r.length > 0);
   return keyboard(rows);
 }
 
@@ -163,7 +168,7 @@ const CANCEL_ROW = [btn("✕ မလုပ်တော့ပါ", "cancel")];
 const SKIP_ROW = [btn("ကျော်မည် →", "skip")];
 
 function money(n: string): string {
-  return fmtMoney(toMinor(n).toString());
+  return fmtMoneyPlain(toMinor(n).toString());
 }
 
 // ---------------------------------------------------------------------------
@@ -181,7 +186,7 @@ async function walletButtons(businessId: string, branchId: string, currency?: st
     // Fall back to any wallet if the business has no wallet of the preferred type yet.
     wallets = await prisma.wallet.findMany({ where: base, orderBy: { name: "asc" } });
   }
-  return { wallets, rows: wallets.map((w) => [btn(`${w.name} (${fmtMoney(w.currentBalance)} ${w.currency})`, `w:${w.id}`)]) };
+  return { wallets, rows: wallets.map((w) => [btn(`${w.name} (${fmtMoneyPlain(w.currentBalance)} ${w.currency})`, `w:${w.id}`)]) };
 }
 
 // ---------------------------------------------------------------------------
@@ -201,7 +206,7 @@ async function startBiller(chatId: string, user: AuthUser) {
   if (billers.length === 0) {
     return sendMessage(chatId, "ဖုန်းဘေ Biller မထည့်ရသေးပါ။ Mahar Mini POS ရဲ့ Top-up Billers မှာ ထည့်ပါ။");
   }
-  const rows = billers.map((b) => [btn(`${b.name} (${fmtMoney(b.currentBalance)})`, `b:${b.id}`)]);
+  const rows = billers.map((b) => [btn(`${b.name} (${fmtMoneyPlain(b.currentBalance)})`, `b:${b.id}`)]);
   await setSession(user.id, chatId, "bl.biller", { branchId });
   await sendMessage(chatId, "📱 ဖုန်းဘေဖြည့်\n\nဘယ် Operator လဲ?", { replyMarkup: keyboard([...rows, CANCEL_ROW]) });
 }
@@ -226,7 +231,7 @@ async function blStepBiller(chatId: string, user: AuthUser, data: Record<string,
   });
   await sendMessage(
     chatId,
-    `${biller.name}\nလက်ရှိ ဘေလက်ကျန်: ${fmtMoney(biller.currentBalance)}\n\nဘာကို မှတ်မလဲ?`,
+    `${biller.name}\nလက်ရှိ ဘေလက်ကျန်: ${fmtMoneyPlain(biller.currentBalance)}\n\nဘာကို မှတ်မလဲ?`,
     { replyMarkup: keyboard([...rows, CANCEL_ROW]) }
   );
 }
@@ -257,7 +262,7 @@ async function blStepFaceText(chatId: string, user: AuthUser, data: Record<strin
   // A bill sells for a round sum: offered as a button, the next thousand up.
   const round = data.kind === "SALE" ? roundUpBillMinor(face) : 0n;
   await sendMessage(chatId, `${prompt}\n\nလျှော့ဈေး မရှိရင် ပမာဏ အတူတူ ပို့ပါ။`, {
-    replyMarkup: keyboard([...(round > 0n ? [[btn(`💵 ${fmtMoney(round)}`, `c:${(round / 100n).toString()}`)]] : []), CANCEL_ROW]),
+    replyMarkup: keyboard([...(round > 0n ? [[btn(`💵 ${fmtMoneyPlain(round)}`, `c:${(round / 100n).toString()}`)]] : []), CANCEL_ROW]),
   });
 }
 
@@ -265,8 +270,8 @@ async function blStepCashText(chatId: string, user: AuthUser, data: Record<strin
   if (!isValidDecimalString(text)) return sendMessage(chatId, "ဂဏန်း ရိုက်ထည့်ပါ၊ ဥပမာ 10000");
   const cash = toMinor(text);
   if (cash < 0n) return sendMessage(chatId, "ငွေသားက အနုတ် မဖြစ်ရပါ။");
-  const { rows } = await walletButtons(user.businessId, String(data.branchId ?? ""), "MMK");
-  if (rows.length === 0) return sendMessage(chatId, "MMK wallet မရှိပါ။ Mahar Mini POS မှာ အရင် ဖွင့်ပါ။");
+  const { rows } = await walletButtons(user.businessId, String(data.branchId ?? ""), await businessCurrency(user.businessId));
+  if (rows.length === 0) return sendMessage(chatId, "Wallet မရှိပါ။ Mahar Mini POS မှာ အရင် ဖွင့်ပါ။");
   await setSession(user.id, chatId, "bl.wallet", { ...data, cash: cash.toString() });
   const prompt = data.kind === "TOPUP" ? "ငွေသား ဘယ် wallet ကနေ ထွက်လဲ?" : "ငွေသား ဘယ် wallet ထဲ ဝင်လဲ?";
   await sendMessage(chatId, prompt, { replyMarkup: keyboard([...rows, CANCEL_ROW]) });
@@ -288,11 +293,11 @@ async function blStepWallet(chatId: string, user: AuthUser, data: Record<string,
   const lines = [
     kind === "TOPUP" ? "📥 ဘေလက်ကျန် ဝယ်" : "📤 ဖောက်သည်ကို ရောင်း",
     `${data.billerName}`,
-    `ဘေ: ${fmtMoney(face)}`,
-    `ငွေသား: ${fmtMoney(cash)} (${wallet.name} ${kind === "TOPUP" ? "မှ ထွက်" : "ထဲ ဝင်"})`,
-    ...(commission > 0n ? [`Commission ပြန်ရ: ${fmtMoney(commission)}`] : []),
-    `အမြတ်: ${fmtMoney(margin)}${kind === "SALE" && margin > 0n ? " (ဝင်ငွေ Bill Profit ထဲ ထည့်မည်)" : ""}`,
-    `ပြီးရင် ဘေလက်ကျန်: ${fmtMoney(after)}`,
+    `ဘေ: ${fmtMoneyPlain(face)}`,
+    `ငွေသား: ${fmtMoneyPlain(cash)} (${wallet.name} ${kind === "TOPUP" ? "မှ ထွက်" : "ထဲ ဝင်"})`,
+    ...(commission > 0n ? [`Commission ပြန်ရ: ${fmtMoneyPlain(commission)}`] : []),
+    `အမြတ်: ${fmtMoneyPlain(margin)}${kind === "SALE" && margin > 0n ? " (ဝင်ငွေ Bill Profit ထဲ ထည့်မည်)" : ""}`,
+    `ပြီးရင် ဘေလက်ကျန်: ${fmtMoneyPlain(after)}`,
   ];
   await sendMessage(chatId, lines.join("\n"), {
     replyMarkup: keyboard([[btn("✅ အတည်ပြု", "confirm:yes"), btn("✕ မလုပ်တော့ပါ", "confirm:no")]]),
@@ -335,7 +340,7 @@ async function blConfirm(chatId: string, user: AuthUser, data: Record<string, un
       await setSession(user.id, chatId, "bl.expense", { txnId: txn.id, txnNo: txn.txnNo, cash: txn.cashAmount.toString(), billerName: data.billerName });
       await sendMessage(
         chatId,
-        `ဘေဝယ်ငွေ ${fmtMoney(txn.cashAmount)} ကို ထွက်ငွေ (Daily Bill Expense) ထဲ ထည့်မလား?\n\nငွေက ဒီဝယ်ယူမှုနဲ့ wallet ထဲက ထွက်ပြီးပါပြီ — ထွက်ငွေ စာရင်းမှာ မှတ်ရုံပဲ ဖြစ်လို့ နှစ်ခါ မနှုတ်ပါ။`,
+        `ဘေဝယ်ငွေ ${fmtMoneyPlain(txn.cashAmount)} ကို ထွက်ငွေ (Daily Bill Expense) ထဲ ထည့်မလား?\n\nငွေက ဒီဝယ်ယူမှုနဲ့ wallet ထဲက ထွက်ပြီးပါပြီ — ထွက်ငွေ စာရင်းမှာ မှတ်ရုံပဲ ဖြစ်လို့ နှစ်ခါ မနှုတ်ပါ။`,
         { replyMarkup: keyboard([[btn("✅ ထွက်ငွေထဲ ထည့်မည်", "fx:yes"), btn("မထည့်ပါ", "fx:no")]]) }
       );
       return;
@@ -352,8 +357,8 @@ async function blAddExpense(chatId: string, user: AuthUser, data: Record<string,
   try {
     await prisma.$transaction((tx) => recordFloatExpense(tx, { businessId: user.businessId, userId: user.id, billerTxnId: String(data.txnId) }));
     await clearSession(user.id, chatId);
-    notifyAuditFeed(user.businessId, `💸 ထွက်ငွေ — ${fmtMoney(BigInt(String(data.cash)))} · Daily Bill Expense\nဘေဝယ် ${data.billerName ?? ""} (${data.txnNo})\n👤 ${user.name}`, chatId);
-    await showMenu(chatId, user, `✅ ${fmtMoney(BigInt(String(data.cash)))} ကို ထွက်ငွေထဲ ထည့်ပြီးပါပြီ။`);
+    notifyAuditFeed(user.businessId, `💸 ထွက်ငွေ — ${fmtMoneyPlain(BigInt(String(data.cash)))} · Daily Bill Expense\nဘေဝယ် ${data.billerName ?? ""} (${data.txnNo})\n👤 ${user.name}`, chatId);
+    await showMenu(chatId, user, `✅ ${fmtMoneyPlain(BigInt(String(data.cash)))} ကို ထွက်ငွေထဲ ထည့်ပြီးပါပြီ။`);
   } catch (e) {
     await prisma.telegramSession.updateMany({ where: { ownerUserId: user.id, chatId, step: "bl.saving" }, data: { step: "bl.expense" } });
     await sendMessage(chatId, `❌ ${e instanceof ApiError ? e.message : "အမှားတစ်ခု ဖြစ်သွားပါတယ်။"}`);
@@ -590,7 +595,7 @@ async function trConfirm(chatId: string, user: AuthUser, data: Record<string, un
 async function startMoneyService(chatId: string, user: AuthUser) {
   const branchId = await defaultBranchId(user);
   if (!branchId) return sendMessage(chatId, "သင့်အကောင့်အတွက် ဆိုင်ခွဲ မရှိပါ။");
-  const { rows } = await walletButtons(user.businessId, branchId, "MMK");
+  const { rows } = await walletButtons(user.businessId, branchId, await businessCurrency(user.businessId));
   if (rows.length < 2) return sendMessage(chatId, "KBZPay / Wave wallet နဲ့ ငွေသား wallet နှစ်ခု လိုပါတယ်။");
   await setSession(user.id, chatId, "ms.kind", { branchId });
   await sendMessage(chatId, "💸 ငွေလွဲ / ငွေထုတ် ပေး\n\nဘာလုပ်ပေးမလဲ?", {
@@ -600,7 +605,7 @@ async function startMoneyService(chatId: string, user: AuthUser) {
 
 async function msStepKind(chatId: string, user: AuthUser, data: Record<string, unknown>, kind: string) {
   if (kind !== "TRANSFER" && kind !== "CASHOUT") return;
-  const { rows } = await walletButtons(user.businessId, String(data.branchId), "MMK", "MOBILE");
+  const { rows } = await walletButtons(user.businessId, String(data.branchId), await businessCurrency(user.businessId), "MOBILE");
   await setSession(user.id, chatId, "ms.account", { ...data, kind });
   await sendMessage(chatId, kind === "TRANSFER" ? "ဘယ် KBZPay / Wave ကနေ လွဲပေးလဲ?" : "ဘယ် KBZPay / Wave ထဲ ဝင်လဲ?", { replyMarkup: keyboard([...rows, CANCEL_ROW]) });
 }
@@ -608,7 +613,7 @@ async function msStepKind(chatId: string, user: AuthUser, data: Record<string, u
 async function msStepAccount(chatId: string, user: AuthUser, data: Record<string, unknown>, walletId: string) {
   const wallet = await prisma.wallet.findFirst({ where: { id: walletId, businessId: user.businessId } });
   if (!wallet) return sendMessage(chatId, "Wallet မတွေ့ပါ။");
-  const { rows } = await walletButtons(user.businessId, String(data.branchId), "MMK", "CASH");
+  const { rows } = await walletButtons(user.businessId, String(data.branchId), await businessCurrency(user.businessId), "CASH");
   const others = rows.filter((r) => !("callback_data" in r[0] && r[0].callback_data.endsWith(walletId)));
   await setSession(user.id, chatId, "ms.cash", { ...data, accountWalletId: walletId, accountName: wallet.name });
   await sendMessage(chatId, data.kind === "TRANSFER" ? "ငွေသား ဘယ် wallet ထဲ ဝင်လဲ?" : "ငွေသား ဘယ် wallet ကနေ ပေးလဲ?", { replyMarkup: keyboard([...others, CANCEL_ROW]) });
@@ -636,8 +641,8 @@ async function msAskConfirm(chatId: string, user: AuthUser, data: Record<string,
   const transfer = data.kind === "TRANSFER";
   if (!transfer && fee >= amount) return sendMessage(chatId, "ခ က ပမာဏထက် နည်းရပါမယ်။");
   const lines = transfer
-    ? ["💸 ငွေလွဲပေး", `ပမာဏ: ${fmtMoney(amount)} (${data.accountName} မှ လွဲ)`, `ခ: ${fmtMoney(fee)}`, `ဖောက်သည် ငွေသား ပေးရ: ${fmtMoney(amount + fee)} (${data.cashName} ထဲ ဝင်)`]
-    : ["💵 ငွေထုတ်ပေး", `ပမာဏ: ${fmtMoney(amount)} (${data.accountName} ထဲ ဝင်)`, `ခ: ${fmtMoney(fee)}`, `ဖောက်သည်ကို ငွေသား ပေး: ${fmtMoney(amount - fee)} (${data.cashName} မှ)`];
+    ? ["💸 ငွေလွဲပေး", `ပမာဏ: ${fmtMoneyPlain(amount)} (${data.accountName} မှ လွဲ)`, `ခ: ${fmtMoneyPlain(fee)}`, `ဖောက်သည် ငွေသား ပေးရ: ${fmtMoneyPlain(amount + fee)} (${data.cashName} ထဲ ဝင်)`]
+    : ["💵 ငွေထုတ်ပေး", `ပမာဏ: ${fmtMoneyPlain(amount)} (${data.accountName} ထဲ ဝင်)`, `ခ: ${fmtMoneyPlain(fee)}`, `ဖောက်သည်ကို ငွေသား ပေး: ${fmtMoneyPlain(amount - fee)} (${data.cashName} မှ)`];
   if (fee > 0n) lines.push("ခ ကို ဝင်ငွေ (Transfer & Cash-out Fee) ထဲ အလိုလို ထည့်ပါမယ်။");
   await setSession(user.id, chatId, "ms.confirm", { ...data, fee: raw });
   await sendMessage(chatId, lines.join("\n"), { replyMarkup: keyboard([[btn("✅ အတည်ပြု", "confirm:yes"), btn("✕ မလုပ်တော့ပါ", "confirm:no")]]) });
@@ -956,7 +961,8 @@ async function rpMove(chatId: string, user: AuthUser, jobId: string, to: string)
   });
   notifyAuditFeed(user.businessId, repairStatusNotice({
     ...job, from: before.status, to: job.status, paidNow: 0n, createdByName: user.name,
-  }), chatId);
+  }), chatId, undefined, { perm: "repair.view", url: "/repairs" });
+  if (before.status !== job.status) await notifyRepairWatchers(job.id).catch((e) => console.error("[repair watch]", e));
   return showRepairJob(chatId, user, job, `✅ ${job.jobNo} ကို ${statusText(job.status)} ပြောင်းပြီးပါပြီ။\n`);
 }
 
@@ -973,7 +979,7 @@ async function showMyRepairs(chatId: string, user: AuthUser) {
     `မပြင်နိုင်: ${mine.cannotRepair}`,
     `ပြင်နေဆဲ: ${mine.working}`,
     `ပျမ်းမျှ ရက်: ${mine.avgDays ?? "—"}`,
-    mine.userId ? `💰 ကော်မရှင်: ${fmtMoney(mine.commission.toString())}` : null,
+    mine.userId ? `💰 ကော်မရှင်: ${fmtMoneyPlain(mine.commission.toString())}` : null,
   ].filter(Boolean);
   return showMenu(chatId, user, lines.join("\n"));
 }
@@ -1226,6 +1232,25 @@ async function handleMessage(ownerUserId: string, chatId: string, text: string, 
   if (step === "saving") return sendMessage(chatId, "⏳ ခုနက စာရင်းကို သိမ်းနေဆဲပါ၊ ခဏစောင့်ပါ…");
   try {
     if (flow === "rp" && step === "voucher") return await rpFind(chatId, user, trimmed);
+    if (flow === "rep" && step === "text") {
+      const to = String(session.data.chat ?? "");
+      await clearSession(ownerUserId, chatId);
+      if (!/^\d{1,20}$/.test(to)) return showMenu(chatId, user);
+      await staffReply(ownerUserId, user.businessId, user.name, to, trimmed.slice(0, 3000));
+      return sendMessage(chatId, "✅ Customer ဆီ ပို့ပြီးပါပြီ။ သူပြန်ရေးရင် ဒီမှာ ရောက်လာပါမယ်။", {
+        replyMarkup: keyboard([[btn("💬 ထပ်ပို့ရန်", `rep:${to}`)], [btn("🏠 Menu", "cancel")]]),
+      });
+    }
+    if (flow === "vpn" && step === "plan") {
+      if (!can(user, "settings.manage")) return await clearSession(ownerUserId, chatId);
+      if (await vpnAddPlanText(chatId, user, trimmed)) await clearSession(ownerUserId, chatId);
+      return;
+    }
+    if (flow === "vpn" && step === "pay") {
+      await clearSession(ownerUserId, chatId);
+      if (!can(user, "settings.manage")) return;
+      return await vpnSetPaymentText(chatId, user, trimmed);
+    }
     if (flow === "bl") {
       if (step === "face") return blStepFaceText(chatId, user, session.data, trimmed);
       if (step === "cash") return blStepCashText(chatId, user, session.data, trimmed);
@@ -1290,6 +1315,29 @@ async function handleCallback(ownerUserId: string, cq: { id: string; message?: {
   if (data === "cancel") {
     await clearSession(ownerUserId, chatId);
     return showMenu(chatId, user, "မလုပ်တော့ပါ။");
+  }
+
+  // A customer's game top-up, sent here with their payment slip: money in, money not in, done.
+  if (data.startsWith("tu:")) return handleTopupDecision(chatId, user, data);
+  // A VPN key paid for on the bot: money in makes the key and sends it.
+  if (data.startsWith("vp:")) return handleVpnDecision(chatId, user, data);
+  // Answering a customer through the bot: the next message typed here goes to them.
+  if (data.startsWith("rep:") && /^\d{1,20}$/.test(data.slice(4))) {
+    await setSession(ownerUserId, chatId, "rep.text", { chat: data.slice(4) });
+    return sendMessage(chatId, "✏️ Customer ကို ပို့မယ့် စာကို ရိုက်ပါ။", { replyMarkup: keyboard([CANCEL_ROW]) });
+  }
+  if (data.startsWith("vpa:")) {
+    if (!can(user, "settings.manage")) return sendMessage(chatId, "ဒါကို လုပ်ခွင့် မရှိပါ။");
+    if (data === "vpa:add" && vpnEnabled(user.businessId)) {
+      await setSession(ownerUserId, chatId, "vpn.plan", {});
+      return vpnAskPlan(chatId);
+    }
+    if (data === "vpa:pay" && vpnEnabled(user.businessId)) {
+      await setSession(ownerUserId, chatId, "vpn.pay", {});
+      return vpnAskPayment(chatId, user.businessId);
+    }
+    await clearSession(ownerUserId, chatId);
+    return handleVpnAdmin(chatId, user, data);
   }
 
   if (data.startsWith("menu:")) {

@@ -177,8 +177,8 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
         </div>
 
         <p className="text-xs text-gray-500">{tab === "category"
-          ? "Add a main category first, then its sub-categories under it. Tap one to rename or delete it; the number is how many items use it."
-          : "Tap one to rename or delete it. The number is how many items use it."}</p>
+          ? "Add a main category first, then its sub-categories under it. Select one to rename or delete it; the number is how many items use it."
+          : "Select one to rename or delete it. The number is how many items use it."}</p>
 
         {tab === "category" ? (
           <div className="space-y-1.5">

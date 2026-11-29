@@ -1,5 +1,6 @@
 "use client";
 
+import { UNLIMITED_STOCK } from "@/lib/unlimitedStock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check, Copy, ExternalLink, ImagePlus, MapPin, Phone, Search, ShoppingCart, Star, Trash2, X } from "lucide-react";
@@ -7,8 +8,9 @@ import { api } from "@/lib/client";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { resizeImage } from "@/lib/imageResize";
 import { Button, Card, Empty, Input, Spinner, cn, useToast } from "@/components/ui";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
+import { matchesWords } from "@/lib/searchWords";
 
 /** Online Shop: the orders customers send from the shop's public page, the items shown
  *  there with their photos, and the page's address and words. */
@@ -97,6 +99,7 @@ function putOrderInPos(key: string, order: Order): "ok" | "kept" | "failed" {
 }
 
 function OrdersTab() {
+  const cur = useCurrency();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState<"" | Order["status"]>("NEW");
@@ -177,7 +180,7 @@ function OrdersTab() {
                     <b className="w-24 shrink-0 text-right tabular-nums">{fmtMoney(BigInt(l.unitPrice) * BigInt(l.quantity))}</b>
                   </div>
                 ))}
-                <div className="flex justify-between px-2.5 py-1.5 font-semibold"><span>Total</span><span className="tabular-nums text-blue-600">{fmtMoney(o.total, "MMK")}</span></div>
+                <div className="flex justify-between px-2.5 py-1.5 font-semibold"><span>Total</span><span className="tabular-nums text-blue-600">{fmtMoney(o.total, cur)}</span></div>
               </div>
               {canAct && (o.status === "NEW" || o.status === "CONFIRMED") && (
                 <div className="flex flex-wrap gap-2">
@@ -225,7 +228,7 @@ function ProductsTab() {
 
   if (!items) return <Spinner />;
   const needle = q.trim().toLowerCase();
-  const shown = items.filter((i) => (!onlyOnline || i.onlineVisible) && (!needle || `${i.name} ${i.sku} ${i.category}`.toLowerCase().includes(needle)));
+  const shown = items.filter((i) => (!onlyOnline || i.onlineVisible) && (!needle || matchesWords(needle, i.name, i.sku, i.category)));
   const onlineCount = items.filter((i) => i.onlineVisible).length;
 
   return (
@@ -258,7 +261,7 @@ function ProductsTab() {
                 </button>
                 <button type="button" onClick={() => setOpen(open === item.id ? null : item.id)} className="min-w-0 flex-1 text-left">
                   <div className="truncate text-sm font-medium">{item.name}</div>
-                  <div className="text-xs text-gray-500">{fmtMoney(item.price)} MMK · stock {item.stock} · {item.images.length} photo{item.images.length === 1 ? "" : "s"}</div>
+                  <div className="text-xs text-gray-500">{fmtMoney(item.price)} MMK · {item.stock >= UNLIMITED_STOCK ? "Unlimited" : `stock ${item.stock}`} · {item.images.length} photo{item.images.length === 1 ? "" : "s"}</div>
                 </button>
                 <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
                   <span className="hidden sm:inline">Show online</span>

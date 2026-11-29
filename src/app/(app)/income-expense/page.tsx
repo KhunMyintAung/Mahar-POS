@@ -5,9 +5,10 @@ import { Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, useToast } from "@/components/ui";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { PageHeader } from "@/components/PageHeader";
+import { otherExpenseLabel, otherIncomeLabel } from "@/lib/incomeLabels";
 import { NewSupplierModal, type Supplier } from "@/components/SupplierList";
 import { SupplierPayments } from "@/components/SupplierPayments";
 import { DayPicker, todayDate } from "@/components/DayPicker";
@@ -30,9 +31,63 @@ const SUPPLIER_KEYS = ["DAILY_SERVICE", "DAILY_SALE"];
 /** systemKey marks one of the eight standard daily categories: renamed, never deleted. */
 interface Category { id: string; type: string; name: string; systemKey?: string | null }
 interface Wallet { id: string; name: string; currency: string; currentBalance: string }
+/** What the app already counts for a day, beside what was already entered by hand. */
+interface AppMoney {
+  date: string;
+  repair: { amount: string; jobs: number; entered: string };
+  sales: { amount: string; count: number; entered: string };
+  /** Purchases paid from a wallet that day and not yet put into expense from the purchase. */
+  purchases?: { txnNo: string; paid: string; supplier?: string | null }[];
+}
+
+/** Shown while a Daily Sale or Service Expense is entered on a day a purchase was paid from a
+ *  wallet: that money already left with the purchase, so typing it again takes it out twice. */
+function PurchasePaid({ money }: { money: AppMoney }) {
+  const cur = useCurrency();
+  const list = money.purchases ?? [];
+  if (list.length === 0) return null;
+  return (
+    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+      <p className="font-medium">{"Purchases paid this day:"}</p>
+      <ul className="mt-1 space-y-0.5 tabular-nums">
+        {list.map((p) => (
+          <li key={p.txnNo}><span>{p.txnNo}</span>{p.supplier ? <span>{` · ${p.supplier}`}</span> : null} <b>{fmtMoney(p.paid, cur)}</b></li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs">{"This money already left the wallet with the purchase. To put it into expense, use Add to expense on the purchase, not a new entry here, or it is counted twice."}</p>
+    </div>
+  );
+}
+
+/** Shown while Daily Service or Daily Sale income is entered: a day's total copied from a
+ *  notebook often already holds repairs paid or sales rung up in the app, and would count them twice. */
+function AlreadyCounted({ money, kind }: { money: AppMoney; kind: "DAILY_SERVICE" | "DAILY_SALE" }) {
+  const cur = useCurrency();
+  const part = kind === "DAILY_SERVICE" ? money.repair : money.sales;
+  const fromApp = BigInt(part.amount);
+  const entered = BigInt(part.entered);
+  if (fromApp === 0n && entered === 0n) return null;
+  return (
+    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+      <p className="font-medium">{"This day already has:"}</p>
+      <ul className="mt-1 space-y-0.5 tabular-nums">
+        {fromApp !== 0n && (
+          <li>
+            <span>{kind === "DAILY_SERVICE" ? "Repair money taken in the app" : "POS sales in the app"}</span>{" "}
+            <b>{fmtMoney(part.amount, cur)}</b>{" "}
+            <span>{`(${"jobs" in part ? part.jobs : part.count})`}</span>
+          </li>
+        )}
+        {entered !== 0n && <li><span>{"Entered here already"}</span> <b>{fmtMoney(part.entered, cur)}</b></li>}
+      </ul>
+      <p className="mt-1 text-xs">{"Enter only money the app does not have yet, or Total Income counts it twice."}</p>
+    </div>
+  );
+}
 
 
 export default function IncomeExpensePage() {
+  const cur = useCurrency();
   const [items, setItems] = useState<Item[] | null>(null);
   const [totals, setTotals] = useState({ income: "0", expense: "0", withdraw: "0" });
   // The day shown, or every day when "All dates" is picked.
@@ -71,6 +126,8 @@ export default function IncomeExpensePage() {
   // The stock purchase whose voucher is open (from its "Stock purchase PUR-…" line).
   const [voucherFor, setVoucherFor] = useState<string | null>(null);
   const [form, setForm] = useState({ type: "EXPENSE", categoryName: "", amount: "", walletId: "", date: "", description: "", reference: "", supplierId: "" });
+  // The day's repair money / POS sales the app already counts, for the Daily Service / Daily Sale warning.
+  const [appMoney, setAppMoney] = useState<AppMoney | null>(null);
 
   const load = useCallback(() => {
     api<{ items: Item[]; totals: { income: string; expense: string; withdraw: string } }>(`/api/v1/income-expense?pageSize=100${allDates ? "" : `&date=${day}`}`)
@@ -87,6 +144,17 @@ export default function IncomeExpensePage() {
       .then((d) => setCancelledItems(d.items))
       .catch((e) => push(e.message, "error"));
   }, [showCancelled, day, allDates, push, items]);
+
+  const moneyDay = form.date || todayDate();
+  const wantsAppMoney = showNew && !!form.categoryName;
+  useEffect(() => {
+    if (!wantsAppMoney) return;
+    let live = true;
+    api<AppMoney>(`/api/v1/income-expense/app-money?date=${moneyDay}`)
+      .then((d) => { if (live) setAppMoney(d); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [wantsAppMoney, moneyDay, items]);
 
   /** Save, asking first when the date is not today. */
   function save() {
@@ -214,6 +282,8 @@ export default function IncomeExpensePage() {
   // adds up per supplier.
   const chosenKey = catOptions.find((c) => c.name === form.categoryName)?.systemKey;
   const offerSupplier = canSuppliers && form.type === "EXPENSE" && !newCategory && SUPPLIER_KEYS.includes(chosenKey ?? "");
+  const warnKind = form.type === "INCOME" && !newCategory && (chosenKey === "DAILY_SERVICE" || chosenKey === "DAILY_SALE") ? chosenKey : null;
+  const warnPurchase = form.type === "EXPENSE" && !newCategory && (chosenKey === "DAILY_SERVICE" || chosenKey === "DAILY_SALE");
   if (!items) return <Spinner />;
   const canSave =
     !!form.amount &&
@@ -239,14 +309,14 @@ export default function IncomeExpensePage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className={typeFilter === "INCOME" ? "rounded-lg ring-2 ring-green-500" : ""}>
-          <StatCard label={allDates ? "Total income" : day === todayDate() ? "Today's income" : "Income"} value={fmtMoney(totals.income, "MMK")} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing income only" : "Tap to list income"} />
+          <StatCard label={otherIncomeLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.income, cur)} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing other income only" : "Not from till sales"} />
         </div>
         <div className={typeFilter === "EXPENSE" ? "rounded-lg ring-2 ring-red-500" : ""}>
-          <StatCard label={allDates ? "Total expense" : day === todayDate() ? "Today's expense" : "Expense"} value={fmtMoney(totals.expense, "MMK")} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing expense only" : "Tap to list expense"} />
+          <StatCard label={otherExpenseLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.expense, cur)} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing other expense only" : "Not the cost of goods sold"} />
         </div>
-        <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), "MMK")} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => setTypeFilter("")} sub={typeFilter ? "Tap to show all" : undefined} />
+        <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), cur)} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => setTypeFilter("")} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
         <div className={typeFilter === "WITHDRAW" ? "rounded-lg ring-2 ring-amber-500" : ""}>
-          <StatCard label="Withdrawals" value={fmtMoney(totals.withdraw ?? "0", "MMK")} tone="amber" onClick={() => pickType("WITHDRAW")} />
+          <StatCard label="Withdrawals" value={fmtMoney(totals.withdraw ?? "0", cur)} tone="amber" onClick={() => pickType("WITHDRAW")} />
         </div>
       </div>
 
@@ -286,7 +356,7 @@ export default function IncomeExpensePage() {
       )}
 
       {shownItems.length === 0 ? (
-        <Card><Empty message={allDates ? "No entries yet" : "No entries on this day"} /></Card>
+        <Card><Empty message={allDates ? "No other income or expense yet" : "No other income or expense on this day"} actionLabel={hasPerm("income_expense.create") ? "New entry" : undefined} onAction={() => setShowNew(true)} /></Card>
       ) : (
         <Table headers={["Txn", "Date", "Type", "Category", "Description", "Amount", ""]} rightAlign={[5]}>
           {shownItems.map((it) => (
@@ -481,6 +551,8 @@ export default function IncomeExpensePage() {
             </div>
           )}
           <Input label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          {warnKind && appMoney && appMoney.date === (form.date || todayDate()) && <AlreadyCounted money={appMoney} kind={warnKind} />}
+          {warnPurchase && appMoney && appMoney.date === (form.date || todayDate()) && <PurchasePaid money={appMoney} />}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
             <Button onClick={save} disabled={busy || !canSave}>Save</Button>

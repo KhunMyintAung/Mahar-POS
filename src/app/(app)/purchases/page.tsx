@@ -6,7 +6,7 @@ import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Badge, Table, Empty, cn, useToast } from "@/components/ui";
 import { Paginated } from "@/components/Pager";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { duplicateImei, splitImeis } from "@/lib/imeiInput";
 import { PageHeader } from "@/components/PageHeader";
@@ -14,20 +14,23 @@ import { NewSupplierModal, SupplierList, type Supplier, type SupplierTotals } fr
 import { DayPicker, todayDate } from "@/components/DayPicker";
 import { PurchaseVoucherDialog } from "@/components/PurchaseVoucher";
 import { ContactCsvTools } from "@/components/ContactCsv";
+import { NewTradeInModal, TradeInList } from "@/components/TradeIn";
+import { QuickItemModal } from "@/components/QuickItemModal";
+import { matchesWords } from "@/lib/searchWords";
 
-/** On this device, purchases go into expense without asking. */
-const PURCHASE_EXPENSE_KEY = "mahar.purchaseExpense";
 
 interface Purchase {
   id: string; txnNo: string; date: string; total: string; paidAmount: string;
   paymentStatus: string; status: string; supplierId?: string | null; supplierName?: string; createdAt: string;
+  /** A second-hand phone bought from a customer. */
+  tradeIn?: boolean;
   /** The expense it was recorded as, if any: goods to sell or repair parts. */
   expenseLine?: "SALE" | "SERVICE" | null;
   /** What it was bought for; on credit, its expense goes in on that side as the supplier is paid. */
   line?: "SALE" | "SERVICE" | null;
   lines: { id: string; quantity: number; unitCost: string; item: { name: string } }[];
 }
-interface Item { id: string; name: string; sku: string; barcode?: string | null; costPrice: string; trackSerial?: boolean }
+interface Item { id: string; name: string; sku: string; barcode?: string | null; costPrice: string; trackSerial?: boolean; trackStock?: boolean; model?: string | null }
 interface Wallet { id: string; name: string; currency: string; currentBalance: string }
 /** imeiText: for an IMEI-tracked phone, the IMEIs as typed or scanned; the quantity follows it. */
 /** foc: given free by the supplier with the order — stock comes in at no cost. */
@@ -36,12 +39,12 @@ interface Line { itemId: string; quantity: number; unitPrice: string; imeiText?:
 type PayMode = "full" | "none" | "part";
 /** What the purchase is for: goods to sell (Daily Sale Expense) or repair parts (Daily Service Expense). */
 type ExpenseLine = "SALE" | "SERVICE";
-const LINE_EXPENSE: Record<ExpenseLine, string> = { SALE: "Daily Sale Expense", SERVICE: "Daily Service Expense" };
 
 const blankForm = { supplierId: "", discount: "", partPaid: "", walletId: "", dueDate: "" };
 const num = (v: string) => parseFloat(v.replace(/,/g, "")) || 0;
 
 export default function PurchasesPage() {
+  const cur = useCurrency();
   const [purchases, setPurchases] = useState<Purchase[] | null>(null);
   // The purchase whose voucher is open.
   const [voucherFor, setVoucherFor] = useState<string | null>(null);
@@ -50,8 +53,6 @@ export default function PurchasesPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [showNew, setShowNew] = useNewModal();
   const [cancelTarget, setCancelTarget] = useState<Purchase | null>(null);
-  /** Moving a purchase's expense to the other side: only from the danger zone, after a confirm. */
-  const [moveTarget, setMoveTarget] = useState<{ p: Purchase; side: ExpenseLine } | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
@@ -59,7 +60,10 @@ export default function PurchasesPage() {
   // Suppliers live here, beside what was bought from them: a tab of their own, a supplier's
   // purchases one tap away, and a new supplier added from the purchase form itself.
   const canSuppliers = featureEnabled("suppliers") && hasPerm("customer.view");
-  const [tab, setTab] = useState<"purchases" | "suppliers">("purchases");
+  const [tab, setTab] = useState<"purchases" | "suppliers" | "tradein">("purchases");
+  // Trade-in: second-hand phones bought from customers, checked (QC) before they are sold.
+  const [showTradeIn, setShowTradeIn] = useState(false);
+  const [tradeInKey, setTradeInKey] = useState(0);
   // The supplier whose purchases are shown (by id, so a link with ?supplier= works before the
   // supplier list has loaded).
   const [supplierFilterId, setSupplierFilterId] = useState("");
@@ -77,12 +81,15 @@ export default function PurchasesPage() {
   const [payMode, setPayMode] = useState<PayMode>("full");
   const [forLine, setForLine] = useState<ExpenseLine | "">("");
   const [query, setQuery] = useState("");
+  // A part on the supplier's slip that is not in Items yet: made here, then put on the list.
+  const [quickItem, setQuickItem] = useState<string | null>(null);
+  const canMakeItems = hasPerm("item.manage");
 
   const load = useCallback(() => {
     api<{ purchases: Purchase[] }>("/api/v1/purchases?pageSize=1000")
       .then((d) => setPurchases(d.purchases))
       .catch((e) => push(e.message, "error"));
-    api<{ items: Item[] }>("/api/v1/items?pageSize=1000&active=1").then((d) => setItems(d.items)).catch(() => {});
+    api<{ items: Item[] }>("/api/v1/items?pageSize=1000&active=1").then((d) => setItems(d.items.filter((it) => it.trackStock !== false))).catch(() => {});
     api<Wallet[]>("/api/v1/wallets").then(setWallets).catch(() => {});
     api<{ contacts: Supplier[] }>("/api/v1/customers?type=SUPPLIER&pageSize=200")
       .then((d) => setSuppliers(d.contacts)).catch(() => {});
@@ -95,6 +102,7 @@ export default function PurchasesPage() {
     const t = window.setTimeout(() => {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("tab") === "suppliers") setTab("suppliers");
+      if (sp.get("tab") === "tradein") setTab("tradein");
       if (sp.get("newSupplier") === "1") setNewSupplier(true);
       // A supplier's purchases opened from elsewhere: all of them, not just today's.
       if (sp.get("supplier")) setAllDates(true);
@@ -128,7 +136,7 @@ export default function PurchasesPage() {
   }, [purchases, supplierExpense, day, allDates]);
   const shownPurchases = (purchases ?? []).filter((p) => inPeriod(p.date) && (!supplierFilterId || p.supplierId === supplierFilterId));
 
-  const mmkWallets = wallets.filter((w) => w.currency === "MMK");
+  const mmkWallets = wallets.filter((w) => w.currency === cur);
   // The first cash wallet is picked until the user chooses another, also when the form opens from ?new=1.
   const walletId = form.walletId || mmkWallets[0]?.id || "";
   const itemById = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
@@ -137,7 +145,7 @@ export default function PurchasesPage() {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     return items
-      .filter((it) => it.name.toLowerCase().includes(q) || it.sku.toLowerCase().includes(q) || (it.barcode ?? "").toLowerCase() === q)
+      .filter((it) => matchesWords(q, it.name, it.sku) || (it.barcode ?? "").toLowerCase() === q)
       .slice(0, 8);
   }, [items, query]);
 
@@ -190,41 +198,14 @@ export default function PurchasesPage() {
 
   // Purchases whose full item list is opened in the table.
   const [openLines, setOpenLines] = useState<Set<string>>(new Set());
-  // After a purchase: ask whether its cost goes into expense. "always" skips the question.
-  const [expenseAsk, setExpenseAsk] = useState<{ id: string; txnNo: string; total: string; line: ExpenseLine } | null>(null);
-  const [expenseAlways, setExpenseAlways] = useState(() => {
-    try { return typeof window !== "undefined" && localStorage.getItem(PURCHASE_EXPENSE_KEY) === "always"; } catch { return false; }
-  });
-  const [rememberExpense, setRememberExpense] = useState(false);
-
-  /** Sale or Service, tapped on a purchase: moves its expense (or, on credit, where it will go). */
-  async function moveLine(id: string, line: ExpenseLine) {
-    setBusy(true);
-    try {
-      await api(`/api/v1/purchases/${id}/expense`, { method: "POST", body: { line } });
-      push(line === "SERVICE" ? "Moved to Service" : "Moved to Sale");
-      setMoveTarget(null);
-      load();
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Could not move it", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function addPurchaseExpense(ask: { id: string; total: string; line: ExpenseLine }, auto = false) {
     try {
       await api(`/api/v1/purchases/${ask.id}/expense`, { method: "POST", body: { line: ask.line } });
       push(`${fmtMoney(ask.total)} added to expense${auto ? " (auto)" : ""}`);
       load();
-      if (rememberExpense) {
-        try { localStorage.setItem(PURCHASE_EXPENSE_KEY, "always"); } catch { /* private mode */ }
-        setExpenseAlways(true);
-      }
     } catch (e) {
       push(e instanceof Error ? e.message : "Could not add to expense", "error");
-    } finally {
-      setExpenseAsk(null);
     }
   }
 
@@ -251,10 +232,10 @@ export default function PurchasesPage() {
       push("Purchase recorded — stock updated");
       // Expense is money paid: only what was paid now. What is owed goes into expense
       // as the supplier is paid, so a purchase on credit asks nothing here.
+      // A purchase is stock in, so money out: its paid cost always goes into expense. To
+      // add stock without an expense, use Items -> Manual adjustment instead.
       if (paid > 0) {
-        const ask = { id: saved.id, txnNo: saved.txnNo, total: String(paid), line: forLine || "SALE" };
-        if (expenseAlways) addPurchaseExpense(ask, true);
-        else { setRememberExpense(false); setExpenseAsk(ask); }
+        addPurchaseExpense({ id: saved.id, total: String(Math.round(paid * 100)), line: forLine || "SALE" }, true);
       }
       setShowNew(false);
       load();
@@ -282,13 +263,19 @@ export default function PurchasesPage() {
 
   if (!purchases) return <Spinner />;
 
+  const pageTabs = [
+    ["purchases", "Purchases"],
+    ...(canSuppliers ? [["suppliers", "Suppliers"]] : []),
+    ...(phoneShop ? [["tradein", "Trade-in"]] : []),
+  ] as ["purchases" | "suppliers" | "tradein", string][];
+
   return (
     <div className="mx-auto max-w-6xl space-y-3">
       <PageHeader
         title={<>Purchases</>}
-        lead={canSuppliers && (
+        lead={(canSuppliers || phoneShop) && (
           <div className="flex shrink-0 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
-            {([["purchases", "Purchases"], ["suppliers", "Suppliers"]] as const).map(([k, label]) => (
+            {pageTabs.map(([k, label]) => (
               <button key={k} type="button" onClick={() => setTab(k)} className={cn("rounded-md px-3 py-1 text-sm font-medium", tab === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
                 {label}
                 {k === "suppliers" && <span className="ml-1.5 text-xs tabular-nums text-gray-400">{suppliers.length}</span>}
@@ -302,22 +289,30 @@ export default function PurchasesPage() {
           {tab === "suppliers" && hasPerm("customer.manage") && (
             <Button variant={hasPerm("purchase.create") ? "secondary" : "primary"} onClick={() => setNewSupplier(true)}><Plus size={16} className="mr-1 inline" />New supplier</Button>
           )}
-          {hasPerm("purchase.create") && (
+          {phoneShop && tab === "tradein" && hasPerm("purchase.create") && (
+            <Button onClick={() => setShowTradeIn(true)}><Plus size={16} className="mr-1 inline" />Trade-in phone</Button>
+          )}
+          {hasPerm("purchase.create") && tab !== "tradein" && (
             <Button onClick={() => openNew(tab === "purchases" ? supplierFilter ?? undefined : undefined)}><Plus size={16} className="mr-1 inline" />New purchase</Button>
           )}
         </div>
       </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
-      </div>
+      {tab === "purchases" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
+        </div>
+      )}
 
-      {tab === "suppliers" ? (
+      {tab === "tradein" ? (
+        <TradeInList wallets={wallets} reloadKey={tradeInKey} canAct={hasPerm("purchase.create")} />
+      ) : tab === "suppliers" ? (
         <SupplierList
           suppliers={suppliers}
           totals={supplierTotals}
           onShowPurchases={(sup) => { setSupplierFilterId(sup.id); setTab("purchases"); }}
           onNewPurchase={hasPerm("purchase.create") ? (sup) => openNew(sup) : undefined}
+          onAdd={hasPerm("customer.manage") ? () => setNewSupplier(true) : undefined}
         />
       ) : (<>
       {supplierFilter && (
@@ -340,16 +335,17 @@ export default function PurchasesPage() {
       )}
 
       {shownPurchases.length === 0 ? (
-        <Card><Empty message={supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"} /></Card>
+        <Card><Empty message={supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"} actionLabel={hasPerm("purchase.create") ? "New purchase" : undefined} onAction={() => openNew(supplierFilter ?? undefined)} /></Card>
       ) : (
         <Paginated rows={shownPurchases} resetKey={`${supplierFilterId}|${allDates ? "" : day}`}>{(pageRows) => (
         <Table headers={["Txn", "Date", "Supplier", "Items", "Total", "Paid", "Status", ""]} rightAlign={[4, 5]}>
           {pageRows.map((p) => (
             <tr key={p.id} className={p.status === "CANCELLED" ? "opacity-50" : ""}>
               <td className="px-3 py-2 text-xs">
-                <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => setVoucherFor(p.id)}>{p.txnNo}</button>
+                <button type="button" className="whitespace-nowrap font-medium text-blue-600 hover:underline" onClick={() => setVoucherFor(p.id)}>{p.txnNo}</button>
+                {p.tradeIn && <div className="mt-0.5"><span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Trade-in</span></div>}
               </td>
-              <td className="px-3 py-2 text-xs">{fmtDateTime(p.createdAt)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-xs">{fmtDateTime(p.createdAt)}</td>
               <td className="px-3 py-2">
                 {p.supplierId && p.supplierName ? (
                   <button type="button" className="text-left text-blue-600 hover:underline" onClick={() => setSupplierFilterId(p.supplierId!)}>{p.supplierName}</button>
@@ -378,21 +374,12 @@ export default function PurchasesPage() {
               <td className="px-3 py-2"><Badge status={p.status === "CANCELLED" ? "CANCELLED" : p.paymentStatus} /></td>
               <td className="px-3 py-2">
                 <div className="flex justify-end gap-1">
-                  {(() => {
-                    // In expense already, or on credit with its side kept for when it is paid.
-                    const side = p.expenseLine ?? (BigInt(p.paidAmount) < BigInt(p.total) ? p.line : null);
-                    if (!side || p.status !== "COMPLETED") return null;
-                    // A label only: a tap never moves it. The move is in the danger zone behind it.
-                    const canMove = hasPerm("purchase.cancel");
-                    const look = cn("inline-flex items-center rounded-md border px-2 text-xs font-medium",
-                      side === "SERVICE" ? "border-purple-300 text-purple-700 dark:border-purple-800 dark:text-purple-300" : "border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-300");
-                    const text = side === "SERVICE" ? "Service" : "Sale";
-                    const title = p.expenseLine ? `In expense as ${LINE_EXPENSE[side]}` : `Goes into ${LINE_EXPENSE[side]} as the supplier is paid`;
-                    return canMove
-                      ? <button type="button" title={title} onClick={() => setMoveTarget({ p, side })} className={look}>{text}</button>
-                      : <span title={title} className={look}>{text}</span>;
-                  })()}
                   <Button size="sm" variant="secondary" onClick={() => setVoucherFor(p.id)}>Voucher</Button>
+                  {/* Paid, but its cost never went into expense: put it there now, without
+                      taking the money out of the wallet a second time. */}
+                  {p.status === "COMPLETED" && !p.tradeIn && !p.expenseLine && BigInt(p.paidAmount) > 0n && hasPerm("purchase.create") && (
+                    <Button size="sm" variant="ghost" onClick={() => addPurchaseExpense({ id: p.id, total: p.paidAmount, line: p.line ?? "SALE" })}>Add to expense</Button>
+                  )}
                   {p.status === "COMPLETED" && hasPerm("purchase.cancel") && (
                     <Button size="sm" variant="ghost" onClick={() => setCancelTarget(p)}>Cancel</Button>
                   )}
@@ -406,6 +393,27 @@ export default function PurchasesPage() {
       </>)}
 
       <PurchaseVoucherDialog purchaseId={voucherFor} onClose={() => setVoucherFor(null)} />
+
+      {phoneShop && (
+        <NewTradeInModal
+          open={showTradeIn}
+          onClose={() => setShowTradeIn(false)}
+          items={items}
+          wallets={wallets}
+          branchId={defaultBranchId}
+          onItemAdded={(it) => setItems((prev) => [...prev, { ...it, costPrice: it.costPrice ?? "0" }])}
+          onSaved={(saved) => {
+            setShowTradeIn(false);
+            setTab("tradein");
+            setTradeInKey((k) => k + 1);
+            // Paid now: like any purchase, its cost may go into expense (Daily Sale Expense).
+            if (BigInt(saved.paid) > 0n) {
+              addPurchaseExpense({ id: saved.id, total: saved.paid, line: "SALE" }, true);
+            }
+            load();
+          }}
+        />
+      )}
 
       <Modal open={showNew} onClose={() => setShowNew(false)} title="New purchase" wide>
         <div className="space-y-4">
@@ -434,9 +442,17 @@ export default function PurchasesPage() {
             />
             {query.trim() && (
               <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
-                {matches.length === 0 ? (
-                  <div className="px-3 py-2.5 text-sm text-gray-500">No items found</div>
-                ) : matches.map((it) => (
+                {matches.length === 0 && <div className="px-3 py-2.5 text-sm text-gray-500">No items found</div>}
+                {canMakeItems && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickItem(query.trim())}
+                    className="flex w-full items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-left text-sm font-medium text-blue-600 hover:bg-blue-50 dark:border-gray-800 dark:hover:bg-gray-800"
+                  >
+                    <Plus size={14} /><span>{"New item"}</span><span className="min-w-0 truncate font-normal text-gray-500">“{query.trim()}”</span>
+                  </button>
+                )}
+                {matches.map((it) => (
                   <button
                     key={it.id}
                     type="button"
@@ -613,9 +629,6 @@ export default function PurchasesPage() {
             )}
           </div>
 
-          {expenseAlways && (
-            <p className="text-xs text-gray-500">The purchase is added to expense automatically. <button type="button" className="text-blue-600" onClick={() => { try { localStorage.removeItem(PURCHASE_EXPENSE_KEY); } catch { /* private mode */ } setExpenseAlways(false); }}>Ask me instead</button></p>
-          )}
           <div className="flex items-center justify-end gap-2">
             {problem && <span className="mr-auto text-xs text-gray-500">{problem}</span>}
             <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
@@ -624,50 +637,6 @@ export default function PurchasesPage() {
             </Button>
           </div>
         </div>
-      </Modal>
-
-      <Modal open={Boolean(expenseAsk)} onClose={() => setExpenseAsk(null)} title="Add to expense?">
-        {expenseAsk && (
-          <div className="space-y-3">
-            <p className="text-sm">{`Add ${fmtMoney(expenseAsk.total)} paid for purchase ${expenseAsk.txnNo} to expense as ${LINE_EXPENSE[expenseAsk.line]}?`}</p>
-            <p className="text-xs text-gray-500">The money already left the wallet with the purchase; this only records it as an expense, so it is not taken out twice. Any amount still owed goes into expense when the supplier is paid.</p>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={rememberExpense} onChange={(e) => setRememberExpense(e.target.checked)} />
-              Always add, don&apos;t ask again
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setExpenseAsk(null)}>No</Button>
-              <Button onClick={() => addPurchaseExpense(expenseAsk)}>Yes, add to expense</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      <Modal open={!!moveTarget} onClose={() => setMoveTarget(null)} title={moveTarget ? `${moveTarget.p.txnNo} · ${moveTarget.side === "SERVICE" ? "Service" : "Sale"}` : ""}>
-        {moveTarget && (() => {
-          const other: ExpenseLine = moveTarget.side === "SALE" ? "SERVICE" : "SALE";
-          return (
-            <div className="space-y-3">
-              <p className="text-sm text-gray-600 dark:text-gray-300">
-                {moveTarget.p.expenseLine
-                  ? `In expense as ${LINE_EXPENSE[moveTarget.side]}.`
-                  : `Goes into ${LINE_EXPENSE[moveTarget.side]} as the supplier is paid.`}
-              </p>
-              <div className="rounded-lg border-2 border-red-500 bg-red-50 p-3 dark:bg-red-950/40">
-                <div className="text-sm font-bold text-red-700 dark:text-red-300">Danger zone</div>
-                <p className="mt-1 text-sm text-red-700 dark:text-red-300">
-                  {`Moving it to ${LINE_EXPENSE[other]} changes the expense of this purchase and of every payment made for it, and the Sale and Service profit in reports. No money moves. Logged in the audit trail.`}
-                </p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={() => setMoveTarget(null)}>Don't move</Button>
-                <Button variant="danger" disabled={busy} onClick={() => void moveLine(moveTarget.p.id, other)}>
-                  {other === "SERVICE" ? "Yes, move to Service" : "Yes, move to Sale"}
-                </Button>
-              </div>
-            </div>
-          );
-        })()}
       </Modal>
 
       <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title={`Cancel ${cancelTarget?.txnNo}`}>
@@ -682,6 +651,18 @@ export default function PurchasesPage() {
       </Modal>
 
       {/* Last, so it opens over the purchase form when added from there. */}
+      {quickItem !== null && (
+        <QuickItemModal
+          name={quickItem}
+          onClose={() => setQuickItem(null)}
+          onMade={(made) => {
+            setQuickItem(null);
+            const it = { id: made.id, name: made.name, sku: made.sku, costPrice: made.costPrice, trackSerial: made.trackSerial, trackStock: made.trackStock };
+            setItems((prev) => [it, ...prev]);
+            addItem(it);
+          }}
+        />
+      )}
       <NewSupplierModal
         open={newSupplier}
         onClose={() => setNewSupplier(false)}

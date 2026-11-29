@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { Button, Card, Input, Spinner, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { TelegramReportsCard } from "@/components/TelegramReportsCard";
+import { TelegramCustomersCard } from "@/components/TelegramCustomersCard";
 import { PageHeader } from "@/components/PageHeader";
 
 interface TelegramStatus {
@@ -24,7 +25,7 @@ export default function TelegramPage() {
   const [saved, setSaved] = useState<SaveResult | null>(null);
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
-  const { hasPerm } = useAuth();
+  const { hasPerm, featureEnabled } = useAuth();
 
   const load = useCallback(() => {
     api<TelegramStatus>("/api/v1/telegram/link").then(setTg).catch((e) => push(e.message, "error"));
@@ -66,13 +67,17 @@ export default function TelegramPage() {
     <div className="mx-auto max-w-2xl space-y-3">
       <PageHeader title={<>Telegram</>} />
 
-      {hasPerm("settings.manage") && <TelegramReportsCard />}
+      {/* Two kinds of bot on one page: say up front which one a shop needs. */}
+      <Card className="space-y-1 text-sm text-gray-600 dark:text-gray-300">
+        <p>Most shops need one bot only: My bot. Customers can use the same bot, so no other token is needed for them.</p>
+        {hasPerm("settings.manage") && <p>The Reports bot further down is optional. It only sends reports to a group or channel.</p>}
+      </Card>
 
       <h2 className="pt-2 font-semibold">My bot (records from chat)</h2>
 
       <Card className="space-y-3">
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          Each person uses their <b>own</b> Telegram bot to record Income, Expense, Transfer, Withdraw, Top-up and credit entries from a chat quick-start menu — no need to open the app.
+          Each person uses their <b>own</b> Telegram bot to record {["Income", "Expense", "Transfer", "Withdraw", featureEnabled("biller") ? "Top-up" : "", featureEnabled("credit") ? "credit" : ""].filter(Boolean).join(", ")} entries from a chat quick-start menu — no need to open the app.
         </p>
         <ol className="list-decimal space-y-1 pl-5 text-xs text-gray-500">
           <li>Open Telegram and message <b>@BotFather</b></li>
@@ -114,6 +119,11 @@ export default function TelegramPage() {
           </div>
         )}
       </Card>
+
+      {/* Customers write to this same bot, so their settings sit right under it. */}
+      {hasPerm("settings.manage") && <TelegramCustomersCard />}
+
+      {hasPerm("settings.manage") && <div className="pt-4"><TelegramReportsCard /></div>}
     </div>
   );
 }

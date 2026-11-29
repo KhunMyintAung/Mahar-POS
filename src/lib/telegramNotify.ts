@@ -1,7 +1,11 @@
 import { prisma } from "./prisma";
 import { sendMessage, withBotToken } from "./telegram";
+import { businessCurrency } from "@/services/currencyService";
 import { notifyReportTargets } from "./telegramReports";
 import { REPAIR_STATUS_MM } from "./repairStatus";
+import { currencyLanguage } from "./currency";
+import { inShopUnits, translateNotice } from "./telegramNoticeText";
+import { noticeToPush, sendPush } from "./pushSend";
 
 // Live audit feed over Telegram: after a Sale / 3D / Transfer / Withdraw /
 // Income & Expense / Exchange transaction is committed, push a short summary
@@ -13,11 +17,48 @@ import { REPAIR_STATUS_MM } from "./repairStatus";
 // delivery. Recipients are messaged in parallel, and every failure is caught
 // internally so a bad send can never surface as an unhandled rejection or
 // affect the transaction that already committed.
-export function notifyAuditFeed(businessId: string, text: string, excludeChatId?: string, actorUserId?: string): void {
-  run(businessId, text, excludeChatId, actorUserId).catch((e) => console.error("[telegram notify] failed:", e));
-  // The shop's send-only reports bot gets the same feed, in the chats set up for it.
-  notifyReportTargets(businessId, text);
+//
+// The same notice goes out as a system pop-up (Web Push, pushSend.ts) to the devices that turned
+// it on, for the people whose role has `push.perm` (the audit log unless a caller says
+// otherwise), never to the person who did it.
+export interface FeedPush {
+  /** Who may get the pop-up; audit.view when not given. */
+  perm?: string;
+  /** The screen the pop-up opens. */
+  url?: string;
 }
+
+export function notifyAuditFeed(businessId: string, raw: string, excludeChatId?: string, actorUserId?: string, push: FeedPush = {}): void {
+  (async () => {
+    // Amounts written without a currency are in the shop's main one, filled in here.
+    const text = forShop(raw, await businessCurrency(businessId));
+    // The shop's send-only reports bot gets the same feed, in the chats set up for it.
+    notifyReportTargets(businessId, text);
+    pushFeed(businessId, text, push, excludeChatId, actorUserId);
+    await run(businessId, text, excludeChatId, actorUserId);
+  })().catch((e) => console.error("[telegram notify] failed:", e));
+}
+
+function pushFeed(businessId: string, text: string, push: FeedPush, excludeChatId?: string, actorUserId?: string) {
+  (async () => {
+    // Done from the bot, the person is known by their chat.
+    const actor = actorUserId ?? (excludeChatId
+      ? (await prisma.user.findFirst({ where: { businessId, telegramChatId: excludeChatId }, select: { id: true } }))?.id
+      : undefined);
+    await sendPush(businessId, noticeToPush(text, push.url ?? "/audit"), { perm: push.perm ?? "audit.view", exceptUserId: actor });
+  })().catch((e) => console.error("[push notify] failed:", e));
+}
+
+/** Stands for the shop's main currency in a notice until notifyAuditFeed sends it. */
+const MAIN_CURRENCY = "{{shop-currency}}";
+
+/** A notice with its amounts in the shop's main currency. */
+export const inShopCurrency = (raw: string, currency: string) => raw.split(MAIN_CURRENCY).join(currency);
+
+/** A notice as the shop reads it: its amounts in the shop's main currency and its labels in
+ *  that currency's language (THB Thai, USD English; an MMK shop's stay in Myanmar). */
+export const forShop = (raw: string, currency: string) =>
+  translateNotice(inShopUnits(inShopCurrency(raw, currency), currency), currencyLanguage(currency));
 
 async function run(businessId: string, text: string, excludeChatId?: string, actorUserId?: string) {
   const users = await prisma.user.findMany({
@@ -43,7 +84,7 @@ async function run(businessId: string, text: string, excludeChatId?: string, act
   );
 }
 
-function money(minor: bigint | string, currency = "MMK") {
+function money(minor: bigint | string, currency = MAIN_CURRENCY) {
   const v = typeof minor === "string" ? BigInt(minor) : minor;
   const neg = v < 0n;
   const abs = neg ? -v : v;
@@ -149,7 +190,8 @@ export function reversalNotice(opts: { icon: string; label: string; txnNo: strin
   return `${opts.icon} ${opts.label} ပြန်ဖျက်ပြီး — ${opts.txnNo}\nအကြောင်းရင်း: ${opts.reason}\nလုပ်သူ: ${opts.createdByName}`;
 }
 
-// Telegram speaks Myanmar: statuses as printed on the voucher.
+// Written in Myanmar, statuses as printed on the voucher; forShop puts a notice into the
+// shop's language when it is sent.
 const statusLabel = (s: string) => REPAIR_STATUS_MM[s] ?? s;
 
 /** Stock movement reasons (stockReasons.ts, plus the plain in/adjust labels) in Myanmar. */

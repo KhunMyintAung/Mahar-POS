@@ -1,12 +1,23 @@
+import type { Prisma } from "@prisma/client";
 import { Tx } from "@/lib/prisma";
 import { ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { nextNumber } from "@/lib/sequence";
 import { postLedger } from "./walletService";
 import { BENCH_STATUSES, canMove, type RepairPriority, type RepairStatus } from "@/lib/repairStatus";
+import { parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
 import { formatVoucherNo, parseRepairVoucherSettings, shopPrefix } from "@/lib/repairVoucherSettings";
+import { sumCostItems, type RepairCostItem } from "@/lib/repairCostItems";
 
 export const REPAIR_VOUCHER_SETTING = "repair_voucher";
+
+/** True when the shop keeps repair jobs as a record only (Settings → Repairs): no money moves
+ *  on a job, the day's repair money is typed as Daily Service Income instead. */
+export async function repairRecordOnly(tx: Tx, businessId: string): Promise<boolean> {
+  const row = await tx.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } });
+  if (!row) return false;
+  try { return parseRepairFlow(JSON.parse(row.value)).money === "record"; } catch { return false; }
+}
 
 /** Repair jobs: a device in, a device out, and the money in between.
  *
@@ -58,16 +69,22 @@ export async function createRepairJob(
     technicianName?: string;
     promisedAt?: Date;
     notes?: string;
+    /** A number from the device's reserved block (taken in without the internet). */
+    number?: number;
+    /** When it was really taken in, for a job sent later from a device. */
+    receivedAt?: Date;
   }
 ) {
   if (opts.estimatedCost < 0n || opts.depositAmount < 0n) {
     throw new ApiError(422, "Amounts cannot be negative");
   }
-  if (opts.depositAmount > 0n && !opts.depositWalletId) {
+  const recordOnly = await repairRecordOnly(tx, opts.businessId);
+  if (opts.depositAmount > 0n && !opts.depositWalletId && !recordOnly) {
     throw new ApiError(422, "Choose the wallet the deposit went into");
   }
 
-  const jobNo = await nextNumber(tx, opts.businessId, "REPAIR", await voucherNumberFormat(tx, opts.businessId));
+  const format = await voucherNumberFormat(tx, opts.businessId);
+  const jobNo = opts.number != null ? format(opts.number) : await nextNumber(tx, opts.businessId, "REPAIR", format);
   const job = await tx.repairJob.create({
     data: {
       jobNo,
@@ -91,12 +108,13 @@ export async function createRepairJob(
       promisedAt: opts.promisedAt,
       notes: opts.notes,
       createdById: opts.userId,
+      ...(opts.receivedAt ? { receivedAt: opts.receivedAt } : {}),
     },
   });
 
   // The deposit is real money in the drawer the moment it is taken, so it lands in the
   // wallet now rather than waiting for the repair to finish.
-  if (opts.depositAmount > 0n && opts.depositWalletId) {
+  if (opts.depositAmount > 0n && opts.depositWalletId && !recordOnly) {
     await postLedger(tx, {
       businessId: opts.businessId,
       walletId: opts.depositWalletId,
@@ -106,6 +124,7 @@ export async function createRepairJob(
       refId: job.id,
       description: `Repair deposit ${job.jobNo} - ${job.deviceBrand} ${job.deviceModel}`,
       createdById: opts.userId,
+      createdAt: opts.receivedAt,
     });
   }
 
@@ -200,12 +219,20 @@ export async function updateRepairDetails(
  */
 export async function payRepairBalance(
   tx: Tx,
-  opts: { businessId: string; userId: string; jobId: string; finalCost?: bigint; partsCost?: bigint; walletId?: string }
+  opts: {
+    businessId: string; userId: string; jobId: string;
+    finalCost?: bigint; partsCost?: bigint; walletId?: string;
+    /** The whole list. When it is sent, it is what the job keeps, and partsCost is its sum. */
+    costItems?: RepairCostItem[];
+    /** When it really happened, for a payment sent later from a device. */
+    at?: Date;
+  }
 ) {
   const job = await tx.repairJob.findFirst({
     where: { id: opts.jobId, businessId: opts.businessId, deletedAt: null },
   });
   if (!job) throw new ApiError(404, "Repair job not found");
+  if (job.serialId) throw new ApiError(422, `${job.jobNo} is a shop phone (trade-in): finish it from Purchases → Trade-in`);
   if (job.status === "CANCELLED") throw new ApiError(422, "A cancelled job cannot be paid");
 
   const finalCost = opts.finalCost ?? job.finalCost;
@@ -217,11 +244,14 @@ export async function payRepairBalance(
     throw new ApiError(422, "The charge is less than what has already been paid");
   }
   const balance = finalCost - job.paidAmount;
-  if (balance > 0n && !opts.walletId) throw new ApiError(422, "Choose the wallet the money went into");
-  const partsCost = opts.partsCost ?? job.partsCost;
+  // Record only: the job is marked paid, the money itself goes in as Daily Service Income.
+  const recordOnly = await repairRecordOnly(tx, opts.businessId);
+  if (balance > 0n && !opts.walletId && !recordOnly) throw new ApiError(422, "Choose the wallet the money went into");
+  // A list replaces the single total. Omitting it leaves the lines already on the job.
+  const partsCost = opts.costItems ? sumCostItems(opts.costItems) : opts.partsCost ?? job.partsCost;
   if (partsCost < 0n) throw new ApiError(422, "Amounts cannot be negative");
 
-  if (balance > 0n && opts.walletId) {
+  if (balance > 0n && opts.walletId && !recordOnly) {
     await postLedger(tx, {
       businessId: opts.businessId,
       walletId: opts.walletId,
@@ -231,12 +261,16 @@ export async function payRepairBalance(
       refId: job.id,
       description: `Repair ${job.jobNo} - ${job.deviceBrand} ${job.deviceModel}`,
       createdById: opts.userId,
+      createdAt: opts.at,
     });
   }
 
   const updated = await tx.repairJob.update({
     where: { id: job.id },
-    data: { finalCost, paidAmount: finalCost, partsCost },
+    data: {
+      finalCost, paidAmount: finalCost, partsCost,
+      ...(opts.costItems ? { costItems: opts.costItems as unknown as Prisma.InputJsonValue } : {}),
+    },
   });
 
   await audit(tx, {
@@ -248,7 +282,7 @@ export async function payRepairBalance(
     resourceType: "RepairJob",
     resourceId: job.id,
     before: { finalCost: job.finalCost.toString(), paidAmount: job.paidAmount.toString(), partsCost: job.partsCost.toString() },
-    after: { finalCost: updated.finalCost.toString(), paidAmount: updated.paidAmount.toString(), partsCost: updated.partsCost.toString(), collected: balance.toString() },
+    after: { finalCost: updated.finalCost.toString(), paidAmount: updated.paidAmount.toString(), partsCost: updated.partsCost.toString(), collected: recordOnly ? "0" : balance.toString(), recordOnly },
   });
   return updated;
 }
@@ -266,23 +300,31 @@ export async function updateRepairStatus(
     jobId: string;
     status: RepairStatus;
     partsCost?: bigint;
+    /** The whole list, when the form edited the lines. partsCost becomes their sum. */
+    costItems?: RepairCostItem[];
     finalCost?: bigint;
     technicianId?: string;
     notes?: string;
     /** Where the balance is collected when the phone goes back out. */
     walletId?: string;
+    /** When it really happened, for a change sent later from a device. */
+    at?: Date;
   }
 ) {
   const job = await tx.repairJob.findFirst({
     where: { id: opts.jobId, businessId: opts.businessId, deletedAt: null },
   });
   if (!job) throw new ApiError(404, "Repair job not found");
+  // A shop phone's job closes when its repair is finished from Trade-in, which costs it onto the phone.
+  if (job.serialId && (opts.status === "DELIVERED" || opts.status === "CANCELLED")) {
+    throw new ApiError(422, `${job.jobNo} is a shop phone (trade-in): finish it from Purchases → Trade-in`);
+  }
   if (job.status !== opts.status && !canMove(job.status, opts.status)) {
     throw new ApiError(422, `A ${job.status.toLowerCase()} job cannot become ${opts.status.toLowerCase()}`);
   }
 
   const finalCost = opts.finalCost ?? job.finalCost;
-  const partsCost = opts.partsCost ?? job.partsCost;
+  const partsCost = opts.costItems ? sumCostItems(opts.costItems) : opts.partsCost ?? job.partsCost;
   if (finalCost < 0n || partsCost < 0n) throw new ApiError(422, "Amounts cannot be negative");
 
   let paidAmount = job.paidAmount;
@@ -296,12 +338,14 @@ export async function updateRepairStatus(
     if (finalCost < job.paidAmount) {
       throw new ApiError(422, "The charge is less than the deposit already taken");
     }
-    if (balance > 0n && !opts.walletId) {
+    const recordOnly = await repairRecordOnly(tx, opts.businessId);
+    if (balance > 0n && !opts.walletId && !recordOnly) {
       throw new ApiError(422, "Choose the wallet the balance was paid into");
     }
+    if (recordOnly) paidAmount = finalCost;
     // Only the outstanding part is taken now; the deposit was banked at drop-off, and
     // charging it twice is the mistake this guards against.
-    if (balance > 0n && opts.walletId) {
+    if (balance > 0n && opts.walletId && !recordOnly) {
       await postLedger(tx, {
         businessId: opts.businessId,
         walletId: opts.walletId,
@@ -311,6 +355,7 @@ export async function updateRepairStatus(
         refId: job.id,
         description: `Repair ${job.jobNo} - ${job.deviceBrand} ${job.deviceModel}`,
         createdById: opts.userId,
+        createdAt: opts.at,
       });
       paidAmount = finalCost;
     }
@@ -321,6 +366,7 @@ export async function updateRepairStatus(
     data: {
       status: opts.status,
       partsCost,
+      ...(opts.costItems ? { costItems: opts.costItems as unknown as Prisma.InputJsonValue } : {}),
       finalCost,
       paidAmount,
       technicianId: opts.technicianId ?? job.technicianId,
@@ -328,11 +374,16 @@ export async function updateRepairStatus(
       // Reopening a job clears its finish time, so it is stamped afresh when it is really done.
       completedAt:
         opts.status === "DONE" || opts.status === "CANNOT_REPAIR"
-          ? job.completedAt ?? new Date()
+          ? job.completedAt ?? opts.at ?? new Date()
           : BENCH_STATUSES.includes(opts.status)
             ? null
             : job.completedAt,
-      deliveredAt: opts.status === "DELIVERED" ? new Date() : job.deliveredAt,
+      deliveredAt: opts.status === "DELIVERED" ? opts.at ?? new Date() : job.deliveredAt,
+      // Kept through hand-back and cancelling; a job worked on again starts clean.
+      cannotRepair:
+        opts.status === "CANNOT_REPAIR" ? true
+          : opts.status === "DELIVERED" || opts.status === "CANCELLED" ? job.cannotRepair
+            : false,
     },
   });
 
@@ -357,6 +408,7 @@ export async function updateRepairStatus(
 export async function deleteRepairJob(tx: Tx, opts: { businessId: string; userId: string; jobId: string; reason?: string }) {
   const job = await tx.repairJob.findFirst({ where: { id: opts.jobId, businessId: opts.businessId, deletedAt: null } });
   if (!job) throw new ApiError(404, "Repair job not found");
+  if (job.serialId) throw new ApiError(422, `${job.jobNo} belongs to a trade-in phone and cannot be deleted`);
 
   const entries = await tx.walletLedgerEntry.findMany({
     where: { businessId: opts.businessId, refId: job.id, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] } },

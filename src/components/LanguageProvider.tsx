@@ -1,15 +1,26 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Languages } from "lucide-react";
 import { cn } from "./ui";
+import { TH } from "@/lib/i18n/th";
+import { TH_PATTERNS } from "@/lib/i18n/thPatterns";
+import { currencyLanguage, inCurrency } from "@/lib/currency";
 
-type Language = "en" | "mm";
+type Language = "en" | "mm" | "th";
+const LANGUAGES: Language[] = ["mm", "en", "th"];
+const HTML_LANG: Record<Language, string> = { en: "en", mm: "my", th: "th" };
+const isLanguage = (v: string | null): v is Language => v === "en" || v === "mm" || v === "th";
 
 const LanguageContext = createContext<{
   language: Language;
   setLanguage: (language: Language) => void;
-}>({ language: "en", setLanguage: () => {} });
+  setCurrency: (currency: string) => void;
+  setAccount: (userId: string, currency: string) => void;
+}>({ language: "en", setLanguage: () => {}, setCurrency: () => {}, setAccount: () => {} });
+
+/** The language a user picked by hand, kept per account on this device. */
+const accountKey = (userId: string) => `wn-language:${userId}`;
 
 const MM: Record<string, string> = {
   "All months": "လအားလုံး",
@@ -33,6 +44,9 @@ const MM: Record<string, string> = {
   "In Progress": "ပြင်ဆင်နေဆဲ",
   "Waiting Part": "ပစ္စည်းစောင့်နေဆဲ",
   "Cannot Repair": "ပြင်၍မရပါ",
+  "Not handed back yet": "ပြန်မပေးရသေး",
+  "Cannot repair, handed back": "ပြင်မရ၊ ပြန်ပေးပြီး",
+  "Waiting to be collected": "လာယူရန် စောင့်နေ",
   "Priority": "ဦးစားပေးအဆင့်",
   "Intake condition": "လက်ခံစဉ် အခြေအနေ",
   "Add optional details": "အသေးစိတ် ထပ်ဖြည့်မည်",
@@ -121,7 +135,7 @@ const MM: Record<string, string> = {
   "Each business is separate. No other business can see your records.": "လုပ်ငန်းတစ်ခုချင်းစီ သီးခြားဖြစ်သည်။ အခြားလုပ်ငန်းများ သင့်မှတ်တမ်းကို မမြင်နိုင်ပါ။",
   "Only what you use": "သုံးတာကိုပဲ ပြသည်",
   "Pick your kind of business at sign-up and the rest stays out of the way.": "အကောင့်ဖွင့်စဉ် လုပ်ငန်းအမျိုးအစား ရွေးလိုက်ရုံဖြင့် မလိုအပ်တာများ ဖုံးထားပေးပါသည်။",
-  "Myanmar or English": "မြန်မာ သို့မဟုတ် အင်္ဂလိပ်",
+  "Myanmar, English or Thai": "မြန်မာ၊ အင်္ဂလိပ် သို့မဟုတ် ထိုင်း",
   "Switch language whenever you like.": "ဘာသာစကားကို အချိန်မရွေး ပြောင်းနိုင်ပါသည်။",
   "Works like an app": "App တစ်ခုလို အလုပ်လုပ်သည်",
   "Install it on a phone from the browser — no store needed.": "Browser ကနေ ဖုန်းထဲ တင်နိုင်ပါသည် — Store မလိုအပ်ပါ။",
@@ -129,6 +143,111 @@ const MM: Record<string, string> = {
   "Keep branches apart, then see the whole business together.": "ဆိုင်ခွဲများကို သီးခြားထားပြီး လုပ်ငန်းတစ်ခုလုံးကိုလည်း စုပေါင်းကြည့်ပါ။",
   "Free to start": "အခမဲ့ စတင်နိုင်",
   "Create an account and begin. Nothing to pay up front.": "အကောင့်ဖွင့်ပြီး စတင်လိုက်ပါ။ ကြိုတင်ပေးချေစရာ မလိုပါ။",
+  "Create an account and begin — no card. The core stays free; Pro is 15,000 Ks a month after a 60-day free trial.": "အကောင့်ဖွင့်ပြီး စတင်ပါ — ကတ်မလို။ အခြေခံက အခမဲ့ ဆက်ရှိနေမယ်။ Pro က ရက် ၆၀ အခမဲ့ စမ်းသုံးပြီးနောက် တစ်လ ၁၅,၀၀၀ ကျပ်။",
+  "Pricing": "ဈေးနှုန်း",
+  "Start free. Move to Pro when you want the rest — and every shop gets a 60-day Pro trial to try it.": "အခမဲ့ စတင်ပါ။ ကျန်တာတွေ လိုချင်ရင် Pro သို့ ပြောင်းပါ — ဆိုင်တိုင်း Pro ကို ရက် ၆၀ အခမဲ့ စမ်းသုံးခွင့် ရပါတယ်။",
+  "The everyday counter, at no cost.": "နေ့စဉ် ကောင်တာအတွက်၊ အခမဲ့။",
+  "Sales and POS": "အရောင်းနှင့် POS",
+  "Items and stock": "ကုန်ပစ္စည်းနှင့် လက်ကျန်",
+  "Purchases and repairs": "အဝယ်နှင့် ပြင်ဆင်ခြင်း",
+  "One wallet and customers": "ငွေစာရင်း တစ်ခုနှင့် ဖောက်သည်များ",
+  "One branch": "ဆိုင်ခွဲ တစ်ခု",
+  "Unlimited items": "ကုန်ပစ္စည်း အကန့်အသတ်မရှိ",
+  "Everything, after a 60-day free trial.": "အားလုံး၊ ရက် ၆၀ အခမဲ့ စမ်းသုံးပြီးနောက်။",
+  "Free trial": "အခမဲ့ စမ်းသုံး",
+  "Everything in Free": "Free ထဲက အားလုံး",
+  "You are on Free. Upgrade to Pro to switch the features below back on.": "သင်သည် Free တွင် ရှိပါသည်။ အောက်ပါ လုပ်ဆောင်ချက်များကို ပြန်ဖွင့်ရန် Pro သို့ အဆင့်မြှင့်ပါ။",
+  "Ks / month": "ကျပ် / လ",
+  "THB / month": "ဘတ် / လ",
+  "In Thailand, pay by PromptPay in baht: Pro 200 THB and Fully Access 300 THB a month, saving 50 THB for 6 months and 100 THB for a year.": "ထိုင်းမှာ PromptPay နဲ့ ဘတ်ငွေ ပေးချေပါ — Pro တစ်လ ၂၀၀ ဘတ်၊ Fully Access တစ်လ ၃၀၀ ဘတ်၊ ၆ လ ပေးရင် ၅၀ ဘတ်၊ တစ်နှစ်ပေးရင် ၁၀၀ ဘတ် သက်သာပါတယ်။",
+  "Thailand (PromptPay): Pro 200 THB, Fully Access 300 THB a month. Save 50 THB for 6 months, 100 THB for a year.": "ထိုင်း (PromptPay): Pro တစ်လ ၂၀၀ ဘတ်၊ Fully Access တစ်လ ၃၀၀ ဘတ်။ ၆ လ ဝယ်ရင် ၅၀ ဘတ်၊ တစ်နှစ်ဝယ်ရင် ၁၀၀ ဘတ် သက်သာပါတယ်။",
+  "Reports (profit and the detailed ones)": "အစီရင်ခံစာများ (အမြတ်နှင့် အသေးစိတ်များ)",
+  "Online shop and the Telegram customer bot / AI": "Online ဆိုင်နှင့် Telegram ဖောက်သည် bot / AI",
+  "Staff management, audit log": "ဝန်ထမ်း စီမံခန့်ခွဲမှု၊ စစ်ဆေးမှတ်တမ်း",
+  "Save 5,000 Ks when you buy 6 months, or 10,000 Ks for a year.": "၆ လ ဝယ်ရင် ၅,၀၀၀ ကျပ်၊ တစ်နှစ်ဝယ်ရင် ၁၀,၀၀၀ ကျပ် သက်သာပါတယ်။",
+  "Renew / change plan": "သက်တမ်းတိုး / အစီအစဉ် ပြောင်း",
+  "Upgrade to Pro": "Pro သို့ အဆင့်မြှင့်မည်",
+  "Contact the shop that gave you Mahar POS to pay for Pro.": "Pro ပေးချေရန် Mahar POS ပေးခဲ့သော ဆိုင်သို့ ဆက်သွယ်ပါ။",
+  "Your payments": "သင့် ငွေပေးချေမှုများ",
+  "Under review": "စစ်ဆေးနေဆဲ",
+  "Approved": "အတည်ပြုပြီး",
+  "Not confirmed": "အတည်မပြုနိုင်ပါ",
+  "Reversed": "ပြန်ရုတ်သိမ်းပြီး",
+  "Upgrade your plan": "အစီအစဉ် မြှင့်တင်ရန်",
+  "Complete payment": "ငွေပေးချေမှု ပြီးမြောက်စေရန်",
+  "Continue": "ဆက်လက်မည်",
+  "Submit order": "အော်ဒါ တင်သွင်းမည်",
+  "Submitting…": "တင်သွင်းနေသည်…",
+  "Every Pro feature": "Pro လုပ်ဆောင်ချက် အားလုံး",
+  "Pro + unlimited data and photo input + quick support": "Pro + Data နှင့် ဓာတ်ပုံ အကန့်အသတ်မရှိ + အမြန် အကူအညီ",
+  "How long? It is added on top of any days you have left.": "ဘယ်နှစ်လ ယူမလဲ။ ကျန်ရှိသော ရက်များပေါ်မှာ ထပ်ပေါင်းပေးပါမည်။",
+  "month": "လ",
+  "months": "လ",
+  "Total to pay": "ပေးချေရန် စုစုပေါင်း",
+  "Send exactly this amount": "ဤပမာဏအတိုင်း ပို့ပါ",
+  "Method": "နည်းလမ်း",
+  "Equals": "ညီမျှသည်",
+  "Upload payment screenshot": "ငွေလွှဲ screenshot တင်ပါ",
+  "Click to upload": "နှိပ်၍ တင်ပါ",
+  "PNG or JPG": "PNG သို့မဟုတ် JPG",
+  "After you submit, the operator checks the slip and turns on your plan. Usually within a day.": "တင်သွင်းပြီးနောက် အော်ပရေတာက ပြေစာကို စစ်ဆေးပြီး သင့်အစီအစဉ်ကို ဖွင့်ပေးပါမည်။ များသောအားဖြင့် တစ်ရက်အတွင်း။",
+  "Scan with your Thai banking app — the amount is already filled in.": "ထိုင်း ဘဏ် app ဖြင့် scan ဖတ်ပါ — ပမာဏ ထည့်ပြီးသား ဖြစ်ပါသည်။",
+  "Myanmar": "မြန်မာ",
+  "Thailand": "ထိုင်း",
+  "Making QR…": "QR ပြုလုပ်နေသည်…",
+  "Payment submitted — it is being checked.": "ငွေပေးချေမှု တင်သွင်းပြီး — စစ်ဆေးနေပါသည်။",
+  "Check the shelf against your books, so a missing item is never overlooked.": "စင်ပေါ်က ပစ္စည်းတွေကို စာရင်းနဲ့ တိုက်စစ်ပါ၊ ပျောက်နေတဲ့ ပစ္စည်း မလွတ်သွားပါဘူး။",
+  "Count your stock in 3 steps": "Stock ကို အဆင့် ၃ ဆင့်နဲ့ စစ်ပါ",
+  "Start a count — all items, or one shelf at a time.": "စစ်ခြင်း စတင်ပါ — ပစ္စည်းအားလုံး၊ ဒါမှမဟုတ် စင်တစ်ခုချင်းစီ။",
+  "Go through the list: scan an item, tap ✓ if it is all there, or enter how many you found.": "စာရင်းအတိုင်း ဆက်လုပ်ပါ — ပစ္စည်းကို scan ဖတ်ပါ၊ အကုန်ရှိရင် ✓ နှိပ်ပါ၊ ဒါမှမဟုတ် တွေ့တဲ့ အရေအတွက် ရိုက်ထည့်ပါ။",
+  "Finish — your stock is corrected to what you counted.": "ပြီးဆုံးပါ — သင်စစ်တဲ့အတိုင်း Stock ကို ပြင်ပေးပါမယ်။",
+  "Start a stock count": "Stock စစ်ခြင်း စတင်မည်",
+  "Continue counting ›": "ဆက်စစ်မည် ›",
+  "Continue counting": "ဆက်စစ်မည်",
+  "Scan, or search name, SKU or IMEI": "Scan ဖတ်ပါ သို့ ရှာပါ",
+  "✓ = all there · ✗ = not found": "✓ = အကုန်ရှိ · ✗ = မတွေ့",
+  "Mark the rest as not found": "ကျန်တာအားလုံး မတွေ့ဟု မှတ်မည်",
+  "Mark as not found": "မတွေ့ဟု မှတ်မည်",
+  "Every item not counted yet is set to 0, as not found. Do this only after looking for all of them.": "မစစ်ရသေးတဲ့ ပစ္စည်းအားလုံးကို မတွေ့ (0) အဖြစ် မှတ်ပါမယ်။ အားလုံးကို ရှာပြီးမှသာ လုပ်ပါ။",
+  "This count is finished. The stock was corrected to what was counted.": "ဒီစစ်ခြင်း ပြီးဆုံးပါပြီ။ Stock ကို စစ်တဲ့အတိုင်း ပြင်ပြီးပါပြီ။",
+  "This count was cancelled. No stock changed.": "ဒီစစ်ခြင်းကို ပယ်ဖျက်ထားပါတယ်။ Stock မပြောင်းပါ။",
+  "Finish": "ပြီးဆုံးမည်",
+  "Type how many you found, then Enter. ✓ = all there, 0 = not found.": "တွေ့တဲ့ အရေအတွက် ရိုက်ပြီး Enter နှိပ်ပါ။ ✓ = အကုန်ရှိ၊ 0 = မတွေ့။",
+  "Type how many you found, then Enter. 0 = not found.": "တွေ့တဲ့ အရေအတွက် ရိုက်ပြီး Enter နှိပ်ပါ။ 0 = မတွေ့။",
+  "Remark…": "မှတ်ချက်…",
+  "Remark": "မှတ်ချက်",
+  "Remarks (optional)": "မှတ်ချက် (ရွေးချယ်နိုင်)",
+  "Export to a spreadsheet": "Spreadsheet အဖြစ် ထုတ်ယူမည်",
+  "Export to a spreadsheet (CSV)": "Spreadsheet (CSV) အဖြစ် ထုတ်ယူမည်",
+  "Print the report": "အစီရင်ခံစာ ပုံနှိပ်မည်",
+  "Stock count report": "Stock စစ်ခြင်း အစီရင်ခံစာ",
+  "Blind count": "မျက်စိမှိတ်စစ်",
+  "Blind count is on: the books figures are hidden until you finish.": "Blind count ဖွင့်ထားပါတယ် — ပြီးဆုံးသည်အထိ စာရင်းထဲက အရေအတွက်တွေကို ဖျောက်ထားပါမယ်။",
+  "✗ = not found": "✗ = မတွေ့",
+  "Counting error": "ရေတွက်မှား",
+  "Used in a repair, not recorded": "ပြုပြင်ရာမှာ သုံးပြီး မှတ်မထား",
+  "Sold, not recorded": "ရောင်းပြီး မှတ်မထား",
+  "Missing or lost": "ပျောက်ဆုံး",
+  "Found, not recorded before": "တွေ့ရှိ၊ အရင်က မှတ်မထား",
+  "Review before correcting the stock": "Stock မပြင်ခင် ပြန်စစ်ပါ",
+  "Nothing will change: every counted item matches the books.": "ဘာမှ မပြောင်းပါ — စစ်ထားသမျှ စာရင်းနဲ့ ကိုက်ညီပါတယ်။",
+  "No reason given": "အကြောင်းရင်း မရွေးထား",
+  "Enter the IMEI of each phone you find on the shelf.": "စင်ပေါ်မှာ တွေ့တဲ့ ဖုန်းတစ်လုံးချင်းရဲ့ IMEI ကို ထည့်ပါ။",
+  "No phones entered yet": "ဖုန်း မထည့်ရသေးပါ",
+  "IMEI of a phone you found": "တွေ့တဲ့ ဖုန်းရဲ့ IMEI",
+  "Fully Access": "Fully Access (အပြည့်အဝ)",
+  "Pro, plus no limits and a faster answer.": "Pro အပြင် အကန့်အသတ်မရှိ၊ အမြန် အကူအညီပါ။",
+  "Everything in Pro": "Pro ထဲက အားလုံး",
+  "Unlimited data and photo input": "Data နှင့် ဓာတ်ပုံ အကန့်အသတ်မရှိ ထည့်သွင်းနိုင်",
+  "Quick support": "အမြန် အကူအညီ",
+  "Pay for 6 months and save 5,000 Ks; pay for a year and save 10,000 Ks. Pay by KBZ Pay in Myanmar or PromptPay in Thailand.": "၆ လ ပေးရင် ၅,၀၀၀ ကျပ် သက်သာ၊ တစ်နှစ်ပေးရင် ၁၀,၀၀၀ ကျပ် သက်သာပါတယ်။ မြန်မာမှာ KBZ Pay၊ ထိုင်းမှာ PromptPay နဲ့ ပေးချေနိုင်ပါတယ်။",
+  "Reports — profit and the detailed ones": "အစီရင်ခံစာများ — အမြတ်နှင့် အသေးစိတ်များ",
+  "More than one branch, with stock transfer": "ဆိုင်ခွဲ တစ်ခုထက်ပို၊ ကုန်လွှဲပြောင်းခြင်းနှင့်",
+  "Online shop and the Telegram customer bot": "Online ဆိုင်နှင့် Telegram ဖောက်သည် bot",
+  "Top-up billers": "ဖုန်းဖြည့် Biller များ",
+  "Full money tools — transfer, cash-out, credit": "ငွေကြေး tools အပြည့် — လွှဲ၊ ထုတ်၊ အကြွေး",
+  "Staff and roles, audit log": "ဝန်ထမ်းနှင့် အခန်းကဏ္ဍ၊ စစ်ဆေးမှတ်တမ်း",
+  "Offline mode and pop-up notifications": "Offline mode နှင့် pop-up အသိပေးချက်များ",
   "Privacy": "ကိုယ်ရေးအချက်အလက်",
   "Delete account": "အကောင့်ဖျက်ရန်",
   "Sign in to your account": "သင့်အကောင့်သို့ ဝင်ရောက်ပါ",
@@ -200,7 +319,7 @@ const MM: Record<string, string> = {
   "Name": "အမည်",
   "Full name": "အမည်အပြည့်အစုံ",
   "Code": "ကုဒ်",
-  "Type": "အမျိုးအစား",
+  "Purchase type": "အဝယ် အမျိုးအစား",
   "Currency": "ငွေကြေး",
   "Branch": "ဆိုင်ခွဲ",
   "Role": "အခန်းကဏ္ဍ",
@@ -272,6 +391,7 @@ const MM: Record<string, string> = {
   "New item": "ကုန်ပစ္စည်းအသစ်",
   "Categories & Units": "အမျိုးအစားနှင့် ယူနစ်",
   "Cost price": "ဝယ်ဈေး",
+  "Profit %": "အမြတ် %",
   "Selling price": "ရောင်းဈေး",
   "Min stock": "အနည်းဆုံးလက်ကျန်",
   "New purchase": "အဝယ်အသစ်",
@@ -467,6 +587,14 @@ const MM: Record<string, string> = {
   "Change": "အကြွေ",
   "Received": "လက်ခံငွေ",
   "Remove": "ဖယ်ရှားမည်",
+  "Chip colour": "Chip အရောင်",
+  "Fits phone": "ဘယ်ဖုန်းအတွက်",
+  "For which phone? (optional) — iPhone 15": "ဘယ်ဖုန်းအတွက်လဲ? (ဖြည့်စရာမလို) — iPhone 15",
+  "Logo": "Logo",
+  "Choose logo": "Logo ရွေးရန်",
+  "Auto": "အော်တို",
+  "No logo? The coloured chip is used. Upload only a logo you are allowed to use.": "Logo မရှိရင် အရောင် chip သုံးပါမည်။ သုံးခွင့်ရှိတဲ့ logo ကိုသာ တင်ပါ။",
+  "Reading…": "ဖတ်နေသည်…",
   "Back": "နောက်သို့",
   "Clear": "ရှင်းမည်",
   "Send": "ပို့မည်",
@@ -533,6 +661,29 @@ const MM: Record<string, string> = {
   "Month": "လ",
   "Stock in": "ဝင်ပစ္စည်း",
   "Stock out": "ထွက်ပစ္စည်း",
+  "Branch transfer": "ဆိုင်ခွဲ ပစ္စည်းလွှဲ",
+  "New branch transfer": "ဆိုင်ခွဲ ပစ္စည်းလွှဲ အသစ်",
+  "New stock transfer": "ပစ္စည်းလွှဲ အသစ်",
+  "Branch transfer in": "ဆိုင်ခွဲမှ ပစ္စည်းဝင်",
+  "Branch transfer out": "ဆိုင်ခွဲသို့ ပစ္စည်းထွက်",
+  "From branch": "ပို့မည့် ဆိုင်ခွဲ",
+  "To branch": "လက်ခံမည့် ဆိုင်ခွဲ",
+  "Add item": "ပစ္စည်း ထည့်ရန်",
+  "Search name or SKU…": "အမည် သို့မဟုတ် SKU ရှာရန်…",
+  "Here:": "ဒီဆိုင်ခွဲမှာ:",
+  "Sending…": "ပို့နေသည်…",
+  "Cancel transfer": "လွှဲထားမှု ပယ်ဖျက်ရန်",
+  "goes back:": "ပြန်ပို့မည်:",
+  "Cancelled:": "ပယ်ဖျက်ပြီး:",
+  "No transfers this month": "ဒီလ ပစ္စည်းလွှဲ မရှိပါ",
+  "Stock moves between branches once the shop has two or more. Add a branch in Settings.": "ဆိုင်ခွဲ နှစ်ခု နှင့်အထက် ရှိမှ ပစ္စည်းလွှဲလို့ ရပါမယ်။ Settings မှာ ဆိုင်ခွဲ ထည့်ပါ။",
+  "In": "ဝင်",
+  "In value": "ဝင်တန်ဖိုး",
+  "Out value": "ထွက်တန်ဖိုး",
+  "Hide": "ဖျောက်ရန်",
+  "Show": "ပြရန်",
+  "Purchases are valued at the price paid; everything else at the item’s cost price now.": "ဝယ်ယူမှုများကို ဝယ်ခဲ့သည့်ဈေးဖြင့်၊ ကျန်သည်များကို လက်ရှိ ရင်းဈေးဖြင့် တွက်ထားသည်။",
+  "Bought at": "ဝယ်ဈေး",
   "Used in repairs": "ပြင်ဆင်ရာတွင် သုံးသည်",
   "This month": "ယခုလ",
   "No movements this month": "ယခုလ အဝင်အထွက် မရှိပါ",
@@ -551,6 +702,9 @@ const MM: Record<string, string> = {
   "Recent sales": "မကြာသေးမီ အရောင်းများ",
   "Cart": "ခြင်းတောင်း",
   "View cart ↓": "ခြင်းတောင်း ကြည့်မည် ↓",
+  "Unlimited": "အကန့်အသတ်မရှိ",
+  "No track stock": "Stock မမှတ်ပါ",
+  "Unlimited quantity: it can always be sold, and no stock is counted. For services, fees and the like.": "အရေအတွက် အကန့်အသတ်မရှိ — အမြဲရောင်းနိုင်ပြီး Stock မတွက်ပါ။ ဝန်ဆောင်ခ၊ Fee ကဲ့သို့ ပစ္စည်းများအတွက်ပါ။",
   "Track IMEI / serial": "IMEI / Serial မှတ်မည်",
   "Each phone has its own IMEI: entered when bought, picked when sold, and searchable.": "ဖုန်းတစ်လုံးချင်း IMEI မှတ်ပါမည် — ဝယ်ချိန်တွင် ထည့်၊ ရောင်းချိန်တွင် ရွေး၊ ရှာ၍ရပါမည်။",
   "Scan or type IMEIs, one per line": "IMEI ကို scan ဖတ် သို့မဟုတ် ရိုက်ထည့်ပါ (တစ်ကြောင်းလျှင် တစ်ခု)",
@@ -636,6 +790,24 @@ const MM: Record<string, string> = {
   "Repair": "ပြုပြင်ခ",
   "Top-up margin": "ဖုန်းဖြည့် အမြတ်",
   "Other income": "အခြား ဝင်ငွေ",
+  "Other expense": "အခြား ထွက်ငွေ",
+  "Other income today": "ယနေ့ အခြား ဝင်ငွေ",
+  "Other expense today": "ယနေ့ အခြား ထွက်ငွေ",
+  "Today's total income": "ယနေ့ ဝင်ငွေ စုစုပေါင်း",
+  "Till sales": "အရောင်းကောင်တာ",
+  "Not from till sales": "အရောင်းကောင်တာမှ မဟုတ်ပါ",
+  "Not the cost of goods sold": "ရောင်းကုန်စရိတ် မဟုတ်ပါ",
+  "Cost of goods": "ရောင်းကုန်စရိတ်",
+  "Service cost": "ဝန်ဆောင်မှု စရိတ်",
+  "Top-up cost": "ဖုန်းဖြည့် စရိတ်",
+  "Net cash movement": "ငွေသား အသားတင် ရွေ့လျားမှု",
+  "Till sales and other wallet movement": "အရောင်းနှင့် အခြား ငွေအဝင်အထွက်",
+  "Includes till sales": "အရောင်း ပါဝင်သည်",
+  "No suppliers yet": "ကုန်သွင်းသူ မရှိသေးပါ",
+  "No contacts yet": "အဆက်အသွယ် မရှိသေးပါ",
+  "Type the business name": "လုပ်ငန်းအမည် ရိုက်ထည့်ပါ",
+  "Show them": "ပြမည်",
+  "Hide them": "ဖျောက်မည်",
   "Walk-in customer": "လမ်းလျှောက် ဖောက်သည်",
   "New customer": "ဖောက်သည် အသစ်",
   "First wallet": "ပထမ ငွေစာရင်း",
@@ -655,6 +827,10 @@ const MM: Record<string, string> = {
   ". It will be set to 0 with an adjustment, then the biller is deleted.": " ရှိနေသေးသည်။ ပြင်ဆင်မှုဖြင့် 0 ထားပြီးမှ ဖျက်ပါမည်။",
   "Square or wide logos both work (PNG, JPG, WebP, GIF, SVG).": "စတုရန်း သို့မဟုတ် အလျားလိုက် logo နှစ်မျိုးလုံး ရပါသည် (PNG, JPG, WebP, GIF, SVG)။",
   "City": "မြို့",
+  "City / Town": "မြို့ / မြို့နယ်",
+  "Which city is your shop in?": "သင့်ဆိုင် ဘယ်မြို့မှာ ရှိပါသလဲ?",
+  "It is shown next to your shop name in the public list of shops using Mahar POS.": "Mahar POS သုံးနေသော ဆိုင်များစာရင်းတွင် ဆိုင်အမည်နှင့်အတူ ပြပါမည်။",
+  "City saved": "မြို့ သိမ်းပြီးပါပြီ",
   "Shop location": "ဆိုင်တည်နေရာ",
   "Not pinned yet": "မသတ်မှတ်ရသေးပါ",
   "Finding…": "ရှာနေသည်…",
@@ -822,6 +998,8 @@ const MM: Record<string, string> = {
   "Paid into": "ငွေထည့်မည့် Wallet",
   "Voucher number format and the text printed on the repair voucher.": "ဘောက်ချာနံပါတ် ပုံစံနှင့် ဘောက်ချာပေါ်တွင် ထုတ်မည့်စာများ",
   "Voucher prefix": "ဘောက်ချာ ရှေ့စာလုံး",
+  "Voucher language": "ဘောက်ချာ ဘာသာစကား",
+  "The voucher and the customer's status page are written in this language, whatever language the app is shown in.": "App ကို ဘယ်ဘာသာစကားနဲ့ ကြည့်နေပါစေ၊ ဘောက်ချာနှင့် ဖောက်သည်ကြည့်သည့် အခြေအနေစာမျက်နှာကို ဤဘာသာစကားဖြင့် ရေးပါမည်။",
   "Digits": "ဂဏန်းအရေအတွက်",
   "Next number": "နောက်နံပါတ်",
   "Line under shop name": "ဆိုင်နာမည်အောက် စာကြောင်း",
@@ -1020,6 +1198,95 @@ const MM: Record<string, string> = {
   "Save & test": "သိမ်းပြီး စမ်းမည်",
   "Connecting…": "ချိတ်နေသည်…",
   "Sync now": "ယခု Sync လုပ်မည်",
+  // "This device only" shops: no account, the books kept in this phone or computer.
+  "This device only": "ဒီစက်မှာသာ",
+  "For a shop with no internet: no account, every screen works offline.": "အင်တာနက် မရှိသော ဆိုင်အတွက် — အကောင့် မလို၊ စာမျက်နှာအားလုံး အင်တာနက်မပါဘဲ အလုပ်လုပ်သည်။",
+  "The shop's books are kept in this phone or computer only. Nothing is sent to a server.": "ဆိုင်စာရင်းကို ဒီဖုန်း သို့မဟုတ် ကွန်ပျူတာထဲမှာသာ သိမ်းသည်။ Server သို့ ဘာမှ မပို့ပါ။",
+  "The internet is needed once, now (about 25 MB). After that, none.": "အင်တာနက်ကို ယခု တစ်ကြိမ်သာ လိုသည် (25 MB ခန့်)။ ထို့နောက် မလိုတော့ပါ။",
+  "Only this device can open the shop. Another phone or the owner elsewhere cannot see it.": "ဒီစက်ကသာ ဆိုင်ကို ဖွင့်နိုင်သည်။ အခြားဖုန်း သို့မဟုတ် တခြားနေရာမှ ပိုင်ရှင် မမြင်နိုင်ပါ။",
+  "If the phone is lost or the app's data is cleared, the books are lost. Keep backups.": "ဖုန်းပျောက်လျှင် သို့မဟုတ် App ဒေတာ ဖျက်လျှင် စာရင်းများ ပျောက်ပါမည်။ Backup သိမ်းထားပါ။",
+  "Shop name": "ဆိုင်အမည်",
+  "Set up on this device": "ဒီစက်မှာ စတင်မည်",
+  "Setting up...": "ပြင်ဆင်နေသည်...",
+  "Keeping the app on this device...": "App ကို ဒီစက်ထဲ သိမ်းနေသည်...",
+  "Creating the shop's books...": "ဆိုင်စာရင်း ဖန်တီးနေသည်...",
+  "Have internet at the shop?": "ဆိုင်မှာ အင်တာနက် ရှိပါသလား?",
+  "No internet at the shop?": "ဆိုင်မှာ အင်တာနက် မရှိဘူးလား?",
+  "Use on this device only: no account, works offline.": "ဒီစက်မှာသာ သုံးမည် — အကောင့်မလို၊ အင်တာနက်မပါဘဲ သုံးနိုင်သည်။",
+  "Connect to the internet once to set up. After that the shop works without it.": "စတင်ရန် အင်တာနက်ကို တစ်ကြိမ် ချိတ်ပါ။ ထို့နောက် အင်တာနက် မလိုပါ။",
+  "Choose a business category": "လုပ်ငန်းအမျိုးအစား ရွေးပါ",
+  "The shop on this device could not open.": "ဒီစက်ထဲက ဆိုင်ကို ဖွင့်၍ မရပါ။",
+  "Try again": "ထပ်စမ်းမည်",
+  "This shop has no account. Its books are kept in this phone or computer only, and every screen works without the internet.": "ဒီဆိုင်မှာ အကောင့် မရှိပါ။ စာရင်းကို ဒီဖုန်း သို့မဟုတ် ကွန်ပျူတာထဲမှာသာ သိမ်းပြီး စာမျက်နှာအားလုံး အင်တာနက်မပါဘဲ အလုပ်လုပ်သည်။",
+  "App kept on this device": "App ကို ဒီစက်ထဲ သိမ်းခဲ့သည့်အချိန်",
+  "Space used": "သုံးထားသော နေရာ",
+  "Kept by the browser": "Browser က ထိန်းထားခြင်း",
+  "Yes, permanently": "ထိန်းထားသည် (အမြဲ)",
+  "Until space runs low": "နေရာ မလောက်မချင်းသာ",
+  "With the internet, get the newest version of the app. The shop's books stay as they are.": "အင်တာနက် ရှိစဉ် App ဗားရှင်းအသစ်ကို ရယူပါ။ ဆိုင်စာရင်းများ မပြောင်းပါ။",
+  "Updating the app needs the internet.": "App အသစ်ယူရန် အင်တာနက် လိုသည်။",
+  "Update app": "App အသစ်ယူမည်",
+  "Updating...": "အသစ်ယူနေသည်...",
+  "If this phone is lost or the app's data is cleared, the books are lost.": "ဒီဖုန်းပျောက်လျှင် သို့မဟုတ် App ဒေတာ ဖျက်လျှင် စာရင်းများ ပျောက်ပါမည်။",
+  "The app on this device is up to date. It is used from the next opening.": "App အသစ် ရပါပြီ။ နောက်တစ်ကြိမ် ဖွင့်ချိန်မှ စသုံးပါမည်။",
+  "Not available in This device only mode. It needs an online account.": "ဒီစက်မှာသာ Mode တွင် မရပါ။ Online အကောင့် လိုပါသည်။",
+  // Backups of a "This device only" shop.
+  "Backup": "Backup",
+  "The shop's books are only on this device. A backup is one file with all of them: keep it somewhere else (Telegram, Google Drive, a computer). On a new phone, set up This device only and restore it.": "ဆိုင်စာရင်းများ ဒီစက်ထဲမှာသာ ရှိသည်။ Backup ဆိုသည်မှာ စာရင်းအားလုံးပါသော ဖိုင်တစ်ခု ဖြစ်သည် — တခြားနေရာ (Telegram၊ Google Drive၊ ကွန်ပျူတာ) တွင် သိမ်းထားပါ။ ဖုန်းအသစ်တွင် \"ဒီစက်မှာသာ\" ဖြင့် စပြီး Backup ကို ပြန်ထည့်ပါ။",
+  "Last backup": "နောက်ဆုံး Backup",
+  "Never": "မလုပ်ရသေးပါ",
+  "No backup yet. If this phone is lost or the app's data is cleared, the books are lost.": "Backup မလုပ်ရသေးပါ။ ဒီဖုန်းပျောက်လျှင် သို့မဟုတ် App ဒေတာ ဖျက်လျှင် စာရင်းများ ပျောက်ပါမည်။",
+  "No backup for more than 7 days. Make one now.": "Backup မလုပ်တာ ၇ ရက်ကျော်ပြီ။ ယခု လုပ်ပါ။",
+  "Share backup": "Backup ပို့မည်",
+  "Save backup file": "Backup ဖိုင် သိမ်းမည်",
+  "Making backup...": "Backup လုပ်နေသည်...",
+  "Restore from backup": "Backup မှ ပြန်ထည့်မည်",
+  "Restoring...": "ပြန်ထည့်နေသည်...",
+  "Restore": "ပြန်ထည့်မည်",
+  "The backup is made.": "Backup လုပ်ပြီးပါပြီ။",
+  "Backup shared. Keep it somewhere other than this phone.": "Backup ပို့ပြီးပါပြီ။ ဒီဖုန်း မဟုတ်သော နေရာတွင် သိမ်းထားပါ။",
+  "Backup saved to this device's downloads. Copy it somewhere other than this phone.": "Backup ကို Downloads ထဲ သိမ်းပြီးပါပြီ။ ဒီဖုန်း မဟုတ်သော နေရာသို့ ကူးထားပါ။",
+  "Could not make the backup": "Backup လုပ်၍ မရပါ",
+  "Could not restore": "ပြန်ထည့်၍ မရပါ",
+  "Could not restore. Please try again.": "ပြန်ထည့်၍ မရပါ။ ထပ်စမ်းပါ။",
+  "The backup is restored.": "Backup ပြန်ထည့်ပြီးပါပြီ။",
+  "The books on this device are replaced by the ones in this backup. Anything recorded after the backup was made is lost.": "ဒီစက်ထဲက စာရင်းများကို Backup ထဲက စာရင်းများဖြင့် အစားထိုးမည်။ Backup လုပ်ပြီးနောက် မှတ်ထားသမျှ ပျောက်ပါမည်။",
+  "Save a backup of the books here first if you may need them.": "ဒီက စာရင်းများ လိုနိုင်လျှင် အရင် Backup လုပ်ထားပါ။",
+  "This file is not a Mahar POS backup, or it is damaged": "ဒီဖိုင်သည် Mahar POS Backup မဟုတ်ပါ သို့မဟုတ် ပျက်နေသည်",
+  "This device has no shop to back up": "ဒီစက်ထဲမှာ Backup လုပ်စရာ ဆိုင် မရှိပါ",
+  "Close the app's other tabs, then try again": "App ၏ အခြား Tab များကို ပိတ်ပြီး ထပ်စမ်းပါ",
+  "Have a backup file?": "Backup ဖိုင် ရှိပါသလား?",
+  "On a new phone, open the shop from a backup made in Settings → Account.": "ဖုန်းအသစ်တွင် Settings → Account မှ လုပ်ထားသော Backup ဖြင့် ဆိုင်ကို ဖွင့်ပါ။",
+  "Restoring the shop's books...": "ဆိုင်စာရင်း ပြန်ထည့်နေသည်...",
+  "No backup yet": "Backup မလုပ်ရသေးပါ",
+  "No backup for more than 7 days": "Backup မလုပ်တာ ၇ ရက်ကျော်ပြီ",
+  "The shop's books are only on this device. Keep a backup file somewhere else.": "ဆိုင်စာရင်းများ ဒီစက်ထဲမှာသာ ရှိသည်။ Backup ဖိုင်ကို တခြားနေရာတွင် သိမ်းထားပါ။",
+  "Make a backup": "Backup လုပ်မည်",
+  // Moving a "This device only" shop into an online account.
+  "Move to an online account": "Online အကောင့်သို့ ရွှေ့မည်",
+  "When the shop has the internet: every record goes into a new online account, to use from any phone or computer, with staff accounts, Telegram and backups on the server.": "ဆိုင်မှာ အင်တာနက် ရလာလျှင် — စာရင်းအားလုံးကို Online အကောင့်အသစ်ထဲ ရွှေ့ပါမည်။ ထို့နောက် ဖုန်း သို့မဟုတ် ကွန်ပျူတာ မည်သည့်စက်မှမဆို သုံးနိုင်ပြီး ဝန်ထမ်းအကောင့်၊ Telegram နှင့် Server ပေါ်ရှိ Backup များ ရပါမည်။",
+  "Needs the internet": "အင်တာနက် လိုသည်",
+  "You sign in with this username and password from now on, on any device.": "ယခုမှစ၍ ဤ Username နှင့် Password ဖြင့် မည်သည့်စက်မှမဆို ဝင်ပါ။",
+  "Keep the internet on until it is done. If it stops, nothing is changed: try again.": "ပြီးသည်အထိ အင်တာနက် ဖွင့်ထားပါ။ ကြားမှာ ပြတ်သွားလျှင် ဘာမှ မပြောင်းပါ — ထပ်စမ်းပါ။",
+  "Make a backup first. The books on this device are kept, but the app works with the account from then on.": "အရင် Backup လုပ်ထားပါ။ ဒီစက်ထဲက စာရင်းများ ကျန်နေမည်ဖြစ်သော်လည်း ထို့နောက် App သည် အကောင့်ဖြင့် အလုပ်လုပ်ပါမည်။",
+  "Move the shop": "ဆိုင်ကို ရွှေ့မည်",
+  "Moving...": "ရွှေ့နေသည်...",
+  "Getting the newest app...": "App အသစ် ယူနေသည်...",
+  "Packing the shop's books...": "ဆိုင်စာရင်း ထုပ်နေသည်...",
+  "Sending the shop...": "ဆိုင်စာရင်း ပို့နေသည်...",
+  "Opening the online account...": "Online အကောင့် ဖွင့်နေသည်...",
+  "Moving the shop needs the internet": "ဆိုင်ရွှေ့ရန် အင်တာနက် လိုသည်",
+  "The shop could not be moved. Try again.": "ဆိုင်ကို ရွှေ့၍ မရပါ။ ထပ်စမ်းပါ။",
+  "The shop could not be moved. Nothing was changed; try again.": "ဆိုင်ကို ရွှေ့၍ မရပါ။ ဘာမှ မပြောင်းပါ — ထပ်စမ်းပါ။",
+  "This move has expired. Start again.": "ရွှေ့ချိန် ကုန်သွားပါပြီ။ အစမှ ပြန်စပါ။",
+  "Some of the shop did not arrive. Try again.": "ဆိုင်စာရင်း တစ်ချို့ မရောက်ပါ။ ထပ်စမ်းပါ။",
+  "Update the app on this device first (Update app, then open it again), then move the shop.": "ဒီစက်ရှိ App ကို အရင် အသစ်ယူပါ ('App အသစ်ယူမည်' နှိပ်ပြီး ပြန်ဖွင့်ပါ)၊ ထို့နောက် ဆိုင်ကို ရွှေ့ပါ။",
+  "This shop is already in an online account": "ဒီဆိုင်ကို Online အကောင့်ထဲ ရွှေ့ပြီးသား ဖြစ်သည်",
+  // Without the internet only in the installed app (PWA on phone or computer, Android app).
+  "Backups are made and restored in the installed app only. Open Mahar POS from the phone's home screen, the computer's apps or the Android app.": "Backup လုပ်ခြင်းနှင့် ပြန်ထည့်ခြင်းကို Install လုပ်ထားသော App တွင်သာ ရပါသည်။ Mahar POS ကို ဖုန်း Home screen၊ ကွန်ပျူတာ၏ App များ သို့မဟုတ် Android App မှ ဖွင့်ပါ။",
+  "Sync later and Offline work in the installed app only: the app on the phone's home screen, the app installed on the computer, or the Android app. A browser tab is always Online only.": "Sync later နှင့် Offline ကို Install လုပ်ထားသော App တွင်သာ ရပါသည် — ဖုန်း Home screen ပေါ်က App၊ ကွန်ပျူတာတွင် Install လုပ်ထားသော App သို့မဟုတ် Android App။ Browser Tab တွင် Online only သာ ဖြစ်ပါသည်။",
+  "Install the app on the phone or computer (or the Android app), then open it: This device only works without the internet.": "ဖုန်း သို့မဟုတ် ကွန်ပျူတာတွင် App ကို Install လုပ်ပါ (သို့မဟုတ် Android App)၊ ပြီးလျှင် ဖွင့်ပါ — \"ဒီစက်မှာသာ\" ဖြင့် အင်တာနက်မပါဘဲ သုံးနိုင်ပါသည်။",
+  "This device only works in the installed app: the app on the phone's home screen, the app installed on the computer, or the Android app. A browser tab may clear its data. Install the app, open it, and set up there.": "\"ဒီစက်မှာသာ\" ကို Install လုပ်ထားသော App တွင်သာ ရပါသည် — ဖုန်း Home screen ပေါ်က App၊ ကွန်ပျူတာတွင် Install လုပ်ထားသော App သို့မဟုတ် Android App။ Browser Tab က ဒေတာ ဖျက်နိုင်ပါသည်။ App ကို Install လုပ်၍ ဖွင့်ပြီး ထိုမှာ စတင်ပါ။",
   "Every hour": "နာရီတိုင်း",
   "Every day": "နေ့တိုင်း",
   "Not synced yet": "Sync မလုပ်ရသေးပါ",
@@ -1055,6 +1322,60 @@ const MM: Record<string, string> = {
   "No repair matches": "ကိုက်ညီသော Repair မရှိပါ",
   "No repairs waiting": "ပြင်ရန် Repair မရှိပါ",
   "Showing income only": "ဝင်ငွေသာ ပြနေသည်",
+  "Off day": "ပိတ်ရက်",
+  "Open days": "ဖွင့်ရက်",
+  "Off days": "ပိတ်ရက်များ",
+  "No records": "စာရင်းမရှိ",
+  "No records · Mark off": "စာရင်းမရှိ · ပိတ်ရက် မှတ်မည်",
+  "Take the off day mark away": "ပိတ်ရက် အမှတ်ကို ဖြုတ်မည်",
+  "Weekly off day": "အပတ်စဉ် ပိတ်ရက်",
+  "This period": "ဤကာလ",
+  "A day with nothing recorded counts as Off day only once it is marked off, or falls on the weekly off day. Days to come are not counted.": "စာရင်းမရှိသောနေ့ကို ပိတ်ရက်အဖြစ် မှတ်မှသာ (သို့) အပတ်စဉ် ပိတ်ရက်နှင့် ကိုက်မှသာ ပိတ်ရက်ဟု တွက်သည်။ မရောက်သေးသော နေ့များကို မတွက်ပါ။",
+  "The shop is shut on these days every week. A day worked anyway counts as open.": "အပတ်တိုင်း ဤနေ့များတွင် ဆိုင်ပိတ်သည်။ ဖွင့်ခဲ့လျှင် ဖွင့်ရက်ဟု တွက်သည်။",
+  "Sun": "တနင်္ဂနွေ",
+  "Mon": "တနင်္လာ",
+  "Tue": "အင်္ဂါ",
+  "Wed": "ဗုဒ္ဓဟူး",
+  "Thu": "ကြာသပတေး",
+  "Fri": "သောကြာ",
+  "Sat": "စနေ",
+  "Repair money": "ပြုပြင်ခ ငွေ",
+  "Taken on the job": "Job တွင် ငွေယူသည်",
+  "A deposit, Mark as paid and handing the phone back take the money into a wallet. It counts as Service income from there.": "စရံငွေ၊ Mark as paid နှင့် ဖုန်းပြန်ပေးချိန်တွင် ငွေကို Wallet ထဲ ထည့်သည်။ ထိုနေရာမှ Service ဝင်ငွေအဖြစ် တွက်သည်။",
+  "Record only": "မှတ်တမ်းသာ",
+  "The job keeps the charge and shows paid, but no money goes into a wallet. Type the day's repair money as Daily Service Income, so it counts once.": "Job တွင် ပြုပြင်ခနှင့် ငွေရှင်းပြီးကို မှတ်ထားသော်လည်း Wallet ထဲ ငွေမဝင်ပါ။ တစ်နေ့၏ ပြုပြင်ခငွေကို Daily Service Income အဖြစ် ရိုက်ထည့်ပါ၊ တစ်ကြိမ်သာ တွက်ပါမည်။",
+  "Record only: no money goes into a wallet. Type the day's repair money as Daily Service Income.": "မှတ်တမ်းသာ — Wallet ထဲ ငွေမဝင်ပါ။ တစ်နေ့၏ ပြုပြင်ခငွေကို Daily Service Income အဖြစ် ရိုက်ထည့်ပါ။",
+  "Gross margin": "အကြမ်းအမြတ် ရာခိုင်နှုန်း",
+  "Income less what the goods or work directly cost. Rent, salary and other general expenses are not taken off.": "ဝင်ငွေထဲမှ ပစ္စည်းရင်း/အလုပ်ရင်း တိုက်ရိုက်ကုန်ကျစရိတ်ကိုသာ နုတ်ထားသည်။ ဆိုင်ခ၊ လစာနှင့် အထွေထွေ အသုံးစရိတ်များ မနုတ်ရသေးပါ။",
+  "Direct cost": "တိုက်ရိုက် ကုန်ကျစရိတ်",
+  "Margin %": "အမြတ် %",
+  "Repair parts count on the day they are bought (Settings → Repairs: From stock). A month that stocks up shows a lower Service margin, the next a higher one.": "ပြုပြင်ရေး အပိုပစ္စည်းကို ဝယ်သည့်နေ့တွင် တွက်သည် (Settings → Repairs: Stock ထဲမှ)။ Stock များများ ဝယ်ထားသည့်လတွင် Service အမြတ်% နိမ့်ပြီး နောက်လတွင် မြင့်ပါမည်။",
+  "Repair parts count on the day the job is paid (Settings → Repairs: Bought per job).": "ပြုပြင်ရေး အပိုပစ္စည်းကို Job ငွေရသည့်နေ့တွင် တွက်သည် (Settings → Repairs: Job တစ်ခုချင်း ဝယ်)။",
+  "Day by day the margin swings with what was bought that day; read it by Month or Year.": "နေ့အလိုက်ဆိုလျှင် ထိုနေ့ ဝယ်သည့်ပစ္စည်းအလိုက် အတက်အကျ များပါသည်။ လ သို့မဟုတ် နှစ်အလိုက် ကြည့်ပါ။",
+  "Daily Sale Income typed as a day's total has no cost behind it unless the stock bought is put into expense, so its margin shows too high.": "တစ်နေ့စုစုပေါင်း ရိုက်ထည့်သော Daily Sale Income တွင် ဝယ်ထားသောပစ္စည်းကို Expense ထဲ မထည့်ပါက ပစ္စည်းရင်း မပါသဖြင့် အမြတ်% ပိုမြင့်နေပါမည်။",
+  "Hiring date": "အလုပ်ဝင်သည့်နေ့",
+  "Worked": "လုပ်သက်",
+  "Staff file": "ဝန်ထမ်း မှတ်တမ်း",
+  "NRC no": "မှတ်ပုံတင် နံပါတ်",
+  "Date of birth": "မွေးနေ့",
+  "Emergency contact (name, phone)": "အရေးပေါ် ဆက်သွယ်ရန် (အမည်၊ ဖုန်း)",
+  "Salary account (KPay, Wave, bank)": "လစာ လက်ခံမည့် အကောင့် (KPay, Wave, ဘဏ်)",
+  "Leaving date": "အလုပ်ထွက်သည့်နေ့",
+  "Has left": "အလုပ်ထွက်ပြီး",
+  "Supplier voucher no (optional)": "Supplier ဘောင်ချာ နံပါတ် (မထည့်လည်းရ)",
+  "Supplier voucher no": "Supplier ဘောင်ချာ နံပါတ်",
+  "Supplier voucher no saved": "Supplier ဘောင်ချာ နံပါတ် သိမ်းပြီး",
+  "Purchases paid this day:": "ဒီနေ့ ငွေချေပြီး ဝယ်ယူမှုများ:",
+  "Add to expense": "Expense ထဲ ထည့်ရန်",
+  "Done, not paid": "ပြင်ပြီး၊ ငွေမရသေး",
+  "The cost comes from this purchase. More details can be added later in Items.": "ရင်းဈေးကို ဒီဝယ်ယူမှုကနေ ယူပါမယ်။ အသေးစိတ်ကို နောက်မှ Items မှာ ဖြည့်နိုင်ပါတယ်။",
+  "This money already left the wallet with the purchase. To put it into expense, use Add to expense on the purchase, not a new entry here, or it is counted twice.": "ဒီငွေက ဝယ်ယူမှုနဲ့အတူ Wallet ထဲက ထွက်ပြီးသားပါ။ Expense ထဲ ထည့်ချင်ရင် Purchases မှာ အဲဒီဝယ်ယူမှုရဲ့ \"Expense ထဲ ထည့်ရန်\" ကို သုံးပါ။ ဒီမှာ အသစ်ထပ်ထည့်ရင် နှစ်ခါ ပေါင်းမိပါမယ်။",
+  "Already typed this expense yourself in Income & Expense? Choose No, or it is counted twice.": "Income & Expense မှာ ကိုယ်တိုင် ရိုက်ထည့်ပြီးသားလား? ထည့်ပြီးသားဆိုရင် No ကို ရွေးပါ၊ မဟုတ်ရင် နှစ်ခါ ပေါင်းမိပါမယ်။",
+  "This day already has:": "ဒီနေ့အတွက် ရှိပြီးသား:",
+  "Repair money taken in the app": "App ထဲ ဖုန်းပြင်ငွေ ရပြီး",
+  "POS sales in the app": "App ထဲ POS ရောင်းအား",
+  "Entered here already": "ဒီမှာ ထည့်ပြီးသား",
+  "Enter only money the app does not have yet, or Total Income counts it twice.": "App ထဲ မရှိသေးတဲ့ ငွေကိုသာ ထည့်ပါ။ မဟုတ်ရင် Total Income မှာ နှစ်ခါ ပေါင်းမိပါမယ်။",
   "Showing expense only": "ထွက်ငွေသာ ပြနေသည်",
   "Tap to list income": "နှိပ်၍ ဝင်ငွေ စာရင်းကြည့်ရန်",
   "Tap to list expense": "နှိပ်၍ ထွက်ငွေ စာရင်းကြည့်ရန်",
@@ -1213,6 +1534,7 @@ const MM: Record<string, string> = {
   "Credit": "အကြွေး",
   "stock": "လက်ကျန်",
   "Value:": "တန်ဖိုး:",
+  "Stock Qty:": "လက်ကျန်:",
   "levels": "လက်ကျန်",
   "movements": "အဝင်အထွက်",
   "users": "Users",
@@ -1372,6 +1694,24 @@ const MM: Record<string, string> = {
   "Paste the link from Google Maps → Share, so customers can find the shop.": "ဖောက်သည်များ ဆိုင်ကို ရှာတွေ့စေရန် Google Maps → Share မှ link ကို ထည့်ပါ။",
   "Links on the shop page": "Shop စာမျက်နှာရှိ Link များ",
   "Game Top-up link": "ဂိမ်းဖြည့်ငွေ (Game Top-up) link",
+  "Customers on the bot": "Bot ပေါ်က ဖောက်သည်များ",
+  "and follow the prompts": "ပြီး ပြောတဲ့အတိုင်း လုပ်ပါ",
+  "Most shops need one bot only: My bot. Customers can use the same bot, so no other token is needed for them.": "ဆိုင်အများစုအတွက် Bot တစ်ခုပဲ လိုပါတယ် - ကိုယ်ပိုင် Bot။ ဖောက်သည်တွေလည်း အဲဒီ Bot တစ်ခုတည်းကိုပဲ သုံးလို့ Token အသစ် ထပ်လုပ်စရာ မလိုပါ။",
+  "The Reports bot further down is optional. It only sends reports to a group or channel.": "အောက်က အစီရင်ခံစာ Bot က မထည့်လည်း ရပါတယ်။ Group (သို့) Channel ထဲကို Report ပို့ပေးရုံပါ။",
+  "Each person uses their own Telegram bot to record Income, Expense, Transfer, Withdraw, Top-up and credit entries from a chat menu, without opening the app.": "ဝန်ထမ်းတစ်ယောက်ချင်းစီက ကိုယ်ပိုင် Telegram Bot နဲ့ ဝင်ငွေ၊ ထွက်ငွေ၊ ငွေလွှဲ၊ ငွေထုတ်၊ ဖုန်းဖြည့်နဲ့ အကြွေး စာရင်းတွေကို App မဖွင့်ဘဲ Chat ကနေ သွင်းနိုင်ပါတယ်။",
+  "Customers write to My bot above: anyone other than you who messages it is answered as a customer. No new bot or token is needed.": "ဖောက်သည်တွေက အပေါ်က ကိုယ်ပိုင် Bot ကိုပဲ စာပို့ကြပါတယ်။ သင်မဟုတ်တဲ့ ဘယ်သူ စာပို့ပို့ ဖောက်သည်အဖြစ် ပြန်ဖြေပါတယ်။ Bot နဲ့ Token အသစ် မလိုပါ။",
+  "Repair status: the customer types the voucher number and the last 4 digits of the phone on it, and is told when the repair is ready.": "ပြင်ဆင်မှု အခြေအနေ: ဖောက်သည်က Voucher နံပါတ် နဲ့ Voucher ပေါ်က ဖုန်းနံပါတ် နောက်ဆုံး ၄ လုံး ရိုက်ပြီး စစ်နိုင်ပါတယ်။ ပြင်ပြီးရင် အသိပေးပါတယ်။",
+  "Spare part prices: items in the Spare Parts category, with the selling price and whether one is in stock. Never the cost or how many are left.": "Parts ဈေး: Spare Parts အမျိုးအစားထဲက ပစ္စည်းများ၏ ရောင်းဈေးနဲ့ ပစ္စည်းရှိမရှိ။ အရင်းဈေးနဲ့ လက်ကျန်အရေအတွက်ကို ဘယ်တော့မှ မပြပါ။",
+  "Orders: items shown in the Online Shop.": "မှာယူခြင်း: Online Shop မှာ ပြထားတဲ့ ပစ္စည်းများ။",
+  "Game top-up: Online Shop items in a Game Top-up category. The customer gives the game ID and sends the payment slip; you check the money and tap Paid, then Done.": "Game ဖြည့်ခြင်း: Online Shop ထဲက Game Top-up အမျိုးအစား ပစ္စည်းများ။ ဖောက်သည်က Game ID ပေးပြီး ငွေလွှဲ Screenshot ပို့ပါတယ်။ သင်က ငွေဝင်တာ စစ်ပြီး \"ငွေရပြီ\"၊ ဖြည့်ပြီးရင် \"ဖြည့်ပြီး\" နှိပ်ပါ။",
+  "Collect at the shop only": "ဆိုင်မှာ လာယူမှသာ",
+  "Orders are not delivered, so the bot does not ask for an address.": "ပစ္စည်း ပို့မပေးလို့ Bot က လိပ်စာ မမေးပါ။",
+  "Answer customers with AI": "ဖောက်သည်ကို AI နဲ့ ဖြေမည်",
+  "Questions typed in the customer's own words are answered from your prices, stock and repairs. AI never gives discounts or confirms payments.": "ဖောက်သည် စာရိုက်မေးတာကို သင့်ဆိုင်ရဲ့ ဈေး၊ ပစ္စည်းရှိမရှိ၊ ပြင်ဆင်မှု data ကနေ AI က ဖြေပါတယ်။ AI က ဈေးလျှော့တာ၊ ငွေရပြီလို့ အတည်ပြုတာ ဘယ်တော့မှ မလုပ်ပါ။",
+  "Your bot has no AI key yet. Open your bot, tap AI and add the key. Until then the bot answers with its buttons.": "သင့် Bot မှာ AI Key မထည့်ရသေးပါ။ Bot ကိုဖွင့်ပြီး 🤖 AI ကို နှိပ်ကာ Key ထည့်ပါ။ မထည့်ခင် Bot က ခလုတ်တွေနဲ့ပဲ ဖြေပါမယ်။",
+  "In stock: ready in (hours)": "ပစ္စည်းရှိ: ရမည့်အချိန် (နာရီ)",
+  "To order: ready in (days)": "မှာရမည်: ရမည့်အချိန် (ရက်)",
+  "Note under the prices": "ဈေးနှုန်းအောက်က မှတ်ချက်",
   "The shop page shows a Game Top-up button that opens this link. Empty: no button.": "Shop စာမျက်နှာတွင် ဂိမ်းဖြည့်ငွေ ခလုတ် ပြပြီး ဤ link ကို ဖွင့်မည်။ မထည့်ပါက ခလုတ် မပြပါ။",
   "Transfer & Cash-out": "ငွေလွဲ / ငွေထုတ်",
   "Money transfer": "ငွေလွဲပေး",
@@ -1446,6 +1786,72 @@ const MM: Record<string, string> = {
   "Voucher no": "ဘောက်ချာ နံပါတ်",
   "Recorded by": "မှတ်သူ",
   "Still owed": "ပေးရန် ကျန်",
+  "Trade-in": "ဖုန်းအဟောင်း ဝယ်ယူ",
+  "Trade-in phone": "ဖုန်းအဟောင်း ဝယ်မည်",
+  "Waiting for QC": "QC စစ်ရန် စောင့်ဆဲ",
+  "In repair": "ပြင်ဆင်နေဆဲ",
+  "Ready to sell": "ရောင်းရန် အသင့်",
+  "Needs repair": "ပြင်ရန် လိုသည်",
+  "QC check": "QC စစ်ဆေးခြင်း",
+  "QC": "QC",
+  "Save QC": "QC သိမ်းမည်",
+  "Repair done": "ပြင်ပြီး",
+  "Put in stock": "Stock ထဲ ထည့်မည်",
+  "Repair fee": "ပြင်ခ",
+  "Phone cost": "ဖုန်း အရင်း",
+  "Parts used": "သုံးခဲ့သော ပစ္စည်း",
+  "Seller name": "ရောင်းသူ အမည်",
+  "Seller phone": "ရောင်းသူ ဖုန်း",
+  "Price paid": "ပေးခဲ့သော ဈေး",
+  "Buy phone": "ဖုန်း ဝယ်မည်",
+  "Pay the seller later": "ရောင်းသူကို နောက်မှ ပေးမည်",
+  "Battery health %": "ဘက်ထရီ ကျန်းမာရေး %",
+  "Shop phone": "ဆိုင်ပိုင် ဖုန်း",
+  "Technician (optional)": "ပြင်ဆင်သူ (မဖြည့်လည်းရ)",
+  "What needs repairing": "ဘာပြင်ရမလဲ",
+  "Paid out now (expense)": "ယခု ပေးပြီး (အသုံးစရိတ်)",
+  "Selling price (optional)": "ရောင်းဈေး (မဖြည့်လည်းရ)",
+  "Add as a new phone:": "ဖုန်းအသစ်အဖြစ် ထည့်မည် -",
+  "Search phone model": "ဖုန်းမော်ဒယ် ရှာရန်",
+  "No phones waiting for QC": "QC စောင့်နေသော ဖုန်း မရှိပါ",
+  "No phones in repair": "ပြင်နေသော ဖုန်း မရှိပါ",
+  "Checked in the last 30 days": "နောက်ဆုံး ရက် ၃၀ အတွင်း စစ်ပြီး",
+  "Trade-in recorded — waiting for QC": "ဖုန်းအဟောင်း ဝယ်ပြီး — QC စောင့်ဆဲ",
+  "Ready to sell — in stock": "ရောင်းရန် အသင့် — Stock ထဲ ရောက်ပြီ",
+  "Repaired — in stock": "ပြင်ပြီး — Stock ထဲ ရောက်ပြီ",
+  "Choose the QC result": "QC ရလဒ် ရွေးပါ",
+  "Say what needs repairing": "ဘာပြင်ရမလဲ ရေးပါ",
+  "Enter the seller's name": "ရောင်းသူ အမည် ထည့်ပါ",
+  "Choose the phone model": "ဖုန်းမော်ဒယ် ရွေးပါ",
+  "Enter the IMEI": "IMEI ထည့်ပါ",
+  "Enter the price paid": "ပေးခဲ့သော ဈေး ထည့်ပါ",
+  "The phone waits in Trade-in for QC. Ready to sell puts it in stock; Needs repair sends it to Repairs, and the repair cost is added to the phone's cost.": "ဖုန်းသည် QC စစ်ရန် စောင့်နေမည်။ ရောင်းရန် အသင့်ဆိုလျှင် Stock ထဲ ရောက်မည်။ ပြင်ရန် လိုလျှင် Repairs သို့ ပို့မည်ဖြစ်ပြီး ပြင်ခကို ဖုန်း၏ အရင်းထဲ ပေါင်းမည်။",
+  "A repair job opens in Repairs. Parts used for it (Repair use in Stock) and the repair fee are added to this phone's cost.": "Repairs တွင် ပြင်ဆင်ရေး မှတ်တမ်း ဖွင့်မည်။ ၎င်းအတွက် သုံးသော ပစ္စည်း (Stock → Repair use) နှင့် ပြင်ခကို ဤဖုန်း၏ အရင်းထဲ ပေါင်းမည်။",
+  "Parts are the ones taken from stock for this job (Stock → Repair use).": "ပစ္စည်းဆိုသည်မှာ ဤမှတ်တမ်းအတွက် Stock မှ ထုတ်သုံးထားသော ပစ္စည်းများ (Stock → Repair use) ဖြစ်သည်။",
+  "QC grade": "QC အဆင့်",
+  "Body condition": "ကိုယ်ထည် အခြေအနေ",
+  "QC result": "QC ရလဒ်",
+  "Like new, fully working": "အသစ်နီးပါး၊ အားလုံး ကောင်းသည်",
+  "Good, small signs of use": "ကောင်းသည်၊ သုံးထားသည့် အရာ နည်းနည်း",
+  "Fair, clear wear or a minor fault": "အသင့်အတင့်၊ ပွန်းပဲ့ရာ (သို့) အပြစ်အနာ အနည်းငယ်",
+  "Poor, heavy wear or faults": "ညံ့သည်၊ ပွန်းပဲ့ရာ များ (သို့) အပြစ်အနာ ရှိ",
+  "Like new": "အသစ်နီးပါး",
+  "Light scratches": "ခြစ်ရာ အနည်းငယ်",
+  "Scratches and dents": "ခြစ်ရာနှင့် ချိုင့်ရာ",
+  "Cracked or damaged": "ကွဲ / ပျက်စီး",
+  "Choose the QC grade": "QC အဆင့် ရွေးပါ",
+  "Choose the body condition": "ကိုယ်ထည် အခြေအနေ ရွေးပါ",
+  "This device only (no internet)": "ဒီစက်မှာသာ (အင်တာနက် မလို)",
+  "Shows \"No internet at the shop?\" on this device's sign-in page, to keep a shop on this device with no account. Other devices do not show it.": "ဒီစက်၏ ဝင်ရောက်ရန် စာမျက်နှာတွင် \"ဆိုင်မှာ အင်တာနက် မရှိဘူးလား?\" ကို ပြမည် — အကောင့်မလိုဘဲ ဒီစက်ထဲမှာသာ ဆိုင်စာရင်း ထားရန်။ အခြားစက်များတွင် မပြပါ။",
+  "Allow on this device": "ဒီစက်တွင် ခွင့်ပြုမည်",
+  "Only in the installed app (phone or computer app, or the Android app). Open the app, then turn it on here.": "Install လုပ်ထားသော App (ဖုန်း/ကွန်ပျူတာ App သို့မဟုတ် Android App) တွင်သာ ရပါသည်။ App ကို ဖွင့်ပြီး ဒီနေရာတွင် ဖွင့်ပါ။",
+  "Delete permanently": "အပြီးဖျက်မည်",
+  "Money in these phones": "ဤဖုန်းများအတွက် ကုန်ကျငွေ",
+  "Seller": "ရောင်းသူ",
+  "e.g. 86": "ဥပမာ 86",
+  "e.g. Small scratch on the back": "ဥပမာ - နောက်ကျော ခြစ်ရာ အနည်းငယ်",
+  "e.g. Screen cracked, battery weak": "ဥပမာ - မျက်နှာပြင် ကွဲ၊ ဘက်ထရီ အားနည်း",
+  "Paid to supplier since": "နောက်မှ Supplier ကို ပေးပြီး",
   "Edit cards": "ကတ်ပမာဏ ပြင်မည်",
   "Card amounts (comma between)": "ကတ်ပမာဏများ (ကော်မာ ခြား)",
   "Tap each card sold; two 5,000 cards make 10,000.": "ရောင်းတဲ့ ကတ်တစ်ခုချင်း နှိပ်ပါ။ 5,000 ကတ် နှစ်ခါ နှိပ်ရင် 10,000 ဖြစ်ပါတယ်။",
@@ -1689,16 +2095,201 @@ const MM: Record<string, string> = {
   "Yes, move to Service": "ဟုတ်ကဲ့၊ ဝန်ဆောင်မှု သို့ ရွှေ့မည်",
   "Yes, move to Sale": "ဟုတ်ကဲ့၊ အရောင်း သို့ ရွှေ့မည်",
   "Sub-category": "အမျိုးအစားခွဲ",
+  // The till's connection modes and the sales kept on the device.
+  "No internet": "အင်တာနက် မရှိပါ",
+  "Internet connection (this device)": "အင်တာနက် ချိတ်ဆက်မှု (ဒီစက်)",
+  "(default)": "(မူလ)",
+  "Ready offline since": "Offline အတွက် အဆင်သင့် —",
+  "Not ready offline yet: press Get ready while connected.": "Offline အတွက် မပြင်ဆင်ရသေးပါ — အင်တာနက် ရှိစဉ် 'Offline အတွက် ပြင်ဆင်မည်' ကို နှိပ်ပါ။",
+  "Get ready for offline": "Offline အတွက် ပြင်ဆင်မည်",
+  "Getting ready...": "ပြင်ဆင်နေသည်...",
+  "This device is ready to sell offline": "ဒီစက်သည် အင်တာနက် မရှိလည်း ရောင်းရန် အဆင်သင့် ဖြစ်ပါပြီ",
+  "Could not get ready. Open the app once with the internet, then try again.": "ပြင်ဆင်၍ မရပါ။ အင်တာနက်ဖြင့် App ကို တစ်ကြိမ် ဖွင့်ပြီး ပြန်ကြိုးစားပါ။",
+  "Every sale has been sent.": "အရောင်းအားလုံး ပို့ပြီးပါပြီ။",
+  "sales on this device not sent yet": "ခု ဒီစက်ထဲတွင် မပို့ရသေးပါ",
+  "Offline works for selling at the POS. Repairs, purchases, reports and settings need the internet.": "Offline သည် POS တွင် ရောင်းရန်အတွက် ဖြစ်ပါသည်။ ဖုန်းပြင်၊ အဝယ်၊ Report နှင့် ဆက်တင်များအတွက် အင်တာနက် လိုပါသည်။",
+  "No internet, or the connection is too slow: the sale is not confirmed. Press Complete sale again when connected; it will not be recorded twice.": "အင်တာနက် မရှိ (သို့) လိုင်းနှေးလွန်း၍ အရောင်း အတည်မပြုရသေးပါ။ အင်တာနက် ရလျှင် အရောင်း အတည်ပြုမည် ကို ပြန်နှိပ်ပါ — နှစ်ခါ မဝင်ပါ။",
+  "How the till on this device sells when the internet is weak or gone.": "အင်တာနက် အားနည်းချိန် သို့မဟုတ် မရှိချိန် ဒီစက်က POS ရောင်းပုံ။",
+  "Online only": "Online သီးသန့်",
+  "Sync later": "နောက်မှ Sync",
+  "Offline": "Offline",
+  "Every sale is sent at once. Without the internet a sale cannot be made.": "အရောင်းတိုင်း ချက်ချင်း ပို့သည်။ အင်တာနက် မရှိလျှင် ရောင်း၍ မရပါ။",
+  "Sent at once when there is internet; without it the sale is kept on this device and sent by itself when the internet is back.": "အင်တာနက် ရှိလျှင် ချက်ချင်း ပို့သည်။ မရှိလျှင် ဒီစက်ထဲ သိမ်းထားပြီး အင်တာနက် ပြန်ရလျှင် အလိုအလျောက် ပို့ပေးသည်။",
+  "Sales are kept on this device and sent only when you press Sync now.": "အရောင်းများကို ဒီစက်ထဲ သိမ်းထားပြီး Sync now နှိပ်မှသာ ပို့သည်။",
+  "waiting to send": "ခု ပို့ရန် စောင့်နေ",
+  "need checking": "ခု စစ်ရန် လို",
+  "Sales on this device": "ဒီစက်ထဲက အရောင်းများ",
+  "These sales were made without the internet. They are not in the shop's books, stock or wallets until they are sent.": "ဒီအရောင်းများကို အင်တာနက် မရှိစဉ် ရောင်းခဲ့သည်။ မပို့မချင်း ဆိုင်စာရင်း၊ Stock နှင့် Wallet ထဲ မဝင်သေးပါ။",
+  "Not accepted": "လက်မခံပါ",
+  "Waiting": "စောင့်နေ",
+  "Nothing waiting. Every sale has been sent.": "စောင့်နေသည် မရှိပါ။ အရောင်းအားလုံး ပို့ပြီးပါပြီ။",
+  "Not sent yet": "မပို့ရသေး",
+  "Not sent: check": "မပို့ရ: စစ်ရန်",
+  "Repair kept on this device; it is sent when the internet is back": "ပြင်ရန်ဖုန်းကို ဒီစက်ထဲ သိမ်းထားပြီး၊ အင်တာနက်ပြန်ရလျှင် ပို့ပါမည်",
+  // This device's system pop-ups (Web Push).
+  "Notifications (this device)": "အသိပေးချက် (ဒီစက်)",
+  "A pop-up on this device for new repairs, repair changes, sales and Online Shop orders, even when the app is closed, while the browser or the installed app is running.": "ပြင်ဆင်မှုအသစ်၊ ပြင်ဆင်မှု ပြောင်းလဲမှု၊ အရောင်း နှင့် Online Shop အော်ဒါများကို ဒီစက်မှာ Pop-up ဖြင့် ပြပါမည်။ App ပိတ်ထားလည်း Browser (သို့) App ဖွင့်ထားသရွေ့ ရပါသည်။",
+  "On iPhone and iPad, notifications work only in the app added to the Home Screen (iOS 16.4 or later). In Safari press Share, then Add to Home Screen, open Mahar POS from the Home Screen and turn notifications on here.": "iPhone နှင့် iPad တွင် Home Screen သို့ ထည့်ထားသော App မှာသာ အသိပေးချက် ရပါသည် (iOS 16.4 နှင့်အထက်)။ Safari တွင် Share ကိုနှိပ်ပြီး Add to Home Screen ကို ရွေးပါ၊ Home Screen မှ Mahar POS ကို ဖွင့်ပြီး ဒီမှာ ပြန်ဖွင့်ပါ။",
+  "This browser cannot show notifications. Use Chrome, Edge, Safari or Firefox, or the installed app.": "ဒီ Browser မှာ အသိပေးချက် မပြနိုင်ပါ။ Chrome၊ Edge၊ Safari၊ Firefox (သို့) Install လုပ်ထားသော App ကို သုံးပါ။",
+  "Notifications are not set up on this server yet": "ဒီ Server မှာ အသိပေးချက် မပြင်ဆင်ရသေးပါ",
+  "Notifications are not set up on this server": "ဒီ Server မှာ အသိပေးချက် မပြင်ဆင်ရသေးပါ",
+  "On for this device": "ဒီစက်မှာ ဖွင့်ထားသည်",
+  "Off for this device": "ဒီစက်မှာ ပိတ်ထားသည်",
+  "Send a test": "စမ်းပို့မည်",
+  "Turn off": "ပိတ်မည်",
+  "Turn on notifications": "အသိပေးချက် ဖွင့်မည်",
+  "Notifications are blocked for this site. Allow them in the browser's site settings (the icon beside the address), then press Turn on notifications.": "ဒီဆိုက်အတွက် အသိပေးချက်ကို ပိတ်ထားပါသည်။ Browser ၏ ဆိုက်ဆက်တင် (လိပ်စာဘေးက အိုင်ကွန်) တွင် ခွင့်ပြုပြီး 'အသိပေးချက် ဖွင့်မည်' ကို ပြန်နှိပ်ပါ။",
+  "Each person turns it on on their own devices. Signing out turns it off on this device.": "လူတိုင်း မိမိစက်ပေါ်တွင် ကိုယ်တိုင် ဖွင့်ရပါသည်။ Sign out လုပ်လျှင် ဒီစက်မှာ ပိတ်သွားပါမည်။",
+  "Notifications are on for this device": "ဒီစက်မှာ အသိပေးချက် ဖွင့်ပြီးပါပြီ",
+  "Notifications are blocked for this site": "ဒီဆိုက်အတွက် အသိပေးချက်ကို ပိတ်ထားပါသည်",
+  "Could not turn notifications on. Try again.": "အသိပေးချက် ဖွင့်၍ မရပါ။ ပြန်ကြိုးစားပါ။",
+  "Notifications are off for this device": "ဒီစက်မှာ အသိပေးချက် ပိတ်ပြီးပါပြီ",
+  "Test notification sent": "စမ်းသပ် အသိပေးချက် ပို့ပြီးပါပြီ",
+  "No notification was sent. Turn it off and on again.": "အသိပေးချက် မပို့ရပါ။ ပိတ်ပြီး ပြန်ဖွင့်ကြည့်ပါ။",
+  "Payment kept on this device; it is sent when the internet is back": "ငွေရှင်းမှုကို ဒီစက်ထဲ သိမ်းထားပြီး၊ အင်တာနက်ပြန်ရလျှင် ပို့ပါမည်",
+  "No internet, and this list was not kept on this device yet.": "အင်တာနက်မရှိပါ၊ ဒီစာရင်းကို ဒီစက်ထဲ မသိမ်းရသေးပါ။",
+  "repair changes not sent yet": "ပြင်ဆင်မှု အပြောင်းအလဲ မပို့ရသေး",
+  "This device is ready to work offline": "ဒီစက်သည် အင်တာနက်မရှိဘဲ သုံးရန် အဆင်သင့်ဖြစ်ပါပြီ",
+  "Offline works for selling at the POS, taking in and updating repairs, and looking up items and stock. Purchases, reports and settings need the internet.": "အင်တာနက်မရှိဘဲ POS ရောင်းခြင်း၊ ဖုန်းလက်ခံ/ပြင်ဆင်မှု အခြေအနေပြောင်းခြင်းနှင့် ပစ္စည်း/စတော့ ကြည့်ခြင်း လုပ်နိုင်သည်။ အဝယ်၊ အစီရင်ခံစာနှင့် ဆက်တင်များအတွက် အင်တာနက် လိုသည်။",
+  "No internet. Everything stays on this device.": "အင်တာနက်မရှိပါ။ အားလုံး ဒီစက်ထဲမှာ ရှိနေပါမည်။",
+  "No internet. The repairs stay on this device.": "အင်တာနက်မရှိပါ။ ပြင်ဆင်မှုများ ဒီစက်ထဲမှာ ရှိနေပါမည်။",
+  "Sign in again to send the repairs.": "ပြင်ဆင်မှုများ ပို့ရန် ပြန်ဝင်ပါ။",
+  "Repair changes on this device": "ဒီစက်ထဲက ပြင်ဆင်မှု အပြောင်းအလဲများ",
+  "Made without the internet. They are not in the shop's books or wallets until they are sent; each is dated when it was made.": "အင်တာနက်မရှိချိန် လုပ်ထားသည်။ မပို့မချင်း ဆိုင်စာရင်းနှင့် ပိုက်ဆံအိတ်ထဲ မဝင်သေးပါ။ တစ်ခုချင်းစီကို လုပ်ခဲ့သည့်အချိန်ဖြင့် မှတ်ပါမည်။",
+  "Nothing waiting. Every repair change has been sent.": "စောင့်နေသည် မရှိပါ။ ပြင်ဆင်မှု အားလုံး ပို့ပြီးပါပြီ။",
+  "Corrected": "ပြင်ထားသည်",
+  "(number when sent)": "(ပို့ပြီးမှ နံပါတ်ရမည်)",
+  "Remove this sale?": "ဒီအရောင်းကို ဖယ်ရှားမလား?",
+  "It was never recorded, and it will not be. Ring it up again at the till if the customer still bought it, so the stock and the money stay right.": "ဒီအရောင်း စာရင်းထဲ မဝင်ခဲ့ပါ၊ နောက်လည်း မဝင်တော့ပါ။ ဖောက်သည် ဝယ်ခဲ့တာ မှန်လျှင် Stock နှင့် ငွေ မှန်အောင် POS မှာ ပြန်ရောင်းပါ။",
+  "Saved on this device. It is recorded in the shop's books when it is sent (Sync).": "ဒီစက်ထဲ သိမ်းထားပါသည်။ ပို့ပြီး (Sync) မှ ဆိုင်စာရင်းထဲ ဝင်ပါမည်။",
+  "No internet. The sales stay on this device.": "အင်တာနက် မရှိပါ။ အရောင်းများ ဒီစက်ထဲတွင် ရှိနေပါမည်။",
+  "Sign in again to send the sales.": "အရောင်းများ ပို့ရန် ပြန် Login ဝင်ပါ။",
+  "The server could not take them now. Try again shortly.": "Server က ယခု လက်မခံနိုင်ပါ။ ခဏနေ ပြန်ကြိုးစားပါ။",
+  "No internet: the sale was not made. Connect, or choose Sync later to keep sales on this device.": "အင်တာနက် မရှိ၍ မရောင်းရသေးပါ။ အင်တာနက် ချိတ်ပါ၊ သို့မဟုတ် ဒီစက်ထဲ သိမ်းရန် 'နောက်မှ Sync' ကို ရွေးပါ။",
+  "An online order needs the internet to be completed": "Online order ကို ပြီးစီးရန် အင်တာနက် လိုပါသည်",
+  "This device has no room left to keep the sale. Free some space or connect to the internet.": "ဒီစက်ထဲ အရောင်း သိမ်းရန် နေရာ မလောက်ပါ။ နေရာ လွတ်အောင် လုပ်ပါ၊ သို့မဟုတ် အင်တာနက် ချိတ်ပါ။",
+  "The sale's time is still to come; check the device's clock": "အရောင်းအချိန်က အနာဂတ် ဖြစ်နေသည်၊ စက်၏ နာရီကို စစ်ပါ",
+  "The sale's date does not match the time it was made": "အရောင်းရက်စွဲနှင့် ရောင်းသည့်အချိန် မကိုက်ညီပါ",
+  // Stock count.
+  "Tick IMEIs": "IMEI ခြစ်မည်",
+  "All there": "အကုန်ရှိ",
+  "Stock count": "Stock စစ်ခြင်း",
+  "New stock count": "Stock အသစ် စစ်မည်",
+  "The list comes from the books. Find each item on the shelf and enter how many there are. Items you cannot find stay as not counted, so nothing missing is overlooked.": "စာရင်းထဲက ပစ္စည်းတွေကို ပြထားပါတယ်။ တစ်ခုချင်း စင်ပေါ်မှာ ရှာပြီး ရှိတဲ့ အရေအတွက်ကို ရိုက်ထည့်ပါ။ ရှာမတွေ့တဲ့ ပစ္စည်းက \"မစစ်ရသေး\" အဖြစ် ကျန်နေမှာမို့ ပျောက်နေတာ မလွတ်သွားပါ။",
+  "No stock counts yet": "Stock စစ်ထားတာ မရှိသေးပါ",
+  "All items": "ပစ္စည်းအားလုံး",
+  "Counted": "စစ်ပြီး",
+  "Short": "လို",
+  "Over": "ပို",
+  "Start count": "စစ်မည်",
+  "What to count": "ဘာကို စစ်မလဲ",
+  "A big shop is easier counted one category (one shelf) at a time.": "ပစ္စည်းများရင် အမျိုးအစား (စင်) တစ်ခုချင်း စစ်တာ ပိုလွယ်ပါတယ်။",
+  "Not counted": "မစစ်ရသေး",
+  "Matches": "ကိုက်",
+  "Scan barcode or IMEI": "Barcode သို့မဟုတ် IMEI Scan ဖတ်ပါ",
+  "Scan, or type and press Enter": "Scan ဖတ်ပါ၊ သို့မဟုတ် ရိုက်ပြီး Enter နှိပ်ပါ",
+  "Every item is counted": "ပစ္စည်းအားလုံး စစ်ပြီးပါပြီ",
+  "Nothing here": "ဘာမှ မရှိပါ",
+  "Finish count": "စစ်ပြီး Stock ပြင်မည်",
+  "Set not counted to 0": "မစစ်ရသေးတာကို 0 ထားမည်",
+  "Cancel count": "စစ်ခြင်း ပယ်ဖျက်မည်",
+  "Correct the stock": "Stock ကို ပြင်မည်",
+  "The stock of every counted item becomes what was counted. This cannot be undone.": "စစ်ပြီးသား ပစ္စည်းတိုင်းရဲ့ လက်ကျန်ကို ရေတွက်ထားတဲ့ အရေအတွက် ဖြစ်အောင် ပြင်ပါမယ်။ ပြန်ပြင်လို့ မရပါ။",
+  "Not counted (left as they are)": "မစစ်ရသေး (မပြင်ပါ)",
+  "Set to 0": "0 ထားမည်",
+  "Every item not counted yet is marked as not found (0). Do this only after looking for all of them.": "မစစ်ရသေးတဲ့ ပစ္စည်းအားလုံးကို ရှာမတွေ့ (0) လို့ မှတ်ပါမယ်။ အားလုံး ရှာပြီးမှ လုပ်ပါ။",
+  "The count is dropped and no stock changes.": "ဒီစစ်ခြင်းကို ပယ်ဖျက်ပါမယ်၊ Stock ဘာမှ မပြောင်းပါ။",
+  "Books": "စာရင်း",
+  "Difference": "ကွာခြား",
+  "Not found": "မတွေ့",
+  "Tick each phone that is on the shelf. A phone not ticked is short.": "စင်ပေါ်မှာ ရှိတဲ့ ဖုန်းတိုင်းကို အမှန်ခြစ်ပါ။ မခြစ်ထားတဲ့ ဖုန်းက လိုနေတာ ဖြစ်ပါတယ်။",
+  "No IMEIs in the books": "စာရင်းထဲမှာ IMEI မရှိပါ",
+  "Not in books": "စာရင်းထဲ မပါ",
+  "Found a phone not in the list? Its IMEI": "စာရင်းထဲ မပါတဲ့ ဖုန်း တွေ့လား? ၎င်း၏ IMEI",
+  "Stock corrected to the count": "ရေတွက်ထားတဲ့အတိုင်း Stock ပြင်ပြီးပါပြီ",
+  "Stock count cancelled": "Stock စစ်ခြင်း ပယ်ဖျက်ပြီး",
+  "There are no items with stock to count here": "ဒီမှာ စစ်စရာ Stock ရှိတဲ့ ပစ္စည်း မရှိပါ",
+  "Nothing has been counted yet": "ဘာမှ မစစ်ရသေးပါ",
+  "Stock count not found": "Stock စစ်ခြင်း မတွေ့ပါ",
+  "That item is not in this count": "ဒီပစ္စည်းက ဒီစစ်ခြင်းထဲ မပါပါ",
+  "You cannot start a stock count": "Stock စစ်ခြင်း စတင်ခွင့် မရှိပါ",
+  "You cannot finish a stock count": "Stock စစ်ခြင်း ပြီးဆုံးခွင့် မရှိပါ",
+  "You cannot cancel a stock count": "Stock စစ်ခြင်း ပယ်ဖျက်ခွင့် မရှိပါ",
+  "Repair cost": "ပြုပြင်ခ ကုန်ကျစရိတ်",
+  "Add cost item": "ကုန်ကျစရိတ် ထပ်ထည့်",
+  "No cost items yet. Add each part on its own line.": "ကုန်ကျစရိတ် မရှိသေးပါ။ ပစ္စည်းတစ်ခုချင်း စာကြောင်းခွဲပြီး ထည့်ပါ။",
+  "Cost item name": "ကုန်ကျစရိတ် အမည်",
+  "Cost item amount": "ကုန်ကျစရိတ် ပမာဏ",
+  "Remove cost item": "ကုန်ကျစရိတ် ဖြုတ်မည်",
+  "Total cost": "စုစုပေါင်း ကုန်ကျ",
+  "Part name, e.g. LCD": "ပစ္စည်းအမည်၊ ဥပမာ LCD",
+  "Name each cost item": "ကုန်ကျစရိတ်တိုင်းကို အမည်ပေးပါ",
+  "Enter an amount for each cost item": "ကုန်ကျစရိတ်တိုင်းအတွက် ပမာဏ ထည့်ပါ",
+  "Too many cost items": "ကုန်ကျစရိတ် စာကြောင်း များလွန်းသည်",
+  "Third-party print app": "တစ်ခြား Print App",
+  "On a phone, Print can hand the slip to a Bluetooth print app. A computer keeps the usual print window. You can turn this on here and print from the phone later.": "ဖုန်းတွင် Print နှိပ်လျှင် ဘောက်ချာကို Bluetooth print app သို့ ပို့နိုင်ပါသည်။ ကွန်ပျူတာတွင် ယခင်အတိုင်း print ပြတင်း ပွင့်ပါသည်။ ဒီမှာ ဖွင့်ထားပြီး ဖုန်းမှ နောက်မှ ထုတ်နိုင်ပါသည်။",
+  "RawBT (Bluetooth printer)": "RawBT (Bluetooth printer)",
+  "On a phone, Print opens RawBT, the usual free Bluetooth print app. Pair the printer in RawBT once.": "ဖုန်းတွင် Print နှိပ်လျှင် RawBT ပွင့်ပါသည်။ အခမဲ့ Bluetooth print app ဖြစ်သည်။ RawBT တွင် printer ကို တစ်ကြိမ် ချိတ်ပါ။",
+  "Share to another app": "အခြား app သို့ မျှဝေမည်",
+  "On a phone, Print opens the Android share sheet, so any ESC/POS or Bluetooth print app can take the slip.": "ဖုန်းတွင် Print နှိပ်လျှင် Android share စာမျက်နှာ ပွင့်ပြီး ESC/POS သို့မဟုတ် Bluetooth print app တစ်ခုခုက ဘောက်ချာကို ယူနိုင်ပါသည်။",
+  "RawBT is the usual free app. Install it on the phone and pair the printer there. A computer still uses the print window. This site cannot talk to a Bluetooth printer itself, so a phone sends the slip with a link or the share sheet. When Cloud Print is on for that phone, the slip still goes to the counter printer.": "RawBT သည် သုံးနေကျ အခမဲ့ app ဖြစ်သည်။ ဖုန်းတွင် ထည့်ပြီး printer ချိတ်ပါ။ ကွန်ပျူတာတွင် print ပြတင်းအတိုင်း ထုတ်ပါသည်။ ဤဆိုက်သည် Bluetooth printer နှင့် တိုက်ရိုက် မဆက်သွယ်နိုင်သောကြောင့် ဖုန်းက link သို့မဟုတ် share စာမျက်နှာဖြင့် ဘောက်ချာပို့ပါသည်။ ထိုဖုန်းတွင် Cloud Print ဖွင့်ထားလျှင် ဘောက်ချာက ကောင်တာ printer သို့ သွားပါသည်။",
+  "Test with print app": "Print app ဖြင့် စမ်းထုတ်မည်",
+  "Turn the print app on first": "Print app ကို အရင် ဖွင့်ပါ",
+  "Sent to the print app": "Print app သို့ ပို့ပြီးပါပြီ",
+  "Share isn't available on this device, so the slip was sent to RawBT.": "ဤစက်တွင် Share မရနိုင်ပါ။ ဘောက်ချာကို RawBT သို့ ပို့လိုက်ပါသည်။",
+  "Could not open the print app. Install RawBT, or choose Share.": "Print app မဖွင့်နိုင်ပါ။ RawBT ထည့်ပါ၊ သို့မဟုတ် Share ကို ရွေးပါ။",
+  "Mahar Mini POS is free cloud software for phone shops, repair shops, and small businesses. Each shop keeps sales, stock, wallets, and reports in its own private workspace.": "Mahar Mini POS သည် ဖုန်းဆိုင်၊ ဖုန်းပြင်ဆိုင်နှင့် ဆိုင်ငယ်များအတွက် အခမဲ့ Cloud ဆော့ဖ်ဝဲ ဖြစ်ပါသည်။ ဆိုင်တစ်ဆိုင်ချင်းစီက အရောင်း၊ Stock၊ ငွေစာရင်းနှင့် Report ကို ကိုယ့်သီးသန့်နေရာမှာ ထားပါသည်။",
+  "Could not load settings": "Settings ကို မဖွင့်နိုင်ပါ",
 };
 
 const originalText = new WeakMap<Node, string>();
 const originalAttributes = new WeakMap<Element, Map<string, string>>();
+
+/** Thai: the exact-text map, then the rules for labels built from a number or a name; a
+ *  label matching neither stays in English. */
+function translateTh(value: string) {
+  const trimmed = value.trim();
+  const exact = TH[trimmed];
+  if (exact) return value.replace(trimmed, exact);
+  for (const [pattern, formatter] of TH_PATTERNS) {
+    const match = trimmed.match(pattern);
+    if (match) return value.replace(trimmed, formatter(...match.slice(1)));
+  }
+  return value;
+}
+
+function translateTo(value: string, language: Language) {
+  if (language === "mm") return translate(value);
+  if (language === "th") return translateTh(value);
+  return value;
+}
+
+/** The shop's main currency. Screens are written for an MMK shop ("Total MMK Balance",
+ *  "{amount} MMK"); in a USD or THB shop the code is shown as that currency instead. */
+let shopCurrency = "MMK";
+
+/** A label in the language and the shop's currency. Text naming two currencies (a THB/MMK
+ *  exchange) is about those currencies, not the shop's, so it is left as written. */
+function localize(value: string, language: Language) {
+  const out = translateTo(value, language);
+  if (shopCurrency === "MMK" || !/\bMMK\b/.test(value) || /\b(THB|USD)\b/.test(value)) return out;
+  return inCurrency(out, shopCurrency).replace(/ကျပ်/g, shopCurrency);
+}
+
+/** True when the text on screen is the English original or one of its translations, so a
+ *  language switch keeps the English as the source. */
+const isOwnTranslation = (current: string, original: string) =>
+  current === original || LANGUAGES.some((l) => current === localize(original, l));
 
 function translate(value: string) {
   const trimmed = value.trim();
   const exact = MM[trimmed];
   if (exact) return value.replace(trimmed, exact);
   const patterns: Array<[RegExp, (...matches: string[]) => string]> = [
+    // Pro plan screen.
+    [/^You are on (Pro|Fully Access) — (\d+) days? left\.$/, (level, n) => `သင်သည် ${level} တွင် ရှိပါသည် — ${n} ရက် ကျန်ပါသည်။`],
+    [/^Your payment for (Pro|Fully Access), (\d+) months? is being checked\. It turns on once it is confirmed\.$/, (level, n) => `သင့် ${level} ${n} လ ငွေပေးချေမှုကို စစ်ဆေးနေပါသည်။ အတည်ပြုပြီးတာနှင့် ဖွင့်ပေးပါမည်။`],
+    [/^Save ([\d,]+)$/, (n) => `${n} သက်သာ`],
     [/^Edit (.+)$/, (name) => `${name} ကိုပြင်မည်`],
     [/^Adjust (.+)$/, (name) => `${name} လက်ကျန်ညှိမည်`],
     [/^Reconcile (.+)$/, (name) => `${name} စာရင်းတိုက်မည်`],
@@ -1707,6 +2298,11 @@ function translate(value: string) {
     [/^Records \((\d+)\)$/, (count) => `မှတ်တမ်းများ (${count})`],
     [/^Amount \((.+)\)$/, (currency) => `ငွေပမာဏ (${currency})`],
     [/^Customer \(owes (.+)\)$/, (amount) => `ဖောက်သည် (ပေးရန် ${amount})`],
+    [/^Type (.+) to confirm.$/, (name) => `အတည်ပြုရန် ${name} ကို ရိုက်ထည့်ပါ။`],
+    // Trade-in phones.
+    [/^Grade ([A-D])$/, (g) => `အဆင့် ${g}`],
+    [/^Battery (\d+)%$/, (n) => `ဘက်ထရီ ${n}%`],
+    [/^Sent to repair \((.+)\)$/, (no) => `ပြင်ရန် ပို့ပြီး (${no})`],
     // Order list and other lines built from a number or a name.
     [/^Sent (\d+) to (.+) — list copied$/, (n, who) => `${who} သို့ ${n} ခု — စာရင်း Copy ပြီး`],
     [/^(.+) list copied$/, (who) => `${who} စာရင်း Copy ပြီး`],
@@ -1714,8 +2310,17 @@ function translate(value: string) {
     [/^(.+) — received$/, (item) => `${item} — ရပြီ`],
     [/^Send to supplier \((\d+)\)$/, (n) => `ဆိုင်ကို မှာမည် (${n})`],
     [/^Add (\d+)$/, (n) => `${n} ခု ထည့်မည်`],
+    // Stock count.
+    [/^(.+) is still open for this branch\. Finish or cancel it first\.$/, (m1) => `${m1} က ဒီဆိုင်ခွဲအတွက် ဖွင့်ထားဆဲ ဖြစ်ပါတယ်။ အရင်ပြီးအောင် လုပ်ပါ သို့မဟုတ် ပယ်ဖျက်ပါ။`],
+    [/^(\d+) item\(s\) set to 0$/, (m1) => `ပစ္စည်း ${m1} မျိုးကို 0 ထားပြီး`],
+    [/^IMEI (\S+) — already counted$/, (m1) => `IMEI ${m1} — စစ်ပြီးသား`],
+    [/^(.+) — not in this count$/, (m1) => `${m1} — ဒီစစ်ခြင်းထဲ မပါ`],
+    [/^IMEI (\S+) is already counted under (.+)$/, (m1, m2) => `IMEI ${m1} ကို ${m2} အောက်မှာ စစ်ပြီးသား ဖြစ်ပါတယ်`],
+    [/^Enter how many (.+) were found \(0 or more\)$/, (m1) => `${m1} ဘယ်နှခု တွေ့လဲ ရိုက်ထည့်ပါ (0 နှင့်အထက်)`],
     [/^(\d+) added$/, (n) => `${n} ခု ထည့်ပြီး`],
     [/^(\d+) pcs$/, (n) => `${n} ခု`],
+    [/^(\d+) sales sent$/, (n) => `အရောင်း ${n} ခု ပို့ပြီး`],
+    [/^(\d+) sent, (\d+) need checking$/, (n, f) => `${n} ခု ပို့ပြီး၊ ${f} ခု စစ်ရန် လို`],
     [/^(\d+) days?$/, (n) => `${n} ရက်`],
     [/^Deposit ([\d,.]+)$/, (amount) => `စရံ ${amount}`],
     // "To order · 4": the words translated, the count kept.
@@ -1775,6 +2380,9 @@ function translate(value: string) {
     [/^(\d+) variants$/, (n) => `GB/အရောင်ကွဲ ${n} မျိုး`],
     [/^(\d+) variants · stock (-?\d+)$/, (n, qty) => `GB/အရောင်ကွဲ ${n} မျိုး · လက်ကျန် ${qty}`],
     [/^New variant of (.+)$/, (model) => `${model} — GB/အရောင်ကွဲ အသစ်`],
+    [/^(.+) still has (-?\d+) in stock\. Bring it to 0 with Adjust first\.$/, (name, n) => `${name} မှာ လက်ကျန် ${n} ရှိနေပါသေးတယ်။ Adjust နဲ့ ၀ ရောက်အောင် အရင်ညှိပါ။`],
+    [/^(.+) has unlimited quantity, so it cannot be bought in\. Record its cost as an expense\.$/, (name) => `${name} က အရေအတွက် အကန့်အသတ်မရှိ ပစ္စည်းမို့ အဝယ်မှတ်လို့ မရပါ။ ကုန်ကျငွေကို ထွက်ငွေအဖြစ် မှတ်ပါ။`],
+    [/^(.+) has unlimited quantity, so there is no stock to adjust$/, (name) => `${name} က အရေအတွက် အကန့်အသတ်မရှိ ပစ္စည်းမို့ ညှိစရာ Stock မရှိပါ`],
     [/^stock (-?\d+)$/, (n) => `လက်ကျန် ${n}`],
     [/^Today's transfers \((.+)\)$/, (cur) => `ဒီနေ့ ငွေလွှဲ (${cur})`],
     [/^Barcode saved on (.+)$/, (name) => `${name} မှာ Barcode သိမ်းပြီး`],
@@ -1858,7 +2466,7 @@ function translate(value: string) {
     [/^All · (\d+)$/, (n) => `အားလုံး · ${n}`],
     [/^Repairs paid (.+) · Other income (.+)$/, (a, b) => `ပြင်ပြီး ငွေရ ${a} · အခြားဝင်ငွေ ${b}`],
     [/^Repair expense (.+)$/, (v) => `ဖုန်းပြင် ထွက်ငွေ ${v}`],
-    [/^Other income (\d[\d,.]* MMK)$/, (v) => `အခြားဝင်ငွေ ${v}`],
+    [/^Other income (\d[\d,.⁰¹²³⁴-⁹]* MMK)$/, (v) => `အခြားဝင်ငွေ ${v}`],
     [/^Parts cost (.+) · Other income (.+)$/, (v, o) => `အပိုပစ္စည်းဖိုး ${v} · အခြားဝင်ငွေ ${o}`],
     [/^Parts cost (.+)$/, (v) => `အပိုပစ္စည်းဖိုး ${v}`],
     [/^Other income · (.+)$/, (p) => `အခြား ဝင်ငွေ · ${p === "Total" ? "စုစုပေါင်း" : p}`],
@@ -1879,16 +2487,21 @@ function translate(value: string) {
 }
 
 function applyLanguage(root: ParentNode, language: Language) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  // A part marked data-no-i18n (the repair voucher, printed in the shop's own language) is
+  // left exactly as written.
+  if (root instanceof Element && root.closest("[data-no-i18n]")) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (n) =>
+    n.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT
+      : (n as Element).hasAttribute("data-no-i18n") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP);
   let node: Node | null = walker.nextNode();
   while (node) {
     const current = node.nodeValue ?? "";
     const stored = originalText.get(node);
-    if (!stored || (current !== stored && current !== translate(stored))) {
+    if (!stored || !isOwnTranslation(current, stored)) {
       originalText.set(node, current);
     }
     const original = originalText.get(node) ?? current;
-    const next = language === "mm" ? translate(original) : original;
+    const next = localize(original, language);
     if (current !== next) node.nodeValue = next;
     node = walker.nextNode();
   }
@@ -1897,16 +2510,16 @@ function applyLanguage(root: ParentNode, language: Language) {
   for (const element of elements) {
     for (const attribute of ["placeholder", "title", "aria-label"]) {
       const current = element.getAttribute(attribute);
-      if (!current) continue;
+      if (!current || element.closest("[data-no-i18n]")) continue;
       let stored = originalAttributes.get(element);
       if (!stored) {
         stored = new Map();
         originalAttributes.set(element, stored);
       }
       const original = stored.get(attribute);
-      if (!original || (current !== original && current !== translate(original))) stored.set(attribute, current);
+      if (!original || !isOwnTranslation(current, original)) stored.set(attribute, current);
       const source = stored.get(attribute) ?? current;
-      const next = language === "mm" ? translate(source) : source;
+      const next = localize(source, language);
       if (current !== next) element.setAttribute(attribute, next);
     }
   }
@@ -1914,28 +2527,38 @@ function applyLanguage(root: ParentNode, language: Language) {
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>("en");
+  const [currency, setCurrency] = useState("MMK");
 
-  // Myanmar before the first paint, so a page never shows its English first and then
-  // changes over; the state (and the buttons) follow on the next frame.
+  // The saved language before the first paint, so a page never shows its English first and
+  // then changes over; the state (and the buttons) follow on the next frame.
   useLayoutEffect(() => {
-    if (localStorage.getItem("wn-language") !== "mm") return;
-    document.documentElement.lang = "my";
-    applyLanguage(document.body, "mm");
+    const saved = localStorage.getItem("wn-language");
+    if (!isLanguage(saved) || saved === "en") return;
+    document.documentElement.lang = HTML_LANG[saved];
+    applyLanguage(document.body, saved);
   }, []);
 
+  // The signed-in user, so a language picked by hand is remembered for that account only.
+  const account = useRef<string | null>(null);
+
   useEffect(() => {
-    const saved = localStorage.getItem("wn-language");
     const frame = window.requestAnimationFrame(() => {
-      if (saved === "mm") setLanguageState("mm");
+      // A frame can come late (a tab opened in the background): by then the account may
+      // have set its own language, which is not to be put back to the device's last one.
+      if (account.current) return;
+      const saved = localStorage.getItem("wn-language");
+      if (isLanguage(saved) && saved !== "en") setLanguageState(saved);
     });
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
-    // Still "en" only because the saved choice is read a frame late: leave the Myanmar the
+    // Still "en" only because the saved choice is read a frame late: leave the language the
     // layout effect already put on, rather than turning it back to English for a moment.
-    if (language === "en" && localStorage.getItem("wn-language") === "mm") return;
-    document.documentElement.lang = language === "mm" ? "my" : "en";
+    const saved = localStorage.getItem("wn-language");
+    if (language === "en" && isLanguage(saved) && saved !== "en") return;
+    document.documentElement.lang = HTML_LANG[language];
+    shopCurrency = currency;
     applyLanguage(document.body, language);
     let frame = 0;
     const observer = new MutationObserver(() => {
@@ -1950,15 +2573,28 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       observer.disconnect();
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [language]);
+  }, [language, currency]);
 
   function setLanguage(next: Language) {
     localStorage.setItem("wn-language", next);
+    try { if (account.current) localStorage.setItem(accountKey(account.current), next); } catch { /* private mode */ }
     setLanguageState(next);
   }
 
+  /** On sign-in: the language this user picked on this device, or else the one their shop's
+   *  main currency stands for (THB Thai, USD English, MMK Myanmar). The device may have been
+   *  left in another account's language; that one is not carried over. */
+  const setAccount = useCallback((userId: string, accountCurrency: string) => {
+    account.current = userId;
+    let own: string | null = null;
+    try { own = localStorage.getItem(accountKey(userId)); } catch { /* private mode */ }
+    const next = isLanguage(own) ? own : currencyLanguage(accountCurrency);
+    try { localStorage.setItem("wn-language", next); } catch { /* private mode */ }
+    setLanguageState(next);
+  }, []);
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage }}>
+    <LanguageContext.Provider value={{ language, setLanguage, setCurrency, setAccount }}>
       {children}
     </LanguageContext.Provider>
   );
@@ -1975,7 +2611,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
       aria-label="Language"
     >
       <Languages size={16} className="mx-1.5 text-gray-500" />
-      {(["mm", "en"] as const).map((item) => (
+      {LANGUAGES.map((item) => (
         <button
           key={item}
           type="button"
@@ -1987,7 +2623,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
               : "text-gray-500 dark:text-gray-400"
           )}
         >
-          {item === "mm" ? "MM" : "EN"}
+          {item === "mm" ? "MM" : item === "th" ? "TH" : "EN"}
         </button>
       ))}
     </div>
@@ -1998,4 +2634,16 @@ export function LanguageSwitch({ className }: { className?: string }) {
  *  the English (one English "Save" that has to say what it saves in Myanmar). */
 export function useLanguage(): Language {
   return useContext(LanguageContext).language;
+}
+
+/** Tells the page-wide label pass the signed-in shop's main currency. */
+export function useShowCurrency(currency: string) {
+  const { setCurrency } = useContext(LanguageContext);
+  useEffect(() => { setCurrency(currency); }, [currency, setCurrency]);
+}
+
+/** Shows the app in the signed-in account's language (see setAccount in the provider). */
+export function useAccountLanguage(userId: string | undefined, currency: string | undefined) {
+  const { setAccount } = useContext(LanguageContext);
+  useEffect(() => { if (userId && currency) setAccount(userId, currency); }, [userId, currency, setAccount]);
 }

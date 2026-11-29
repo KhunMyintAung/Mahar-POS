@@ -1,22 +1,53 @@
 import type { ReceiptData } from "@/components/SaleReceipt";
+import type { RepairVoucherData } from "@/components/RepairVoucher";
+import { REPAIR_STATUS_LABELS, type RepairStatus } from "@/lib/repairStatus";
+import { receiptText } from "@/lib/saleReceiptText";
+import { voucherText } from "@/lib/repairVoucherText";
+import { businessDateOf, shopZone } from "@/lib/dates";
 
-/** The slip as plain text, for a 58mm Bluetooth thermal printer.
+/** The slip as plain text for RawBT and the share-to-print-app path.
  *
  *  A counter's printer is an Xprinter-class roll printer paired over Bluetooth, and those
  *  are not printers as far as a browser is concerned — there is no driver behind
  *  window.print(), so the browser offers Save as PDF and nothing else. The way through on
  *  Android is RawBT, which every shop with one of these already has: it takes the text
- *  over a rawbt: link and does the talking to the printer.
+ *  over a rawbt: link and does the talking to the printer. The share sheet sends the same
+ *  text. The PC print window is a separate HTML page and does not use this file.
  *
  *  So the output is columns of characters, not a layout. 58mm at the usual font is 32
- *  characters, which is why every width here is counted rather than styled.
+ *  characters, and 80mm at that same font is 48 (576 dots / 12). The device's choice is
+ *  localStorage `mahar.paperWidth` (Settings → Printing). Callers that omit the width,
+ *  including `buildTextReceipt(sale)`, follow that choice.
  */
 
 /** Characters across a 58mm roll in the printer's normal font. */
 export const WIDTH_58MM = 32;
+/** Characters across an 80mm roll in that same font. */
+export const WIDTH_80MM = 48;
+
+/** Same key as getPaperWidth() in printSettings.ts. Kept here so a text slip does not
+ *  pull in the browser print helpers. */
+const PAPER_KEY = "mahar.paperWidth";
+
+export function columnsForPaper(paper: 58 | 80): number {
+  return paper === 80 ? WIDTH_80MM : WIDTH_58MM;
+}
+
+/** Columns for the paper this device chose. 58mm when nothing is stored or storage is blocked. */
+export function deviceTextColumns(): number {
+  try {
+    const storage = (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage;
+    return storage?.getItem(PAPER_KEY) === "80" ? WIDTH_80MM : WIDTH_58MM;
+  } catch {
+    return WIDTH_58MM;
+  }
+}
 
 function money(value: number): string {
-  return Math.round(value).toLocaleString("en-US");
+  return (value || 0).toLocaleString("en-US", {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 /** Pad a name and an amount to the full width, amount hard against the right.
@@ -25,21 +56,21 @@ function money(value: number): string {
  *  worse than a name that has lost a letter — one is a wrong number, the other is still
  *  recognisable to whoever is holding the goods.
  */
-export function row(left: string, right: string, width = WIDTH_58MM): string {
+export function row(left: string, right: string, width = deviceTextColumns()): string {
   const room = width - right.length - 1;
   if (room < 1) return right.slice(-width);
   const name = left.length > room ? left.slice(0, room) : left;
   return name + " ".repeat(width - name.length - right.length) + right;
 }
 
-export function centre(text: string, width = WIDTH_58MM): string {
+export function centre(text: string, width = deviceTextColumns()): string {
   if (text.length >= width) return text.slice(0, width);
   const left = Math.floor((width - text.length) / 2);
   return " ".repeat(left) + text;
 }
 
 /** Break a long product name over as many lines as it needs. */
-export function wrap(text: string, width = WIDTH_58MM): string[] {
+export function wrap(text: string, width = deviceTextColumns()): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const lines: string[] = [];
@@ -60,9 +91,10 @@ export function wrap(text: string, width = WIDTH_58MM): string[] {
   return lines;
 }
 
-export function buildTextReceipt(data: ReceiptData, width = WIDTH_58MM): string {
+export function buildTextReceipt(data: ReceiptData, width = deviceTextColumns()): string {
   const rule = "-".repeat(width);
   const lines: string[] = [];
+  const t = receiptText(data.currency);
 
   lines.push(centre(data.shopName, width));
   if (data.shopPhone) lines.push(centre(data.shopPhone, width));
@@ -70,32 +102,79 @@ export function buildTextReceipt(data: ReceiptData, width = WIDTH_58MM): string 
   lines.push(rule);
 
   lines.push(data.txnNo);
-  lines.push(new Date(data.at).toLocaleString("en-GB", { hour12: false }));
-  if (data.customerName) lines.push(`Customer: ${data.customerName}`);
-  if (data.cashierName) lines.push(`By: ${data.cashierName}`);
+  lines.push(new Date(data.at).toLocaleString("en-GB", { hour12: false, timeZone: shopZone() }));
+  if (data.customerName) lines.push(`${t.customer}: ${data.customerName}`);
+  if (data.cashierName) lines.push(`${data.currency === "THB" ? t.cashier : "By"}: ${data.cashierName}`);
   lines.push(rule);
 
   for (const line of data.lines) {
     // The name gets its own line so a long one never squeezes the numbers.
     for (const part of wrap(line.name, width)) lines.push(part);
     lines.push(line.unitPrice === 0
-      ? row(`  ${line.quantity} x FOC (gift)`, "FOC", width)
+      ? row(`  ${line.quantity} x ${data.currency === "THB" ? t.foc : "FOC (gift)"}`, t.foc, width)
       : row(`  ${line.quantity} x ${money(line.unitPrice)}`, money(line.quantity * line.unitPrice), width));
   }
   lines.push(rule);
 
-  lines.push(row("Subtotal", money(data.subtotal), width));
-  if (data.discount > 0) lines.push(row("Discount", `-${money(data.discount)}`, width));
-  lines.push(row("TOTAL", money(data.total), width));
-  lines.push(row("Paid", money(data.paid), width));
-  if (data.change > 0) lines.push(row("Change", money(data.change), width));
-  if (data.credit > 0) lines.push(row("Owing", money(data.credit), width));
+  lines.push(row(t.subtotal, money(data.subtotal), width));
+  if (data.discount > 0) lines.push(row(t.discount, `-${money(data.discount)}`, width));
+  lines.push(row(data.currency === "THB" ? t.total : "TOTAL", `${money(data.total)}${data.currency ? ` ${data.currency}` : ""}`, width));
+  lines.push(row(t.paid, money(data.paid), width));
+  if (data.change > 0) lines.push(row(t.change, money(data.change), width));
+  if (data.credit > 0) lines.push(row(t.owing, money(data.credit), width));
 
   lines.push(rule);
-  lines.push(centre("Thank you", width));
+  lines.push(centre(data.currency === "THB" ? t.thanks : "Thank you", width));
   // Blank lines so the last line clears the tear-off edge on printers with no cutter.
   lines.push("", "", "");
 
+  return lines.join("\n");
+}
+
+/** A repair voucher or receipt as plain text, for the same Bluetooth print app. */
+export function buildTextRepair(data: RepairVoucherData, width = deviceTextColumns()): string {
+  const rule = "-".repeat(width);
+  const lines: string[] = [];
+  const receipt = data.status === "DELIVERED";
+  // Explicit voucher language wins; older unlabelled calls retain their English output.
+  const t = voucherText(data.language ?? (data.currency === "THB" ? "th" : "en"));
+  const amount = (value: number) => `${money(value)}${data.currency ? ` ${data.currency}` : ""}`;
+  const push = (text: string) => {
+    for (const part of wrap(text, width)) lines.push(part);
+  };
+
+  lines.push(centre(data.shopName || "Mahar Mini POS", width));
+  if (data.shopPhone) lines.push(centre(data.shopPhone, width));
+  if (data.shopAddress) push(data.shopAddress);
+  if (data.tagline) lines.push(centre(data.tagline, width));
+  lines.push(centre(receipt ? t.receiptTitle : t.voucherTitle, width));
+  lines.push(rule);
+  lines.push(data.jobNo.length > width ? data.jobNo.slice(0, width) : data.jobNo);
+  const parsed = new Date(data.at);
+  const day = Number.isNaN(parsed.getTime()) ? data.at.slice(0, 10) : businessDateOf(parsed);
+  if (/^\d{4}-\d{2}-\d{2}/.test(day)) lines.push(day);
+  if (data.customerName) push(`${data.language || data.currency ? t.name : "Customer"}: ${data.customerName}`);
+  if (data.customerPhone) push(data.customerPhone);
+  const device = [data.deviceBrand, data.deviceModel].filter(Boolean).join(" ");
+  if (device) push(device);
+  if (data.imei) push(`IMEI: ${data.imei}`);
+  if (data.problem) push(data.problem);
+  if (data.accessories) push(`${t.accessories}: ${data.accessories}`);
+  const status = t.statuses[data.status as RepairStatus] ?? REPAIR_STATUS_LABELS[data.status as RepairStatus] ?? data.status;
+  lines.push(status.length > width ? status.slice(0, width) : status);
+  lines.push(rule);
+
+  const charged = data.finalCost > 0 ? data.finalCost : data.estimatedCost;
+  lines.push(row(data.finalCost > 0 ? t.charge : t.estimated, charged > 0 ? amount(charged) : "-", width));
+  lines.push(row(data.finalCost > 0 ? t.paid : t.deposit, amount(data.paidAmount), width));
+  if (charged > 0) lines.push(row(t.balance, amount(Math.max(0, charged - data.paidAmount)), width));
+  lines.push(rule);
+  if (!receipt && data.terms?.length) {
+    for (const term of data.terms) push(term);
+  } else {
+    lines.push(centre(t.thanks, width));
+  }
+  lines.push("", "", "");
   return lines.join("\n");
 }
 
@@ -103,10 +182,13 @@ export function buildTextReceipt(data: ReceiptData, width = WIDTH_58MM): string 
  *
  *  Base64 rather than the text form: a receipt contains #, & and newlines, and those do
  *  not survive being put in a URL as they are.
+ *  RawBT's ESC t 255 mode interprets the following bytes as UTF-8, so Myanmar text is
+ *  rendered as Unicode rather than being interpreted in a printer's legacy code page.
  */
 export function rawbtUrl(text: string): string {
   const bytes = new TextEncoder().encode(text);
-  let binary = "";
+  // Keep the code-page selector as raw bytes: UTF-8 encoding U+00FF would change 0xff.
+  let binary = "\x1b\x74\xff";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return `rawbt:base64,${btoa(binary)}`;
 }

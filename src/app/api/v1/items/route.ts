@@ -10,6 +10,7 @@ import { isPhoneCategory } from "@/lib/itemCategoryPresets";
 import { loadModuleAccess } from "@/lib/moduleAccess";
 import { isPhoneShop } from "@/lib/modules";
 import { EXPIRY_FORMAT_ERROR, EXPIRY_PATTERN, expiryDate } from "@/lib/expiry";
+import { searchWords, wordForms } from "@/lib/searchWords";
 
 export const GET = withAuth("item.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -17,13 +18,18 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
   const where = {
     businessId: user.businessId,
     deletedAt: null,
-    ...(sp.get("q")
+    // Word by word, in any order: "realme c15" finds "Oppo A15/A16k/Realme C12/C15/C11".
+    ...(sp.get("q")?.trim()
       ? {
-          OR: [
-            { name: { contains: sp.get("q")!, mode: "insensitive" as const } },
-            { sku: { contains: sp.get("q")!, mode: "insensitive" as const } },
-            { barcode: { contains: sp.get("q")!, mode: "insensitive" as const } },
-          ],
+          // "note9" also as "note 9": a model number typed without its space still finds the item.
+          AND: searchWords(sp.get("q")!).map((w) => ({
+            OR: wordForms(w).flatMap((f) => [
+              { name: { contains: f, mode: "insensitive" as const } },
+              { sku: { contains: f, mode: "insensitive" as const } },
+              { barcode: { contains: f, mode: "insensitive" as const } },
+              { fitsModel: { contains: f, mode: "insensitive" as const } },
+            ]),
+          })),
         }
       : {}),
     ...(sp.get("categoryId") ? { categoryId: sp.get("categoryId")! } : {}),
@@ -73,10 +79,13 @@ const schema = z.object({
   variant: z.string().trim().max(80).optional(),
   /** Keep an IMEI per unit. Left out, it is on for a phone shop's phones (Phone New / Phone Second). */
   trackSerial: z.boolean().optional(),
+  /** False: unlimited quantity, no stock is counted. */
+  trackStock: z.boolean().default(true),
   /** Best before (YYYY-MM-DD), for food and medicine; empty for none. */
   expiresAt: z.string().regex(EXPIRY_PATTERN, EXPIRY_FORMAT_ERROR).optional(),
   /** A second-hand phone: its condition, and battery health in %. */
   condition: z.string().trim().max(80).optional(),
+  fitsModel: z.string().trim().max(80).optional(),
   batteryHealth: z.number().int().min(0).max(100).nullable().optional(),
 });
 
@@ -139,13 +148,15 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         unitId: body.unitId,
         costPrice: toMinor(body.costPrice),
         sellingPrice: toMinor(body.sellingPrice),
-        minStock: body.minStock,
+        minStock: body.trackStock ? body.minStock : 0,
         description: body.description,
         model: body.model || null,
         variant: body.model ? body.variant || null : null,
-        trackSerial: body.trackSerial ?? (phoneShop && isPhoneCategory(categoryName)),
+        trackSerial: body.trackStock && (body.trackSerial ?? (phoneShop && isPhoneCategory(categoryName))),
+        trackStock: body.trackStock,
         expiresAt,
         condition: body.condition || null,
+        fitsModel: body.fitsModel || null,
         batteryHealth: body.batteryHealth ?? null,
       },
     });

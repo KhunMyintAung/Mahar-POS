@@ -1,25 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { autoCorrectDevice } from "@/lib/autoCorrect";
-import { CheckCircle2, ChevronDown, Clock3, PackageCheck, Phone, Plus, Printer, Search, Wrench } from "lucide-react";
+import { Banknote, CheckCircle2, ChevronDown, Clock3, PackageCheck, Phone, Plus, Printer, Search, Wrench, Ban, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, cn, useToast } from "@/components/ui";
 import { RepairPartPicker } from "@/components/RepairPartPicker";
+import { RepairCostLines } from "@/components/RepairCostLines";
 import { RepairDailyProfit } from "@/components/RepairDailyProfit";
+import { costItemsPayload, costLineError, linesFromJob, linesTotalMinor, mergeServerLines, newCostItemId, minorToInput, normalizeCostItems, type CostDraft } from "@/lib/repairCostItems";
 import { parseRepairFlow, REPAIR_FLOW_KEY, type RepairParts } from "@/lib/repairFlow";
 import { Paginated } from "@/components/Pager";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { RepairVoucher, RepairVoucherSlip, type RepairVoucherData } from "@/components/RepairVoucher";
 import { printRepairVoucher } from "@/lib/slipPrint";
 import type { RepairVoucherSettings } from "@/lib/repairVoucherSettings";
+import { currencyLanguage, type AppLanguage } from "@/lib/currency";
 import { splitBrandModel } from "@/lib/deviceName";
 import { PRIORITIES, REPAIR_STATUSES, REPAIR_STATUS_LABELS, nextStatuses, type RepairStatus } from "@/lib/repairStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { RepairTabs } from "@/components/RepairTabs";
+import { RepairSyncBar } from "@/components/NetModeBar";
+import { BrandChip } from "@/components/BrandChip";
 import Link from "next/link";
+import { isNetworkError } from "@/lib/netMode";
+import {
+  discardLocalRepair, filterJobs, isLocalJob, keepsRepairs, overlay, repairAction, summarize, monthOf, topUpNumbers, useRepairOps,
+  type RepairOpKind,
+} from "@/lib/offlineRepairs";
 
 /** Who repairs it: picked from the users with the Service Tech role. With none yet, a link to
  *  add one (for whoever can manage users). A name kept from before that is no longer a Service
@@ -62,15 +72,24 @@ interface Job {
   deviceBrand: string; deviceModel: string; imei?: string;
   accessories?: string; problem: string; intakeCondition?: string; notes?: string;
   estimatedCost: string; partsCost: string; finalCost: string;
+  /** Lines the cost is made of, when the job has them. */
+  costItems?: unknown;
   depositAmount: string; paidAmount: string;
   receivedAt: string; deliveredAt?: string; promisedAt?: string | null;
+  /** Could not be repaired; still true once the device has been handed back. */
+  cannotRepair?: boolean;
   trackToken?: string | null; receivedByName?: string;
   /** Who repairs it, by name. */
   technicianName?: string | null;
   branchId?: string;
+  /** A trade-in phone the shop owns: repaired for stock, closed from Purchases → Trade-in. */
+  serialId?: string | null;
+  /** Kept on this device without the internet, not on the server yet. */
+  offline?: "pending" | "failed";
+  offlineError?: string;
 }
-interface Wallet { id: string; name: string; currency: string; currentBalance: string }
-interface Summary { total: number; inWorkflow: number; completed: number; delivered: number; month: string }
+interface Wallet { id: string; name: string; currency: string; currentBalance: string; logoUrl?: string | null; color?: string | null }
+interface Summary { total: number; inWorkflow: number; completed: number; cannotRepair?: number; delivered: number; cancelled?: number; unpaid?: number; month: string }
 interface Suggestions { brands: string[]; pairs: { brand: string; model: string }[] }
 
 const STATUS_TONE: Record<string, string> = {
@@ -109,11 +128,14 @@ const settled = (job: Pick<Job, "finalCost" | "paidAmount">) =>
 function StatusMenu({ status, options, disabled, onPick }: {
   status: string; options: RepairStatus[]; disabled?: boolean; onPick: (s: RepairStatus) => void;
 }) {
-  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!at) return;
-    const close = () => setAt(null);
+    // The table or page scrolling detaches the fixed menu from its pill, so close it then;
+    // scrolling inside the menu itself (a long list) must not.
+    const close = (e?: Event) => { if (e && menuRef.current?.contains(e.target as Node)) return; setAt(null); };
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
     return () => {
@@ -130,7 +152,13 @@ function StatusMenu({ status, options, disabled, onPick }: {
         disabled={disabled}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          setAt({ top: r.bottom + 4, left: Math.min(r.left, window.innerWidth - 176) });
+          const left = Math.max(8, Math.min(r.left, window.innerWidth - 176 - 8));
+          // Near the bottom of the screen the list opens upward, so its lower items stay on
+          // screen instead of running off below, where a scroll would only close it.
+          const height = options.length * 34 + 8;
+          setAt(r.bottom + 4 + height > window.innerHeight - 8
+            ? { left, bottom: window.innerHeight - r.top + 4 }
+            : { left, top: r.bottom + 4 });
         }}
         className={cn(
           "inline-flex items-center gap-0.5 whitespace-nowrap rounded-full py-0.5 pl-2 pr-1.5 text-xs font-medium disabled:opacity-60",
@@ -144,9 +172,10 @@ function StatusMenu({ status, options, disabled, onPick }: {
         <>
           <div className="fixed inset-0 z-40" onClick={() => setAt(null)} />
           <div
+            ref={menuRef}
             role="menu"
-            className="fixed z-50 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
-            style={{ top: at.top, left: at.left }}
+            className="fixed z-50 w-44 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+            style={{ top: at.top, bottom: at.bottom, left: at.left, maxHeight: "calc(100dvh - 16px)" }}
           >
             {options.map((s) => (
               <button
@@ -183,7 +212,17 @@ function correctedDevice(f: { deviceBrand: string; deviceModel: string }) {
   return { deviceBrand: brand, deviceModel: model };
 }
 
+/** Under the money of a record-only job: where its money is counted instead. */
+function RecordOnlyNote() {
+  return (
+    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+      {"Record only: no money goes into a wallet. Type the day's repair money as Daily Service Income."}
+    </p>
+  );
+}
+
 export default function RepairsPage() {
+  const cur = useCurrency();
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [summary, setSummary] = useState<Summary>({ total: 0, inWorkflow: 0, completed: 0, delivered: 0, month: "" });
   // Empty means "this month", which the server works out in the shop's own timezone.
@@ -204,12 +243,13 @@ export default function RepairsPage() {
   // The row whose problem text is shown in full in the list.
   const [openProblem, setOpenProblem] = useState<string | null>(null);
   const [working, setWorking] = useState<Job | null>(null);
-  const [move, setMove] = useState({ status: "", finalCost: "", partsCost: "", walletId: "", notes: "" });
+  const [move, setMove] = useState({ status: "", finalCost: "", walletId: "", notes: "" });
+  const [moveLines, setMoveLines] = useState<CostDraft[]>([]);
   const [form, setForm] = useState(blankForm);
   const [paying, setPaying] = useState<Job | null>(null);
-  const [pay, setPay] = useState({ finalCost: "", partsCost: "", walletId: "" });
-  // Parts taken from stock for the job being paid, by name, to show what the cost is made of.
-  const [payParts, setPayParts] = useState<string[]>([]);
+  const [pay, setPay] = useState({ finalCost: "", walletId: "" });
+  // Every cost line on the job being paid. Adding one appends; it does not replace the list.
+  const [payLines, setPayLines] = useState<CostDraft[]>([]);
   const [editing, setEditing] = useState<Job | null>(null);
   // The repair the owner is about to delete, and why.
   const [deleting, setDeleting] = useState<Job | null>(null);
@@ -218,13 +258,26 @@ export default function RepairsPage() {
   const [voucher, setVoucher] = useState<RepairVoucherData | null>(null);
   // A repair just finished, on a phone, whose customer can be rung to come and collect it.
   const [calling, setCalling] = useState<{ jobNo: string; name: string; phone: string } | null>(null);
-  const [voucherText, setVoucherText] = useState<Pick<RepairVoucherSettings, "tagline" | "terms" | "qrCaption"> | null>(null);
+  const [voucherText, setVoucherText] = useState<(Pick<RepairVoucherSettings, "tagline" | "terms" | "qrCaption"> & { language: AppLanguage }) | null>(null);
   const { push } = useToast();
   const { hasPerm, defaultBranchId, me } = useAuth();
+  // Changes kept on this device without the internet (Sync later / Offline), shown on the list.
+  const userId = me?.user.id;
+  const repairOps = useRepairOps(userId);
+  /** Sent at once, or kept on this device when there is no internet (see offlineRepairs.ts). */
+  const send = (kind: RepairOpKind, jobRef: string, body: Record<string, unknown>, current?: Job) =>
+    repairAction<Job>(userId, kind, jobRef, body, { current, by: me?.user.name });
   // Handing a phone back and marking it paid take money into a wallet; someone who cannot
   // see wallets (a technician) is not offered either.
-  const canTakeMoney = hasPerm("wallet.view");
-  const moves = (from: string) => nextStatuses(from).filter((s) => canTakeMoney || s !== "DELIVERED");
+  // Record only (Settings → Repairs): no wallet on a job; the day's money is typed as Daily
+  // Service Income, so anyone who may update a job can close it.
+  const [recordOnly, setRecordOnly] = useState(false);
+  const seesWallets = hasPerm("wallet.view");
+  const canTakeMoney = seesWallets || recordOnly;
+  // A shop phone (trade-in) is never handed back or charged here: its repair is finished from
+  // Purchases → Trade-in, which adds the cost onto the phone.
+  const moves = (from: string, shopPhone?: string | null) => nextStatuses(from)
+    .filter((s) => (canTakeMoney || s !== "DELIVERED") && (!shopPhone || (s !== "DELIVERED" && s !== "CANCELLED")));
 
   function openVoucher(job: Job) {
     setVoucher({
@@ -249,6 +302,9 @@ export default function RepairsPage() {
       receivedByName: job.receivedByName,
       // Built from wherever the app is being used, so the QR follows the shop's own domain.
       trackUrl: job.trackToken ? `${window.location.origin}/track/${job.trackToken}` : undefined,
+      // In the shop's currency and language, whatever language this screen is in.
+      currency: me?.business?.currency ?? "MMK",
+      language: currencyLanguage(me?.business?.currency),
       ...(voucherText ?? {}),
     });
   }
@@ -259,13 +315,13 @@ export default function RepairsPage() {
   const canSeeProfit = hasPerm("report.view") || hasPerm("item.manage");
   useEffect(() => {
     api<{ settings: Record<string, unknown> }>(`/api/v1/settings?key=${REPAIR_FLOW_KEY}`)
-      .then((d) => setPartsFlow(parseRepairFlow(d.settings[REPAIR_FLOW_KEY]).parts))
+      .then((d) => { const f = parseRepairFlow(d.settings[REPAIR_FLOW_KEY]); setPartsFlow(f.parts); setRecordOnly(f.money === "record"); })
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    api<RepairVoucherSettings>("/api/v1/settings/repair-voucher")
-      .then(({ tagline, terms, qrCaption }) => setVoucherText({ tagline, terms, qrCaption }))
+    api<RepairVoucherSettings & { printLanguage: AppLanguage }>("/api/v1/settings/repair-voucher")
+      .then(({ tagline, terms, qrCaption, printLanguage }) => setVoucherText({ tagline, terms, qrCaption, language: printLanguage }))
       .catch(() => {});
   }, []);
 
@@ -274,16 +330,33 @@ export default function RepairsPage() {
     if (q.trim()) params.set("q", q.trim());
     if (status) params.set("status", status);
     if (month) params.set("month", month);
-    // A month picked: the list shows that month's devices too. A search looks through every
-    // month, so a customer's old job is still found.
-    if (month && !q.trim()) params.set("listMonth", "1");
-    api<{ jobs: Job[]; summary: Summary }>(`/api/v1/repairs?${params}`)
+    // The list is the same month as the counts. A search looks through every month, so a
+    // customer's old job is still found.
+    const oneMonth = !q.trim();
+    if (oneMonth) params.set("listMonth", "1");
+    const all = "/api/v1/repairs?pageSize=1000";
+    const url = `/api/v1/repairs?${params}`;
+    api<{ jobs: Job[]; summary: Summary }>(url)
+      .catch(async (e) => {
+        // No internet: the whole list kept on this device, with the filters worked out here.
+        if (!keepsRepairs() || !isNetworkError(e) || url === all) throw e;
+        const kept = await api<{ jobs: Job[] }>(all);
+        const shownMonth = month || monthOf(new Date().toISOString());
+        return { jobs: filterJobs(kept.jobs, { q, status, month: oneMonth ? shownMonth : "" }), summary: summarize(kept.jobs, shownMonth) };
+      })
       .then((d) => { setJobs(d.jobs); setSummary(d.summary); })
-      .catch((e) => push(e.message, "error"));
-    if (canTakeMoney) api<Wallet[]>("/api/v1/wallets").then(setWallets).catch(() => {});
-  }, [push, q, status, month, canTakeMoney]);
+      .catch((e) => push(isNetworkError(e) ? "No internet, and this list was not kept on this device yet." : e.message, "error"));
+    if (userId) topUpNumbers(userId).catch(() => {});
+    if (seesWallets) api<Wallet[]>("/api/v1/wallets").then(setWallets).catch(() => {});
+  }, [push, q, status, month, seesWallets, userId]);
 
   useEffect(load, [load]);
+  // Kept changes just sent (Sync now, or the internet back): the list is read again from the server.
+  const keptBefore = useRef(repairOps.length);
+  useEffect(() => {
+    if (repairOps.length < keptBefore.current) load();
+    keptBefore.current = repairOps.length;
+  }, [repairOps.length, load]);
 
   useEffect(() => {
     if (!(showNew && hasPerm("repair.create")) && !editing) return;
@@ -301,9 +374,7 @@ export default function RepairsPage() {
   async function create() {
     setBusy(true);
     try {
-      const job = await api<Job>("/api/v1/repairs", {
-        method: "POST",
-        body: {
+      const { job, kept } = await send("create", "new", {
           ...form,
           // Sent explicitly so a multi-branch shop books the job against the branch the
           // person is actually working in.
@@ -319,13 +390,12 @@ export default function RepairsPage() {
           intakeCondition: form.intakeCondition || undefined,
           notes: form.notes || undefined,
           technicianName: form.technicianName || undefined,
-        },
       });
       if (form.technicianName && STARTS_WORK.includes(job.status)) {
-        await api(`/api/v1/repairs/${job.id}`, { method: "PATCH", body: { status: "IN_PROGRESS" } }).catch(() => {});
+        await send("status", job.id, { status: "IN_PROGRESS" }, job).catch(() => {});
         job.status = "IN_PROGRESS";
       }
-      push("Repair job created");
+      push(kept ? "Repair kept on this device; it is sent when the internet is back" : "Repair job created");
       setShowNew(false);
       setShowOptional(false);
       // The customer leaves with a voucher, so it is ready to print the moment the job is saved.
@@ -359,11 +429,10 @@ export default function RepairsPage() {
 
   function startPay(job: Job) {
     setPaying(job);
-    setPayParts([]);
+    setPayLines(linesFromJob(job.costItems, job.partsCost));
     setPay({
       finalCost: String((Number(job.finalCost) || Number(job.estimatedCost) || 0) / 100),
-      partsCost: Number(job.partsCost) ? String(Number(job.partsCost) / 100) : "",
-      walletId: wallets.find((w) => w.currency === "MMK")?.id ?? "",
+      walletId: wallets.find((w) => w.currency === cur)?.id ?? "",
     });
   }
 
@@ -371,10 +440,16 @@ export default function RepairsPage() {
     if (!paying) return;
     setBusy(true);
     try {
-      const paid = await api<Job>(`/api/v1/repairs/${paying.id}/pay`, {
-        method: "POST",
-        body: { finalCost: pay.finalCost || undefined, partsCost: pay.partsCost || undefined, walletId: pay.walletId || undefined },
-      });
+      const { job: paid, kept } = await send("pay", paying.id, {
+        finalCost: pay.finalCost || undefined,
+        ...(!recordOnly ? {
+          costItems: costItemsPayload(payLines),
+          // The aggregate also keeps the existing offline overlay's parts total current.
+          partsCost: minorToInput(linesTotalMinor(payLines)),
+        } : {}),
+        walletId: pay.walletId || undefined,
+      }, paying);
+      if (kept) push("Payment kept on this device; it is sent when the internet is back");
       setPaying(null);
       // Straight to the voucher, which now reads ရှင်းပြီး, ready to print.
       openVoucher({ ...paying, finalCost: paid.finalCost, paidAmount: paid.paidAmount });
@@ -411,7 +486,11 @@ export default function RepairsPage() {
     if (!deleting) return;
     setBusy(true);
     try {
-      await api(`/api/v1/repairs/${deleting.id}`, { method: "DELETE", body: { reason: deleteReason.trim() || undefined } });
+      if (isLocalJob(deleting.id)) {
+        if (userId) discardLocalRepair(userId, deleting.id);
+      } else {
+        await api(`/api/v1/repairs/${deleting.id}`, { method: "DELETE", body: { reason: deleteReason.trim() || undefined } });
+      }
       push(`${deleting.jobNo} deleted`);
       setDeleting(null);
       setEditing(null);
@@ -427,9 +506,7 @@ export default function RepairsPage() {
     if (!editing) return;
     setBusy(true);
     try {
-      await api(`/api/v1/repairs/${editing.id}/details`, {
-        method: "PATCH",
-        body: {
+      await send("details", editing.id, {
           customerName: edit.customerName,
           customerPhone: edit.customerPhone,
           deviceBrand: edit.deviceBrand,
@@ -443,8 +520,7 @@ export default function RepairsPage() {
           promisedAt: edit.promisedAt,
           notes: edit.notes,
           technicianName: edit.technicianName,
-        },
-      });
+      }, editing);
       // A status picked here wins; otherwise giving the job to a technician starts the work.
       const to = edit.status !== editing.status ? edit.status
         : edit.technicianName && STARTS_WORK.includes(editing.status) ? "IN_PROGRESS" : "";
@@ -452,7 +528,7 @@ export default function RepairsPage() {
       // Handing the device back takes the balance, so that goes on to the full form.
       if (to === "DELIVERED") startMove(editing, to);
       else if (to) {
-        await api(`/api/v1/repairs/${editing.id}`, { method: "PATCH", body: { status: to } })
+        await send("status", editing.id, { status: to }, editing)
           .then(() => offerCall({ jobNo: editing.jobNo, customerName: edit.customerName, customerPhone: edit.customerPhone }, to))
           .catch((e) => push(e instanceof Error ? e.message : "Failed", "error"));
       }
@@ -474,12 +550,12 @@ export default function RepairsPage() {
 
   function startMove(job: Job, to?: string) {
     setWorking(job);
+    setMoveLines(linesFromJob(job.costItems, job.partsCost));
     setMove({
-      status: to ?? moves(job.status)[0] ?? "",
+      status: to ?? moves(job.status, job.serialId)[0] ?? "",
       // Pre-filled with whatever is known: the final charge if set, otherwise the quote.
       finalCost: String((Number(job.finalCost) || Number(job.estimatedCost) || 0) / 100),
-      partsCost: Number(job.partsCost) ? String(Number(job.partsCost) / 100) : "",
-      walletId: wallets.find((w) => w.currency === "MMK")?.id ?? "",
+      walletId: wallets.find((w) => w.currency === cur)?.id ?? "",
       notes: "",
     });
   }
@@ -494,7 +570,7 @@ export default function RepairsPage() {
     }
     setQuickSaving(job.id);
     try {
-      await api(`/api/v1/repairs/${job.id}`, { method: "PATCH", body: { status: to } });
+      await send("status", job.id, { status: to }, job);
       // No toast: the pill changing colour is confirmation enough.
       offerCall(job, to);
       load();
@@ -509,16 +585,14 @@ export default function RepairsPage() {
     if (!working || !move.status) return;
     setBusy(true);
     try {
-      await api(`/api/v1/repairs/${working.id}`, {
-        method: "PATCH",
-        body: {
-          status: move.status,
-          finalCost: move.finalCost || undefined,
-          partsCost: move.partsCost || undefined,
-          walletId: move.walletId || undefined,
-          notes: move.notes || undefined,
-        },
-      });
+      await send("status", working.id, {
+        status: move.status,
+        finalCost: move.finalCost || undefined,
+        costItems: costItemsPayload(moveLines),
+        partsCost: minorToInput(linesTotalMinor(moveLines)),
+        walletId: move.walletId || undefined,
+        notes: move.notes || undefined,
+      }, working);
       setWorking(null);
       offerCall(working, move.status);
       load();
@@ -530,6 +604,18 @@ export default function RepairsPage() {
   }
 
   if (!jobs) return <Spinner />;
+  // Repairs taken in here and not sent yet are matched to the search and status too.
+  // The shared offline overlay knows the single parts total; keep the queued lines too,
+  // so reopening a job before Sync now does not lose its itemized cost list.
+  const keptCosts = new Map<string, Job["costItems"]>();
+  for (const op of repairOps) {
+    if ((op.kind === "pay" || op.kind === "status") && Array.isArray(op.body.costItems)) {
+      keptCosts.set(op.jobRef, normalizeCostItems(op.body.costItems as ReturnType<typeof costItemsPayload>));
+    }
+  }
+  const shown = overlay(jobs, repairOps)
+    .map((j) => keptCosts.has(j.id) ? { ...j, costItems: keptCosts.get(j.id) } : j)
+    .filter((j) => !isLocalJob(j.id) || filterJobs([j], { q, status }).length > 0);
 
   const balance = working
     ? (Number(move.finalCost || 0) * 100 - Number(working.paidAmount)) / 100
@@ -537,6 +623,7 @@ export default function RepairsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
+      <RepairSyncBar />
       <PageHeader
         title={<RepairTabs />}
         lead={
@@ -548,6 +635,9 @@ export default function RepairsPage() {
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800 flex-1 sm:w-40 sm:flex-none">
               <option value="">All statuses</option>
               <option value="WORKING">Working (all in work)</option>
+              <option value="READY">Waiting to be collected</option>
+              <option value="UNPAID">Not paid</option>
+              <option value="RETURNED_UNFIXED">Cannot repair, handed back</option>
               {REPAIR_STATUSES.map((s) => <option key={s} value={s}>{REPAIR_STATUS_LABELS[s]}</option>)}
             </select>
           </>
@@ -568,7 +658,11 @@ export default function RepairsPage() {
           { label: "Total", value: summary.total, icon: Wrench, tone: "text-blue-600", status: "" },
           { label: "Working", value: summary.inWorkflow, icon: Clock3, tone: "text-amber-500", status: "WORKING" },
           { label: "Done", value: summary.completed, icon: CheckCircle2, tone: "text-green-600", status: "DONE" },
+          // Could not be repaired and still in the shop: shown once there is one, so it is not forgotten.
+          ...(summary.cannotRepair ? [{ label: "Cannot Repair", value: summary.cannotRepair, icon: Ban, tone: "text-red-600", status: "CANNOT_REPAIR" }] : []),
           { label: "Delivered", value: summary.delivered, icon: PackageCheck, tone: "text-purple-600", status: "DELIVERED" },
+          // Shown once there is one, so the tiles add up to the total.
+          ...(summary.cancelled ? [{ label: "Cancelled", value: summary.cancelled, icon: X, tone: "text-gray-500", status: "CANCELLED" }] : []),
         ].map(({ label, value, icon: Icon, tone, status: to }) => (
           <button
             key={label}
@@ -591,31 +685,37 @@ export default function RepairsPage() {
           className="w-[7.5rem] shrink-0 bg-transparent px-2 text-xs sm:w-40 sm:text-sm"
         />
       </div>
-      {month && !q.trim() && (
-        <div className="flex items-center gap-2 text-sm">
-          <span className="rounded-full bg-navy-800 px-3 py-1 text-xs font-semibold text-white dark:bg-gold-400 dark:text-navy-950">
-            {`Showing ${new Date(`${month}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" })}`}
-          </span>
-          <button type="button" onClick={() => setMonth("")} className="text-xs text-blue-600 hover:underline">All months</button>
+      {/* Money owed is apart from the counts: a job owing money is also Done or Delivered. */}
+      {!!summary.unpaid && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setStatus(status === "UNPAID" ? "" : "UNPAID")}
+            className={cn("inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 dark:border-red-900", status === "UNPAID" && "bg-red-50 dark:bg-red-950")}
+          >
+            <Banknote size={13} />{summary.unpaid} Not paid
+          </button>
         </div>
       )}
 
-      {jobs.length === 0 ? (
+      {shown.length === 0 ? (
         <Card><Empty message="No repair jobs yet." /></Card>
       ) : (
-        <Paginated rows={jobs} resetKey={[q, status, month]}>{(pageRows) => (
+        <Paginated rows={shown} resetKey={[q, status, month]}>{(pageRows) => (
         <Table
           headers={["Voucher No", "Device", "Customer", "Problem", "Status", "Charge", "Paid", ""]}
           rightAlign={[5, 6]}
         >
           {pageRows.map((job) => {
-            const options = moves(job.status);
+            const options = moves(job.status, job.serialId);
             const canQuick = hasPerm("repair.update") && options.length > 0;
             return (
               <tr key={job.id} className="align-top">
                 <td className="px-2 py-1.5">
                   <div className="font-mono font-medium">{job.jobNo}</div>
                   <div className="whitespace-nowrap text-[11px] text-gray-500">{fmtDateTime(job.receivedAt)}</div>
+                  {job.offline === "pending" && <div className="text-[11px] font-medium text-amber-600">Not sent yet</div>}
+                  {job.offline === "failed" && <div className="text-[11px] font-medium text-red-600" title={job.offlineError}>Not sent: check</div>}
                   {job.priority && job.priority !== "NORMAL" && (
                     <div className={cn("text-xs", PRIORITY_TONE[job.priority] ?? "text-gray-500")}>{job.priority}</div>
                   )}
@@ -629,6 +729,7 @@ export default function RepairsPage() {
                 </td>
                 <td className="px-2 py-1.5">
                   <div>{job.customerName || "-"}</div>
+                  {job.serialId && <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Shop phone</span>}
                   {job.customerPhone && <div className="text-xs text-gray-500">{job.customerPhone}</div>}
                 </td>
                 {/* One short line so the buttons on the right stay in view; a tap shows all of
@@ -656,6 +757,9 @@ export default function RepairsPage() {
                   ) : (
                     <StatusPill status={job.status} />
                   )}
+                  {/* Where a phone that could not be fixed is now: still here, or gone home. */}
+                  {job.status === "CANNOT_REPAIR" && <div className="text-xs font-medium text-red-600">Not handed back yet</div>}
+                  {job.status === "DELIVERED" && job.cannotRepair && <div className="text-xs font-medium text-red-600">Cannot repair, handed back</div>}
                   {quickSaving === job.id && <div className="text-xs text-gray-400">Saving…</div>}
                 </td>
                 <td className="px-2 py-1.5 text-right tabular-nums">
@@ -675,7 +779,10 @@ export default function RepairsPage() {
                     {hasPerm("repair.update") && (
                       <Button variant="secondary" size="sm" onClick={() => startEdit(job)}>Edit</Button>
                     )}
-                    {canTakeMoney && hasPerm("repair.update") && job.status !== "CANCELLED" && !settled(job) && (
+                    {job.serialId && job.status !== "DELIVERED" && (
+                      <Link href="/purchases?tab=tradein" className="inline-flex items-center rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700">Trade-in</Link>
+                    )}
+                    {canTakeMoney && hasPerm("repair.update") && job.status !== "CANCELLED" && !settled(job) && !job.serialId && (
                       <Button size="sm" onClick={() => startPay(job)}>Mark as paid</Button>
                     )}
                   </div>
@@ -720,10 +827,10 @@ export default function RepairsPage() {
           </div>
           <Input label="Problem" value={form.problem} onChange={(e) => setForm({ ...form, problem: e.target.value })} placeholder="Screen cracked, no display" />
           <TechnicianPicker techs={technicians} value={form.technicianName} onChange={(technicianName) => setForm({ ...form, technicianName })} canAddUser={hasPerm("users.manage")} />
-          {Number(form.depositAmount) > 0 && (
+          {Number(form.depositAmount) > 0 && !recordOnly && (
             <Select label="Deposit went into" value={form.depositWalletId} onChange={(e) => setForm({ ...form, depositWalletId: e.target.value })}>
               <option value="">Choose…</option>
-              {wallets.filter((w) => w.currency === "MMK").map((w) => (
+              {wallets.filter((w) => w.currency === cur).map((w) => (
                 <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>
               ))}
             </Select>
@@ -761,34 +868,33 @@ export default function RepairsPage() {
         {paying && (() => {
           const charge = Math.round(Number(pay.finalCost || 0) * 100);
           const toCollect = Math.max(0, charge - Number(paying.paidAmount));
-          const cost = Math.round(Number(pay.partsCost || 0) * 100);
+          const cost = Number(linesTotalMinor(payLines));
+          const costProblem = recordOnly ? "" : costLineError(payLines);
           return (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  label="Final charge"
-                  value={pay.finalCost}
-                  inputMode="decimal"
-                  disabled={paying.status === "DELIVERED"}
-                  onChange={(e) => setPay({ ...pay, finalCost: e.target.value })}
-                />
-                {/* What the repair cost the shop (parts bought for it…), so the profit is known. */}
-                <Input label={partsFlow === "job" ? "Parts bought (cost)" : "Cost (parts)"} value={pay.partsCost} inputMode="decimal" placeholder="0" onChange={(e) => setPay({ ...pay, partsCost: e.target.value })} />
-              </div>
-              {paying.status !== "DELIVERED" && partsFlow === "stock" && (
+              <Input
+                label="Final charge"
+                value={pay.finalCost}
+                inputMode="decimal"
+                disabled={paying.status === "DELIVERED"}
+                onChange={(e) => setPay({ ...pay, finalCost: e.target.value })}
+              />
+              {/* Taking a part from stock needs the internet and a job on the server. */}
+              {paying.status !== "DELIVERED" && partsFlow === "stock" && !isLocalJob(paying.id) && (
                 <RepairPartPicker
                   jobId={paying.id}
                   branchId={paying.branchId}
-                  onAdded={(partCost, partName) => {
-                    // The part's cost is on the job now; the box shows the new total.
-                    setPay((p) => ({ ...p, partsCost: String(Number(p.partsCost || 0) + Number(partCost) / 100) }));
-                    setPayParts((list) => [...list, partName]);
+                  onAdded={(partCost, partName, serverItems) => {
+                    setPayLines((prev) => serverItems
+                      ? mergeServerLines(serverItems, prev)
+                      : [...prev, { id: newCostItemId(), name: partName, amount: minorToInput(partCost.toString()), pending: true }]);
                     push(`${partName} taken from stock`);
                   }}
                 />
               )}
-              {payParts.length > 0 && <p className="text-xs text-gray-500">{`From stock: ${payParts.join(", ")}`}</p>}
-              {charge > 0 && (
+              {/* What the repair cost the shop, one part per line, so the next one is added. */}
+              {!recordOnly && <RepairCostLines lines={payLines} onChange={setPayLines} />}
+              {charge > 0 && !recordOnly && (
                 <div className="flex justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm dark:bg-emerald-900/20">
                   <span>Profit</span>
                   <b className={cn("tabular-nums", charge - cost < 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-300")}>{fmtMoney(String(charge - cost))}</b>
@@ -801,17 +907,23 @@ export default function RepairsPage() {
                   <b className="tabular-nums text-green-600">{fmtMoney(String(toCollect))}</b>
                 </div>
               </Card>
-              {toCollect > 0 && (
-                <Select label="Paid into" value={pay.walletId} onChange={(e) => setPay({ ...pay, walletId: e.target.value })}>
-                  <option value="">Choose…</option>
-                  {wallets.filter((w) => w.currency === "MMK").map((w) => (
-                    <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>
-                  ))}
-                </Select>
+              {recordOnly && <RecordOnlyNote />}
+              {toCollect > 0 && !recordOnly && (
+                <div>
+                  <Select label="Paid into" value={pay.walletId} onChange={(e) => setPay({ ...pay, walletId: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {wallets.filter((w) => w.currency === cur).map((w) => (
+                      <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>
+                    ))}
+                  </Select>
+                  {(() => { const w = wallets.find((x) => x.id === pay.walletId); return w ? (
+                    <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300"><BrandChip name={w.name} logo={w.logoUrl} color={w.color} size="sm" /><span className="font-medium">{w.name}</span></div>
+                  ) : null; })()}
+                </div>
               )}
               <div className="flex justify-end gap-2 pt-1">
                 <Button variant="secondary" onClick={() => setPaying(null)}>Cancel</Button>
-                <Button onClick={savePay} disabled={busy || charge <= 0 || (toCollect > 0 && !pay.walletId)}>
+                <Button onClick={savePay} disabled={busy || charge <= 0 || (toCollect > 0 && !pay.walletId && !recordOnly) || Boolean(costProblem)}>
                   {busy ? "Saving…" : "Mark as paid"}
                 </Button>
               </div>
@@ -820,7 +932,18 @@ export default function RepairsPage() {
         })()}
       </Modal>
 
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `${editing.jobNo}` : ""} wide>
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `${editing.jobNo}` : ""} wide
+        footer={editing && (
+          <>
+            {me?.user.roleName === "Owner" && !editing.serialId && (
+              <Button variant="danger" className="mr-auto" onClick={() => { setDeleteReason(""); setDeleting(editing); }}>Delete</Button>
+            )}
+            <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button onClick={saveEdit} disabled={busy || !edit.deviceBrand.trim() || !edit.deviceModel.trim() || !edit.problem.trim()}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+          </>
+        )}>
         {editing && (
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -829,8 +952,8 @@ export default function RepairsPage() {
               <Input label="Brand" list="repair-brand-suggestions" autoComplete="off" value={edit.deviceBrand} onChange={(e) => onBrandTyped(e.target.value, edit.deviceModel, (deviceBrand, deviceModel) => setEdit({ ...edit, deviceBrand, deviceModel }), "repair-model-edit")} onBlur={() => setEdit((x) => ({ ...x, ...correctedDevice(x) }))} />
               <Input id="repair-model-edit" label="Model" list="repair-model-suggestions" autoComplete="off" value={edit.deviceModel} onChange={(e) => setEdit({ ...edit, deviceModel: e.target.value })} onBlur={() => setEdit((x) => ({ ...x, ...correctedDevice(x) }))} />
               <Input label="IMEI / serial" value={edit.imei} onChange={(e) => setEdit({ ...edit, imei: e.target.value })} />
-              <Select label="Status" value={edit.status} disabled={moves(editing.status).length === 0} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
-                {[editing.status as RepairStatus, ...moves(editing.status)].map((s) => <option key={s} value={s}>{REPAIR_STATUS_LABELS[s] ?? s}</option>)}
+              <Select label="Status" value={edit.status} disabled={moves(editing.status, editing.serialId).length === 0} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
+                {[editing.status as RepairStatus, ...moves(editing.status, editing.serialId)].map((s) => <option key={s} value={s}>{REPAIR_STATUS_LABELS[s] ?? s}</option>)}
               </Select>
               <Select label="Priority" value={edit.priority} onChange={(e) => setEdit({ ...edit, priority: e.target.value })}>
                 {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -850,15 +973,6 @@ export default function RepairsPage() {
               <Input label="Promised date" type="date" value={edit.promisedAt} onChange={(e) => setEdit({ ...edit, promisedAt: e.target.value })} />
             </div>
             <Input label="Notes" value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
-            <div className="flex justify-end gap-2 pt-1">
-              {me?.user.roleName === "Owner" && (
-                <Button variant="danger" className="mr-auto" onClick={() => { setDeleteReason(""); setDeleting(editing); }}>Delete</Button>
-              )}
-              <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button onClick={saveEdit} disabled={busy || !edit.deviceBrand.trim() || !edit.deviceModel.trim() || !edit.problem.trim()}>
-                {busy ? "Saving…" : "Save"}
-              </Button>
-            </div>
           </div>
         )}
       </Modal>
@@ -885,16 +999,20 @@ export default function RepairsPage() {
         )}
       </Modal>
 
-      <Modal open={Boolean(working)} onClose={() => setWorking(null)} title={working ? `${working.jobNo} — ${working.deviceBrand} ${working.deviceModel}` : ""}>
+      <Modal open={Boolean(working)} onClose={() => setWorking(null)} title={working ? `${working.jobNo} — ${working.deviceBrand} ${working.deviceModel}` : ""}
+        footer={working && (
+          <>
+            <Button variant="secondary" onClick={() => setWorking(null)}>Cancel</Button>
+            <Button onClick={applyMove} disabled={busy || !move.status || Boolean(costLineError(moveLines))}>{busy ? "Saving…" : "Save"}</Button>
+          </>
+        )}>
         {working && (
           <div className="space-y-3">
             <Select label="Move to" value={move.status} onChange={(e) => setMove({ ...move, status: e.target.value })}>
-              {moves(working.status).map((s) => <option key={s} value={s}>{REPAIR_STATUS_LABELS[s]}</option>)}
+              {moves(working.status, working.serialId).map((s) => <option key={s} value={s}>{REPAIR_STATUS_LABELS[s]}</option>)}
             </Select>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input label="Parts cost" value={move.partsCost} onChange={(e) => setMove({ ...move, partsCost: e.target.value })} />
-              <Input label="Final charge" value={move.finalCost} onChange={(e) => setMove({ ...move, finalCost: e.target.value })} />
-            </div>
+            <Input label="Final charge" value={move.finalCost} onChange={(e) => setMove({ ...move, finalCost: e.target.value })} />
+            <RepairCostLines lines={moveLines} onChange={setMoveLines} />
 
             {move.status === "DELIVERED" && (
               <>
@@ -906,22 +1024,24 @@ export default function RepairsPage() {
                     <b className="tabular-nums text-green-600">{fmtMoney(String(Math.round(balance * 100)))}</b>
                   </div>
                 </Card>
-                {balance > 0 && (
-                  <Select label="Balance paid into" value={move.walletId} onChange={(e) => setMove({ ...move, walletId: e.target.value })}>
-                    <option value="">Choose…</option>
-                    {wallets.filter((w) => w.currency === "MMK").map((w) => (
-                      <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>
-                    ))}
-                  </Select>
+                {recordOnly && <RecordOnlyNote />}
+                {balance > 0 && !recordOnly && (
+                  <div>
+                    <Select label="Balance paid into" value={move.walletId} onChange={(e) => setMove({ ...move, walletId: e.target.value })}>
+                      <option value="">Choose…</option>
+                      {wallets.filter((w) => w.currency === cur).map((w) => (
+                        <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>
+                      ))}
+                    </Select>
+                    {(() => { const w = wallets.find((x) => x.id === move.walletId); return w ? (
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300"><BrandChip name={w.name} logo={w.logoUrl} color={w.color} size="sm" /><span className="font-medium">{w.name}</span></div>
+                    ) : null; })()}
+                  </div>
                 )}
               </>
             )}
 
             <Input label="Notes" value={move.notes} onChange={(e) => setMove({ ...move, notes: e.target.value })} />
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="secondary" onClick={() => setWorking(null)}>Cancel</Button>
-              <Button onClick={applyMove} disabled={busy || !move.status}>{busy ? "Saving…" : "Save"}</Button>
-            </div>
           </div>
         )}
       </Modal>

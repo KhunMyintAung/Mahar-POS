@@ -1,0 +1,77 @@
+"use client";
+
+import { Trash2 } from "lucide-react";
+import { fmtMoney } from "@/lib/format";
+import { useCurrency } from "@/components/AppShell";
+import {
+  costLineError, linesTotalMinor, newCostItemId, type CostDraft,
+} from "@/lib/repairCostItems";
+
+/** The parts and other charges on a repair. Each one is its own line: adding the next
+ *  keeps the ones already there, and any line can be edited or removed. */
+export function RepairCostLines({ lines, onChange }: {
+  lines: CostDraft[];
+  onChange: (lines: CostDraft[]) => void;
+}) {
+  const currency = useCurrency();
+  const problem = costLineError(lines);
+  function patch(id: string, next: Partial<CostDraft>) {
+    onChange(lines.map((line) => line.id === id ? { ...line, ...next, pending: true } : line));
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Repair cost</span>
+        <button
+          type="button"
+          onClick={() => onChange([...lines, { id: newCostItemId(), name: "", amount: "", pending: true }])}
+          className="text-sm font-medium text-blue-600 hover:underline"
+        >
+          Add cost item
+        </button>
+      </div>
+      {lines.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-gray-300 px-3 py-3 text-center text-xs text-gray-500 dark:border-gray-700">
+          No cost items yet. Add each part on its own line.
+        </p>
+      ) : (
+        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+          {lines.map((line) => (
+            <div key={line.id} className="flex items-center gap-2 px-2 py-1.5">
+              <input
+                value={line.name}
+                aria-label="Cost item name"
+                placeholder="Part name, e.g. LCD"
+                onChange={(e) => patch(line.id, { name: e.target.value })}
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              />
+              <input
+                value={line.amount}
+                aria-label="Cost item amount"
+                inputMode="decimal"
+                placeholder="0"
+                onChange={(e) => patch(line.id, { amount: e.target.value })}
+                className="w-24 rounded border border-gray-200 bg-transparent px-2 py-1 text-right text-sm tabular-nums dark:border-gray-700"
+              />
+              <button
+                type="button"
+                aria-label="Remove cost item"
+                onClick={() => onChange(lines.filter((other) => other.id !== line.id))}
+                className="p-1 text-gray-400 hover:text-red-500"
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {lines.length > 0 && (
+        <div className="flex justify-between text-sm">
+          <span className="text-gray-500">Total cost</span>
+          <b className="tabular-nums">{fmtMoney(linesTotalMinor(lines).toString(), currency)}</b>
+        </div>
+      )}
+      {problem && <p className="text-xs text-red-600">{problem}</p>}
+    </div>
+  );
+}

@@ -1,21 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, ArrowLeftRight, SlidersHorizontal, Scale, Pencil, Trash2, MoreHorizontal } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { minorToDecimalString } from "@/lib/money";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, useToast } from "@/components/ui";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { WalletDay } from "@/components/WalletDay";
 import { PageHeader } from "@/components/PageHeader";
+import { BrandChip } from "@/components/BrandChip";
+import { LogoPicker, ColorPicker } from "@/components/LogoPicker";
+import { walletSubtitle } from "@/lib/walletLabel";
 
 interface Wallet {
   id: string; name: string; code: string; type: string; currency: string;
   currentBalance: string; minBalance: string; active: boolean; branchId?: string;
-  description?: string | null;
+  description?: string | null; logoUrl?: string | null; color?: string | null;
 }
 
 /** Minor units back into something editable in a text field. */
@@ -27,19 +30,51 @@ const TYPE_LABELS: Record<string, string> = {
   CASH: "Cash", BANK: "Bank", MOBILE: "Mobile money", AGENT: "Agent", CUSTOMER: "Customer", EXPENSE: "Expense", CLEARING: "Clearing", CUSTOM: "Other",
 };
 
-/** A wallet's less used actions behind one button, so each row stays quiet. */
+/** A wallet's less used actions behind one button, so each row stays quiet.
+ *
+ *  The list is fixed to the screen, not placed inside the row: inside the table's sideways
+ *  scroll box it made the table grow a scroll bar and jump, and was cut off at the bottom.
+ *  Near the bottom of the screen it opens upwards. */
+const MENU_WIDTH = 176;
 function RowMenu({ items }: { items: { label: string; icon: ReactNode; danger?: boolean; onClick: () => void }[] }) {
-  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!at) return;
+    const close = () => setAt(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [at]);
+
   if (items.length === 0) return null;
+  function toggle() {
+    if (at || !anchor.current) { setAt(null); return; }
+    const r = anchor.current.getBoundingClientRect();
+    const left = Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
+    const height = items.length * 40 + 8;
+    setAt(r.bottom + 4 + height > window.innerHeight - 8 ? { left, bottom: window.innerHeight - r.top + 4 } : { left, top: r.bottom + 4 });
+  }
   return (
-    <div className="relative inline-block" onClick={(e) => e.stopPropagation()}>
-      <Button size="sm" variant="ghost" aria-label="More" title="More" onClick={() => setOpen((o) => !o)}><MoreHorizontal size={16} /></Button>
-      {open && (
+    <div ref={anchor} className="inline-block" onClick={(e) => e.stopPropagation()}>
+      <Button size="sm" variant="ghost" aria-label="More" title="More" aria-expanded={Boolean(at)} onClick={toggle}><MoreHorizontal size={16} /></Button>
+      {at && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
+          <div className="fixed inset-0 z-40" onClick={() => setAt(null)} />
+          <div
+            role="menu"
+            style={{ left: at.left, top: at.top, bottom: at.bottom, width: MENU_WIDTH }}
+            className={`fixed z-50 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-left shadow-lg animate-menu-in dark:border-gray-700 dark:bg-gray-900 ${at.bottom !== undefined ? "origin-bottom-right" : "origin-top-right"}`}
+          >
             {items.map((it) => (
-              <button key={it.label} type="button" onClick={() => { setOpen(false); it.onClick(); }}
+              <button key={it.label} type="button" role="menuitem" onClick={() => { setAt(null); it.onClick(); }}
                 className={`flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${it.danger ? "text-red-600" : ""}`}>
                 {it.icon}{it.label}
               </button>
@@ -51,9 +86,9 @@ function RowMenu({ items }: { items: { label: string; icon: ReactNode; danger?: 
   );
 }
 
-const emptyWalletForm = (branchId: string) => ({
-  name: "", code: "", type: "CASH", currency: "MMK",
-  branchId, openingBalance: "0", minBalance: "0",
+const emptyWalletForm = (branchId: string, currency = "MMK") => ({
+  name: "", code: "", type: "CASH", currency,
+  branchId, openingBalance: "0", minBalance: "0", logoUrl: null as string | null, color: null as string | null,
 });
 
 function walletCode(name: string) {
@@ -76,13 +111,14 @@ export default function WalletsPage() {
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
   const { hasPerm, branches, defaultBranchId } = useAuth();
+  const cur = useCurrency();
   const router = useRouter();
 
   const [form, setForm] = useState(() => emptyWalletForm(""));
   const [transfer, setTransfer] = useState({ sourceWalletId: "", destWalletId: "", amount: "", rate: "", fee: "0", notes: "" });
   const [adjust, setAdjust] = useState({ direction: "DEBIT", amount: "", reason: "" });
   const [reconcile, setReconcile] = useState({ countedBalance: "", notes: "" });
-  const [edit, setEdit] = useState({ name: "", code: "", type: "CASH", minBalance: "0", description: "", active: true });
+  const [edit, setEdit] = useState({ name: "", code: "", type: "CASH", minBalance: "0", description: "", active: true, logoUrl: null as string | null, color: null as string | null });
 
   const load = useCallback(() => {
     api<Wallet[]>("/api/v1/wallets").then(setWallets).catch((e) => push(e.message, "error"));
@@ -119,7 +155,7 @@ export default function WalletsPage() {
             </Button>
           )}
           {hasPerm("wallet.create") && (
-            <Button onClick={() => { setForm(emptyWalletForm(defaultBranchId || branches[0]?.id || "")); setShowNew(true); }}>
+            <Button onClick={() => { setForm(emptyWalletForm(defaultBranchId || branches[0]?.id || "", cur)); setShowNew(true); }}>
               <Plus size={16} className="mr-1 inline" />New wallet
             </Button>
           )}
@@ -134,8 +170,13 @@ export default function WalletsPage() {
             // The whole row opens the wallet's history.
             <tr key={w.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => router.push(`/wallets/${w.id}`)}>
               <td className="px-3 py-2.5">
-                <div className="font-medium text-blue-600">{w.name}</div>
-                <div className="text-xs text-gray-500">{[w.code, TYPE_LABELS[w.type] ?? w.type, w.currency].join(" · ")}</div>
+                <div className="flex items-center gap-2">
+                  <BrandChip name={w.name} logo={w.logoUrl} color={w.color} />
+                  <div className="min-w-0">
+                    <div className="font-medium text-blue-600">{w.name}</div>
+                    <div className="text-xs text-gray-500">{walletSubtitle({ code: w.code, type: w.type, currency: w.currency, typeLabel: TYPE_LABELS[w.type] ?? w.type })}</div>
+                  </div>
+                </div>
               </td>
               <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${BigInt(w.currentBalance) < BigInt(w.minBalance) ? "text-red-600" : ""}`}>
                 {fmtMoney(w.currentBalance)}
@@ -145,7 +186,7 @@ export default function WalletsPage() {
                   ...(hasPerm("wallet.adjust") ? [{ label: "Adjust", icon: <SlidersHorizontal size={14} />, onClick: () => { setAdjust({ direction: "DEBIT", amount: "", reason: "" }); setShowAdjust(w); } }] : []),
                   ...(hasPerm("wallet.reconcile") ? [{ label: "Reconcile", icon: <Scale size={14} />, onClick: () => { setReconcile({ countedBalance: "", notes: "" }); setShowReconcile(w); } }] : []),
                   ...(hasPerm("wallet.create") ? [
-                    { label: "Edit", icon: <Pencil size={14} />, onClick: () => { setEdit({ name: w.name, code: w.code, type: w.type, minBalance: fmtInput(w.minBalance), description: w.description ?? "", active: w.active }); setShowEdit(w); } },
+                    { label: "Edit", icon: <Pencil size={14} />, onClick: () => { setEdit({ name: w.name, code: w.code, type: w.type, minBalance: fmtInput(w.minBalance), description: w.description ?? "", active: w.active, logoUrl: w.logoUrl ?? null, color: w.color ?? null }); setShowEdit(w); } },
                     { label: "Delete", icon: <Trash2 size={14} />, danger: true, onClick: () => setShowDelete(w) },
                   ] : []),
                 ]} />
@@ -182,9 +223,11 @@ export default function WalletsPage() {
               {["CASH", "BANK", "MOBILE", "AGENT", "CUSTOMER", "EXPENSE", "CLEARING", "CUSTOM"].map((t) => <option key={t} value={t}>{TYPE_LABELS[t] ?? t}</option>)}
             </Select>
           </div>
+          <LogoPicker name={form.name} value={form.logoUrl} onChange={(logoUrl) => setForm({ ...form, logoUrl })} />
+          {!form.logoUrl && <ColorPicker value={form.color} onChange={(color) => setForm({ ...form, color })} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <Select label="Currency" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
-              <option value="MMK">MMK</option><option value="THB">THB</option>
+              <option value="MMK">MMK</option><option value="USD">USD</option><option value="THB">THB</option>
             </Select>
             <Select label="Branch" value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -200,7 +243,7 @@ export default function WalletsPage() {
               disabled={busy || !form.name || !form.code}
               onClick={() => run(
                 () => api("/api/v1/wallets", { method: "POST", body: form }),
-                () => { setShowNew(false); setForm(emptyWalletForm(defaultBranchId || branches[0]?.id || "")); },
+                () => { setShowNew(false); setForm(emptyWalletForm(defaultBranchId || branches[0]?.id || "", cur)); },
                 "Wallet created"
               )}
             >Create</Button>
@@ -294,6 +337,8 @@ export default function WalletsPage() {
       <Modal open={!!showEdit} onClose={() => setShowEdit(null)} title={`Edit ${showEdit?.name}`}>
         <div className="space-y-3">
           <Input label="Name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          <LogoPicker name={edit.name} value={edit.logoUrl} onChange={(logoUrl) => setEdit({ ...edit, logoUrl })} />
+          {!edit.logoUrl && <ColorPicker value={edit.color} onChange={(color) => setEdit({ ...edit, color })} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Code" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} />
             <Select label="Type" value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value })}>

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, CheckCircle2, Minus, Plus, Printer, Search, ShieldCheck, Trash2, ShoppingCart } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
+import { categoryChoices, inCategoryChoice } from "@/lib/categoryChoice";
 import { Button, Input, Modal, Select, Spinner, cn, useToast } from "@/components/ui";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { playBeep, playSuccess } from "@/lib/sound";
 import { SaleReceipt, type ReceiptData } from "@/components/SaleReceipt";
 import { ProductKindIcon } from "@/components/ProductKindIcon";
@@ -17,15 +18,25 @@ import {
 import { BarcodeScannerModal, scanningSupported } from "@/components/BarcodeScanner";
 import { printSaleReceipt } from "@/lib/slipPrint";
 import { PageHeader } from "@/components/PageHeader";
+import { BrandChip } from "@/components/BrandChip";
 import { RepairHandBack, type HandBackJob } from "@/components/RepairHandBack";
 import { groupByModel, variantLabel, type ModelGroup } from "@/lib/variants";
+import { isNetworkError, useNetMode } from "@/lib/netMode";
+import { enqueueSale } from "@/lib/offlineSales";
+import { posDataUrls } from "@/lib/posData";
+import { businessDateOf } from "@/lib/dates";
+import { NetModeBar } from "@/components/NetModeBar";
+import { matchesWords } from "@/lib/searchWords";
+import { isCoverCategory, isPhoneCategory } from "@/lib/itemCategoryPresets";
 
 interface Item {
   id: string; name: string; sku: string; barcode?: string;
   sellingPrice: string; stockLevels: { branchId: string; quantity: number }[];
-  category?: { name: string }; unit?: { name: string };
+  category?: { name: string; parentName?: string | null }; unit?: { name: string };
   /** One IMEI per unit: picked at the till, one line per phone model. */
   trackSerial?: boolean;
+  /** False: unlimited quantity. */
+  trackStock?: boolean;
   /** Variants: items of one model share a tile, and the variant is picked from it. */
   model?: string | null; variant?: string | null;
   /** A second-hand phone: its condition and battery health (%). */
@@ -35,10 +46,14 @@ interface Item {
 const conditionText = (it: { condition?: string | null; batteryHealth?: number | null }) =>
   [it.condition, it.batteryHealth != null ? `Battery ${it.batteryHealth}%` : ""].filter(Boolean).join(" · ");
 
-/** FOC is offered only on accessories (Accessories / Accessory, any case). */
-const isAccessory = (item: Item) => /accessor/i.test(item.category?.name ?? "");
+/** FOC is offered only on accessories (Accessories / Accessory, any case), sub-categories too:
+ *  an item under Accessories › Case has "Case" as its category and Accessories as the parent. */
+const isAccessory = (item: Item) => /acc?ess?or/i.test(`${item.category?.parentName ?? ""} ${item.category?.name ?? ""}`);
+/** A phone cover / case: sold for a particular phone, so the till asks which (optional, for
+ *  a later "which model sells best" report). Matched by category or the item's own name. */
+const isCover = (item: Item) => isCoverCategory(`${item.category?.parentName ?? ""} ${item.category?.name ?? ""} ${item.name}`);
 
-interface Wallet { id: string; name: string; currency: string; currentBalance: string }
+interface Wallet { id: string; name: string; currency: string; currentBalance: string; logoUrl?: string | null; color?: string | null }
 interface Contact { id: string; name: string; type: string }
 /** warranty is set only for phones marked new or second-hand; null means none was offered. */
 /** imeis: for an IMEI-tracked item, the phones being sold; quantity is their count. */
@@ -47,7 +62,8 @@ interface Contact { id: string; name: string; type: string }
 /** outside: goods the shop does not stock, fetched from another shop for this sale at its
  *  best price (cost). Its item is made up here (id "outside:…") and on the server. */
 interface CartLine { item: Item; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { cost: number; kind?: OutsideKind } }
-interface SaleResult { id: string; txnNo: string; total: string; profit: string }
+/** offline: kept on this device, to be sent later; txnNo is then the device's own number. */
+interface SaleResult { id: string; txnNo: string; total: string; profit: string; offline?: boolean }
 /** An Online Shop order being rung up: Online Shop → Orders puts it in the draft. */
 interface OnlineOrderRef { id: string; orderNo: string; customerName: string; customerPhone: string }
 interface Draft {
@@ -78,6 +94,8 @@ function outsideItemOf(name: string, kind: OutsideKind = ""): Item {
   };
 }
 
+const stockLabel = (left: number) => (left === Infinity ? "Unlimited" : `stock ${left}`);
+
 function readAmount(value: string) {
   return parseFloat(value.replace(/,/g, "")) || 0;
 }
@@ -92,7 +110,19 @@ function cashSuggestions(total: number) {
 }
 
 export default function PosPage() {
+  const cur = useCurrency();
   const [items, setItems] = useState<Item[] | null>(null);
+  // Phone models the shop carries, to suggest when a cover is sold "for" a phone.
+  const phoneModels = useMemo(() => {
+    const set = new Set<string>();
+    for (const it of items ?? []) {
+      if (isPhoneCategory(`${it.category?.parentName ?? ""} ${it.category?.name ?? ""}`)) {
+        const m = (it.model || it.name).trim();
+        if (m) set.add(m);
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [items]);
   // A scanned barcode no item has yet: pick the product it belongs to and it is saved on it.
   const [newBarcode, setNewBarcode] = useState<string | null>(null);
   const [barcodeSearch, setBarcodeSearch] = useState("");
@@ -138,35 +168,42 @@ export default function PosPage() {
   const [handBack, setHandBack] = useState<HandBackJob | null>(null);
   const [canScan, setCanScan] = useState(false);
   const { push } = useToast();
-  const { defaultBranchId, me, hasPerm, phoneShop } = useAuth();
+  const { defaultBranchId, me, hasPerm, phoneShop, featureEnabled } = useAuth();
+  const netMode = useNetMode();
+  // The id of the sale being completed; a new one once the cart changes (see checkout).
+  const attemptRef = useRef<string | null>(null);
   // Phone warranties are a phone shop's: a mini mart offers none, whatever an item is called.
   const offered = phoneShop ? warrantySettings : { ...warrantySettings, newPhone: [], secondHand: [] };
   const draftKey = `mahar-pos:pos-draft:${me?.user.id ?? "anonymous"}`;
 
   const load = useCallback(() => {
-    api<{ items: Item[] }>("/api/v1/items?pageSize=1000&active=1")
+    const urls = posDataUrls(defaultBranchId);
+    api<{ items: Item[] }>(urls.items)
       .then((data) => setItems(data.items))
       .catch((error) => push(error.message, "error"));
-    api<{ units: { imei: string; itemId: string }[] }>(`/api/v1/serials?status=IN_STOCK${defaultBranchId ? `&branchId=${defaultBranchId}` : ""}`)
+    api<{ units: { imei: string; itemId: string }[] }>(urls.serials)
       .then((data) => {
         const byItem = new Map<string, string[]>();
         for (const u of data.units) byItem.set(u.itemId, [...(byItem.get(u.itemId) ?? []), u.imei]);
         setShelfImeis(byItem);
       })
       .catch(() => {});
-    api<Wallet[]>("/api/v1/wallets").then((data) => {
+    api<Wallet[]>(urls.wallets).then((data) => {
       setWallets(data);
-      const cash = data.find((wallet) => wallet.currency === "MMK");
+      const cash = data.find((wallet) => wallet.currency === cur);
       if (cash) setWalletId((current) => current || cash.id);
     }).catch(() => {});
-    api<{ contacts: Contact[] }>("/api/v1/customers?type=CUSTOMER&pageSize=200")
+    api<{ contacts: Contact[] }>(urls.customers)
       .then((data) => setCustomers(data.contacts)).catch(() => {});
-    api<{ settings: Record<string, unknown> }>(`/api/v1/settings?key=${WARRANTY_SETTING}`)
+    api<{ settings: Record<string, unknown> }>(urls.warranty)
       .then((data) => setWarrantySettings(parseWarrantySettings(data.settings[WARRANTY_SETTING])))
       .catch(() => {});
-  }, [push, defaultBranchId]);
+  }, [push, defaultBranchId, cur]);
 
   useEffect(load, [load]);
+
+  // A changed sale is a different sale: it gets its own id when completed.
+  useEffect(() => { attemptRef.current = null; }, [cart, discount, customerId, walletId, payMode, partialAmount]);
 
   useEffect(() => {
     // Asked after mount: there is no window on the server to ask whether it can decode.
@@ -186,7 +223,7 @@ export default function PosPage() {
             if (line.outside) return [{ item: outsideItemOf(line.outside.name, line.outside.kind), quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, outside: { cost: line.outside.cost, kind: line.outside.kind } }];
             const item = byId.get(line.itemId);
             if (!item) return [];
-            const stock = item.stockLevels
+            const stock = item.trackStock === false ? Infinity : item.stockLevels
               .filter((level) => !defaultBranchId || level.branchId === defaultBranchId)
               .reduce((total, level) => total + level.quantity, 0);
             if (item.trackSerial) {
@@ -244,9 +281,10 @@ export default function PosPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [cart.length]);
 
+  // Each main category, with its sub-categories right after it. Picking the main one shows all of them.
   const categories = useMemo(() => {
     if (!items) return [];
-    return [...new Set(items.map((item) => item.category?.name).filter(Boolean) as string[])].sort();
+    return categoryChoices(items);
   }, [items]);
 
   const filtered = useMemo(() => {
@@ -254,13 +292,13 @@ export default function PosPage() {
     const needle = q.trim().toLowerCase();
     // Nothing on the shelf, nothing to sell: items out of stock in this branch are left off
     // the till. They still show under Items and Stock, where they can be restocked.
-    const inStock = (item: Item) => item.stockLevels
+    const inStock = (item: Item) => item.trackStock === false || item.stockLevels
       .filter((level) => !defaultBranchId || level.branchId === defaultBranchId)
       .reduce((total, level) => total + level.quantity, 0) > 0;
     return items.filter((item) =>
       inStock(item) &&
-      (category === "ALL" || item.category?.name === category) &&
-      (!needle || item.name.toLowerCase().includes(needle) || item.sku.toLowerCase().includes(needle) || item.barcode?.toLowerCase().includes(needle))
+      inCategoryChoice(item, category) &&
+      (!needle || matchesWords(needle, item.name, item.sku) || item.barcode?.toLowerCase().includes(needle))
     );
   }, [category, items, q, defaultBranchId]);
 
@@ -272,6 +310,7 @@ export default function PosPage() {
   }
 
   function stockOf(item: Item) {
+    if (item.trackStock === false) return Infinity;
     return item.stockLevels
       .filter((level) => !defaultBranchId || level.branchId === defaultBranchId)
       .reduce((total, level) => total + level.quantity, 0);
@@ -402,7 +441,7 @@ export default function PosPage() {
    *  opens the hand-back window; not found, the scan is reported as an unknown code. */
   async function openRepairByCode(code: string): Promise<boolean> {
     const text = code.trim();
-    if (!hasPerm("repair.view") || !(/\/track\//.test(text) || /^[A-Za-z]{1,8}[\s-]?\d{1,8}$/.test(text))) return false;
+    if (!featureEnabled("repair") || !hasPerm("repair.view") || !(/\/track\//.test(text) || /^[A-Za-z]{1,8}[\s-]?\d{1,8}$/.test(text))) return false;
     try {
       const job = await api<HandBackJob>(`/api/v1/repairs/lookup?code=${encodeURIComponent(text)}`);
       playBeep();
@@ -514,9 +553,7 @@ export default function PosPage() {
     if (!canCheckout) return;
     setBusy(true);
     try {
-      const sale = await api<SaleResult>("/api/v1/sales", {
-        method: "POST",
-        body: {
+      const body: Record<string, unknown> = {
           branchId: defaultBranchId,
           customerId: customerId || undefined,
           lines: cart.map((line) => line.outside ? {
@@ -548,21 +585,16 @@ export default function PosPage() {
             ? outsideMode === "PAID" ? { walletId: outsideWalletId, supplierName: outsideShop.trim() || undefined } : { supplierName: outsideShop.trim() }
             : undefined,
           notes: onlineOrder ? `Online order ${onlineOrder.orderNo} · ${onlineOrder.customerName} ${onlineOrder.customerPhone}` : undefined,
-        },
-      });
-      // The online order this sale rang up is done; the sale stands even if this fails.
-      if (onlineOrder) {
-        api(`/api/v1/online-shop/orders/${onlineOrder.id}`, { method: "PATCH", body: { status: "COMPLETED", saleId: sale.id } })
-          .catch((e) => push(e instanceof Error ? e.message : "Could not close the online order", "error"));
-      }
+      };
       // Captured before clearSale empties the cart, or there would be nothing to print.
-      setReceipt({
-        txnNo: sale.txnNo,
-        at: new Date().toISOString(),
+      const slip = (txnNo: string, at: Date): ReceiptData => ({
+        txnNo,
+        at: at.toISOString(),
         shopName: me?.business?.name ?? "Mahar Mini POS",
         shopLogo: me?.business?.logoUrl ?? undefined,
         shopPhone: me?.business?.phone ?? undefined,
         shopAddress: me?.business?.address ?? undefined,
+        currency: me?.business?.currency,
         customerName: customers.find((c) => c.id === customerId)?.name,
         cashierName: me?.user.name,
         lines: cart.map((line) => ({
@@ -583,13 +615,71 @@ export default function PosPage() {
         change,
         credit: creditAmount,
       });
+
+      // One id for this sale, kept while the cart is unchanged: pressing Complete again after a
+      // reply lost on a weak connection, or keeping it on the device after one, can never
+      // record it twice.
+      const clientRef = (attemptRef.current ??= crypto.randomUUID());
+      const at = new Date();
+      body.clientRef = clientRef;
+      body.date = businessDateOf(at);
+
+      /** Keeps the sale on this device, to be sent later (offline or sync mode). */
+      const keepOnDevice = (): SaleResult & { slip: ReceiptData } => {
+        if (onlineOrder) throw new Error("An online order needs the internet to be completed");
+        if (!me) throw new Error("Sale failed");
+        const txnNo = `OFFLINE-${clientRef.slice(0, 6).toUpperCase()}`;
+        const kept = slip(txnNo, at);
+        try {
+          enqueueSale(me.user.id, {
+            clientRef, at: at.toISOString(),
+            body: { ...body, offline: { at: at.toISOString() } },
+            receipt: kept, total: Math.round(total * 100), status: "pending",
+          });
+        } catch {
+          throw new Error("This device has no room left to keep the sale. Free some space or connect to the internet.");
+        }
+        // Until it is sent, the till still counts what left the shelf: stock goes down here,
+        // and a phone sold by IMEI is not offered again.
+        const sold = new Map<string, number>();
+        for (const line of cart) if (!line.outside) sold.set(line.item.id, (sold.get(line.item.id) ?? 0) + line.quantity);
+        setItems((list) => list?.map((it) => sold.has(it.id)
+          ? { ...it, stockLevels: it.stockLevels.map((s) => s.branchId === defaultBranchId ? { ...s, quantity: s.quantity - sold.get(it.id)! } : s) }
+          : it) ?? list);
+        const soldImeis = new Set(cart.flatMap((line) => line.imeis ?? []));
+        if (soldImeis.size) setShelfImeis((map) => new Map([...map].map(([id, list]) => [id, list.filter((i) => !soldImeis.has(i))])));
+        // In minor units (pya), as the server answers.
+        return { id: "", txnNo, total: Math.round(total * 100).toString(), profit: "0", offline: true, slip: kept };
+      };
+
+      let sale: SaleResult & { slip: ReceiptData };
+      if (netMode === "offline") {
+        sale = keepOnDevice();
+      } else {
+        try {
+          // A sale waits at most this long on a weak connection before the till decides.
+          const sent = await api<SaleResult>("/api/v1/sales", { method: "POST", body, timeoutMs: 15_000 });
+          sale = { ...sent, slip: slip(sent.txnNo, new Date()) };
+        } catch (error) {
+          if (!isNetworkError(error)) throw error;
+          if (netMode !== "sync") throw new Error("No internet, or the connection is too slow: the sale is not confirmed. Press Complete sale again when connected; it will not be recorded twice.");
+          sale = keepOnDevice();
+        }
+      }
+      attemptRef.current = null;
+      // The online order this sale rang up is done; the sale stands even if this fails.
+      if (onlineOrder && !sale.offline) {
+        api(`/api/v1/online-shop/orders/${onlineOrder.id}`, { method: "PATCH", body: { status: "COMPLETED", saleId: sale.id } })
+          .catch((e) => push(e instanceof Error ? e.message : "Could not close the online order", "error"));
+      }
+      setReceipt(sale.slip);
       setReviewOpen(false);
       setLastSale(sale);
       // A finished sale opens a modal rather than a toast, so it would otherwise be the
       // one completion in the app that made no sound.
       playSuccess();
       clearSale();
-      load();
+      if (!sale.offline) load();
     } catch (error) {
       push(error instanceof Error ? error.message : "Sale failed", "error");
     } finally {
@@ -602,10 +692,11 @@ export default function PosPage() {
   return (
     <div className={cn("mx-auto max-w-7xl", cart.length > 0 && "pb-20 lg:pb-0")}>
       <PageHeader title={<>Sales &amp; POS</>} />
+      <NetModeBar />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         {/* On a wide screen the items stay in view beside the cart, as tall as it, and the
             grid scrolls inside: down to the bottom of the screen, never stopping short. */}
-        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:col-span-3 lg:flex lg:max-h-[calc(100dvh-4.5rem)] lg:flex-col lg:self-start">
+        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:col-span-3 lg:self-start">
           <div className="grid shrink-0 gap-2 sm:grid-cols-[1fr_12rem]">
             <div className="relative">
               <Search size={16} className="absolute left-3 top-3 text-gray-400" />
@@ -634,7 +725,7 @@ export default function PosPage() {
               {categories.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
           </div>
-          <div className="grid max-h-[42dvh] grid-cols-2 content-start gap-2 overflow-y-auto sm:max-h-[55dvh] sm:grid-cols-3 lg:max-h-none lg:min-h-0 lg:flex-1 xl:grid-cols-4">
+          <div className="grid max-h-[42dvh] grid-cols-2 content-start gap-2 overflow-y-auto sm:max-h-[55dvh] sm:grid-cols-3 lg:max-h-[calc(100dvh-8.5rem)] lg:grid-cols-2 xl:grid-cols-3">
             {groupByModel(filtered).map((g) => {
               // A model with variants is one tile; the variant is picked from it.
               if (g.items.length > 1) {
@@ -661,9 +752,9 @@ export default function PosPage() {
                       </div>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-bold tabular-nums text-blue-600">{low === high ? fmtMoney(low.toString()) : `${fmtMoney(low.toString())}+`}</span>
+                      <span className="text-sm font-bold tabular-nums text-blue-600">{low === high ? fmtMoney(low.toString(), cur) : `${fmtMoney(low.toString(), cur)}+`}</span>
                       <span className={cn("shrink-0 text-[11px]", left <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>
-                        stock {left}
+                        {stockLabel(left)}
                       </span>
                     </div>
                   </button>
@@ -698,9 +789,9 @@ export default function PosPage() {
                     </div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-bold tabular-nums text-blue-600">{fmtMoney(item.sellingPrice)}</span>
+                    <span className="text-sm font-bold tabular-nums text-blue-600">{fmtMoney(item.sellingPrice, cur)}</span>
                     <span className={cn("shrink-0 text-[11px]", available <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>
-                      stock {available}
+                      {stockLabel(available)}
                     </span>
                   </div>
                 </button>
@@ -738,9 +829,11 @@ export default function PosPage() {
           )}
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
           {cart.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Tap items to add them</p>
+            <p className="py-6 text-center text-sm text-gray-400">Add items from the list</p>
           ) : (
             <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800 lg:max-h-none lg:overflow-visible">
+              {/* Phone-model suggestions for the "which phone" box on a cover line. */}
+              <datalist id="pos-phone-models">{phoneModels.map((m) => <option key={m} value={m} />)}</datalist>
               {cart.map((line) => (
                 <div key={line.item.id} className="space-y-1.5 py-2 text-sm first:pt-0">
                   <div className="flex items-center gap-2">
@@ -774,7 +867,7 @@ export default function PosPage() {
                         Price
                         <input
                           aria-label={`Selling price for ${line.item.name}`}
-                          value={line.unitPrice.toString()}
+                          value={line.unitPrice.toLocaleString("en-US")}
                           onChange={(event) => {
                             const value = Math.max(0, readAmount(event.target.value));
                             setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, unitPrice: value } : entry));
@@ -833,6 +926,19 @@ export default function PosPage() {
                       </div>
                     );
                   })()}
+                  {/* A cover is for a particular phone; the till asks which (optional), both for
+                      the receipt and a later "which model's covers sell best" report. */}
+                  {isCover(line.item) && (
+                    <input
+                      list="pos-phone-models"
+                      aria-label={`Which phone the ${line.item.name} is for`}
+                      value={line.note ?? ""}
+                      maxLength={200}
+                      placeholder="For which phone? (optional) — iPhone 15"
+                      onChange={(e) => setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, note: e.target.value } : entry))}
+                      className="min-h-8 w-full rounded-md border border-blue-200 bg-white px-2 text-xs dark:border-blue-800 dark:bg-gray-800"
+                    />
+                  )}
                   {line.item.trackSerial && (() => {
                     // The phones on the shelf for this model that are not already in the cart.
                     const taken = new Set(cart.flatMap((l) => l.imeis ?? []));
@@ -897,7 +1003,7 @@ export default function PosPage() {
               {outsideMode === "PAID" && (
                 <Select label="Paid out of" value={outsideWalletId} onChange={(event) => setOutsideWalletId(event.target.value)}>
                   <option value="">Choose…</option>
-                  {wallets.filter((wallet) => wallet.currency === "MMK").map((wallet) => (
+                  {wallets.filter((wallet) => wallet.currency === cur).map((wallet) => (
                     <option key={wallet.id} value={wallet.id}>{wallet.name} ({fmtMoney(wallet.currentBalance)})</option>
                   ))}
                 </Select>
@@ -922,9 +1028,13 @@ export default function PosPage() {
               )}
             </div>
             <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-[11px] dark:bg-gray-800 sm:text-xs">
-              {(["full", "partial", "credit"] as const).map((mode) => (
-                <button key={mode} onClick={() => setPayMode(mode)} className={cn("min-h-9 min-w-0 flex-1 rounded-md px-1 py-1.5 font-medium capitalize sm:px-2", payMode === mode ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
-                  {mode === "full" ? "Full" : mode === "partial" ? "Partial" : "Credit"}
+              {([
+                ["full", "Full", "bg-emerald-600 text-white"],
+                ["partial", "Partial", "bg-blue-600 text-white"],
+                ["credit", "Credit", "bg-amber-600 text-white"],
+              ] as const).map(([mode, label, on]) => (
+                <button key={mode} type="button" onClick={() => setPayMode(mode)} className={cn("min-h-9 min-w-0 flex-1 rounded-md px-1 py-1.5 font-semibold sm:px-2", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-gray-300")}>
+                  {label}
                 </button>
               ))}
             </div>
@@ -944,16 +1054,22 @@ export default function PosPage() {
               </>
             )}
             {paidAmount > 0 && (
-              <Select label={split ? "First wallet" : "Receive into wallet"} value={walletId} onChange={(event) => setWalletId(event.target.value)}>
-                {wallets.filter((wallet) => wallet.currency === "MMK").map((wallet) => (
-                  <option key={wallet.id} value={wallet.id}>{wallet.name} ({fmtMoney(wallet.currentBalance)})</option>
-                ))}
-              </Select>
+              <div>
+                <Select label={split ? "First wallet" : "Receive into wallet"} value={walletId} onChange={(event) => setWalletId(event.target.value)}>
+                  {wallets.filter((wallet) => wallet.currency === cur).map((wallet) => (
+                    <option key={wallet.id} value={wallet.id}>{wallet.name} ({fmtMoney(wallet.currentBalance)})</option>
+                  ))}
+                </Select>
+                {/* The chosen wallet, coloured, so the wrong account is spotted before saving. */}
+                {(() => { const w = wallets.find((x) => x.id === walletId); return w ? (
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300"><BrandChip name={w.name} logo={w.logoUrl} color={w.color} size="sm" /><span className="font-medium">{w.name}</span></div>
+                ) : null; })()}
+              </div>
             )}
             {paidAmount > 0 && !splitOn && (
               <button type="button" className="text-xs font-medium text-blue-600 hover:underline" onClick={() => {
                 setSplitOn(true);
-                setWallet2Id(wallets.find((w) => w.currency === "MMK" && w.id !== walletId)?.id ?? "");
+                setWallet2Id(wallets.find((w) => w.currency === cur && w.id !== walletId)?.id ?? "");
                 setSplitAmount(String(Math.round(paidAmount / 2)));
               }}>
                 Split into two wallets
@@ -964,7 +1080,7 @@ export default function PosPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <Select label="Second wallet" value={wallet2Id} onChange={(event) => setWallet2Id(event.target.value)}>
                     <option value="">Choose…</option>
-                    {wallets.filter((wallet) => wallet.currency === "MMK" && wallet.id !== walletId).map((wallet) => (
+                    {wallets.filter((wallet) => wallet.currency === cur && wallet.id !== walletId).map((wallet) => (
                       <option key={wallet.id} value={wallet.id}>{wallet.name}</option>
                     ))}
                   </Select>
@@ -1027,12 +1143,12 @@ export default function PosPage() {
             <div className="space-y-3">
               <p className="text-xs text-gray-500">{"Not in stock here: fetched from another shop for this sale. Nothing comes off the shelf; the profit is the selling price less the other shop's best price."}</p>
               <Input label="Item name" value={outsideForm.name} autoFocus onChange={(e) => setOutsideForm({ ...outsideForm, name: e.target.value })} />
-              {/* A phone gets the warranty picker in the cart, and its warranty card. */}
-              <Select label="What is it?" value={outsideForm.kind} onChange={(e) => setOutsideForm({ ...outsideForm, kind: e.target.value as OutsideKind })}>
-                <option value="">Other (accessory, part…)</option>
+              {/* A phone gets the warranty picker in the cart, and its warranty card (phone shops only). */}
+              {phoneShop && <Select label="What is it?" value={outsideForm.kind} onChange={(e) => setOutsideForm({ ...outsideForm, kind: e.target.value as OutsideKind })}>
+                <option value="">Other item</option>
                 <option value="NEW">Phone — new (warranty card)</option>
                 <option value="SECOND">Phone — second-hand (warranty card)</option>
-              </Select>
+              </Select>}
               <div className="grid grid-cols-3 gap-2">
                 <Input label="Qty" value={outsideForm.quantity} inputMode="numeric" onChange={(e) => setOutsideForm({ ...outsideForm, quantity: e.target.value })} />
                 <Input label="Selling price" value={outsideForm.price} inputMode="decimal" onChange={(e) => setOutsideForm({ ...outsideForm, price: e.target.value })} />
@@ -1082,7 +1198,7 @@ export default function PosPage() {
                     <span className="block truncate text-sm font-medium">{variantLabel(it)}</span>
                     <span className="block truncate text-[11px] text-gray-500">{it.sku}</span>
                   </span>
-                  <span className={cn("shrink-0 text-xs", left <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>{`stock ${left}`}</span>
+                  <span className={cn("shrink-0 text-xs", left <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>{stockLabel(left)}</span>
                   <b className="w-24 shrink-0 text-right text-sm tabular-nums text-blue-600">{fmtMoney(it.sellingPrice)}</b>
                 </button>
               );
@@ -1138,6 +1254,11 @@ export default function PosPage() {
               <p className="font-mono text-lg font-bold">{lastSale.txnNo}</p>
               <p className="mt-1 text-2xl font-bold text-blue-600">{fmtMoney(lastSale.total)} MMK</p>
             </div>
+            {lastSale.offline && (
+              <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                {"Saved on this device. It is recorded in the shop's books when it is sent (Sync)."}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={() => receipt && printSaleReceipt(receipt)} disabled={!receipt}>
                 <Printer size={16} className="mr-1 inline" />Print slip
@@ -1157,7 +1278,7 @@ export default function PosPage() {
         {newBarcode && (() => {
           const needle = barcodeSearch.trim().toLowerCase();
           const matches = (items ?? [])
-            .filter((it) => !needle || it.name.toLowerCase().includes(needle) || it.sku.toLowerCase().includes(needle))
+            .filter((it) => !needle || matchesWords(needle, it.name, it.sku))
             .slice(0, 30);
           return (
             <div className="space-y-3">
