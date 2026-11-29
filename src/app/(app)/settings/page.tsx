@@ -41,6 +41,7 @@ export default function SettingsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState("shop");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // The open tab lives in the URL hash, so a reload or a shared link lands on the same one.
   useEffect(() => {
@@ -73,15 +74,24 @@ export default function SettingsPage() {
 
   const load = useCallback(() => {
     api<SettingsData>("/api/v1/settings").then((d) => {
+      if (!d?.business) {
+        setLoadError("Could not load settings");
+        return;
+      }
       setData(d);
+      setLoadError(null);
       setBiz({
         name: d.business.name ?? "", phone: d.business.phone ?? "", address: d.business.address ?? "",
         telegram: d.business.telegram ?? "", website: d.business.website ?? "",
         websiteLabel: d.business.websiteLabel ?? "", city: d.business.city ?? "",
         latitude: d.business.latitude ?? null, longitude: d.business.longitude ?? null,
       });
-      setFeatures(parseModuleAccess(d.settings.modules ?? { miniMartEnabled: true }).features);
-    }).catch((e) => push(e.message, "error"));
+      setFeatures(parseModuleAccess(d.settings?.modules ?? { miniMartEnabled: true }).features);
+    }).catch((e) => {
+      const message = e instanceof Error ? e.message : "Could not load settings";
+      setLoadError(message);
+      push(message, "error");
+    });
   }, [push]);
   useEffect(load, [load]);
 
@@ -151,7 +161,20 @@ export default function SettingsPage() {
     }
   }
 
-  if (!data) return <Spinner />;
+  if (!data) {
+    if (loadError) {
+      return (
+        <div className="mx-auto max-w-3xl space-y-3">
+          <PageHeader title={<>Settings</>} />
+          <Card>
+            <p className="text-sm text-red-700 dark:text-red-400">{loadError}</p>
+            <Button className="mt-3" onClick={() => { setLoadError(null); load(); }}>Try again</Button>
+          </Card>
+        </div>
+      );
+    }
+    return <Spinner />;
+  }
 
   // One section at a time instead of one long page. Printing appears only for shops that
   // print vouchers or warranty cards.

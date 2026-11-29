@@ -6,6 +6,7 @@ import { moduleSettingFromFeatures, parseModuleAccess } from "@/lib/modules";
 import { TELEGRAM_REPORTS_KEY } from "@/lib/telegramReports";
 import { GSHEET_KEY } from "@/lib/gsheetBackup";
 import { ONLINE_SHOP_COVER_KEY } from "@/lib/onlineShop";
+import { parseSettingValue, settingsRecord } from "@/lib/settingJson";
 
 // Keys with secrets in them, read and written only by their own owner-only routes; and the
 // shop cover photo, too big to send with every settings read, which has its own route.
@@ -25,9 +26,9 @@ export const GET = withAuth(null, async ({ req, user }) => {
   ]);
   return json({
     ...(business ? { business } : {}),
-    settings: Object.fromEntries(
-      settings.map((setting) => [setting.key, JSON.parse(setting.value)])
-    ),
+    // One plain-text row must not 500 the whole read. Settings stays on its spinner
+    // until this returns, and only then draws the page.
+    settings: settingsRecord(settings),
   });
 });
 
@@ -49,7 +50,7 @@ export const PUT = withAuth("settings.manage", async ({ req, user }) => {
   const value = body.key === "modules"
     ? moduleSettingFromFeatures(
         parseModuleAccess(body.value).features,
-        stored ? parseModuleAccess(JSON.parse(stored.value)).category : "CUSTOM",
+        stored ? parseModuleAccess(parseSettingValue(stored.value)).category : "CUSTOM",
       )
     : body.value;
   const setting = await prisma.$transaction(async (tx) => {
@@ -64,12 +65,12 @@ export const PUT = withAuth("settings.manage", async ({ req, user }) => {
     await audit(tx, {
       businessId: user.businessId, userId: user.id,
       action: "UPDATE", module: "settings", resourceType: "SystemSetting", resourceId: s.id,
-      before: before ? JSON.parse(before.value) : undefined,
+      before: before ? parseSettingValue(before.value) : undefined,
       after: value,
     });
     return s;
   });
-  return json({ key: setting.key, value: JSON.parse(setting.value) });
+  return json({ key: setting.key, value: parseSettingValue(setting.value) });
 });
 
 const bizSchema = z.object({

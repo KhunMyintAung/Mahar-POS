@@ -50,7 +50,7 @@ export default function WelcomePage() {
       <Card>
         <div className="mb-6 flex flex-col items-center gap-2 pt-2 text-center">
           <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
-            <Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={44} height={44} />
+            <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={44} height={44} />
           </div>
           <h1 className="text-xl font-bold">Welcome{me?.user.name ? `, ${me.user.name}` : ""}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">

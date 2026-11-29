@@ -379,7 +379,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               Telegram) are reachable however many menu items a shop has turned on. */}
           <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-white/5 bg-navy-900 text-white", !sidebarHidden && "lg:block")}>
             <div className="flex items-center gap-2.5 border-b border-white/10 p-4">
-              <div className="rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={24} height={24} /></div>
+              <div className="rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} /></div>
               <div className="min-w-0">
                 <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
                 <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
@@ -394,7 +394,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-navy-900 pb-[env(safe-area-inset-bottom)] text-white" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between border-b border-white/10 p-4">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={24} height={24} /></div>
+                    <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} /></div>
                     <div className="min-w-0">
                       <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
                       <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>

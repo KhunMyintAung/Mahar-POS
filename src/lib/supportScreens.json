@@ -231,7 +231,9 @@
    "labels": [
     "Mahar Mini POS ကို ကူညီပံ့ပိုးပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။ (Thank you for supporting Mahar Mini POS.)",
     "Mahar POS ကို လက်ရှိ သုံးနေသော ဆိုင်များ။ နောက်ဆုံးသတင်း၊ ဝန်ဆောင်မှုနှင့် အကူအညီများ Website တွင် ရှိသည်။ (Shops using Mahar POS right now. Latest updates, customer service and support are on our website.)",
+    "Mahar POS အသိုင်းအဝိုင်း (Mahar POS Community)",
     "QR ပြုလုပ်နေသည် (Generating QR)",
+    "Viber",
     "ကိုယ်ပိုင် လုပ်ငန်း စာရင်း (Private business workspace)",
     "ကောင်းတာ၊ ခက်တာ၊ နောက်ထပ် လိုချင်တာတွေ ပြောပြပေးပါ။ (Tell us what works, what is hard, or what you want next.)",
     "ကျေးဇူးတင်ပါသည်! အကြံပြုချက် ရောက်ရှိပါပြီ။ (Thank you! Your feedback reached us.)",
@@ -243,7 +245,6 @@
     "ပို့မည် (Send feedback)",
     "ပြည်တွင်း၊ ကမ္ဘာတစ်ဝှမ်း သို့မဟုတ် ထိုင်း လှူဒါန်းနည်း ရွေးပါ။ (Choose a local, worldwide, or Thailand donation method.)",
     "ပြုပြင်ခြင်း (Repairs)",
-    "ဖန်တီးသူ (Developer)",
     "လက်ရှိ သုံးနေသော ဆိုင်များ (CUSTOMER LIVE)",
     "လှူဒါန်းရန် (PLEASE DONATE)",
     "ဝဘ်ဆိုက် (Website)",
@@ -254,6 +255,9 @@
     "အကြံပြုချက် ရေးပါ… (Write your feedback…)",
     "အဆင့်သတ်မှတ်ချက် (Rating)",
     "အလှူရှင်များ (Top Donations)",
+    "အသိုင်းအဝိုင်း (Community)",
+    "အသုံးပြုနည်း (Manual)",
+    "အသုံးပြုနည်း လမ်းညွှန် (User manual)",
     "အသုံးပြုသူ အကြံပြုချက် (USER FEEDBACK)"
    ]
   },
@@ -885,6 +889,7 @@
     "POS ဖွင့်၍ မရပါ (Could not open POS)",
     "Shop စာမျက်နှာတွင် ဂိမ်းဖြည့်ငွေ ခလုတ် ပြပြီး ဤ link ကို ဖွင့်မည်။ မထည့်ပါက ခလုတ် မပြပါ။ (The shop page shows a Game Top-up button that opens this link. Empty: no button.)",
     "Shop စာမျက်နှာရှိ Link များ (Links on the shop page)",
+    "Viber",
     "ကူးမည် (Copy)",
     "ဂိမ်းဖြည့်ငွေ (Game Top-up) link (Game Top-up link)",
     "စုစုပေါင်း (Total)",
