@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
-import { fmtMoney } from "@/lib/format";
+import { fmtBusinessDay, fmtMoney } from "@/lib/format";
 import { StatCard, Card, Select, Input, Spinner, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -104,10 +104,9 @@ export default function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageHeader title={<>Dashboard</>} />
-          <p className="text-sm text-gray-500 dark:text-gray-400">{data.date}</p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Input type="date" value={date || data.date} onChange={(e) => setDate(e.target.value)} />
+          <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} />
           <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             <option value="">All branches</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -120,7 +119,7 @@ export default function DashboardPage() {
         // small enough to sit above the cards, whole enough that nothing entered is missing.
         <Card className="grid gap-3 sm:grid-cols-2">
           <DayLines
-            title={data.date === todayDate ? "Today's Total Income" : "Total Income"}
+            title={data.date === todayDate ? "Today's total income" : "Total income"}
             total={data.income.total}
             lines={data.income.lines}
             tone="green"
@@ -128,7 +127,7 @@ export default function DashboardPage() {
           />
           {data.expense && (
             <DayLines
-              title={data.date === todayDate ? "Today's Expense" : "Expense"}
+              title="Other expense"
               total={data.expense.total}
               lines={data.expense.lines}
               tone="red"
@@ -141,7 +140,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {featureEnabled("pos") && data.pos && (
           <>
-            <StatCard label="Today's Sales" value={fmtMoney(data.pos.salesTotal, "MMK")} sub={`${data.pos.salesCount} sale(s)`} onClick={() => router.push("/sales")} />
+            <StatCard label="Till sales" value={fmtMoney(data.pos.salesTotal, "MMK")} sub={`${data.pos.salesCount} ${data.pos.salesCount === 1 ? "sale" : "sales"}`} onClick={() => router.push("/sales")} />
             {data.pos.salesProfit !== null && (
               <StatCard label="Sales Profit" value={fmtMoney(data.pos.salesProfit, "MMK")} tone={BigInt(data.pos.salesProfit) >= 0n ? "green" : "red"} onClick={() => router.push("/sales")} />
             )}
@@ -167,7 +166,7 @@ export default function DashboardPage() {
               <StatCard
                 label="Stock Value (cost)"
                 value={fmtMoney(data.pos.stockCost, "MMK")}
-                sub={`${data.pos.stockItems} item(s) in stock`}
+                sub={`${data.pos.stockItems} ${data.pos.stockItems === 1 ? "item" : "items"} in stock`}
                 onClick={() => router.push("/items")}
               />
             )}
@@ -175,8 +174,8 @@ export default function DashboardPage() {
               label="Stock Value (retail)"
               value={fmtMoney(data.pos.stockRetail, "MMK")}
               sub={data.pos.stockCost !== null
-                ? `${fmtMoney(String(BigInt(data.pos.stockRetail) - BigInt(data.pos.stockCost)), "MMK")} if it all sells`
-                : `${data.pos.stockItems} item(s) in stock`}
+                ? `${fmtMoney(String(BigInt(data.pos.stockRetail) - BigInt(data.pos.stockCost)), "MMK")} above cost`
+                : `${data.pos.stockItems} ${data.pos.stockItems === 1 ? "item" : "items"} in stock`}
               tone="green"
               onClick={() => router.push("/items")}
             />
@@ -194,9 +193,8 @@ export default function DashboardPage() {
         <StatCard label="Business Payable" value={fmtMoney(s.payable.outstanding, "MMK")} tone="amber" onClick={() => router.push("/credit?tab=payable")} />
         </>}
         {featureEnabled("incomeExpense") && <>
-        <StatCard label="Today's Income" value={fmtMoney(s.general.otherIncome, "MMK")} tone="green" onClick={() => router.push("/income-expense")} />
-        <StatCard label="Today's Expense" value={fmtMoney(s.general.expense, "MMK")} tone="red" onClick={() => router.push("/income-expense")} />
-        <StatCard label="Net Cash Movement" value={fmtMoney(s.general.netCashMovement, "MMK")} tone={BigInt(s.general.netCashMovement) >= 0n ? "green" : "red"} />
+        <StatCard label="Other income" value={fmtMoney(s.general.otherIncome, "MMK")} tone="green" sub="Not from till sales" onClick={() => router.push("/income-expense")} />
+        <StatCard label="Net cash movement" value={fmtMoney(s.general.netCashMovement, "MMK")} sub="Till sales and other wallet movement" tone={BigInt(s.general.netCashMovement) >= 0n ? "green" : "red"} onClick={() => router.push("/wallets")} />
         </>}
         {featureEnabled("credit") && <>
         <StatCard label="Credit Collected Today" value={fmtMoney(s.credit.collected, "MMK")} tone="green" onClick={() => router.push("/credit")} />
@@ -243,8 +241,6 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-      </div>
     </div>
   );
 }

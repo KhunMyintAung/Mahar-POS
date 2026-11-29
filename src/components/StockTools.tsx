@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtDateTime } from "@/lib/format";
-import { Button, Card, Input, Modal, Select, Table, Empty, cn, useToast } from "@/components/ui";
+import { Button, Card, Input, Modal, Select, Table, Empty, StatCard, cn, useToast } from "@/components/ui";
 import { Paginated } from "@/components/Pager";
 import { ImeiAdjustFields } from "@/components/ImeiTools";
 import { useAuth } from "@/components/AppShell";
+import { todayBusinessDate } from "@/lib/dates";
 import { MOVEMENT_LABELS, STOCK_REASONS, type StockReason } from "@/lib/stockReasons";
 import { partModelCodes, repairFitsPart } from "@/lib/partMatch";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -16,9 +17,9 @@ import { useLanguage } from "@/components/LanguageProvider";
  *  happened, how many, IMEIs for a tracked phone, the repair job or walk-in a part went to —
  *  and the day's or month's stock movements. */
 
-/** Today and this month in the shop's own time zone, for the period picker. */
+/** Today in the shop's own time zone, always YYYY-MM-DD for the period picker. */
 function today(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return todayBusinessDate();
 }
 /** Moves a day ("YYYY-MM-DD") or a month ("YYYY-MM") back or forward. */
 function shiftPeriod(value: string, step: number): string {
@@ -326,14 +327,19 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
 
 /** The stock movements of a day or a month: in, out, sold, used in repairs, and each one. */
 export function StockMovements() {
+  const { featureEnabled } = useAuth();
+  const showRepairs = featureEnabled("repair");
   const [movements, setMovements] = useState<Movement[]>([]);
   const [moveType, setMoveType] = useState("ALL");
   // Movements are looked at a day or a month at a time.
   const [periodKind, setPeriodKind] = useState<"day" | "month">("day");
   const [period, setPeriod] = useState(today);
+  const [loadError, setLoadError] = useState("");
 
   const load = useCallback(() => {
-    api<Movement[]>(`/api/v1/stock?movements=1&${period.length === 7 ? "month" : "date"}=${period}`).then(setMovements).catch(() => {});
+    api<Movement[]>(`/api/v1/stock?movements=1&${period.length === 7 ? "month" : "date"}=${period}`)
+      .then((rows) => { setMovements(rows); setLoadError(""); })
+      .catch((e) => setLoadError(e instanceof Error ? e.message : "Could not load movements"));
   }, [period]);
   useEffect(load, [load]);
 
@@ -366,7 +372,7 @@ export function StockMovements() {
               key={k}
               type="button"
               onClick={() => choosePeriodKind(k)}
-              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}
+              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-blue-600 text-white shadow" : "text-gray-500")}
             >
               {k === "day" ? "Day" : "Month"}
             </button>
@@ -396,26 +402,14 @@ export function StockMovements() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Stock in</div>
-          <div className="text-xl font-bold tabular-nums text-green-600">+{totals.stockIn.toLocaleString()}</div>
-        </Card>
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Stock out</div>
-          <div className="text-xl font-bold tabular-nums text-red-600">−{totals.stockOut.toLocaleString()}</div>
-        </Card>
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Sold</div>
-          <div className="text-xl font-bold tabular-nums">{totals.sold.toLocaleString()}</div>
-        </Card>
-        <Card className="space-y-1">
-          <div className="text-xs text-gray-500">Used in repairs</div>
-          <div className="text-xl font-bold tabular-nums">{totals.repair.toLocaleString()}</div>
-        </Card>
+      <div className={cn("grid grid-cols-2 gap-3", showRepairs ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+        <StatCard label="Stock in" value={`+${totals.stockIn.toLocaleString()}`} tone="green" />
+        <StatCard label="Stock out" value={`−${totals.stockOut.toLocaleString()}`} tone="red" />
+        <StatCard label="Sold" value={totals.sold.toLocaleString()} />
+        {showRepairs && <StatCard label="Used in repairs" value={totals.repair.toLocaleString()} tone="amber" />}
       </div>
 
-      {movements.length === 0 ? <Card><Empty message={periodKind === "month" ? "No movements this month" : "No movements on this day"} /></Card> : <>
+      {loadError ? <Card><Empty message={loadError} /></Card> : movements.length === 0 ? <Card><Empty message={periodKind === "month" ? "No movements this month" : "No movements on this day"} /></Card> : <>
       {/* Filter by what happened: every part used in repairs, everything damaged… */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {["ALL", ...[...new Set(movements.map((m) => m.type))]].map((t) => (

@@ -1,13 +1,16 @@
 import { withAuth, json, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { dateRangeUtc, isValidBusinessDate, todayBusinessDate } from "@/lib/dates";
+import { canonicalBusinessDate, todayBusinessDate } from "@/lib/dates";
+import { onBusinessDay, sumWalletDay, walletDayFetchRange } from "@/lib/walletDay";
 
 /** Every wallet movement on one business day, across the wallets this user can see, with
  *  the day's totals: money in, money out, transfers between wallets and withdrawals.
  *  ?date=YYYY-MM-DD (today when left out). */
 export const GET = withAuth("wallet.view", async ({ req, user }) => {
-  const date = req.nextUrl.searchParams.get("date") ?? todayBusinessDate();
-  if (!isValidBusinessDate(date)) throw new ApiError(422, "Invalid date");
+  const date = canonicalBusinessDate(req.nextUrl.searchParams.get("date") ?? "") ?? todayBusinessDate();
+  if (!canonicalBusinessDate(date)) throw new ApiError(422, "Invalid date");
+  const range = walletDayFetchRange(date);
+  if (!range) throw new ApiError(422, "Invalid date");
 
   const wallets = await prisma.wallet.findMany({
     where: {
@@ -18,24 +21,26 @@ export const GET = withAuth("wallet.view", async ({ req, user }) => {
     select: { id: true, name: true, currency: true },
   });
   const byId = new Map(wallets.map((w) => [w.id, w]));
-  const entries = await prisma.walletLedgerEntry.findMany({
-    where: { businessId: user.businessId, walletId: { in: wallets.map((w) => w.id) }, createdAt: dateRangeUtc(date) },
+  // Same business day the dashboard uses for net cash. A till sale is a debit, so it
+  // counts as money in — the cash balance and this card stay on the same day.
+  const loaded = await prisma.walletLedgerEntry.findMany({
+    where: {
+      businessId: user.businessId,
+      walletId: { in: wallets.map((w) => w.id) },
+      createdAt: range,
+    },
     orderBy: { createdAt: "desc" },
     take: 1000,
     select: { id: true, walletId: true, direction: true, amount: true, balanceAfter: true, refType: true, description: true, createdAt: true },
   });
+  const entries = loaded.filter((entry) => onBusinessDay(entry.createdAt, date));
 
-  // Totals per currency: what came in and went out, and of that, moves between own wallets
-  // (transfers) and owner withdrawals.
-  const totals: Record<string, { moneyIn: bigint; moneyOut: bigint; transfers: bigint; withdrawals: bigint; count: number }> = {};
-  for (const e of entries) {
-    const cur = byId.get(e.walletId)?.currency ?? "MMK";
-    const t = (totals[cur] ??= { moneyIn: 0n, moneyOut: 0n, transfers: 0n, withdrawals: 0n, count: 0 });
-    t.count++;
-    if (e.direction === "DEBIT") t.moneyIn += e.amount; else t.moneyOut += e.amount;
-    if (e.refType === "TRANSFER_OUT") t.transfers += e.amount;
-    if (e.refType === "WITHDRAW") t.withdrawals += e.amount;
-  }
+  const totals = sumWalletDay(entries.map((entry) => ({
+    direction: entry.direction as "DEBIT" | "CREDIT",
+    amount: entry.amount,
+    refType: entry.refType,
+    currency: byId.get(entry.walletId)?.currency ?? "MMK",
+  })));
 
   return json({
     date,

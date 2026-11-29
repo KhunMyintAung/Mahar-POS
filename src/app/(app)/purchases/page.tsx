@@ -308,9 +308,11 @@ export default function PurchasesPage() {
         </div>
       </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
-      </div>
+      {tab === "purchases" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
+        </div>
+      )}
 
       {tab === "suppliers" ? (
         <SupplierList
@@ -318,6 +320,7 @@ export default function PurchasesPage() {
           totals={supplierTotals}
           onShowPurchases={(sup) => { setSupplierFilterId(sup.id); setTab("purchases"); }}
           onNewPurchase={hasPerm("purchase.create") ? (sup) => openNew(sup) : undefined}
+          onAdd={hasPerm("customer.manage") ? () => setNewSupplier(true) : undefined}
         />
       ) : (<>
       {supplierFilter && (
@@ -340,7 +343,7 @@ export default function PurchasesPage() {
       )}
 
       {shownPurchases.length === 0 ? (
-        <Card><Empty message={supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"} /></Card>
+        <Card><Empty message={supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"} actionLabel={hasPerm("purchase.create") ? "New purchase" : undefined} onAction={() => openNew(supplierFilter ?? undefined)} /></Card>
       ) : (
         <Paginated rows={shownPurchases} resetKey={`${supplierFilterId}|${allDates ? "" : day}`}>{(pageRows) => (
         <Table headers={["Txn", "Date", "Supplier", "Items", "Total", "Paid", "Status", ""]} rightAlign={[4, 5]}>
@@ -660,7 +663,7 @@ export default function PurchasesPage() {
                 </p>
               </div>
               <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={() => setMoveTarget(null)}>Don't move</Button>
+                <Button variant="secondary" onClick={() => setMoveTarget(null)}>{"Don't move"}</Button>
                 <Button variant="danger" disabled={busy} onClick={() => void moveLine(moveTarget.p.id, other)}>
                   {other === "SERVICE" ? "Yes, move to Service" : "Yes, move to Sale"}
                 </Button>

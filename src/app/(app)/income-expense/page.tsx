@@ -8,6 +8,7 @@ import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, us
 import { useAuth } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { PageHeader } from "@/components/PageHeader";
+import { otherExpenseLabel, otherIncomeLabel } from "@/lib/incomeLabels";
 import { NewSupplierModal, type Supplier } from "@/components/SupplierList";
 import { SupplierPayments } from "@/components/SupplierPayments";
 import { DayPicker, todayDate } from "@/components/DayPicker";
@@ -239,12 +240,12 @@ export default function IncomeExpensePage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className={typeFilter === "INCOME" ? "rounded-lg ring-2 ring-green-500" : ""}>
-          <StatCard label={allDates ? "Total income" : day === todayDate() ? "Today's income" : "Income"} value={fmtMoney(totals.income, "MMK")} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing income only" : "Tap to list income"} />
+          <StatCard label={otherIncomeLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.income, "MMK")} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing other income only" : "Not from till sales"} />
         </div>
         <div className={typeFilter === "EXPENSE" ? "rounded-lg ring-2 ring-red-500" : ""}>
-          <StatCard label={allDates ? "Total expense" : day === todayDate() ? "Today's expense" : "Expense"} value={fmtMoney(totals.expense, "MMK")} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing expense only" : "Tap to list expense"} />
+          <StatCard label={otherExpenseLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.expense, "MMK")} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing other expense only" : "Not the cost of goods sold"} />
         </div>
-        <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), "MMK")} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => setTypeFilter("")} sub={typeFilter ? "Tap to show all" : undefined} />
+        <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), "MMK")} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => setTypeFilter("")} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
         <div className={typeFilter === "WITHDRAW" ? "rounded-lg ring-2 ring-amber-500" : ""}>
           <StatCard label="Withdrawals" value={fmtMoney(totals.withdraw ?? "0", "MMK")} tone="amber" onClick={() => pickType("WITHDRAW")} />
         </div>
@@ -286,7 +287,7 @@ export default function IncomeExpensePage() {
       )}
 
       {shownItems.length === 0 ? (
-        <Card><Empty message={allDates ? "No entries yet" : "No entries on this day"} /></Card>
+        <Card><Empty message={allDates ? "No other income or expense yet" : "No other income or expense on this day"} actionLabel={hasPerm("income_expense.create") ? "New entry" : undefined} onAction={() => setShowNew(true)} /></Card>
       ) : (
         <Table headers={["Txn", "Date", "Type", "Category", "Description", "Amount", ""]} rightAlign={[5]}>
           {shownItems.map((it) => (

@@ -91,14 +91,14 @@ export default function LoginPage() {
               {shown ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <label className="-mt-1 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Remember my username
-          </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="-mt-2 text-right">
-            <Link className="text-xs text-gray-500 hover:text-blue-600" href="/forgot-password">Forgot password?</Link>
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              Remember my username
+            </label>
+            <Link className="shrink-0 text-sm text-gray-500 hover:text-blue-600" href="/forgot-password">Forgot password?</Link>
           </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <Button type="submit" disabled={loading || !username || !password} className="w-full">
             {loading ? "Signing in…" : "Sign in"}
           </Button>
@@ -115,7 +115,7 @@ export default function LoginPage() {
         <div className="mt-3 flex justify-center">
           <PwaInstall />
         </div>
-        <div className="mt-4 flex flex-wrap justify-center gap-4 text-xs">
+        <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-gray-100 pt-4 text-sm dark:border-gray-800">
           <a className="text-gray-500 hover:text-blue-600" href="https://maharpos.shop">Home page</a>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /manual is a route handler serving plain HTML */}
           <a className="text-gray-500 hover:text-blue-600" href="/manual">User manual</a>

@@ -226,7 +226,7 @@ export default function SettingsPage() {
                 src={`https://www.openstreetmap.org/export/embed.html?bbox=${biz.longitude - 0.004},${biz.latitude - 0.003},${biz.longitude + 0.004},${biz.latitude + 0.003}&layer=mapnik&marker=${biz.latitude},${biz.longitude}`}
               />
             )}
-            <p className="text-xs text-gray-500">Press the button while you are at the shop. The repair QR page&apos;s location button opens this spot.</p>
+            <p className="text-xs text-gray-500">{phoneShop ? "Press the button while you are at the shop. The repair QR page's location button opens this spot." : "Press the button while you are at the shop. This is the spot shown for the shop."}</p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -234,7 +234,9 @@ export default function SettingsPage() {
             <Input label="Website button text" value={biz.websiteLabel} placeholder="Online Shop" onChange={(e) => setBiz({ ...biz, websiteLabel: e.target.value })} />
           </div>
           <p className="-mt-1 text-xs text-gray-500">
-            The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website.
+            {phoneShop
+              ? "The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website."
+              : "Shown where the shop links to its website, for example Visit our shop."}
           </p>
           <p className="text-xs text-gray-500">{`Default currency: ${data.business.currency} · Time zone: ${data.business.timezone}`}</p>
           <Button disabled={busy} onClick={() => save(() => api("/api/v1/settings", { method: "PATCH", body: biz }))}>Save profile</Button>
@@ -330,7 +332,7 @@ export default function SettingsPage() {
                 label="Business name"
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
-                placeholder={data.business.name}
+                placeholder="Type the business name"
               />
             </div>
             <Button

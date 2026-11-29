@@ -16,6 +16,7 @@ export async function api<T = unknown>(
     method: opts?.method ?? "GET",
     headers: opts?.body !== undefined ? { "content-type": "application/json" } : undefined,
     body: opts?.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    cache: "no-store",
   });
   if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops the signed-out state

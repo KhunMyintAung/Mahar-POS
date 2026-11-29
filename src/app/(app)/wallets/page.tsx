@@ -11,6 +11,7 @@ import { useAuth } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { WalletDay } from "@/components/WalletDay";
 import { PageHeader } from "@/components/PageHeader";
+import { walletSubtitle } from "@/lib/walletLabel";
 
 interface Wallet {
   id: string; name: string; code: string; type: string; currency: string;
@@ -135,7 +136,7 @@ export default function WalletsPage() {
             <tr key={w.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => router.push(`/wallets/${w.id}`)}>
               <td className="px-3 py-2.5">
                 <div className="font-medium text-blue-600">{w.name}</div>
-                <div className="text-xs text-gray-500">{[w.code, TYPE_LABELS[w.type] ?? w.type, w.currency].join(" · ")}</div>
+                <div className="text-xs text-gray-500">{walletSubtitle({ code: w.code, type: w.type, currency: w.currency, typeLabel: TYPE_LABELS[w.type] ?? w.type })}</div>
               </td>
               <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${BigInt(w.currentBalance) < BigInt(w.minBalance) ? "text-red-600" : ""}`}>
                 {fmtMoney(w.currentBalance)}
