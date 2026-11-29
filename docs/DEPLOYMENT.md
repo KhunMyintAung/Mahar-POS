@@ -24,6 +24,8 @@ Mock-only Linux safety tests (`node scripts/deployment/test-installer.mjs`) က 
 
 ## Existing script
 
+GitHub App တွင် Actions dispatch permission မရှိလျှင် owner ကို manual build စခိုင်းနိုင်ပါတယ်။ Approved VPS ပေါ် native build ဆက်လုပ်ရန် ရွေးထားလျှင် `scripts/deployment/build-linux-bundle.sh SOURCE_TAR_GZ SOURCE_SHA256 FULL_GIT_SHA OUTPUT_DIR` ကို fresh private incoming folder တွင် သုံးပါ။ ၎င်းသည် exact `git archive` SHA/checksum စစ်၍ Node 22/Linux၊ low CPU/disk priority၊ tests/lint/mock-installer/full build ကို ပြေးပြီး verified `app/` + `prisma/` bundle ထုတ်သည်။ Production env မဖတ်၊ database မပြောင်း၊ PM2 မရပ်ပါ။ Build အောင်မြင်ပြီးမှ အပေါ်က safe installer ကို သီးခြား run ပါ။ Resource နည်းသည့် VPS ပေါ် build ကာလတွင် live app နှေးနိုင်ပါတယ်။
+
 `scripts/deploy-test.sh` က မူလ build-on-VPS workflow ဖြစ်ပါတယ်။ Resource နည်းသော server မှာ build လုပ်တာက live shops ကို နှေးစေနိုင်လို့ ပုံမှန် release အတွက် GitHub-built Linux bundle ကို ပိုနှစ်သက်ပါ။ Type-check ကို local/CI မှာ အောင်မြင်စေပြီး production build/runtime ကို မသိမသာ bypass မလုပ်ပါ။
 
 ## Verify
