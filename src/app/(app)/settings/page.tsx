@@ -12,6 +12,7 @@ import { BusinessLogoCard } from "@/components/BusinessLogoCard";
 import { WarrantySettingsCard } from "@/components/WarrantySettingsCard";
 import { BranchesCard } from "@/components/BranchesCard";
 import { PrinterPaperCard } from "@/components/PrinterPaperCard";
+import { ThirdPartyPrintCard } from "@/components/ThirdPartyPrintCard";
 import { GsheetSyncCard } from "@/components/GsheetSyncCard";
 import {
   defaultFeaturesForMode,
@@ -251,6 +252,9 @@ export default function SettingsPage() {
 
       {current === "printing" && <>
       <PrinterPaperCard />
+
+      {/* Any shop, including a mini mart. A phone uses it; a computer still prints as before. */}
+      <ThirdPartyPrintCard />
 
       {featureEnabled("repair") && <RepairVoucherSettingsCard />}
 

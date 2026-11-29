@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { Tx } from "@/lib/prisma";
 import { ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
@@ -5,6 +6,7 @@ import { nextNumber } from "@/lib/sequence";
 import { postLedger } from "./walletService";
 import { BENCH_STATUSES, canMove, type RepairPriority, type RepairStatus } from "@/lib/repairStatus";
 import { formatVoucherNo, parseRepairVoucherSettings, shopPrefix } from "@/lib/repairVoucherSettings";
+import { sumCostItems, type RepairCostItem } from "@/lib/repairCostItems";
 
 export const REPAIR_VOUCHER_SETTING = "repair_voucher";
 
@@ -200,7 +202,12 @@ export async function updateRepairDetails(
  */
 export async function payRepairBalance(
   tx: Tx,
-  opts: { businessId: string; userId: string; jobId: string; finalCost?: bigint; partsCost?: bigint; walletId?: string }
+  opts: {
+    businessId: string; userId: string; jobId: string;
+    finalCost?: bigint; partsCost?: bigint; walletId?: string;
+    /** The whole list. When it is sent, it is what the job keeps, and partsCost is its sum. */
+    costItems?: RepairCostItem[];
+  }
 ) {
   const job = await tx.repairJob.findFirst({
     where: { id: opts.jobId, businessId: opts.businessId, deletedAt: null },
@@ -218,7 +225,8 @@ export async function payRepairBalance(
   }
   const balance = finalCost - job.paidAmount;
   if (balance > 0n && !opts.walletId) throw new ApiError(422, "Choose the wallet the money went into");
-  const partsCost = opts.partsCost ?? job.partsCost;
+  // A list replaces the single total. Omitting it leaves the lines already on the job.
+  const partsCost = opts.costItems ? sumCostItems(opts.costItems) : opts.partsCost ?? job.partsCost;
   if (partsCost < 0n) throw new ApiError(422, "Amounts cannot be negative");
 
   if (balance > 0n && opts.walletId) {
@@ -236,7 +244,10 @@ export async function payRepairBalance(
 
   const updated = await tx.repairJob.update({
     where: { id: job.id },
-    data: { finalCost, paidAmount: finalCost, partsCost },
+    data: {
+      finalCost, paidAmount: finalCost, partsCost,
+      ...(opts.costItems ? { costItems: opts.costItems as unknown as Prisma.InputJsonValue } : {}),
+    },
   });
 
   await audit(tx, {
@@ -266,6 +277,8 @@ export async function updateRepairStatus(
     jobId: string;
     status: RepairStatus;
     partsCost?: bigint;
+    /** The whole list, when the form edited the lines. partsCost becomes their sum. */
+    costItems?: RepairCostItem[];
     finalCost?: bigint;
     technicianId?: string;
     notes?: string;
@@ -282,7 +295,7 @@ export async function updateRepairStatus(
   }
 
   const finalCost = opts.finalCost ?? job.finalCost;
-  const partsCost = opts.partsCost ?? job.partsCost;
+  const partsCost = opts.costItems ? sumCostItems(opts.costItems) : opts.partsCost ?? job.partsCost;
   if (finalCost < 0n || partsCost < 0n) throw new ApiError(422, "Amounts cannot be negative");
 
   let paidAmount = job.paidAmount;
@@ -321,6 +334,7 @@ export async function updateRepairStatus(
     data: {
       status: opts.status,
       partsCost,
+      ...(opts.costItems ? { costItems: opts.costItems as unknown as Prisma.InputJsonValue } : {}),
       finalCost,
       paidAmount,
       technicianId: opts.technicianId ?? job.technicianId,

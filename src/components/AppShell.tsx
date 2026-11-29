@@ -14,6 +14,7 @@ import {
 import { api } from "@/lib/client";
 import { ToastProvider, cn, useToast } from "./ui";
 import { CLOUD_PRINT_EVENT, setCloudPrintAllowed, type CloudPrintNotice } from "@/lib/cloudPrintSend";
+import { PRINT_APP_EVENT, setThirdPartyPrintState, type PrintAppNotice } from "@/lib/thirdPartyPrintSend";
 import { PwaInstall } from "./PwaInstall";
 import { SoundToggle } from "./SoundToggle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -40,6 +41,8 @@ interface Me {
   edition: "FULL" | "PLAY";
   /** This shop's phones send slips to its counter printer (lib/cloudPrint.ts). */
   cloudPrint?: boolean;
+  /** Print app for phones (lib/thirdPartyPrint.ts). Any shop can turn it on. */
+  thirdPartyPrint?: { enabled?: boolean; app?: string };
 }
 
 /** The outcome of a slip a phone sent to the counter printer, as a toast. */
@@ -50,8 +53,16 @@ function CloudPrintNotices() {
       const { ok, message } = (e as CustomEvent<CloudPrintNotice>).detail;
       push(message, ok ? "success" : "error");
     };
+    const onPrintApp = (e: Event) => {
+      const { ok, message } = (e as CustomEvent<PrintAppNotice>).detail;
+      push(message, ok ? "success" : "error");
+    };
     window.addEventListener(CLOUD_PRINT_EVENT, onNotice);
-    return () => window.removeEventListener(CLOUD_PRINT_EVENT, onNotice);
+    window.addEventListener(PRINT_APP_EVENT, onPrintApp);
+    return () => {
+      window.removeEventListener(CLOUD_PRINT_EVENT, onNotice);
+      window.removeEventListener(PRINT_APP_EVENT, onPrintApp);
+    };
   }, [push]);
   return null;
 }
@@ -226,6 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setCloudPrintAllowed(me?.cloudPrint ?? false);
+    setThirdPartyPrintState(me?.thirdPartyPrint);
   }, [me]);
 
   if (loading || !me) {

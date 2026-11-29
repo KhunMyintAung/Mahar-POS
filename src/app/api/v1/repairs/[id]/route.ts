@@ -3,6 +3,7 @@ import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { REPAIR_STATUSES, deleteRepairJob, updateRepairStatus } from "@/services/repairService";
+import { normalizeCostItems } from "@/lib/repairCostItems";
 import { notifyAuditFeed, repairStatusNotice } from "@/lib/telegramNotify";
 
 export const GET = withAuth("repair.view", async ({ user, params }) => {
@@ -16,6 +17,11 @@ export const GET = withAuth("repair.view", async ({ user, params }) => {
 const patchSchema = z.object({
   status: z.enum(REPAIR_STATUSES),
   partsCost: z.string().regex(/^\d+(\.\d+)?$/).optional(),
+  costItems: z.array(z.object({
+    id: z.string().trim().max(40).optional(),
+    name: z.string().trim().min(1).max(120),
+    amount: z.string().regex(/^\d+(\.\d+)?$/),
+  })).max(40).optional(),
   finalCost: z.string().regex(/^\d+(\.\d+)?$/).optional(),
   technicianId: z.string().optional(),
   notes: z.string().trim().max(500).optional(),
@@ -37,6 +43,7 @@ export const PATCH = withAuth("repair.update", async ({ req, user, params }) => 
       jobId: params.id,
       status: body.status,
       partsCost: body.partsCost === undefined ? undefined : toMinor(body.partsCost),
+      costItems: body.costItems === undefined ? undefined : normalizeCostItems(body.costItems),
       finalCost: body.finalCost === undefined ? undefined : toMinor(body.finalCost),
       technicianId: body.technicianId,
       notes: body.notes,

@@ -196,6 +196,12 @@ model RepairJob {
    */
   estimatedCost BigInt @default(0)
   partsCost     BigInt @default(0)
+  /**
+   * Each part or charge on its own line ({ id, name, amount }), so adding one keeps the
+   * others. amount is minor units, as a string. partsCost is their sum. An empty list is a
+   * job whose cost was entered as one total, before lines were kept.
+   */
+  costItems     Json   @default("[]")
   finalCost     BigInt @default(0)
   /**
    * Taken at drop-off and set against the final charge.
