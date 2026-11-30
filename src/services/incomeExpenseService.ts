@@ -4,7 +4,7 @@ import { nextNumber } from "@/lib/sequence";
 import { postLedger, reverseLedgerEntries } from "./walletService";
 import { assertDateOpen } from "./closeGuard";
 import { audit } from "@/lib/audit";
-import { businessDateOf } from "@/lib/dates";
+import { businessDateOf, todayBusinessDate } from "@/lib/dates";
 import { ensureStandardCategories } from "@/lib/incomeCategories";
 import { businessCurrency } from "@/services/currencyService";
 
@@ -217,6 +217,12 @@ export async function recordPurchaseExpense(tx: Tx, opts: { businessId: string; 
   // as the supplier is paid (recordPayablePaymentExpense), so it is not asked about here.
   // Nothing paid yet: only the side is kept, for when the supplier is paid.
   if (purchase.paidAmount <= 0n) return later[0] ?? null;
+  // A new expense goes on the purchase's own day, so only today's purchase: an older day has
+  // already been reported (and may be closed), and adding to it now changes those figures.
+  if (purchase.date !== todayBusinessDate()) {
+    throw new ApiError(422, `${purchase.txnNo} is from ${purchase.date}. Only today's purchase can be added to expense, so reports already given do not change.`);
+  }
+  await assertDateOpen(tx, purchase.branchId, purchase.date);
   // The wallet that paid, or for a purchase on credit the branch's first MMK wallet.
   const wallet = purchase.walletId
     ? await tx.wallet.findUnique({ where: { id: purchase.walletId } })
@@ -254,6 +260,20 @@ export async function recordPurchaseExpense(tx: Tx, opts: { businessId: string; 
     after: { txnNo: it.txnNo, type: "EXPENSE", category: categoryName, amount: purchase.paidAmount, purchase: purchase.txnNo },
   });
   return it;
+}
+
+/** Takes a purchase back out of expense ("Add to expense" pressed by mistake). The record
+ *  moved no money, so only the entry is voided; the purchase, its stock and the wallet stay
+ *  as they are. Its day must still be open, like any other void. */
+export async function removePurchaseExpense(tx: Tx, opts: { businessId: string; userId: string; purchaseId: string; reason: string }) {
+  const purchase = await tx.purchase.findFirst({ where: { id: opts.purchaseId, businessId: opts.businessId, deletedAt: null } });
+  if (!purchase) throw new ApiError(404, "Purchase not found");
+  const entry = await tx.incomeExpense.findUnique({ where: { purchaseId: purchase.id } });
+  if (!entry || entry.businessId !== opts.businessId || entry.status === "REVERSED") {
+    throw new ApiError(422, `${purchase.txnNo} is not in expense`);
+  }
+  await reverseIncomeExpense(tx, { id: entry.id, reason: opts.reason, userId: opts.userId, businessId: opts.businessId });
+  return { purchase: purchase.txnNo, expense: entry.txnNo, amount: entry.amount };
 }
 
 /** A payment to a supplier for a purchase on credit: its cost goes into expense on the day

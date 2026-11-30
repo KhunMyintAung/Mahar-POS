@@ -20,6 +20,7 @@ export const GET = withAuth("payable.view", async ({ req, user }) => {
     deletedAt: null,
     ...branchScope(user),
     ...(sp.get("status") ? { status: sp.get("status")! } : { status: { not: "CANCELLED" } }),
+    ...(sp.get("supplierId") ? { supplierId: sp.get("supplierId")! } : {}),
     ...(sp.get("q") ? { OR: [{ txnNo: { contains: sp.get("q")!, mode: "insensitive" as const } }, { reference: { contains: sp.get("q")!, mode: "insensitive" as const } }] } : {}),
   };
   // ?date=YYYY-MM-DD lists only that day's records; the outstanding total is always every day's.
@@ -29,7 +30,7 @@ export const GET = withAuth("payable.view", async ({ req, user }) => {
     prisma.payable.findMany({
       where: listWhere,
       orderBy: { createdAt: "desc" },
-      include: { supplier: { select: { name: true, phone: true } }, payments: true },
+      include: { supplier: { select: { id: true, name: true, phone: true } }, payments: true },
       skip, take,
     }),
     prisma.payable.count({ where: listWhere }),
