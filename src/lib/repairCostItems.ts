@@ -19,6 +19,8 @@ export interface CostDraft {
   /** The old single total, shown as one line until the job has real lines. Dropped once
    *  the server has itemised that total, so it is not added a second time. */
   synthetic?: boolean;
+  /** A part picked from stock that has not left it yet: it goes out with Mark as paid. */
+  itemId?: string;
 }
 
 const MAX_LINES = 40;
@@ -129,6 +131,13 @@ export function normalizeCostItems(items: readonly { id?: string; name: string; 
 
 export function linesTotalMinor(lines: readonly CostDraft[]): bigint {
   return sumCostItems(normalizeCostItems(costItemsPayload(lines)));
+}
+
+/** The stock parts on the form, one entry per item, for Mark as paid to take out. */
+export function pickedParts(lines: readonly CostDraft[]): { itemId: string; quantity: number }[] {
+  const counts = new Map<string, number>();
+  for (const line of lines) if (line.itemId) counts.set(line.itemId, (counts.get(line.itemId) ?? 0) + 1);
+  return [...counts].map(([itemId, quantity]) => ({ itemId, quantity }));
 }
 
 /** A part taken from stock, or put back, folded into the lines the job already has.

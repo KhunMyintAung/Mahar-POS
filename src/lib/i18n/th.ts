@@ -338,6 +338,7 @@ export const TH: Record<string, string> = {
   "Reason": "เหตุผล",
   "Reason / note": "เหตุผล / หมายเหตุ",
   "Void": "ยกเลิกรายการ",
+  "From stock · taken out when marked as paid": "จากสต็อก · ตัดออกเมื่อกดชำระแล้ว",
   "Saving...": "กำลังบันทึก...",
   "Money Transfer": "โอนเงิน",
   "New transfer": "โอนใหม่",

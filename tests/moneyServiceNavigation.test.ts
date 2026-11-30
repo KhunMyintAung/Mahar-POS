@@ -58,49 +58,26 @@ function render(permissions: string[], features: Record<string, boolean>, sectio
 beforeEach(() => state.api.mockClear());
 
 describe("Money Service section access", () => {
-  it("offers both operations together without making withdrawal a separate route link", () => {
+  it("shows only customers' transfers and cash-outs, never the owner's withdrawal", () => {
     const html = render(["wallet.transfer", "wallet.withdraw"], { transfers: true, withdraw: true });
-    // Distinct names: customers' KBZPay/Wave cash-out is not the owner taking money out.
-    expect(html).toContain("Customer transfer &amp; cash-out");
-    expect(html).toContain("Owner withdrawal");
     expect(html).toContain('data-section="customers"');
-    expect(html).not.toContain('href="/withdraw"');
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('aria-pressed="false"');
-  });
-
-  it("renders the existing withdrawal component when the withdrawal section is selected", () => {
-    const html = render(["wallet.transfer", "wallet.withdraw"], { transfers: true, withdraw: true }, "WITHDRAW");
-    expect(html).toContain('data-section="withdraw"');
-    expect(html).not.toContain('data-section="customers"');
-  });
-
-  it("lets withdrawal-only staff use the shared page even with transfers disabled", () => {
-    const html = render(["wallet.withdraw"], { transfers: false, withdraw: true });
-    expect(html).toContain('data-section="withdraw"');
-    expect(html).not.toContain('data-section="customers"');
-    expect(state.api).not.toHaveBeenCalled();
-  });
-
-  it("does not expose owner withdrawal to transfer-only staff", () => {
-    const html = render(["wallet.transfer"], { transfers: true, withdraw: true });
-    expect(html).toContain('data-section="customers"');
-    expect(html).not.toContain("Owner withdrawal");
     expect(html).not.toContain('data-section="withdraw"');
+    expect(html).not.toContain("Owner withdrawal");
+    expect(html).not.toContain('href="/withdraw"');
   });
 
-  it("falls back safely when a selected section's module is turned off", () => {
-    const html = render(["wallet.transfer", "wallet.withdraw"], { transfers: true, withdraw: false }, "WITHDRAW");
+  it("ignores an old withdrawal section choice", () => {
+    const html = render(["wallet.transfer", "wallet.withdraw"], { transfers: true, withdraw: true }, "WITHDRAW");
     expect(html).toContain('data-section="customers"');
-    expect(html).not.toContain("Owner withdrawal");
+    expect(html).not.toContain('data-section="withdraw"');
   });
 
   it.each([
     [[], { transfers: true, withdraw: true }],
+    [["wallet.withdraw"], { transfers: true, withdraw: true }],
     [["wallet.transfer"], { transfers: false, withdraw: true }],
-    [["wallet.withdraw"], { transfers: true, withdraw: false }],
     [["wallet.transfer", "wallet.withdraw"], { transfers: false, withdraw: false }],
-  ] as [string[], Record<string, boolean>][])('renders neither service without a matching permission/module pair (%j, %j)', (permissions, features) => {
+  ] as [string[], Record<string, boolean>][])("renders nothing without transfer permission and module (%j, %j)", (permissions, features) => {
     expect(render(permissions, features)).toBe("");
     expect(state.api).not.toHaveBeenCalled();
   });

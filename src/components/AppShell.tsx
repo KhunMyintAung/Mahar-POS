@@ -158,7 +158,8 @@ interface NavTab {
 const WALLET_TABS: NavTab[] = [
   { href: "/wallets", label: "Wallets", icon: Wallet, perm: "wallet.view", feature: "wallets" },
   // Customers' KBZPay / Wave transfers and cash-outs, with the shop's fee.
-  { href: "/money-service", label: "Transfer & Cash-out", icon: ArrowLeftRight, perm: "wallet.transfer", feature: "transfers", alternativeAccess: { perm: "wallet.withdraw", feature: "withdraw" }, activePaths: ["/withdraw"] },
+  // Owner withdrawal is no longer offered in the menu or on this page (the shop removed it).
+  { href: "/money-service", label: "Transfer & Cash-out", icon: ArrowLeftRight, perm: "wallet.transfer", feature: "transfers" },
 ];
 
 // Removing a menu entry must not remove its direct URL's module guard.

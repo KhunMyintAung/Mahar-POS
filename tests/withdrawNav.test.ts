@@ -12,17 +12,17 @@ describe("withdraw belongs inside Money Service, not the sidebar", () => {
     expect(src).toMatch(/href: "\/money-service", label: "Transfer & Cash-out"/);
   });
 
-  it("keeps withdrawal-only users able to reach the shared money-service destination", () => {
-    expect(src).toMatch(/href: "\/money-service"[^\n]*perm: "wallet.transfer", feature: "transfers"[^\n]*alternativeAccess: \{ perm: "wallet.withdraw", feature: "withdraw" \}/);
+  it("no longer offers the owner's withdrawal through Money Service", () => {
+    const line = src.split("\n").find((l) => l.includes('href: "/money-service"')) ?? "";
+    expect(line).toMatch(/perm: "wallet.transfer", feature: "transfers"/);
+    expect(line).not.toContain("alternativeAccess");
+    expect(line).not.toContain("/withdraw");
     expect(src).toContain("hasPerm(t.perm) && featureEnabled(t.feature)");
-    expect(src).toContain("hasPerm(t.alternativeAccess.perm) && featureEnabled(t.alternativeAccess.feature)");
   });
 
-  it("retains the direct withdrawal URL's module guard without rendering it as a sidebar child", () => {
+  it("retains the direct withdrawal URL's module guard without rendering it in the menu", () => {
     expect(src).toMatch(/const COMPAT_WALLET_PAGES[^=]*= \[\s*\{ href: "\/withdraw", feature: "withdraw" \}/);
     expect(src).toContain("[...NAV, ...WALLET_TABS, ...COMPAT_WALLET_PAGES].some(");
-    expect(src).toContain("featureEnabled(alternativeFeature)");
-    expect(src).toContain('activePaths: ["/withdraw"]');
     expect(src).toContain("navPathActive(t, pathname)");
   });
 
