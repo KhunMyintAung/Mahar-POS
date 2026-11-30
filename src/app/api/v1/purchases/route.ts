@@ -53,7 +53,7 @@ export const GET = withAuth("purchase.view", async ({ req, user }) => {
   const laterOf = new Map(paidLater.map((g) => [g.fromPurchaseId, g._sum.amount ?? 0n]));
   const lineOf = new Map(expenses.map((e) => [e.purchaseId, serviceCat && e.categoryId === serviceCat.id ? "SERVICE" : "SALE"]));
   return json({
-    purchases: (await withPaymentsSince(user.businessId, purchases)).map((p) => ({ ...p, supplierName: p.supplierId ? byId.get(p.supplierId) : undefined, expenseLine: lineOf.get(p.id) ?? (laterOf.has(p.id) ? (p.line === "SERVICE" ? "SERVICE" : "SALE") : null), line: p.line ?? null })),
+    purchases: (await withPaymentsSince(user.businessId, purchases)).map((p) => ({ ...p, supplierName: p.supplierId ? byId.get(p.supplierId) : undefined, expenseLine: lineOf.get(p.id) ?? (laterOf.has(p.id) ? (p.line === "SERVICE" ? "SERVICE" : "SALE") : null), expenseVoidable: lineOf.has(p.id), line: p.line ?? null })),
     total, page, pageSize,
     totalAmount: agg._sum.total ?? 0n,
   });

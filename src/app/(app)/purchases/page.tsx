@@ -26,6 +26,8 @@ interface Purchase {
   tradeIn?: boolean;
   /** The expense it was recorded as, if any: goods to sell or repair parts. */
   expenseLine?: "SALE" | "SERVICE" | null;
+  /** Its own expense record exists (from "Add to expense"), so it can be voided. */
+  expenseVoidable?: boolean;
   /** What it was bought for; on credit, its expense goes in on that side as the supplier is paid. */
   line?: "SALE" | "SERVICE" | null;
   lines: { id: string; quantity: number; unitCost: string; item: { name: string } }[];
@@ -72,6 +74,9 @@ export default function PurchasesPage() {
   const [day, setDay] = useState(todayDate);
   const [allDates, setAllDates] = useState(false);
   const inPeriod = (date: string) => allDates || date === day;
+  // The Suppliers tab has no day picker, so it always shows everything bought from each
+  // supplier (a day's totals there read as 0 for anyone not dealt with today).
+  const supplierAllTime = allDates || tab === "suppliers";
   // Expense entries paid to a supplier (Income & Expense), added into that supplier's total.
   const canExpenses = hasPerm("income_expense.view");
   const [supplierExpense, setSupplierExpense] = useState<Map<string, bigint>>(new Map());
@@ -115,17 +120,17 @@ export default function PurchasesPage() {
   useEffect(() => {
     if (!canExpenses) return;
     let live = true;
-    api<{ suppliers: { supplierId: string; total: string }[] }>(`/api/v1/income-expense/suppliers?${allDates ? "all=1" : `date=${day}`}`)
+    api<{ suppliers: { supplierId: string; total: string }[] }>(`/api/v1/income-expense/suppliers?${supplierAllTime ? "all=1" : `date=${day}`}`)
       .then((d) => { if (live) setSupplierExpense(new Map(d.suppliers.map((r) => [r.supplierId, BigInt(r.total)]))); })
       .catch(() => {});
     return () => { live = false; };
-  }, [canExpenses, day, allDates]);
+  }, [canExpenses, day, supplierAllTime]);
 
   const supplierTotals = useMemo(() => {
     const m = new Map<string, SupplierTotals>();
     const blank = { count: 0, total: 0n, unpaid: 0n, expense: 0n };
     for (const p of purchases ?? []) {
-      if (!p.supplierId || p.status === "CANCELLED" || !(allDates || p.date === day)) continue;
+      if (!p.supplierId || p.status === "CANCELLED" || !(supplierAllTime || p.date === day)) continue;
       const t = m.get(p.supplierId) ?? blank;
       const total = BigInt(p.total);
       const left = total - BigInt(p.paidAmount);
@@ -133,7 +138,7 @@ export default function PurchasesPage() {
     }
     for (const [id, expense] of supplierExpense) m.set(id, { ...(m.get(id) ?? blank), expense });
     return m;
-  }, [purchases, supplierExpense, day, allDates]);
+  }, [purchases, supplierExpense, day, supplierAllTime]);
   const shownPurchases = (purchases ?? []).filter((p) => inPeriod(p.date) && (!supplierFilterId || p.supplierId === supplierFilterId));
 
   const mmkWallets = wallets.filter((w) => w.currency === cur);
@@ -206,6 +211,24 @@ export default function PurchasesPage() {
       load();
     } catch (e) {
       push(e instanceof Error ? e.message : "Could not add to expense", "error");
+    }
+  }
+
+  // "Add to expense" pressed by mistake: void that expense record (no money moves).
+  const [voidExpense, setVoidExpense] = useState<Purchase | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  async function confirmVoidExpense() {
+    if (!voidExpense) return;
+    setBusy(true);
+    try {
+      await api(`/api/v1/purchases/${voidExpense.id}/expense/void`, { method: "POST", body: { reason: voidReason } });
+      push(`${voidExpense.txnNo} taken out of expense`);
+      setVoidExpense(null); setVoidReason("");
+      load();
+    } catch (e) {
+      push(e instanceof Error ? e.message : "Failed", "error");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -375,10 +398,11 @@ export default function PurchasesPage() {
               <td className="px-3 py-2">
                 <div className="flex justify-end gap-1">
                   <Button size="sm" variant="secondary" onClick={() => setVoucherFor(p.id)}>Voucher</Button>
-                  {/* Paid, but its cost never went into expense: put it there now, without
-                      taking the money out of the wallet a second time. */}
-                  {p.status === "COMPLETED" && !p.tradeIn && !p.expenseLine && BigInt(p.paidAmount) > 0n && hasPerm("purchase.create") && (
-                    <Button size="sm" variant="ghost" onClick={() => addPurchaseExpense({ id: p.id, total: p.paidAmount, line: p.line ?? "SALE" })}>Add to expense</Button>
+                  {/* No "Add to expense" here: a paid purchase goes into expense by itself when
+                      it is saved, and pressing it on an older day changed reports already given
+                      (the shop asked for it to be removed). A mistaken one can be voided. */}
+                  {p.expenseVoidable && hasPerm("purchase.cancel") && (
+                    <Button size="sm" variant="ghost" onClick={() => { setVoidReason(""); setVoidExpense(p); }}>Void expense</Button>
                   )}
                   {p.status === "COMPLETED" && hasPerm("purchase.cancel") && (
                     <Button size="sm" variant="ghost" onClick={() => setCancelTarget(p)}>Cancel</Button>
@@ -646,6 +670,18 @@ export default function PurchasesPage() {
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setCancelTarget(null)}>Close</Button>
             <Button variant="danger" onClick={cancel} disabled={busy || reason.trim().length < 3}>Cancel purchase</Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={!!voidExpense} onClose={() => setVoidExpense(null)} title="Void expense">
+        <div className="space-y-3">
+          <p className="text-sm font-medium">{voidExpense?.txnNo}</p>
+          <p className="text-sm text-gray-600 dark:text-gray-300">Only the expense record is taken out. The purchase, its stock and the wallet stay as they are. Logged in the audit trail.</p>
+          <Input label="Reason (required)" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setVoidExpense(null)}>Close</Button>
+            <Button variant="danger" onClick={confirmVoidExpense} disabled={busy || voidReason.trim().length < 3}>Void expense</Button>
           </div>
         </div>
       </Modal>

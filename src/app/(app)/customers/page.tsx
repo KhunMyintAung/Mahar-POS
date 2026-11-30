@@ -31,7 +31,9 @@ export default function CustomersPage() {
   const cur = useCurrency();
   const [contacts, setContacts] = useState<ContactBalanceRow[] | null>(null);
   const [q, setQ] = useState("");
-  const [type, setType] = useState("");
+  // Customers only to start with; suppliers have their own list (Purchases → Suppliers), so
+  // the two are not mixed. Another type, or all of them, is one pick away.
+  const [type, setType] = useState("CUSTOMER");
   const [showNew, setShowNew] = useNewModal();
   const [busy, setBusy] = useState(false);
   const router = useRouter();

@@ -10,14 +10,14 @@ import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { PageHeader } from "@/components/PageHeader";
 import { DayPicker, todayDate } from "@/components/DayPicker";
-import Link from "next/link";
 import { receiptForSale, SaleReprintDialog, type SavedSale } from "@/components/SaleReprint";
 import type { ReceiptData } from "@/components/SaleReceipt";
+import { DebtStatement, debtsByPerson, type DebtRecord } from "@/components/DebtStatement";
 
 interface Item {
   id: string; txnNo: string; originalAmount: string; paidAmount: string; remainingAmount: string;
   currency: string; dueDate?: string; status: string; aging: string; notes?: string;
-  customer?: { id: string; name: string; phone?: string; address?: string }; supplier?: { name: string; phone?: string };
+  customer?: { id: string; name: string; phone?: string; address?: string }; supplier?: { id?: string; name: string; phone?: string };
   creditDate?: string; payableDate?: string; category?: string; reference?: string;
   /** The POS sale the debt came from, with what was bought. */
   sale?: { saleNo: string; date: string; items: { name: string; quantity: number; lineTotal: string }[] } | null;
@@ -81,6 +81,10 @@ function CreditContent() {
   const { push } = useToast();
   const { hasPerm, defaultBranchId, me } = useAuth();
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  // "By person": each person's totals over every day. A name opens their statement.
+  const [view, setView] = useState<"records" | "people">("records");
+  const [everyRecord, setEveryRecord] = useState<DebtRecord[] | null>(null);
+  const [statementFor, setStatementFor] = useState<{ id: string; name: string } | null>(null);
 
   /** The slip of the sale a debt came from, rebuilt from the saved sale. */
   async function reprint(saleNo: string) {
@@ -107,9 +111,13 @@ function CreditContent() {
     api<{ items: Item[]; totalOutstanding: string }>(`${base}?pageSize=${allDates ? 100 : 1000}${allDates ? "" : `&date=${day}`}`)
       .then((d) => { setItems(d.items); setOutstanding(d.totalOutstanding); })
       .catch((e) => push(e.message, "error"));
+    setEveryRecord(null);
+    if (view === "people") {
+      api<{ items: DebtRecord[] }>(`${base}?pageSize=1000`).then((d) => setEveryRecord(d.items)).catch((e) => push(e.message, "error"));
+    }
     api<{ contacts: Contact[] }>("/api/v1/customers?pageSize=200").then((d) => setContacts(d.contacts)).catch(() => {});
     api<Wallet[]>("/api/v1/wallets").then(setWallets).catch(() => {});
-  }, [base, push, day, allDates]);
+  }, [base, push, day, allDates, view]);
   useEffect(() => {
     const timer = window.setTimeout(load, 0);
     return () => window.clearTimeout(timer);
@@ -161,7 +169,22 @@ function CreditContent() {
 
   const canCreate = hasPerm(isRec ? "credit.create" : "payable.create");
   const canPay = hasPerm(isRec ? "credit.collect" : "payable.pay");
-  const contactOptions = contacts.filter((c) => (isRec ? true : c.type === "SUPPLIER" || c.type === "CREDITOR" || c.type === "OTHER"));
+  // Customers' debts list customers only, suppliers' only suppliers — never the two mixed.
+  const contactOptions = contacts.filter((c) => (isRec
+    ? c.type !== "SUPPLIER" && c.type !== "CREDITOR"
+    : c.type === "SUPPLIER" || c.type === "CREDITOR" || c.type === "OTHER"));
+  const personOf = (it: Item) => {
+    const who = isRec ? it.customer : it.supplier;
+    return who?.id ? { id: who.id, name: who.name } : null;
+  };
+  const nameCell = (it: Item, className: string) => {
+    const who = personOf(it);
+    const name = (isRec ? it.customer : it.supplier)?.name;
+    return who
+      ? <button type="button" onClick={() => setStatementFor(who)} className={cn("text-left text-blue-600 hover:underline", className)}>{name}</button>
+      : <span className={className}>{name}</span>;
+  };
+  const people = everyRecord ? debtsByPerson(everyRecord, isRec ? "receivable" : "payable") : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -190,10 +213,29 @@ function CreditContent() {
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
-        <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
+        <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
+          {([["records", "Records"], ["people", "By person"]] as const).map(([v, label]) => (
+            <button key={v} type="button" onClick={() => setView(v)} className={cn("whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium", view === v ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>{label}</button>
+          ))}
+        </div>
+        {view === "records" && <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
       </div>
 
-      {!items ? <Spinner /> : items.length === 0 ? (
+      {view === "people" ? (!people ? <Spinner /> : people.length === 0 ? (
+        <Card><Empty message={`No ${tab} records`} /></Card>
+      ) : (
+        <Table headers={[isRec ? "Customer" : "Supplier", "Records", "Took", "Paid", "Still owed"]} rightAlign={[1, 2, 3, 4]}>
+          {people.map((p) => (
+            <tr key={p.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => setStatementFor({ id: p.id, name: p.name })}>
+              <td className="px-3 py-2.5 font-medium text-blue-600">{p.name}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{p.count}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(p.took.toString())}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums text-green-600">{fmtMoney(p.paid.toString())}</td>
+              <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{p.owed > 0n ? fmtMoney(p.owed.toString()) : "—"}</td>
+            </tr>
+          ))}
+        </Table>
+      )) : !items ? <Spinner /> : items.length === 0 ? (
         <Card><Empty message={allDates ? `No ${tab} records` : "Nothing recorded on this day"} /></Card>
       ) : (
         <>
@@ -203,7 +245,7 @@ function CreditContent() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate font-semibold">
-                      {isRec && it.customer?.id ? <Link href={`/customers/${it.customer.id}`} className="text-blue-600">{it.customer.name}</Link> : (isRec ? it.customer : it.supplier)?.name}
+                      {nameCell(it, "")}
                     </div>
                     <div className="mt-0.5 text-xs text-gray-500">{it.txnNo}</div>
                     <DebtFor it={it} onReprint={isRec && hasPerm("sale.view") ? reprint : undefined} />
@@ -242,7 +284,7 @@ function CreditContent() {
                   <td className="px-3 py-2 text-xs">{it.txnNo}</td>
                   <td className="px-3 py-2">
                     <div className="font-medium">
-                      {isRec && it.customer?.id ? <Link href={`/customers/${it.customer.id}`} className="text-blue-600 hover:underline">{it.customer.name}</Link> : (isRec ? it.customer : it.supplier)?.name}
+                      {nameCell(it, "")}
                     </div>
                     <DebtFor it={it} onReprint={isRec && hasPerm("sale.view") ? reprint : undefined} />
                   </td>
@@ -345,6 +387,7 @@ function CreditContent() {
         </div>
       </Modal>
       <SaleReprintDialog receipt={receipt} onClose={() => setReceipt(null)} />
+      <DebtStatement kind={isRec ? "receivable" : "payable"} person={statementFor} onClose={() => setStatementFor(null)} />
     </div>
   );
 }

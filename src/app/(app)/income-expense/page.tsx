@@ -54,7 +54,7 @@ function PurchasePaid({ money }: { money: AppMoney }) {
           <li key={p.txnNo}><span>{p.txnNo}</span>{p.supplier ? <span>{` · ${p.supplier}`}</span> : null} <b>{fmtMoney(p.paid, cur)}</b></li>
         ))}
       </ul>
-      <p className="mt-1 text-xs">{"This money already left the wallet with the purchase. To put it into expense, use Add to expense on the purchase, not a new entry here, or it is counted twice."}</p>
+      <p className="mt-1 text-xs">{"This money already left the wallet with the purchase, and a paid purchase goes into expense by itself. Do not add it again here, or it is counted twice."}</p>
     </div>
   );
 }
