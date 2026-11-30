@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { businessDateOf, dateRangeUtc, todayBusinessDate } from "@/lib/dates";
 import { countDays, NO_OFF_DAYS, OFF_DAYS_KEY, parseOffDays, type DayCounts, type OffDays } from "@/lib/offDays";
+import { DEFAULT_REPAIR_FLOW, parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
+import { reportActivityDays } from "@/lib/reportActivityDays";
 
 export async function loadOffDays(businessId: string): Promise<OffDays> {
   const row = await prisma.systemSetting.findUnique({ where: { businessId_key: { businessId, key: OFF_DAYS_KEY } }, select: { value: true } });
@@ -8,26 +10,34 @@ export async function loadOffDays(businessId: string): Promise<OffDays> {
   try { return parseOffDays(JSON.parse(row.value)); } catch { return NO_OFF_DAYS; }
 }
 
-/** The days something was recorded on: a sale, an income or expense entry, a top-up or bill
- *  trade, a wallet movement, or a repair job taken in or handed back. */
+/** Valid operating records only. Wallet setup, reconciliation, internal transfers and
+ *  reversal housekeeping do not establish a business day. Dated source records preserve
+ *  backdated/offline dates; timestamps use the current shop's request timezone. */
 export async function activeDates(businessId: string, from: string, to: string, branchIds?: string[]): Promise<Set<string>> {
+  if (from > to) return new Set();
   const branch = branchIds ? { branchId: { in: branchIds } } : {};
   const range = { gte: dateRangeUtc(from).gte, lt: dateRangeUtc(to).lt };
   const dates = { gte: from, lte: to };
-  const [sales, entries, purchases, billers, ledger, jobsIn, jobsOut] = await Promise.all([
-    prisma.sale.groupBy({ by: ["date"], where: { businessId, deletedAt: null, date: dates, ...branch } }),
-    prisma.incomeExpense.groupBy({ by: ["date"], where: { businessId, deletedAt: null, date: dates, ...branch } }),
-    prisma.purchase.groupBy({ by: ["date"], where: { businessId, deletedAt: null, date: dates, ...branch } }),
-    prisma.billerTxn.findMany({ where: { businessId, createdAt: range, ...branch }, select: { createdAt: true } }),
-    prisma.walletLedgerEntry.findMany({ where: { businessId, createdAt: range, ...branch }, select: { createdAt: true } }),
-    prisma.repairJob.findMany({ where: { businessId, deletedAt: null, receivedAt: range, ...branch }, select: { receivedAt: true } }),
-    prisma.repairJob.findMany({ where: { businessId, deletedAt: null, deliveredAt: range, ...branch }, select: { deliveredAt: true } }),
+  const [flowRow, sales, entries, purchases, billers, moneyServices, ledger, receivablePayments, payablePayments] = await Promise.all([
+    prisma.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } }),
+    prisma.sale.groupBy({ by: ["date"], where: { businessId, deletedAt: null, status: "COMPLETED", date: dates, ...branch } }),
+    prisma.incomeExpense.groupBy({ by: ["date"], where: { businessId, deletedAt: null, status: "COMPLETED", date: dates, ...branch } }),
+    prisma.purchase.groupBy({ by: ["date"], where: { businessId, deletedAt: null, status: "COMPLETED", date: dates, ...branch } }),
+    prisma.billerTxn.findMany({ where: { businessId, voidedAt: null, kind: { in: ["TOPUP", "SALE"] }, createdAt: range, ...branch }, select: { createdAt: true, kind: true } }),
+    prisma.moneyService.findMany({ where: { businessId, voidedAt: null, kind: { in: ["TRANSFER", "CASHOUT"] }, createdAt: range, ...branch }, select: { createdAt: true, kind: true } }),
+    // Repair refunds use the same references with CREDIT direction. Keep actual money,
+    // including historical postings in record-only mode; never use job charge/paid fields.
+    prisma.walletLedgerEntry.findMany({ where: { businessId, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, amount: { gt: 0n }, createdAt: range, ...branch }, select: { createdAt: true, refType: true, amount: true } }),
+    prisma.receivablePayment.findMany({ where: { date: dates, receivable: { businessId, deletedAt: null, status: { not: "CANCELLED" }, ...branch } }, select: { date: true } }),
+    prisma.payablePayment.findMany({ where: { date: dates, payable: { businessId, deletedAt: null, status: { not: "CANCELLED" }, ...branch } }, select: { date: true } }),
   ]);
-  const out = new Set<string>([...sales, ...entries, ...purchases].map((g) => g.date));
-  for (const d of [...billers.map((b) => b.createdAt), ...ledger.map((l) => l.createdAt), ...jobsIn.map((j) => j.receivedAt), ...jobsOut.map((j) => j.deliveredAt)]) {
-    if (d) out.add(businessDateOf(d));
-  }
-  return out;
+  let flow = DEFAULT_REPAIR_FLOW;
+  try { if (flowRow) flow = parseRepairFlow(JSON.parse(flowRow.value)); } catch { /* Same legacy default as repair settings. */ }
+  const repairJobs = flow.money === "job" ? await prisma.repairJob.findMany({
+    where: { businessId, deletedAt: null, status: { not: "CANCELLED" }, OR: [{ receivedAt: range }, { deliveredAt: range }], ...branch },
+    select: { receivedAt: true, deliveredAt: true, status: true },
+  }) : [];
+  return reportActivityDays({ sales, entries, purchases, billers, moneyServices, ledger, repairJobs, debtPayments: [...receivablePayments, ...payablePayments] }, { from, to, repairMoney: flow.money });
 }
 
 export interface OffDayReport {
@@ -39,7 +49,7 @@ export interface OffDayReport {
   year: DayCounts & { year: string };
 }
 
-/** Open days, off days and days with nothing recorded, for a period and for its year. */
+/** Open/closed operating days for a period and its year; quiet days default to closed. */
 export async function offDayReport(businessId: string, from: string, to: string, branchIds?: string[]): Promise<OffDayReport> {
   const today = todayBusinessDate();
   const year = to.slice(0, 4);

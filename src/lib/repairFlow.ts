@@ -8,8 +8,10 @@
  *  And how its repair money is kept:
  *  - "job": taken on the job (deposit, Mark as paid, hand back) into a wallet.
  *  - "record": the job is a record only. Its charge and paid state are kept on the job, but no
- *    money moves; the shop types the day's repair money as Daily Service Income, so it is
- *    in the wallets and Reports once. */
+ *    money moves; the shop types real repair money as Daily Service Income / Expense, so it
+ *    is in the wallets and Reports once. Job costs/profit remain internal even with parts="job".
+ *    Legacy job payments/refunds remain in wallet cash history, not service revenue in this
+ *    mode. Real Daily Service expenses and stock-parts purchase costs still count. */
 export type RepairParts = "stock" | "job";
 export type RepairMoney = "job" | "record";
 export const REPAIR_FLOW_KEY = "repair_flow";

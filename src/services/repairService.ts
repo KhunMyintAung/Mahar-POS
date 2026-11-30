@@ -154,6 +154,10 @@ export interface RepairDetails {
   intakeCondition?: string | null;
   priority?: RepairPriority;
   estimatedCost?: bigint;
+  /** Internal job cost only: changing it never posts money, in either repair money mode. */
+  partsCost?: bigint;
+  /** The complete list replaces the stored lines and determines partsCost. */
+  costItems?: RepairCostItem[];
   promisedAt?: Date | null;
   notes?: string | null;
   technicianName?: string | null;
@@ -168,7 +172,15 @@ export async function updateRepairDetails(
   });
   if (!job) throw new ApiError(404, "Repair job not found");
 
-  const d = opts.details;
+  const d: RepairDetails = { ...opts.details };
+  if (d.costItems !== undefined) d.partsCost = sumCostItems(d.costItems);
+  if (d.partsCost !== undefined && d.partsCost < 0n) throw new ApiError(422, "Amounts cannot be negative");
+  // A total-only correction is for legacy unitemised jobs. Do not keep printed lines
+  // whose amounts disagree with their total, or silently discard those lines.
+  if (d.costItems === undefined && d.partsCost !== undefined && d.partsCost !== job.partsCost
+    && Array.isArray(job.costItems) && job.costItems.length > 0) {
+    throw new ApiError(422, "Edit the cost items to change their total");
+  }
   if (d.estimatedCost !== undefined) {
     if (d.estimatedCost < 0n) throw new ApiError(422, "Amounts cannot be negative");
     if (job.status === "DELIVERED" || job.status === "CANCELLED") {
@@ -186,7 +198,7 @@ export async function updateRepairDetails(
     const current = job[key as keyof typeof job];
     const same = value instanceof Date && current instanceof Date
       ? value.getTime() === current.getTime()
-      : value === current;
+      : key === "costItems" ? JSON.stringify(value) === JSON.stringify(current) : value === current;
     if (same) continue;
     changes[key] = value;
     before[key] = typeof current === "bigint" ? current.toString() : current;

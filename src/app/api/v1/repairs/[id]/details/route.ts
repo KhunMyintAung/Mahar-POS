@@ -4,9 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { autoCorrectName } from "@/lib/autoCorrect";
 import { PRIORITIES, updateRepairDetails } from "@/services/repairService";
+import { normalizeCostItems } from "@/lib/repairCostItems";
 import { isDuplicateOp, offlineOpSchema, priorOp, recordOp } from "@/lib/offlineOp";
 
-/** Correct what was written down at intake: names, phone, device, problem, quote. */
+/** Correct intake details and internal job costs without collecting or spending money. */
 
 // An empty string clears an optional field; a required one must stay filled.
 const optional = (max: number) =>
@@ -23,6 +24,12 @@ const schema = z.object({
   intakeCondition: optional(500),
   priority: z.enum(PRIORITIES).optional(),
   estimatedCost: z.string().regex(/^\d+(\.\d+)?$/).optional(),
+  partsCost: z.string().regex(/^\d+(\.\d+)?$/).optional(),
+  costItems: z.array(z.object({
+    id: z.string().trim().max(40).optional(),
+    name: z.string().trim().min(1).max(120),
+    amount: z.string().regex(/^\d+(\.\d+)?$/),
+  })).max(40).optional(),
   promisedAt: z.string().trim().optional(),
   notes: optional(500),
   technicianName: optional(80),
@@ -43,6 +50,8 @@ export const PATCH = withAuth("repair.update", async ({ req, user, params }) => 
       details: {
         ...body,
         estimatedCost: body.estimatedCost === undefined ? undefined : toMinor(body.estimatedCost),
+        partsCost: body.partsCost === undefined ? undefined : toMinor(body.partsCost),
+        costItems: body.costItems === undefined ? undefined : normalizeCostItems(body.costItems),
         promisedAt: body.promisedAt === undefined ? undefined : body.promisedAt ? new Date(body.promisedAt) : null,
       },
       });

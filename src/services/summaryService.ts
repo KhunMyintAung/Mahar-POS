@@ -2,6 +2,7 @@ import { Tx } from "@/lib/prisma";
 import { dateRangeUtc } from "@/lib/dates";
 import { bucketForKey } from "@/lib/incomeCategories";
 import { businessCurrency } from "@/services/currencyService";
+import { parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
 
 // Computes the daily business summary used by both the dashboard and daily close.
 
@@ -134,6 +135,9 @@ export async function computeDayIncome(
   const range = dateRangeUtc(date);
   const branch = branchIds ? { branchId: { in: branchIds } } : {};
   const main = await businessCurrency(businessId, tx);
+  const repairSetting = await tx.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } });
+  let recordOnly = false;
+  try { recordOnly = parseRepairFlow(repairSetting ? JSON.parse(repairSetting.value) : undefined).money === "record"; } catch { /* Existing linked default for malformed settings. */ }
   const [repairIn, repairOut, topup, sales, incomeByCategory, keyed] = await Promise.all([
     tx.walletLedgerEntry.aggregate({
       where: { businessId, direction: "DEBIT", createdAt: range, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, wallet: { currency: main }, ...branch },
@@ -168,7 +172,9 @@ export async function computeDayIncome(
   const keyOf = new Map(keyed.map((c) => [c.name.toLowerCase(), c.systemKey]));
   const byBucket = { sales: 0n, service: 0n, topup: 0n, other: 0n };
   for (const row of incomeByCategory) byBucket[bucketForKey(keyOf.get((row.categoryName ?? "").toLowerCase()))] += row._sum.amount ?? 0n;
-  const repair = (repairIn._sum.amount ?? 0n) - (repairOut._sum.amount ?? 0n);
+  // Record-only service income is entered separately. Legacy job payments/refunds must
+  // not reduce that income a second time; their wallet cash history remains unchanged.
+  const repair = recordOnly ? 0n : (repairIn._sum.amount ?? 0n) - (repairOut._sum.amount ?? 0n);
   const topupSales = topup._sum.cashAmount ?? 0n;
   const out = {
     sales: sales + byBucket.sales,

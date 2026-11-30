@@ -9,7 +9,7 @@ import {
   LayoutDashboard, Wallet, HandCoins, FileBarChart,
   Users, UserCog, IdCard, Settings, ScrollText, Info, Menu, X, LogOut, HardDrive,
   Receipt, Plus, ShoppingCart, Package, Truck, MessageCircle,
-  Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award, Banknote,
+  Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
 } from "lucide-react";
 import { api } from "@/lib/client";
 import { setShopTimeZone } from "@/lib/format";
@@ -144,17 +144,33 @@ const CREATE_ACTIONS: { section: string; perm: string; feature?: FeatureKey; lab
   { section: "/users", perm: "users.manage", feature: "users", label: "New user" },
 ];
 
-interface NavTab { href: string; label: string; icon: typeof LayoutDashboard; perm: string; feature: FeatureKey }
+interface NavTab {
+  href: string; label: string; icon: typeof LayoutDashboard; perm: string; feature: FeatureKey;
+  /** A shared page is reachable when either independently gated service is allowed. */
+  alternativeAccess?: { perm: string; feature: FeatureKey };
+  /** Compatible URLs belonging to this page, not additional sidebar entries. */
+  activePaths?: string[];
+}
 
-/** Wallets and Transfer & Cash-out share one sidebar entry; the pages switch between them
- *  with tabs. Each tab keeps its own permission and module switch. The older Transfer
- *  (between the shop's wallets) and Withdraw (owner's money) pages are off the tabs: the
- *  shop's transfers and cash-outs are a service for customers only. */
+/** Wallets and Money Service share one sidebar group. Money Service contains customer
+ *  transfers/cash-outs and owner withdrawals, each with its own permission and module
+ *  switch. The compatible Withdraw URL stays reachable, but never gets its own menu. */
 const WALLET_TABS: NavTab[] = [
   { href: "/wallets", label: "Wallets", icon: Wallet, perm: "wallet.view", feature: "wallets" },
   // Customers' KBZPay / Wave transfers and cash-outs, with the shop's fee.
-  { href: "/money-service", label: "Transfer & Cash-out", icon: ArrowLeftRight, perm: "wallet.transfer", feature: "transfers" },
+  { href: "/money-service", label: "Transfer & Cash-out", icon: ArrowLeftRight, perm: "wallet.transfer", feature: "transfers", alternativeAccess: { perm: "wallet.withdraw", feature: "withdraw" }, activePaths: ["/withdraw"] },
 ];
+
+// Removing a menu entry must not remove its direct URL's module guard.
+const COMPAT_WALLET_PAGES: { href: string; feature: FeatureKey }[] = [
+  { href: "/withdraw", feature: "withdraw" },
+];
+
+function navPathActive(item: { href: string; activePaths?: string[] }, pathname: string) {
+  return [item.href, ...(item.activePaths ?? [])].some((path) =>
+    path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`)
+  );
+}
 
 interface NavItem {
   href: string;
@@ -197,7 +213,6 @@ const NAV: NavItem[] = [
   { href: "/customers", label: "Customers", icon: Users, perm: "customer.view", feature: "customers", section: "Workspace", group: "Customers" },
   { href: "/credit", label: "Credit & Payable", icon: HandCoins, perm: "credit.view", feature: "credit", section: "Workspace", parent: "/customers" },
   { href: "/wallets", label: "Wallets", icon: Wallet, perm: null, tabs: WALLET_TABS, section: "Money" },
-  { href: "/withdraw", label: "Withdraw", icon: Banknote, perm: "wallet.withdraw", feature: "withdraw", section: "Money", parent: "/wallets" },
   { href: "/income-expense", label: "Income & Expense", icon: Receipt, perm: "income_expense.view", feature: "incomeExpense", section: "Money" },
   { href: "/billers", label: "Top-up Billers", icon: Smartphone, perm: "biller.view", feature: "biller", section: "Money" },
   { href: "/reports", label: "Reports", icon: FileBarChart, perm: "report.view", feature: "reports", section: "Money" },
@@ -306,11 +321,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const walletsEnabled = me?.modules.walletsEnabled ?? true;
   const playEdition = me?.edition === "PLAY";
   const featureEnabled = (feature: FeatureKey) => (me?.modules.features[feature] ?? false) && !(deviceShop && DEVICE_OFF.includes(feature));
-  const blockedModulePath = [...NAV, ...WALLET_TABS].some(
-    (item) =>
-      item.feature &&
-      pathname.startsWith(item.href) &&
-      !featureEnabled(item.feature)
+  const blockedModulePath = [...NAV, ...WALLET_TABS, ...COMPAT_WALLET_PAGES].some(
+    (item) => {
+      const alternative = "alternativeAccess" in item ? item.alternativeAccess : undefined;
+      const alternativeFeature = alternative && typeof alternative === "object" && "feature" in alternative
+        ? alternative.feature as FeatureKey
+        : undefined;
+      return Boolean(item.feature &&
+        (pathname === item.href || pathname.startsWith(`${item.href}/`)) &&
+        !featureEnabled(item.feature) &&
+        !(alternativeFeature && featureEnabled(alternativeFeature)));
+    }
   );
 
   useEffect(() => {
@@ -341,7 +362,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const hasPerm = (p: string) => me.user.permissions.includes(p);
-  const tabAllowed = (t: NavTab) => hasPerm(t.perm) && featureEnabled(t.feature);
+  const tabAllowed = (t: NavTab) => (hasPerm(t.perm) && featureEnabled(t.feature)) ||
+    Boolean(t.alternativeAccess && hasPerm(t.alternativeAccess.perm) && featureEnabled(t.alternativeAccess.feature));
   const visibleNav = NAV.flatMap((n): NavItem[] => {
     if (n.tabs) {
       // A group lands on its first page this user may open, and is hidden if there is none.
@@ -351,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (!n.perm || hasPerm(n.perm)) && (!n.feature || featureEnabled(n.feature)) ? [n] : [];
   });
   const isActive = (n: NavItem) =>
-    n.href === "/" ? pathname === "/" : (n.tabs ?? [n]).some((t) => pathname.startsWith(t.href));
+    (n.tabs ?? [n]).some((t) => navPathActive(t, pathname));
   // The tab bar for the group the current page belongs to, when it has more than one page.
   const groupTabs = visibleNav.find((n) => n.tabs && isActive(n))?.tabs;
   const mobileNav = visibleNav.slice(0, 4);
@@ -359,7 +381,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The page a user starts on: the Dashboard, or for someone without it (a technician) the
   // first page they may open. The language, sound and theme switches sit in its top bar.
   const homeHref = hasPerm("dashboard.view") ? "/" : visibleNav[0]?.href ?? "/";
-  const pageName = groupTabs?.find((t) => pathname.startsWith(t.href))?.label ?? visibleNav.find(isActive)?.label ?? "";
+  const pageName = groupTabs?.find((t) => navPathActive(t, pathname))?.label ?? visibleNav.find(isActive)?.label ?? "";
 
   // "+" creates for whatever section is open, so it is only shown where that means
   // something and the user is allowed to do it.
@@ -378,7 +400,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // the entry opens them (and goes to its page); tapping it again on its page closes them.
   // An entry whose parent this user cannot open stands on its own.
   const shownHrefs = new Set(NAV.filter((n) => visibleNav.some((v) => v.label === n.label)).map((n) => n.href));
-  type Sub = { href: string; label: string; icon: typeof LayoutDashboard };
+  type Sub = { href: string; label: string; icon: typeof LayoutDashboard; activePaths?: string[] };
   const subsOf = (n: NavItem): Sub[] => {
     const own = NAV.find((x) => x.label === n.label);
     return [
@@ -389,7 +411,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
   // A page's own entry is lit only on that exact page; one under it lights for its sub-pages.
   const subActive = (k: Sub, group: NavItem) =>
-    k.href === group.href || k.href === "/repairs" || k.href === "/wallets" ? pathname === k.href : pathname.startsWith(k.href);
+    k.activePaths?.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ||
+    (k.href === group.href || k.href === "/repairs" || k.href === "/wallets" ? pathname === k.href : navPathActive(k, pathname));
   const linkClass = (active: boolean, sub: boolean) => cn(
     "flex items-center gap-2.5 rounded-md transition-colors",
     sub ? "px-3 py-1.5 text-[13px]" : "px-3 py-2 text-sm font-medium",
@@ -578,7 +601,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {groupTabs && groupTabs.length > 1 && (
                     <div className="no-print mx-auto mb-2.5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
                       {groupTabs.map((t) => {
-                        const on = pathname.startsWith(t.href);
+                        const on = navPathActive(t, pathname);
                         return (
                           <Link
                             key={t.href}

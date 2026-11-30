@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, MinusCircle } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { PageHeader } from "@/components/PageHeader";
+import WithdrawPage from "../withdraw/page";
 
 type Kind = "TRANSFER" | "CASHOUT";
 
@@ -25,10 +26,44 @@ const KIND_LABEL: Record<Kind, string> = { TRANSFER: "Money transfer", CASHOUT: 
 
 const num = (v: string) => parseFloat(v.replace(/,/g, "")) || 0;
 
+/** One money-service destination, without confusing customers' cash-outs with taking
+ *  the owner's money out. Mount only an allowed section, so withdrawal-only users
+ *  never request the wallet.transfer API. Keep /withdraw and its business logic intact. */
+export default function MoneyServicePage() {
+  const { hasPerm, featureEnabled } = useAuth();
+  const canCustomerService = hasPerm("wallet.transfer") && featureEnabled("transfers");
+  const canWithdraw = hasPerm("wallet.withdraw") && featureEnabled("withdraw");
+  const [section, setSection] = useState<"CUSTOMERS" | "WITHDRAW">("CUSTOMERS");
+  const active = section === "WITHDRAW" && canWithdraw ? "WITHDRAW" :
+    canCustomerService ? "CUSTOMERS" : canWithdraw ? "WITHDRAW" : null;
+
+  if (!active) return null;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-3">
+      <nav aria-label="Transfer & Cash-out" className="no-print flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+        {canCustomerService && (
+          <button type="button" aria-pressed={active === "CUSTOMERS"} onClick={() => setSection("CUSTOMERS")}
+            className={cn("flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition", active === "CUSTOMERS" ? "bg-navy-800 text-white shadow dark:bg-navy-900 dark:text-gold-300" : "text-gray-600 hover:text-gray-900 dark:text-gray-300")}>
+            <ArrowLeftRight size={16} className="mr-1 inline" />{"Transfer & Cash-out"}
+          </button>
+        )}
+        {canWithdraw && (
+          <button type="button" aria-pressed={active === "WITHDRAW"} onClick={() => setSection("WITHDRAW")}
+            className={cn("flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition", active === "WITHDRAW" ? "bg-navy-800 text-white shadow dark:bg-navy-900 dark:text-gold-300" : "text-gray-600 hover:text-gray-900 dark:text-gray-300")}>
+            <MinusCircle size={16} className="mr-1 inline" />{"Withdraw"}
+          </button>
+        )}
+      </nav>
+      {active === "WITHDRAW" ? <WithdrawPage /> : <CustomerMoneyService />}
+    </div>
+  );
+}
+
 /** Transfers and cash-outs done for customers through the shop's KBZPay / Wave account. The
  *  amount swaps between that account and the drawer; the fee is the shop's, filed as income
  *  (Transfer & Cash-out Fee) so it shows under Other income. */
-export default function MoneyServicePage() {
+function CustomerMoneyService() {
   const cur = useCurrency();
   const [records, setRecords] = useState<Record_[] | null>(null);
   const [today, setToday] = useState<{ kind: Kind; count: number; amount: string; fee: string }[]>([]);

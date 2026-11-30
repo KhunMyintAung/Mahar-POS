@@ -6,6 +6,7 @@ import { todayBusinessDate } from "@/lib/dates";
 import { EXPIRY_WARN_DAYS } from "@/lib/expiry";
 import { loadRepairFlow, paidTotals } from "@/services/repairProfitService";
 import { loadModuleAccess } from "@/lib/moduleAccess";
+import { repairFinancialTotals } from "@/lib/repairAccounting";
 
 export const GET = withAuth("dashboard.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -123,9 +124,8 @@ export const GET = withAuth("dashboard.view", async ({ req, user }) => {
     ]);
     const names = new Set(serviceCats.map((c) => c.name.toLowerCase()));
     const spent = expense.lines.filter((l) => names.has(l.label.toLowerCase())).reduce((t, l) => t + l.amount, 0n);
-    const parts = flow.parts === "job" ? jobs.parts : 0n;
-    const charge = jobs.charge + raw.serviceIncome;
-    service = { charge, parts: jobs.parts, expense: spent + parts, profit: charge - spent - parts, otherIncome: raw.serviceIncome };
+    const financial = repairFinancialTotals(flow, { collected: raw.service - raw.serviceIncome, dailyIncome: raw.serviceIncome, dailyExpense: spent, jobParts: jobs.parts });
+    service = { charge: financial.income, parts: jobs.parts, expense: financial.expense, profit: financial.profit, otherIncome: raw.serviceIncome };
   }
 
   return json({
