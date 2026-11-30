@@ -688,9 +688,17 @@ export default function RepairsPage() {
           className="w-[7.5rem] shrink-0 bg-transparent px-2 text-xs sm:w-40 sm:text-sm"
         />
       </div>
-      {/* Money owed is apart from the counts: a job owing money is also Done or Delivered. */}
-      {!!summary.unpaid && (
-        <div className="flex justify-end">
+      {/* Quick filters for what needs doing next. Money owed is apart from the counts: a job
+          owing money is also Done or Delivered. */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setStatus(status === "READY" ? "" : "READY")}
+          className={cn("inline-flex items-center gap-1 rounded-full border border-green-200 px-3 py-1 text-xs font-semibold text-green-700 dark:border-green-900", status === "READY" && "bg-green-50 dark:bg-green-950")}
+        >
+          <PackageCheck size={13} />Waiting to be collected
+        </button>
+        {!!summary.unpaid && (
           <button
             type="button"
             onClick={() => setStatus(status === "UNPAID" ? "" : "UNPAID")}
@@ -698,8 +706,13 @@ export default function RepairsPage() {
           >
             <Banknote size={13} />{summary.unpaid} Not paid
           </button>
-        </div>
-      )}
+        )}
+        {status !== "" && (
+          <button type="button" onClick={() => setStatus("")} className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-3 py-1 text-xs font-medium text-gray-600 dark:border-gray-700 dark:text-gray-300">
+            <X size={12} />Show all
+          </button>
+        )}
+      </div>
 
       {shown.length === 0 ? (
         <Card><Empty message="No repair jobs yet." /></Card>
@@ -772,6 +785,9 @@ export default function RepairsPage() {
                 <td className="px-2 py-1.5 text-right tabular-nums">
                   {fmtMoney(job.paidAmount)}
                   {settled(job) && <div className="text-xs font-semibold text-green-600">Paid</div>}
+                  {!settled(job) && Number(job.finalCost) > Number(job.paidAmount) && job.status !== "CANCELLED" && (
+                    <div className="text-xs font-semibold text-red-600">Owes {fmtMoney(String(Number(job.finalCost) - Number(job.paidAmount)))}</div>
+                  )}
                 </td>
                 <td className="px-2 py-1.5 text-right">
                   <div className="flex justify-end gap-0.5">

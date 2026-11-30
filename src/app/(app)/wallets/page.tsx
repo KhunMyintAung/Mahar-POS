@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, ArrowLeftRight, SlidersHorizontal, Scale, Pencil, Trash2, MoreHorizontal } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
-import { minorToDecimalString } from "@/lib/money";
+import { minorToDecimalString, toMinor } from "@/lib/money";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
@@ -117,13 +117,23 @@ export default function WalletsPage() {
   const [form, setForm] = useState(() => emptyWalletForm(""));
   const [transfer, setTransfer] = useState({ sourceWalletId: "", destWalletId: "", amount: "", rate: "", fee: "0", notes: "" });
   const [adjust, setAdjust] = useState({ direction: "DEBIT", amount: "", reason: "" });
-  const [reconcile, setReconcile] = useState({ countedBalance: "", notes: "" });
+  const [reconcile, setReconcile] = useState({ countedBalance: "", notes: "", correct: false });
+  const [recHistory, setRecHistory] = useState<{ id: string; date: string; countedBalance: string; difference: string }[] | null>(null);
   const [edit, setEdit] = useState({ name: "", code: "", type: "CASH", minBalance: "0", description: "", active: true, logoUrl: null as string | null, color: null as string | null });
 
   const load = useCallback(() => {
     api<Wallet[]>("/api/v1/wallets").then(setWallets).catch((e) => push(e.message, "error"));
   }, [push]);
   useEffect(load, [load]);
+
+  // Earlier counts of the wallet being reconciled.
+  useEffect(() => {
+    if (!showReconcile) return;
+    let live = true;
+    api<{ items: { id: string; date: string; countedBalance: string; difference: string }[] }>(`/api/v1/reconciliations?walletId=${showReconcile.id}&pageSize=5`)
+      .then((d) => { if (live) setRecHistory(d.items); }).catch(() => { if (live) setRecHistory([]); });
+    return () => { live = false; setRecHistory(null); };
+  }, [showReconcile]);
 
   async function run(fn: () => Promise<unknown>, done: () => void, msg: string) {
     setBusy(true);
@@ -184,7 +194,7 @@ export default function WalletsPage() {
               <td className="w-12 px-1 py-2.5 text-right">
                 <RowMenu items={[
                   ...(hasPerm("wallet.adjust") ? [{ label: "Adjust", icon: <SlidersHorizontal size={14} />, onClick: () => { setAdjust({ direction: "DEBIT", amount: "", reason: "" }); setShowAdjust(w); } }] : []),
-                  ...(hasPerm("wallet.reconcile") ? [{ label: "Reconcile", icon: <Scale size={14} />, onClick: () => { setReconcile({ countedBalance: "", notes: "" }); setShowReconcile(w); } }] : []),
+                  ...(hasPerm("wallet.reconcile") ? [{ label: "Reconcile", icon: <Scale size={14} />, onClick: () => { setReconcile({ countedBalance: "", notes: "", correct: false }); setShowReconcile(w); } }] : []),
                   ...(hasPerm("wallet.create") ? [
                     { label: "Edit", icon: <Pencil size={14} />, onClick: () => { setEdit({ name: w.name, code: w.code, type: w.type, minBalance: fmtInput(w.minBalance), description: w.description ?? "", active: w.active, logoUrl: w.logoUrl ?? null, color: w.color ?? null }); setShowEdit(w); } },
                     { label: "Delete", icon: <Trash2 size={14} />, danger: true, onClick: () => setShowDelete(w) },
@@ -318,18 +328,49 @@ export default function WalletsPage() {
         <div className="space-y-3">
           <p className="text-sm">System balance: <b className="tabular-nums">{showReconcile && fmtMoney(showReconcile.currentBalance)} {showReconcile?.currency}</b></p>
           <Input label="Actual counted balance" value={reconcile.countedBalance} onChange={(e) => setReconcile({ ...reconcile, countedBalance: e.target.value })} inputMode="decimal" />
+          {showReconcile && reconcile.countedBalance.trim() !== "" && (() => {
+            let diff: bigint;
+            try { diff = toMinor(reconcile.countedBalance) - BigInt(showReconcile.currentBalance); } catch { return null; }
+            return (
+              <div className={`rounded-lg px-3 py-2 text-sm ${diff === 0n ? "bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-300" : "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"}`}>
+                {diff === 0n ? "Matches: the counted amount equals the system balance." : (
+                  <>Difference: <b className="tabular-nums">{diff > 0n ? "+" : ""}{fmtMoney(diff.toString())} {showReconcile.currency}</b> {diff > 0n ? "(more than the system shows)" : "(less than the system shows)"}</>
+                )}
+                {diff !== 0n && hasPerm("wallet.adjust") && (
+                  <label className="mt-2 flex items-start gap-2 text-xs">
+                    <input type="checkbox" className="mt-0.5" checked={reconcile.correct} onChange={(e) => setReconcile({ ...reconcile, correct: e.target.checked })} />
+                    <span>Also correct the system balance to the counted amount (adds an adjustment entry)</span>
+                  </label>
+                )}
+              </div>
+            );
+          })()}
           <Input label="Notes" value={reconcile.notes} onChange={(e) => setReconcile({ ...reconcile, notes: e.target.value })} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setShowReconcile(null)}>Cancel</Button>
             <Button
               disabled={busy || !reconcile.countedBalance}
               onClick={() => run(
-                () => api("/api/v1/reconciliations", { method: "POST", body: { walletId: showReconcile!.id, ...reconcile } }),
+                () => api("/api/v1/reconciliations", { method: "POST", body: { walletId: showReconcile!.id, ...reconcile, correct: reconcile.correct || undefined } }),
                 () => setShowReconcile(null),
-                "Reconciliation saved"
+                reconcile.correct ? "Balance corrected" : "Reconciliation saved"
               )}
             >Save reconciliation</Button>
           </div>
+          {recHistory && recHistory.length > 0 && (
+            <div className="border-t border-gray-100 pt-2 dark:border-gray-800">
+              <div className="mb-1 text-xs font-semibold text-gray-500">Earlier counts</div>
+              <ul className="space-y-1 text-xs">
+                {recHistory.map((r) => (
+                  <li key={r.id} className="flex justify-between gap-2 tabular-nums">
+                    <span>{r.date}</span>
+                    <span>{fmtMoney(r.countedBalance)}</span>
+                    <span className={BigInt(r.difference) === 0n ? "text-green-600" : "text-amber-600"}>{BigInt(r.difference) > 0n ? "+" : ""}{fmtMoney(r.difference)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </Modal>
 
