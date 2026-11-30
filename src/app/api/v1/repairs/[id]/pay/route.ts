@@ -7,6 +7,7 @@ import { loadRepairFlow } from "@/services/repairProfitService";
 import { normalizeCostItems } from "@/lib/repairCostItems";
 import { notifyAuditFeed, repairStatusNotice } from "@/lib/telegramNotify";
 import { isDuplicateOp, offlineAt, offlineOpSchema, priorOp, recordOp } from "@/lib/offlineOp";
+import { takeRepairParts } from "@/services/repairPartsService";
 
 /** Mark as paid: collect whatever is left of the charge into a wallet. */
 
@@ -22,6 +23,8 @@ const schema = z.object({
    *  still sends one number. A list, when sent, is the whole cost and replaces that number. */
   partsCost: z.string().regex(/^\d+(\.\d+)?$/).optional(),
   costItems: z.array(costItem).max(40).optional(),
+  /** Parts picked from stock in the form. Their stock goes out only now, with the payment. */
+  parts: z.array(z.object({ itemId: z.string().min(1), quantity: z.number().int().min(1).max(99) })).max(40).optional(),
   walletId: z.string().optional(),
   offline: offlineOpSchema.optional(),
 });
@@ -30,6 +33,7 @@ export const POST = withAuth("repair.update", async ({ req, user, params }) => {
   // Taking money goes into a wallet; a technician, who cannot see wallets, cannot take it.
   if (!user.permissions.includes("wallet.view") && (await loadRepairFlow(user.businessId)).money !== "record") throw new ApiError(403, "You don't have permission for that.");
   const body = await parseBody(req, schema);
+  if (body.parts?.length && !user.permissions.includes("stock.adjust")) throw new ApiError(403, "You don't have permission for that.");
   const sameJob = () => prisma.repairJob.findFirst({ where: { id: params.id, businessId: user.businessId } });
   if (await priorOp(user.businessId, body.offline)) return json(await sameJob());
   const at = body.offline ? offlineAt(body.offline) : undefined;
@@ -37,6 +41,8 @@ export const POST = withAuth("repair.update", async ({ req, user, params }) => {
   let job;
   try {
     job = await prisma.$transaction(async (tx) => {
+      // Same transaction: if the payment fails, no part leaves the stock, and the other way round.
+      if (body.parts?.length) await takeRepairParts(tx, { businessId: user.businessId, userId: user.id, jobId: params.id, parts: body.parts });
       const paid = await payRepairBalance(tx, {
       businessId: user.businessId,
       userId: user.id,

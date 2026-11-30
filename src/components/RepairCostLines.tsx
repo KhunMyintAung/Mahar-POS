@@ -38,13 +38,17 @@ export function RepairCostLines({ lines, onChange }: {
         <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
           {lines.map((line) => (
             <div key={line.id} className="flex items-center gap-2 px-2 py-1.5">
-              <input
-                value={line.name}
-                aria-label="Cost item name"
-                placeholder="Part name, e.g. LCD"
-                onChange={(e) => patch(line.id, { name: e.target.value })}
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-              />
+              <div className="min-w-0 flex-1">
+                <input
+                  value={line.name}
+                  aria-label="Cost item name"
+                  placeholder="Part name, e.g. LCD"
+                  readOnly={Boolean(line.itemId)}
+                  onChange={(e) => patch(line.id, { name: e.target.value })}
+                  className="w-full bg-transparent text-sm outline-none"
+                />
+                {line.itemId && <div className="text-[11px] text-amber-600">From stock · taken out when marked as paid</div>}
+              </div>
               <input
                 value={line.amount}
                 aria-label="Cost item amount"
@@ -53,14 +57,25 @@ export function RepairCostLines({ lines, onChange }: {
                 onChange={(e) => patch(line.id, { amount: e.target.value })}
                 className="w-24 rounded border border-gray-200 bg-transparent px-2 py-1 text-right text-sm tabular-nums dark:border-gray-700"
               />
-              <button
-                type="button"
-                aria-label="Remove cost item"
-                onClick={() => onChange(lines.filter((other) => other.id !== line.id))}
-                className="p-1 text-gray-400 hover:text-red-500"
-              >
-                <Trash2 size={15} />
-              </button>
+              {line.itemId ? (
+                // Picked by mistake: off the form, and the stock was never touched.
+                <button
+                  type="button"
+                  onClick={() => onChange(lines.filter((other) => other.id !== line.id))}
+                  className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                >
+                  Void
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Remove cost item"
+                  onClick={() => onChange(lines.filter((other) => other.id !== line.id))}
+                  className="p-1 text-gray-400 hover:text-red-500"
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
             </div>
           ))}
         </div>

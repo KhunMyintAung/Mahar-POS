@@ -360,6 +360,7 @@ const MM: Record<string, string> = {
   "Reason": "အကြောင်းပြချက်",
   "Reason / note": "အကြောင်းပြချက် / မှတ်ချက်",
   "Void": "ပယ်ဖျက်",
+  "From stock · taken out when marked as paid": "Stock မှ · ငွေချေပြီး (Mark as paid) နှိပ်မှ ထုတ်မည်",
   "Saving...": "သိမ်းဆည်းနေသည်...",
   "Money Transfer": "ငွေလွှဲပြောင်းခြင်း",
   "New transfer": "ငွေလွှဲအသစ်",

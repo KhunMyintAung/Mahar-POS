@@ -9,7 +9,7 @@ import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, cn, useToast
 import { RepairPartPicker } from "@/components/RepairPartPicker";
 import { RepairCostLines } from "@/components/RepairCostLines";
 import { RepairDailyProfit } from "@/components/RepairDailyProfit";
-import { costItemsPayload, costLineError, linesFromJob, linesTotalMinor, mergeServerLines, newCostItemId, minorToInput, normalizeCostItems, type CostDraft } from "@/lib/repairCostItems";
+import { costItemsPayload, costLineError, linesFromJob, linesTotalMinor, newCostItemId, minorToInput, normalizeCostItems, pickedParts, type CostDraft } from "@/lib/repairCostItems";
 import { parseRepairFlow, REPAIR_FLOW_KEY, type RepairParts } from "@/lib/repairFlow";
 import { Paginated } from "@/components/Pager";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -440,13 +440,16 @@ export default function RepairsPage() {
     if (!paying) return;
     setBusy(true);
     try {
+      // Parts picked from stock go out now, with the payment, and not before.
+      const parts = pickedParts(payLines);
       const { job: paid, kept } = await send("pay", paying.id, {
         finalCost: pay.finalCost || undefined,
-        ...(!recordOnly ? {
+        ...(!recordOnly || parts.length > 0 ? {
           costItems: costItemsPayload(payLines),
           // The aggregate also keeps the existing offline overlay's parts total current.
           partsCost: minorToInput(linesTotalMinor(payLines)),
         } : {}),
+        ...(parts.length > 0 ? { parts } : {}),
         walletId: pay.walletId || undefined,
       }, paying);
       if (kept) push("Payment kept on this device; it is sent when the internet is back");
@@ -869,7 +872,10 @@ export default function RepairsPage() {
           const charge = Math.round(Number(pay.finalCost || 0) * 100);
           const toCollect = Math.max(0, charge - Number(paying.paidAmount));
           const cost = Number(linesTotalMinor(payLines));
-          const costProblem = recordOnly ? "" : costLineError(payLines);
+          const hasParts = payLines.some((line) => line.itemId);
+          const costProblem = recordOnly && !hasParts ? "" : costLineError(payLines);
+          const picked: Record<string, number> = {};
+          for (const line of payLines) if (line.itemId) picked[line.itemId] = (picked[line.itemId] ?? 0) + 1;
           return (
             <div className="space-y-3">
               <Input
@@ -882,18 +888,16 @@ export default function RepairsPage() {
               {/* Taking a part from stock needs the internet and a job on the server. */}
               {paying.status !== "DELIVERED" && partsFlow === "stock" && !isLocalJob(paying.id) && (
                 <RepairPartPicker
-                  jobId={paying.id}
                   branchId={paying.branchId}
-                  onAdded={(partCost, partName, serverItems) => {
-                    setPayLines((prev) => serverItems
-                      ? mergeServerLines(serverItems, prev)
-                      : [...prev, { id: newCostItemId(), name: partName, amount: minorToInput(partCost.toString()), pending: true }]);
-                    push(`${partName} taken from stock`);
-                  }}
+                  picked={picked}
+                  onPick={(part) => setPayLines((prev) => [
+                    ...prev,
+                    { id: newCostItemId(), name: part.name, amount: minorToInput(part.costPrice), pending: true, itemId: part.id },
+                  ])}
                 />
               )}
               {/* What the repair cost the shop, one part per line, so the next one is added. */}
-              {!recordOnly && <RepairCostLines lines={payLines} onChange={setPayLines} />}
+              {(!recordOnly || hasParts) && <RepairCostLines lines={payLines} onChange={setPayLines} />}
               {charge > 0 && !recordOnly && (
                 <div className="flex justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm dark:bg-emerald-900/20">
                   <span>Profit</span>

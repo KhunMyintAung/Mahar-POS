@@ -4,27 +4,24 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
-import { useToast } from "@/components/ui";
-import type { RepairCostItem } from "@/lib/repairCostItems";
 
-interface Hit {
-  id: string; name: string; costPrice: string; trackSerial?: boolean; trackStock?: boolean;
+export interface PickedPart { id: string; name: string; costPrice: string }
+
+interface Hit extends PickedPart {
+  trackSerial?: boolean; trackStock?: boolean;
   stockLevels: { branchId: string; quantity: number }[];
 }
 
-/** A spare part taken from stock for this repair: the stock goes down and the part's cost
- *  is added to the job (the stock API does both), so the repair's cost and profit are right
- *  without working it out by hand. */
-export function RepairPartPicker({ jobId, branchId, onAdded }: {
-  jobId: string;
+/** Choose a spare part from stock for this repair. Choosing only puts it on the form; the
+ *  stock goes down when Mark as paid is pressed, so a part chosen by mistake can be voided
+ *  from the form first. `picked` counts what is already on the form, per item. */
+export function RepairPartPicker({ branchId, picked, onPick }: {
   branchId?: string;
-  /** costItems is the job's whole list after this part was added, when the server sent it. */
-  onAdded: (cost: bigint, name: string, costItems?: RepairCostItem[]) => void;
+  picked: Record<string, number>;
+  onPick: (part: PickedPart) => void;
 }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
-  const [busy, setBusy] = useState(false);
-  const { push } = useToast();
 
   useEffect(() => {
     const term = q.trim();
@@ -39,25 +36,7 @@ export function RepairPartPicker({ jobId, branchId, onAdded }: {
   }, [q]);
 
   const stockOf = (it: Hit) =>
-    it.stockLevels.filter((l) => !branchId || l.branchId === branchId).reduce((n, l) => n + l.quantity, 0);
-
-  async function take(it: Hit) {
-    const level = it.stockLevels.find((l) => !branchId || l.branchId === branchId);
-    setBusy(true);
-    try {
-      const saved = await api<{ costItems?: RepairCostItem[] }>("/api/v1/stock", {
-        method: "POST",
-        body: { itemId: it.id, branchId: branchId ?? level?.branchId, quantity: 1, reasonType: "REPAIR_USE", repairJobId: jobId },
-      });
-      onAdded(BigInt(it.costPrice), it.name, saved.costItems);
-      setQ("");
-      setHits([]);
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
+    it.stockLevels.filter((l) => !branchId || l.branchId === branchId).reduce((n, l) => n + l.quantity, 0) - (picked[it.id] ?? 0);
 
   return (
     <div className="space-y-1">
@@ -74,7 +53,8 @@ export function RepairPartPicker({ jobId, branchId, onAdded }: {
             const left = stockOf(it);
             return (
               <li key={it.id}>
-                <button type="button" disabled={busy || left <= 0} onClick={() => void take(it)}
+                <button type="button" disabled={left <= 0}
+                  onClick={() => { onPick({ id: it.id, name: it.name, costPrice: it.costPrice }); setQ(""); setHits([]); }}
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 disabled:opacity-50 dark:hover:bg-gray-800">
                   <span className="min-w-0 flex-1 truncate">{it.name}</span>
                   <span className="text-xs text-gray-500">{`${left} left`}</span>
