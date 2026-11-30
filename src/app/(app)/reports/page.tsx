@@ -9,6 +9,8 @@ import { todayBusinessDate } from "@/lib/dates";
 import { useAuth } from "@/components/AppShell";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import type { DayCounts, OffDays } from "@/lib/offDays";
+import { useLanguage } from "@/components/LanguageProvider";
 
 /** Reports: the daily (or monthly) summary of income and expense. The Grand Report (profit,
  *  salary, capital for next month, each partner's share) goes out in CSV, the Google Sheet
@@ -47,13 +49,37 @@ interface Report {
   repairParts?: "stock" | "job";
   days?: OffDayReport;
 }
-interface DayCounts { open: number; off: number; none: number; noneDates: string[]; offDates: string[] }
 interface OffDayReport {
-  config: { weekly: number[]; days: string[] };
+  config: OffDays;
   period: DayCounts;
   year: DayCounts & { year: string };
 }
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// Scoped copy avoids changing translation files owned by another lane. The existing
+// language context still controls it, including a Thai shop's account language.
+const CALENDAR_COPY = {
+  en: {
+    closed: "Off day", open: "Open day", markOpen: "Mark open", markClosed: "Mark off",
+    clearClosed: "Clear the closed override; use business records", clearOpen: "Clear the open override; use business records",
+    keepOpen: "Keep this date open even without business records", keepClosed: "Explicitly close this date; records remain unchanged",
+    summary: "A day without business activity counts as Off day automatically. Manual open or closed marks take priority. Wallet setup, adjustments and record-only repair notes do not count as activity. Days to come are not counted.",
+    weekly: "The shop is shut on these days every week. A day worked anyway counts as open, unless it has a manual closed mark. A manual open mark also takes priority.",
+  },
+  mm: {
+    closed: "ပိတ်ရက်", open: "ဖွင့်ရက်", markOpen: "ဖွင့်ရက် သတ်မှတ်မည်", markClosed: "ပိတ်ရက် သတ်မှတ်မည်",
+    clearClosed: "ပိတ်ရက် သတ်မှတ်ချက် ဖြုတ်ပြီး လုပ်ငန်းမှတ်တမ်းအတိုင်း တွက်မည်", clearOpen: "ဖွင့်ရက် သတ်မှတ်ချက် ဖြုတ်ပြီး လုပ်ငန်းမှတ်တမ်းအတိုင်း တွက်မည်",
+    keepOpen: "လုပ်ငန်းမှတ်တမ်း မရှိလည်း ဤရက်ကို ဖွင့်ရက်အဖြစ် သတ်မှတ်မည်", keepClosed: "ဤရက်ကို ပိတ်ရက်အဖြစ် သတ်မှတ်မည်။ မှတ်တမ်းများ မပြောင်းပါ",
+    summary: "လုပ်ငန်းမှတ်တမ်း မရှိသောရက်ကို ပိတ်ရက်အဖြစ် အလိုအလျောက် တွက်သည်။ ကိုယ်တိုင် သတ်မှတ်ထားသော ဖွင့်ရက်၊ ပိတ်ရက်ကို ဦးစားပေးသည်။ Wallet စတင်လက်ကျန်၊ လက်ကျန်ညှိခြင်းနှင့် မှတ်တမ်းသာ ပြုပြင်ရေးအလုပ်များကို လုပ်ငန်းလုပ်ဆောင်မှုအဖြစ် မတွက်ပါ။ မရောက်သေးသောရက်များ မတွက်ပါ။",
+    weekly: "ဤရက်များတွင် ဆိုင်ကို အပတ်စဉ် ပိတ်သည်။ အလုပ်လုပ်ခဲ့လျှင် ဖွင့်ရက်အဖြစ် တွက်သည်။ ကိုယ်တိုင် သတ်မှတ်ထားသော ဖွင့်ရက်၊ ပိတ်ရက်ကို ဦးစားပေးသည်။",
+  },
+  th: {
+    closed: "วันหยุด", open: "วันเปิดร้าน", markOpen: "กำหนดวันเปิด", markClosed: "กำหนดวันหยุด",
+    clearClosed: "ยกเลิกการกำหนดวันหยุด แล้วใช้รายการธุรกิจ", clearOpen: "ยกเลิกการกำหนดวันเปิด แล้วใช้รายการธุรกิจ",
+    keepOpen: "กำหนดวันนี้เป็นวันเปิด แม้ไม่มีรายการธุรกิจ", keepClosed: "กำหนดวันนี้เป็นวันหยุด โดยไม่เปลี่ยนรายการ",
+    summary: "วันที่ไม่มีรายการธุรกิจจะนับเป็นวันหยุดโดยอัตโนมัติ การกำหนดวันเปิดหรือวันหยุดด้วยตนเองมีผลก่อน การตั้งค่ากระเป๋าเงิน การปรับยอด และงานซ่อมแบบบันทึกอย่างเดียวไม่นับเป็นรายการธุรกิจ ไม่นับวันที่ยังมาไม่ถึง",
+    weekly: "ร้านหยุดในวันเหล่านี้ทุกสัปดาห์ หากมีรายการธุรกิจจะนับเป็นวันเปิด ยกเว้นกำหนดวันหยุดด้วยตนเอง การกำหนดวันเปิดด้วยตนเองก็มีผลก่อนเช่นกัน",
+  },
+};
 
 const big = (m: Money) => BigInt(m);
 const today = () => todayBusinessDate();
@@ -89,8 +115,8 @@ export default function ReportsPage() {
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [showQuietDays, setShowQuietDays] = useState(false);
 
-  /** Marks a day off (or takes the mark away): owner only. */
-  async function setOff(date: string, off: boolean) {
+  /** Explicit date override, or null to resume automatic detection: owner only. */
+  async function setOff(date: string, off: boolean | null) {
     try {
       await api("/api/v1/reports/off-days", { method: "PUT", body: { date, off } });
       load();
@@ -294,17 +320,32 @@ export default function ReportsPage() {
   );
 }
 
-/** Beside a day in the Daily summary: Off day, or No records (which the owner can mark off). */
-function DayTag({ date, days, owner, onSet }: { date: string; days?: OffDayReport; owner: boolean; onSet: (date: string, off: boolean) => void }) {
+/** Calendar status comes from operating records, not the row's income/expense net. */
+function DayTag({ date, days, owner, onSet }: { date: string; days?: OffDayReport; owner: boolean; onSet: (date: string, off: boolean | null) => void }) {
+  const copy = CALENDAR_COPY[useLanguage()];
   if (!days) return null;
   const pill = "ml-1.5 rounded px-1 py-0.5 text-[10px] font-medium";
+  const closed = "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200";
+  const open = "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200";
   if (days.period.offDates.includes(date)) {
-    // A date marked off can be unmarked; a weekly off day is changed in its own setting.
     const marked = days.config.days.includes(date);
-    return owner && marked
-      ? <button type="button" title="Take the off day mark away" className={cn(pill, "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200")} onClick={() => onSet(date, false)}>{"Off day"} ×</button>
-      : <span className={cn(pill, "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200")}>{"Off day"}</span>;
+    return <>
+      {owner && marked
+        ? <button data-no-i18n type="button" title={copy.clearClosed} className={cn(pill, closed)} onClick={() => onSet(date, null)}>{copy.closed} ×</button>
+        : <span data-no-i18n className={cn(pill, closed)}>{copy.closed}</span>}
+      {owner && <button data-no-i18n type="button" title={copy.keepOpen} className={cn(pill, "text-blue-600 hover:underline")} onClick={() => onSet(date, false)}>{copy.markOpen}</button>}
+    </>;
   }
+  if (days.period.openDates?.includes(date)) {
+    const marked = days.config.openDays?.includes(date);
+    return <>
+      {owner && marked
+        ? <button data-no-i18n type="button" title={copy.clearOpen} className={cn(pill, open)} onClick={() => onSet(date, null)}>{copy.open} ×</button>
+        : <span data-no-i18n className={cn(pill, open)}>{copy.open}</span>}
+      {owner && <button data-no-i18n type="button" title={copy.keepClosed} className={cn(pill, "text-blue-600 hover:underline")} onClick={() => onSet(date, true)}>{copy.markClosed}</button>}
+    </>;
+  }
+  // Compatibility with an older cached/server report payload during a rolling update.
   if (days.period.noneDates.includes(date)) {
     return owner
       ? <button type="button" className={cn(pill, "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200")} onClick={() => onSet(date, true)}>{"No records · Mark off"}</button>
@@ -315,6 +356,7 @@ function DayTag({ date, days, owner, onSet }: { date: string; days?: OffDayRepor
 
 /** Open days, off days and days with nothing recorded: this period and its year. */
 function OffDaySummary({ days, owner, onWeekly }: { days: OffDayReport; owner: boolean; onWeekly: () => void }) {
+  const copy = CALENDAR_COPY[useLanguage()];
   const stat = (label: string, n: number, cls = "") => (
     <span className="whitespace-nowrap"><span className="text-gray-500">{label}</span> <b className={cn("tabular-nums", cls)}>{n}</b></span>
   );
@@ -333,16 +375,16 @@ function OffDaySummary({ days, owner, onWeekly }: { days: OffDayReport; owner: b
           <span className="w-full text-xs font-medium text-gray-500">{"This period"}</span>
           {stat("Open days", days.period.open)}
           {stat("Off day", days.period.off)}
-          {stat("No records", days.period.none, days.period.none > 0 ? "text-amber-600" : "")}
+          {days.period.none > 0 && stat("No records", days.period.none, "text-amber-600")}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <span className="w-full text-xs font-medium text-gray-500">{days.year.year}</span>
           {stat("Open days", days.year.open)}
           {stat("Off day", days.year.off)}
-          {stat("No records", days.year.none, days.year.none > 0 ? "text-amber-600" : "")}
+          {days.year.none > 0 && stat("No records", days.year.none, "text-amber-600")}
         </div>
       </div>
-      <p className="mt-2 text-xs text-gray-500">{"A day with nothing recorded counts as Off day only once it is marked off, or falls on the weekly off day. Days to come are not counted."}</p>
+      <p data-no-i18n className="mt-2 text-xs text-gray-500">{copy.summary}</p>
     </Card>
   );
 }
@@ -350,6 +392,7 @@ function OffDaySummary({ days, owner, onWeekly }: { days: OffDayReport; owner: b
 /** The weekdays the shop is shut every week. Owner only. */
 function WeeklyOffModal({ open, onClose, weekly, onSaved }: { open: boolean; onClose: () => void; weekly: number[]; onSaved: () => void }) {
   const { push } = useToast();
+  const copy = CALENDAR_COPY[useLanguage()];
   const [picked, setPicked] = useState<number[]>(weekly);
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -366,7 +409,7 @@ function WeeklyOffModal({ open, onClose, weekly, onSaved }: { open: boolean; onC
   }
   return (
     <Modal open={open} onClose={onClose} title="Weekly off day">
-      <p className="mb-2 text-xs text-gray-500">{"The shop is shut on these days every week. A day worked anyway counts as open."}</p>
+      <p data-no-i18n className="mb-2 text-xs text-gray-500">{copy.weekly}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {WEEKDAYS.map((name, d) => (
           <label key={d} className="flex min-h-9 items-center gap-2 text-sm">

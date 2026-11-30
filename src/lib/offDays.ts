@@ -1,52 +1,73 @@
-/** Off days: days the shop was shut. A day with nothing recorded is not taken to be an off
- *  day by itself (it may be a day nobody entered the books): the owner marks it off, or sets
- *  the shop's weekly off day. A day marked off that has records after all was worked, and
- *  counts as open. Stored per shop under OFF_DAYS_KEY. */
+/** Report operating days, stored per shop under OFF_DAYS_KEY. No operating activity means
+ *  closed by default. Explicit date overrides win over activity and the weekly schedule.
+ *  The weekly schedule still allows a day with real activity to count as worked. */
 
 export const OFF_DAYS_KEY = "off_days";
 
 export interface OffDays {
   /** Weekdays the shop is shut every week: 0 Sunday … 6 Saturday. */
   weekly: number[];
-  /** Single dates marked off (YYYY-MM-DD). */
+  /** Single dates explicitly marked closed (YYYY-MM-DD). */
   days: string[];
+  /** Single dates explicitly marked open, including days without entered business records.
+   *  Optional so existing stored settings and report consumers remain compatible. */
+  openDays?: string[];
 }
 
 export const NO_OFF_DAYS: OffDays = { weekly: [], days: [] };
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar date, not merely a string shaped like one (e.g. February 30). */
+export function isOffDayDate(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
 
 export function parseOffDays(raw: unknown): OffDays {
   const v = (raw && typeof raw === "object" ? raw : {}) as Partial<OffDays>;
   const weekly = Array.isArray(v.weekly) ? [...new Set(v.weekly.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
-  const days = Array.isArray(v.days) ? [...new Set(v.days.filter((d): d is string => typeof d === "string" && DATE.test(d)))].sort() : [];
-  return { weekly, days };
+  const dates = (value: unknown): string[] => Array.isArray(value)
+    ? [...new Set(value.filter((d): d is string => typeof d === "string" && isOffDayDate(d)))].sort()
+    : [];
+  const days = dates(v.days);
+  const cfg: OffDays = { weekly, days };
+  // Older settings need no migration. A conflicting legacy/manual closed mark wins.
+  if (Array.isArray(v.openDays)) cfg.openDays = dates(v.openDays).filter((d) => !days.includes(d));
+  return cfg;
 }
 
-/** Marks a date off, or takes the mark away. */
-export function markOffDay(cfg: OffDays, date: string, off: boolean): OffDays {
+/** Explicitly close/open a date; null clears the override and resumes automatic detection. */
+export function markOffDay(cfg: OffDays, date: string, off: boolean | null): OffDays {
+  if (!isOffDayDate(date)) return cfg;
   const days = new Set(cfg.days);
-  if (off) days.add(date); else days.delete(date);
-  return { ...cfg, days: [...days].sort() };
+  const openDays = new Set(cfg.openDays ?? []);
+  days.delete(date);
+  openDays.delete(date);
+  if (off === true) days.add(date);
+  if (off === false) openDays.add(date);
+  return { ...cfg, days: [...days].sort(), openDays: [...openDays].sort() };
 }
 
+/** `none` is retained for older report consumers; new reports classify quiet days as off. */
 export type DayKind = "open" | "off" | "none";
 
-/** How a day counts: open (something recorded), off (shut: marked, or the weekly off day,
- *  with nothing recorded), or none (nothing recorded and not marked off). */
 export function dayKind(date: string, active: Set<string>, cfg: OffDays): DayKind {
+  if (cfg.days.includes(date)) return "off";
+  if (cfg.openDays?.includes(date)) return "open";
   if (active.has(date)) return "open";
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  if (cfg.days.includes(date) || cfg.weekly.includes(weekday)) return "off";
-  return "none";
+  return "off";
 }
 
-export interface DayCounts { open: number; off: number; none: number; noneDates: string[]; offDates: string[] }
+export interface DayCounts {
+  open: number; off: number; none: number; noneDates: string[]; offDates: string[];
+  /** Included for precise row tags without inferring activity from net money totals. */
+  openDates?: string[];
+}
 
-/** Counts the days from one date to another (both included), up to `today`: days to come
- *  are not counted yet. */
+/** Counts an inclusive period up to today; future and pre-shop dates are not counted. */
 export function countDays(from: string, to: string, today: string, active: Set<string>, cfg: OffDays): DayCounts {
-  const out: DayCounts = { open: 0, off: 0, none: 0, noneDates: [], offDates: [] };
+  const out: DayCounts = { open: 0, off: 0, none: 0, noneDates: [], offDates: [], openDates: [] };
+  if (![from, to, today].every(isOffDayDate)) return out;
   const end = to < today ? to : today;
   const d = new Date(`${from}T00:00:00Z`);
   for (let day = from; day <= end; d.setUTCDate(d.getUTCDate() + 1), day = d.toISOString().slice(0, 10)) {
@@ -54,6 +75,7 @@ export function countDays(from: string, to: string, today: string, active: Set<s
     out[k] += 1;
     if (k === "none") out.noneDates.push(day);
     if (k === "off") out.offDates.push(day);
+    if (k === "open") out.openDates!.push(day);
   }
   return out;
 }

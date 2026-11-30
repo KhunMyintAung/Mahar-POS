@@ -44,14 +44,21 @@ export async function jobsPaidBetween(businessId: string, from: string, to: stri
 }
 
 /** A day's service money entered in Income & Expense: income under Daily Service Income and
- *  expense under Daily Service Expense (parts bought for repairs, and other repair costs). */
+ *  expense under Daily Service Expense (parts bought for repairs, and other repair costs).
+ *  `collected` is actual repair ledger net, including historical postings and refunds;
+ *  record-only job charge/paid fields are deliberately not financial income. */
 export async function serviceEntriesOn(businessId: string, date: string, branchIds?: string[]) {
   const cats = await prisma.category.findMany({ where: { businessId, systemKey: "DAILY_SERVICE" }, select: { name: true, type: true } });
   const names = (type: string) => cats.filter((c) => c.type === type).map((c) => c.name);
-  const where = { businessId, deletedAt: null, status: "COMPLETED" as const, date, currency: await businessCurrency(businessId), ...(branchIds ? { branchId: { in: branchIds } } : {}) };
-  const [income, expense] = await Promise.all([
+  const currency = await businessCurrency(businessId);
+  const branch = branchIds ? { branchId: { in: branchIds } } : {};
+  const where = { businessId, deletedAt: null, status: "COMPLETED" as const, date, currency, ...branch };
+  const repairLedger = { businessId, createdAt: dateRangeUtc(date), refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, wallet: { currency }, ...branch };
+  const [income, expense, repairIn, repairOut] = await Promise.all([
     prisma.incomeExpense.aggregate({ where: { ...where, type: "INCOME", billerTxnId: null, categoryName: { in: names("INCOME") } }, _sum: { amount: true } }),
     prisma.incomeExpense.aggregate({ where: { ...where, type: "EXPENSE", categoryName: { in: names("EXPENSE") } }, _sum: { amount: true } }),
+    prisma.walletLedgerEntry.aggregate({ where: { ...repairLedger, direction: "DEBIT" }, _sum: { amount: true } }),
+    prisma.walletLedgerEntry.aggregate({ where: { ...repairLedger, direction: "CREDIT" }, _sum: { amount: true } }),
   ]);
-  return { income: income._sum.amount ?? 0n, expense: expense._sum.amount ?? 0n };
+  return { income: income._sum.amount ?? 0n, expense: expense._sum.amount ?? 0n, collected: (repairIn._sum.amount ?? 0n) - (repairOut._sum.amount ?? 0n) };
 }

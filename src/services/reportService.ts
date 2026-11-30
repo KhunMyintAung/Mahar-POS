@@ -5,6 +5,7 @@ import { isPhoneShop, type FeatureVisibility } from "@/lib/modules";
 import { loadModuleAccess } from "@/lib/moduleAccess";
 import { jobsPaidBetween, loadRepairFlow } from "@/services/repairProfitService";
 import { businessCurrency } from "@/services/currencyService";
+import { countsRepairJobParts } from "@/lib/repairAccounting";
 
 /** The business report for any period: a day, a month, a year or a range.
  *
@@ -375,13 +376,13 @@ export async function buildReport(businessId: string, from: string, to: string, 
     if (amount === 0n) return;
     for (const key of [period, "Total"]) serviceBy.set(key, [...(serviceBy.get(key) ?? []), { date, label, amount }]);
   };
-  const repairIds = [...new Set(ledger.filter((l) => (l.refType === "REPAIR_DEPOSIT" || l.refType === "REPAIR_PAYMENT") && l.refId).map((l) => l.refId!))];
+  const repairIds = repairFlow.money === "record" ? [] : [...new Set(ledger.filter((l) => (l.refType === "REPAIR_DEPOSIT" || l.refType === "REPAIR_PAYMENT") && l.refId).map((l) => l.refId!))];
   // A reversal is cash only if what it undoes was: undoing a transfer between the shop's own
   // wallets moves no money in or out of the shop, any more than the transfer did.
   const reversedIds = [...new Set(ledger.filter((l) => l.refType === "REVERSAL" && l.refId).map((l) => l.refId!))];
   const [repairJobs, reversedType] = await Promise.all([
     (repairIds.length
-      ? prisma.repairJob.findMany({ where: { id: { in: repairIds } }, select: { id: true, jobNo: true, customerName: true, deviceBrand: true, deviceModel: true } })
+      ? prisma.repairJob.findMany({ where: { businessId, id: { in: repairIds } }, select: { id: true, jobNo: true, customerName: true, deviceBrand: true, deviceModel: true } })
       : Promise.resolve([])).then((list) => new Map(list.map((j) => [j.id, j]))),
     (reversedIds.length
       ? prisma.walletLedgerEntry.findMany({ where: { businessId, id: { in: reversedIds } }, select: { id: true, refType: true } })
@@ -390,7 +391,9 @@ export async function buildReport(businessId: string, from: string, to: string, 
   for (const l of ledger) {
     const date = businessDateOf(l.createdAt);
     const r = at(date);
-    if (l.refType === "REPAIR_DEPOSIT" || l.refType === "REPAIR_PAYMENT") {
+    // Record-only job history is not service revenue. Keep every actual ledger movement
+    // in cashIn/cashOut below; Daily Service Income/Expense supplies financial service totals.
+    if (repairFlow.money === "job" && (l.refType === "REPAIR_DEPOSIT" || l.refType === "REPAIR_PAYMENT")) {
       if (mmkWallets.has(l.walletId)) {
         const amount = l.direction === "DEBIT" ? l.amount : -l.amount;
         r.service += amount;
@@ -488,8 +491,9 @@ export async function buildReport(businessId: string, from: string, to: string, 
 
   // A shop buying parts per repair job (Settings → Repairs): each job's parts cost comes off
   // service profit on the day it was paid. A shop taking parts from stock counted them when
-  // it bought them (a Service purchase), so not again.
-  if (shown.service && repairFlow.parts === "job") {
+  // it bought them (a Service purchase), so not again. Record-only jobs keep their costs
+  // internally; real costs are Daily Service Expense, not a second expense from job fields.
+  if (shown.service && countsRepairJobParts(repairFlow)) {
     for (const j of await jobsPaidBetween(businessId, from, to, branchIds)) {
       if (j.partsCost <= 0n) continue;
       const r = at(j.paidDate);
