@@ -1714,6 +1714,8 @@ const MM: Record<string, string> = {
   "Note under the prices": "ဈေးနှုန်းအောက်က မှတ်ချက်",
   "The shop page shows a Game Top-up button that opens this link. Empty: no button.": "Shop စာမျက်နှာတွင် ဂိမ်းဖြည့်ငွေ ခလုတ် ပြပြီး ဤ link ကို ဖွင့်မည်။ မထည့်ပါက ခလုတ် မပြပါ။",
   "Transfer & Cash-out": "ငွေလွဲ / ငွေထုတ်",
+  "Customer transfer & cash-out": "ဖောက်သည် ငွေလွဲ / ငွေထုတ်",
+  "Owner withdrawal": "ဆိုင်ရှင် ငွေထုတ်ယူ",
   "Money transfer": "ငွေလွဲပေး",
   "Cash-out": "ငွေထုတ်ပေး",
   "Customers' money transfers and cash-outs through KBZPay / Wave. The fee goes into income (Other income) by itself.": "ဖောက်သည်တွေကို KBZPay / Wave နဲ့ ငွေလွဲပေး၊ ငွေထုတ်ပေးတာ။ ရတဲ့ ခ ကို ဝင်ငွေ (အခြား ဝင်ငွေ) ထဲ အလိုလို ထည့်ပါတယ်။",

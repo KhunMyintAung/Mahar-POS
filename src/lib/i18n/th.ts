@@ -1668,6 +1668,8 @@ export const TH: Record<string, string> = {
   "Note under the prices": "หมายเหตุใต้ราคา",
   "The shop page shows a Game Top-up button that opens this link. Empty: no button.": "หน้าร้านแสดงปุ่มเติมเกมที่เปิดลิงก์นี้ ว่าง: ไม่มีปุ่ม",
   "Transfer & Cash-out": "โอนเงินและถอนเงินสด",
+  "Customer transfer & cash-out": "โอน / ถอนเงินให้ลูกค้า",
+  "Owner withdrawal": "เจ้าของถอนเงิน",
   "Money transfer": "โอนเงิน",
   "Cash-out": "ถอนเงินสด",
   "Customers' money transfers and cash-outs through KBZPay / Wave. The fee goes into income (Other income) by itself.": "การโอนเงินและถอนเงินสดของลูกค้าผ่าน KBZPay / Wave ค่าธรรมเนียมเข้ารายรับ (รายรับอื่น) เอง",

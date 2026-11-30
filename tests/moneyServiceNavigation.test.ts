@@ -60,8 +60,9 @@ beforeEach(() => state.api.mockClear());
 describe("Money Service section access", () => {
   it("offers both operations together without making withdrawal a separate route link", () => {
     const html = render(["wallet.transfer", "wallet.withdraw"], { transfers: true, withdraw: true });
-    expect(html).toContain("Transfer &amp; Cash-out");
-    expect(html).toContain("Withdraw");
+    // Distinct names: customers' KBZPay/Wave cash-out is not the owner taking money out.
+    expect(html).toContain("Customer transfer &amp; cash-out");
+    expect(html).toContain("Owner withdrawal");
     expect(html).toContain('data-section="customers"');
     expect(html).not.toContain('href="/withdraw"');
     expect(html).toContain('aria-pressed="true"');
@@ -84,14 +85,14 @@ describe("Money Service section access", () => {
   it("does not expose owner withdrawal to transfer-only staff", () => {
     const html = render(["wallet.transfer"], { transfers: true, withdraw: true });
     expect(html).toContain('data-section="customers"');
-    expect(html).not.toContain("Withdraw");
+    expect(html).not.toContain("Owner withdrawal");
     expect(html).not.toContain('data-section="withdraw"');
   });
 
   it("falls back safely when a selected section's module is turned off", () => {
     const html = render(["wallet.transfer", "wallet.withdraw"], { transfers: true, withdraw: false }, "WITHDRAW");
     expect(html).toContain('data-section="customers"');
-    expect(html).not.toContain("Withdraw");
+    expect(html).not.toContain("Owner withdrawal");
   });
 
   it.each([
