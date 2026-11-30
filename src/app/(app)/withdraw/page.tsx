@@ -112,7 +112,7 @@ export default function WithdrawPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-3">
       <PageHeader
-        title={<>Withdraw</>}
+        title={<>Owner withdrawal</>}
         lead={totals.length > 0 && (
           <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-gray-300">
             {totals.map((total) => (

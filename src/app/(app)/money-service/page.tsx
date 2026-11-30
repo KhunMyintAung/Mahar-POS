@@ -45,13 +45,13 @@ export default function MoneyServicePage() {
         {canCustomerService && (
           <button type="button" aria-pressed={active === "CUSTOMERS"} onClick={() => setSection("CUSTOMERS")}
             className={cn("flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition", active === "CUSTOMERS" ? "bg-navy-800 text-white shadow dark:bg-navy-900 dark:text-gold-300" : "text-gray-600 hover:text-gray-900 dark:text-gray-300")}>
-            <ArrowLeftRight size={16} className="mr-1 inline" />{"Transfer & Cash-out"}
+            <ArrowLeftRight size={16} className="mr-1 inline" />{"Customer transfer & cash-out"}
           </button>
         )}
         {canWithdraw && (
           <button type="button" aria-pressed={active === "WITHDRAW"} onClick={() => setSection("WITHDRAW")}
             className={cn("flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition", active === "WITHDRAW" ? "bg-navy-800 text-white shadow dark:bg-navy-900 dark:text-gold-300" : "text-gray-600 hover:text-gray-900 dark:text-gray-300")}>
-            <MinusCircle size={16} className="mr-1 inline" />{"Withdraw"}
+            <MinusCircle size={16} className="mr-1 inline" />{"Owner withdrawal"}
           </button>
         )}
       </nav>
