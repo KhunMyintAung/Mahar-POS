@@ -134,6 +134,8 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
 
   useEffect(() => { api<StockLevel[]>("/api/v1/stock").then(setStock).catch(() => {}); }, []);
   const onHand = (it: StockLevel) => it.byBranch.find((b) => b.branchId === fromId)?.quantity ?? 0;
+  const atDest = (it: StockLevel) => it.byBranch.find((b) => b.branchId === toId)?.quantity ?? 0;
+  const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? "";
 
   const found = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -150,6 +152,7 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
     if (id === toId) setToId(branches.find((b) => b.id !== id)?.id ?? "");
   }
   const qtyOf = (l: DraftLine) => (l.item.trackSerial ? l.imeis.length : parseInt(l.quantity) || 0);
+  const totalUnits = lines.reduce((n, l) => n + qtyOf(l), 0);
   const problem = !fromId || !toId ? "Choose both branches"
     : fromId === toId ? "Choose two different branches"
     : lines.length === 0 ? "Add at least one item"
@@ -185,12 +188,16 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
       footer={
         <div className="flex items-center justify-end gap-2">
           {problem && lines.length > 0 && <span className="mr-auto text-xs text-red-600">{problem}</span>}
+          {!problem && lines.length > 0 && <span className="mr-auto text-xs text-gray-500">{lines.length} items · {totalUnits} pcs · {branchName(fromId)} → {branchName(toId)}</span>}
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={send} disabled={busy || Boolean(problem)}>{busy ? "Sending…" : "Send"}</Button>
+          <Button onClick={send} disabled={busy || Boolean(problem)}>{busy ? "Sending…" : "Move stock now"}</Button>
         </div>
       }
     >
       <div className="space-y-3">
+        <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+          Stock leaves the sending branch and reaches the other branch straight away. A wrong transfer can be cancelled from the list.
+        </p>
         <div className="grid grid-cols-2 gap-2">
           <Select label="From branch" value={fromId} onChange={(e) => changeFrom(e.target.value)}>
             {fromChoices.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -226,15 +233,18 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
               <div key={l.item.itemId} className="space-y-2 rounded-lg border border-gray-200 p-2 dark:border-gray-700">
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{l.item.name}</span>
-                  <span className="text-xs tabular-nums text-gray-500"><span>{"Here:"}</span> {onHand(l.item)}</span>
+                  <span className="text-xs tabular-nums text-gray-500"><span>{"Here:"}</span> {onHand(l.item)} · <span>{"There:"}</span> {atDest(l.item)}</span>
                   {!l.item.trackSerial && (
+                    <>
                     <input
                       aria-label="Quantity"
                       inputMode="numeric"
                       value={l.quantity}
                       onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: e.target.value.replace(/\D/g, "") } : x)))}
-                      className="h-9 w-20 rounded-lg border border-gray-300 bg-white px-2 text-right text-sm tabular-nums dark:border-gray-700 dark:bg-gray-800"
+                      className={cn("h-9 w-20 rounded-lg border bg-white px-2 text-right text-sm tabular-nums dark:bg-gray-800", qtyOf(l) > onHand(l.item) ? "border-red-500" : "border-gray-300 dark:border-gray-700")}
                     />
+                    <button type="button" onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: String(onHand(l.item)) } : x)))} className="text-xs font-medium text-blue-600">All</button>
+                    </>
                   )}
                   <button type="button" aria-label="Remove" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>
                 </div>
