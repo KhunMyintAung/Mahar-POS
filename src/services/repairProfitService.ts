@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { businessDateOf, dateRangeUtc } from "@/lib/dates";
-import { DEFAULT_REPAIR_FLOW, parseRepairFlow, REPAIR_FLOW_KEY, type RepairFlow } from "@/lib/repairFlow";
+import { DEFAULT_REPAIR_FLOW, repairFlowFromStored, REPAIR_FLOW_KEY, type RepairFlow } from "@/lib/repairFlow";
 import { businessCurrency } from "@/services/currencyService";
 
 export async function loadRepairFlow(businessId: string): Promise<RepairFlow> {
   const row = await prisma.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } });
   if (!row) return DEFAULT_REPAIR_FLOW;
-  try { return parseRepairFlow(JSON.parse(row.value)); } catch { return DEFAULT_REPAIR_FLOW; }
+  return repairFlowFromStored(row.value);
 }
 
 /** Today's totals of repairs paid: how many, their charge, parts cost and profit. */

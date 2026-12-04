@@ -2,7 +2,7 @@ import { Tx } from "@/lib/prisma";
 import { dateRangeUtc } from "@/lib/dates";
 import { bucketForKey } from "@/lib/incomeCategories";
 import { businessCurrency } from "@/services/currencyService";
-import { parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
+import { repairFlowFromStored, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
 
 // Computes the daily business summary used by both the dashboard and daily close.
 
@@ -136,8 +136,7 @@ export async function computeDayIncome(
   const branch = branchIds ? { branchId: { in: branchIds } } : {};
   const main = await businessCurrency(businessId, tx);
   const repairSetting = await tx.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } });
-  let recordOnly = false;
-  try { recordOnly = parseRepairFlow(repairSetting ? JSON.parse(repairSetting.value) : undefined).money === "record"; } catch { /* Existing linked default for malformed settings. */ }
+  const recordOnly = repairFlowFromStored(repairSetting?.value).money === "record";
   const [repairIn, repairOut, topup, sales, incomeByCategory, keyed] = await Promise.all([
     tx.walletLedgerEntry.aggregate({
       where: { businessId, direction: "DEBIT", createdAt: range, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, wallet: { currency: main }, ...branch },
