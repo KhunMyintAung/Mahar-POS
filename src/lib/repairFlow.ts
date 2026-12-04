@@ -12,6 +12,8 @@
  *    is in the wallets and Reports once. Job costs/profit remain internal even with parts="job".
  *    Legacy job payments/refunds remain in wallet cash history, not service revenue in this
  *    mode. Real Daily Service expenses and stock-parts purchase costs still count. */
+import { parseSettingValue } from "@/lib/settingJson";
+
 export type RepairParts = "stock" | "job";
 export type RepairMoney = "job" | "record";
 export const REPAIR_FLOW_KEY = "repair_flow";
@@ -21,4 +23,13 @@ export const DEFAULT_REPAIR_FLOW: RepairFlow = { parts: "stock", money: "job" };
 export function parseRepairFlow(raw: unknown): RepairFlow {
   const v = (raw && typeof raw === "object" ? raw : {}) as Partial<RepairFlow>;
   return { parts: v.parts === "job" ? "job" : "stock", money: v.money === "record" ? "record" : "job" };
+}
+
+/** The repair-flow row as Settings reads it. `SystemSetting.value` is JSON text, but a
+ *  reader that only calls JSON.parse throws when the value is already an object and then
+ *  treats the shop as "take money on the job". Mark as paid would post cash while Settings
+ *  still shows record-only. */
+export function repairFlowFromStored(value: unknown): RepairFlow {
+  const parsed = typeof value === "string" ? parseSettingValue(value) : value;
+  return parseRepairFlow(parsed);
 }

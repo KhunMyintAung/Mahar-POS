@@ -31,7 +31,8 @@ const schema = z.object({
 
 export const POST = withAuth("repair.update", async ({ req, user, params }) => {
   // Taking money goes into a wallet; a technician, who cannot see wallets, cannot take it.
-  if (!user.permissions.includes("wallet.view") && (await loadRepairFlow(user.businessId)).money !== "record") throw new ApiError(403, "You don't have permission for that.");
+  const recordOnly = (await loadRepairFlow(user.businessId)).money === "record";
+  if (!user.permissions.includes("wallet.view") && !recordOnly) throw new ApiError(403, "You don't have permission for that.");
   const body = await parseBody(req, schema);
   if (body.parts?.length && !user.permissions.includes("stock.adjust")) throw new ApiError(403, "You don't have permission for that.");
   const sameJob = () => prisma.repairJob.findFirst({ where: { id: params.id, businessId: user.businessId } });
@@ -50,7 +51,7 @@ export const POST = withAuth("repair.update", async ({ req, user, params }) => {
       finalCost: body.finalCost === undefined ? undefined : toMinor(body.finalCost),
       partsCost: body.partsCost === undefined ? undefined : toMinor(body.partsCost),
       costItems: body.costItems === undefined ? undefined : normalizeCostItems(body.costItems),
-      walletId: body.walletId,
+      walletId: recordOnly ? undefined : body.walletId,
       at,
       });
       await recordOp(tx, user.businessId, "repair.pay", body.offline, paid.id);
