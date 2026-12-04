@@ -42,6 +42,24 @@ const money = (value: number) => Math.round(value || 0).toLocaleString("en-US");
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { timeZone: shopZone(), day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+/** A slip that is already HTML: the 80mm print window, or the shop's cloud / phone print app. */
+export function printHtmlSlip(title: string, html: string): boolean {
+  if (cloudPrintActive()) {
+    void sendToCloudPrinter(title, html);
+    return true;
+  }
+  if (thirdPartyPrintActive()) {
+    void sendToPrintApp(title, htmlToSlipText(html));
+    return true;
+  }
+  const popup = openPrintWindow() ?? window.open("", "_blank", "width=430,height=760");
+  if (!popup) return false;
+  popup.document.open();
+  popup.document.write(html);
+  popup.document.close();
+  return true;
+}
+
 /** Opens the print window. Call it straight from the click; a window opened later, after
  *  an await, is blocked as a popup. */
 export function openPrintWindow(): Window | null {
