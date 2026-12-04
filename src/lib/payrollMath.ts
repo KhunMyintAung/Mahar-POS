@@ -1,0 +1,173 @@
+/** Payroll figures shared by the salary screen, the payment, and the pay slip.
+ *
+ *  The no-days-off bonus is part of basic pay, not a bonus held with the deposit:
+ *  Gross base pay = basic salary + attendance bonus.
+ *  Money is minor units. */
+
+export function grossBasePay(basic: bigint, attendanceBonus: bigint): bigint {
+  return basic + attendanceBonus;
+}
+
+export function netSalary(part: {
+  basic: bigint;
+  attendanceBonus: bigint;
+  absentDeduction: bigint;
+  advance: bigint;
+  commission: bigint;
+  otherBonus: bigint;
+  otherDeduction: bigint;
+  deposit: bigint;
+}): bigint {
+  return grossBasePay(part.basic, part.attendanceBonus)
+    - part.absentDeduction
+    - part.advance
+    + part.commission
+    + part.otherBonus
+    - part.otherDeduction
+    - part.deposit;
+}
+
+/** Salary figures hidden until someone asks to see them. */
+export function maskedPay(currency = "MMK"): string {
+  return `**** ${currency}`;
+}
+
+export interface GuaranteeInput {
+  month: string;
+  payments: { month: string; deposit: bigint; bonusHeld: bigint }[];
+  profits: { month: string; amount: bigint }[];
+  withdrawals: { month: string; amount: bigint }[];
+  /** Deposit this payday will keep, when that payment is not in `payments` yet. */
+  pendingDeposit?: bigint;
+}
+
+export interface GuaranteeSummary {
+  previous: bigint;
+  currentMonth: bigint;
+  withdrawn: bigint;
+  remaining: bigint;
+}
+
+/** The guarantee fund for one payday. Withdrawals take a profit bonus first, then a
+ *  no-days-off bonus that was held in the past, then the deposit. */
+export function guaranteeFund(input: GuaranteeInput): GuaranteeSummary {
+  const months = new Set<string>([input.month]);
+  for (const row of input.payments) months.add(row.month);
+  for (const row of input.profits) months.add(row.month);
+  for (const row of input.withdrawals) months.add(row.month);
+
+  let deposit = 0n;
+  let bonus = 0n;
+  let profit = 0n;
+  let previous = 0n;
+  let currentMonth = 0n;
+  let withdrawn = 0n;
+
+  for (const month of [...months].filter((m) => m <= input.month).sort()) {
+    const addedDeposit = input.payments.filter((p) => p.month === month).reduce((n, p) => n + p.deposit, 0n)
+      + (month === input.month ? input.pendingDeposit ?? 0n : 0n);
+    const addedBonus = input.payments.filter((p) => p.month === month).reduce((n, p) => n + p.bonusHeld, 0n);
+    const addedProfit = input.profits.filter((p) => p.month === month).reduce((n, p) => n + p.amount, 0n);
+    deposit += addedDeposit;
+    bonus += addedBonus;
+    profit += addedProfit;
+    let fromDeposit = 0n;
+    for (const draw of input.withdrawals.filter((w) => w.month === month)) {
+      let left = draw.amount;
+      const take = (pot: bigint) => {
+        const n = pot < left ? pot : left;
+        left -= n;
+        return n;
+      };
+      profit -= take(profit);
+      bonus -= take(bonus);
+      const dep = take(deposit);
+      deposit -= dep;
+      fromDeposit += dep;
+    }
+    if (month < input.month) previous = deposit;
+    if (month === input.month) {
+      currentMonth = addedDeposit;
+      withdrawn = fromDeposit;
+    }
+  }
+  return { previous, currentMonth, withdrawn, remaining: deposit };
+}
+
+export interface PaySlip {
+  shopName: string;
+  staffName: string;
+  month: string;
+  currency: string;
+  basic: bigint;
+  attendanceBonus: bigint;
+  absentDays: number;
+  absentDeduction: bigint;
+  otherBonus: bigint;
+  advance: bigint;
+  commission: bigint;
+  otherDeduction: bigint;
+  deposit: bigint;
+  net: bigint;
+  guarantee: GuaranteeSummary;
+}
+
+function money(minor: bigint): string {
+  const neg = minor < 0n;
+  const abs = neg ? -minor : minor;
+  const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const frac = abs % 100n;
+  const text = frac === 0n ? whole : `${whole}.${frac.toString().padStart(2, "0")}`;
+  return `${neg ? "-" : ""}${text}`;
+}
+
+function esc(value: string): string {
+  return value.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+}
+
+function monthLabel(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  if (!y || !m) return month;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
+}
+
+/** 80mm pay slip. Net salary is the large line; the guarantee fund is its own block. */
+export function paySlipHtml(slip: PaySlip): string {
+  const cur = esc(slip.currency || "MMK");
+  const row = (label: string, amount: bigint, extra = "") =>
+    `<div class="row"><span>${label}</span><b class="${extra}">${money(amount)} ${cur}</b></div>`;
+  const gross = grossBasePay(slip.basic, slip.attendanceBonus);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Pay slip</title>
+<style>
+  @page { margin: 0; }
+  body { width: 80mm; margin: 0 auto; padding: 2mm; font-family: Arial, 'Pyidaungsu', sans-serif; color: #111; font-size: 12px; }
+  h1 { font-size: 16px; text-align: center; margin: 0; }
+  h2 { font-size: 13px; text-align: center; margin: 2px 0 8px; font-weight: 600; }
+  .who { text-align: center; margin: 0 0 8px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+  .net { margin-top: 6px; padding-top: 6px; border-top: 2px solid #111; font-size: 18px; font-weight: 800; }
+  .net b { font-size: 20px; }
+  h3 { font-size: 12px; margin: 12px 0 4px; border-top: 1px dashed #777; padding-top: 6px; }
+</style></head><body>
+<h1>${esc(slip.shopName || "Shop")}</h1>
+<h2>Pay slip</h2>
+<p class="who"><b>${esc(slip.staffName)}</b><br/>${esc(monthLabel(slip.month))}</p>
+${row("Basic salary", slip.basic)}
+${row("Attendance bonus", slip.attendanceBonus)}
+${row("Gross base pay", gross)}
+<div class="row"><span>Absent days</span><b>${slip.absentDays}</b></div>
+${row("Absence deduction", -slip.absentDeduction)}
+${row("Other bonus", slip.otherBonus)}
+${row("Advance", -slip.advance)}
+${slip.commission !== 0n ? row("Commission", slip.commission) : ""}
+${slip.otherDeduction !== 0n ? row("Other deduction", -slip.otherDeduction) : ""}
+${slip.deposit !== 0n ? row("Deposit kept", -slip.deposit) : ""}
+<div class="row net"><span>Net salary</span><b>${money(slip.net)} ${cur}</b></div>
+<h3>Deposit / Guarantee fund</h3>
+${row("Previous balance", slip.guarantee.previous)}
+${row("This month", slip.guarantee.currentMonth)}
+${row("Withdrawn", -slip.guarantee.withdrawn)}
+${row("Remaining balance", slip.guarantee.remaining)}
+<script>window.onload=function(){window.print();}<\/script>
+</body></html>`;
+}

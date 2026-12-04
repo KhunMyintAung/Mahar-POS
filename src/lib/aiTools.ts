@@ -204,6 +204,9 @@ async function stockList(user: AuthUser, args: Record<string, unknown>) {
         OR: words.flatMap((w) => [
           ...fields.map((field) => ({ [field]: { contains: w, mode: "insensitive" as const } })),
           { category: { name: { contains: w, mode: "insensitive" as const } } },
+          { labelName: { contains: w, mode: "insensitive" as const } },
+          { modelTags: { some: { name: { contains: w, mode: "insensitive" as const } } } },
+          { barcodes: { some: { code: { contains: w, mode: "insensitive" as const } } } },
         ]),
       } : {}),
     },

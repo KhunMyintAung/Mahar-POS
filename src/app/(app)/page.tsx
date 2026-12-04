@@ -176,9 +176,7 @@ export default function DashboardPage() {
             <StatCard
               label="Stock Value (retail)"
               value={fmtMoney(data.pos.stockRetail, cur)}
-              sub={data.pos.stockCost !== null
-                ? `${fmtMoney(String(BigInt(data.pos.stockRetail) - BigInt(data.pos.stockCost)), cur)} above cost`
-                : `${data.pos.stockItems} ${data.pos.stockItems === 1 ? "item" : "items"} in stock`}
+              sub={data.pos.stockCost !== null ? undefined : `${data.pos.stockItems} ${data.pos.stockItems === 1 ? "item" : "items"} in stock`}
               tone="green"
               onClick={() => router.push("/items")}
             />

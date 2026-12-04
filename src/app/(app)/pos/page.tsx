@@ -26,11 +26,12 @@ import { enqueueSale } from "@/lib/offlineSales";
 import { posDataUrls } from "@/lib/posData";
 import { businessDateOf } from "@/lib/dates";
 import { NetModeBar } from "@/components/NetModeBar";
-import { matchesWords } from "@/lib/searchWords";
+import { findItemByCode, itemMatchesQuery } from "@/lib/itemMaster";
 import { isCoverCategory, isPhoneCategory } from "@/lib/itemCategoryPresets";
 
 interface Item {
   id: string; name: string; sku: string; barcode?: string;
+  labelName?: string | null; compatibleModels?: string[]; extraBarcodes?: string[];
   sellingPrice: string; stockLevels: { branchId: string; quantity: number }[];
   category?: { name: string; parentName?: string | null }; unit?: { name: string };
   /** One IMEI per unit: picked at the till, one line per phone model. */
@@ -298,7 +299,7 @@ export default function PosPage() {
     return items.filter((item) =>
       inStock(item) &&
       inCategoryChoice(item, category) &&
-      (!needle || matchesWords(needle, item.name, item.sku) || item.barcode?.toLowerCase().includes(needle))
+      (!needle || itemMatchesQuery(needle, item))
     );
   }, [category, items, q, defaultBranchId]);
 
@@ -421,9 +422,7 @@ export default function PosPage() {
   function addByCode(code: string): boolean {
     const needle = code.trim().toLowerCase();
     if (!needle || !items) return false;
-    const exact = items.find(
-      (item) => item.sku.toLowerCase() === needle || item.barcode?.toLowerCase() === needle
-    );
+    const exact = findItemByCode(items, code);
     if (!exact) {
       const imei = code.replace(/[\s-]/g, "").toUpperCase();
       for (const [itemId, list] of shelfImeis) {
@@ -470,8 +469,13 @@ export default function PosPage() {
   async function saveBarcode(item: Item) {
     if (!newBarcode) return;
     try {
-      await api(`/api/v1/items/${item.id}`, { method: "PATCH", body: { barcode: newBarcode } });
-      const updated = { ...item, barcode: newBarcode };
+      await api(`/api/v1/items/${item.id}`, { method: "PATCH", body: { addBarcode: newBarcode } });
+      const owned = [item.barcode, ...(item.extraBarcodes ?? [])].some((c) => c?.toLowerCase() === newBarcode.toLowerCase());
+      const updated = !item.barcode
+        ? { ...item, barcode: newBarcode }
+        : owned
+          ? item
+          : { ...item, extraBarcodes: [...(item.extraBarcodes ?? []), newBarcode] };
       setItems((current) => current?.map((it) => (it.id === item.id ? updated : it)) ?? current);
       setNewBarcode(null);
       setQ("");
@@ -1278,7 +1282,7 @@ export default function PosPage() {
         {newBarcode && (() => {
           const needle = barcodeSearch.trim().toLowerCase();
           const matches = (items ?? [])
-            .filter((it) => !needle || matchesWords(needle, it.name, it.sku))
+            .filter((it) => !needle || itemMatchesQuery(needle, it))
             .slice(0, 30);
           return (
             <div className="space-y-3">
@@ -1292,7 +1296,7 @@ export default function PosPage() {
                   <li key={it.id}>
                     <button type="button" onClick={() => void saveBarcode(it)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-800">
                       <span className="min-w-0 truncate">{it.name}</span>
-                      {it.barcode && <span className="shrink-0 font-mono text-[11px] text-amber-600">{`replaces ${it.barcode}`}</span>}
+                      {it.barcode && <span className="shrink-0 text-[11px] text-gray-500">Adds another barcode</span>}
                     </button>
                   </li>
                 ))}

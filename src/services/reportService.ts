@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { businessDateOf, dateRangeUtc } from "@/lib/dates";
+import { channelSales } from "@/lib/billerChannel";
 import { bucketForKey } from "@/lib/incomeCategories";
 import { isPhoneShop, type FeatureVisibility } from "@/lib/modules";
 import { loadModuleAccess } from "@/lib/moduleAccess";
@@ -241,6 +242,8 @@ export interface Report {
   purchases: { count: number; total: bigint };
   sections: SectionResult[];
   distribution: Distribution;
+  /** Cash taken on top-up sales, split by Eload and TOPUP card. */
+  topupSales: { eload: bigint; topup: bigint; all: bigint };
 }
 
 const zeroRow = (period: string): PeriodRow => ({
@@ -349,7 +352,10 @@ export async function buildReport(businessId: string, from: string, to: string, 
       where: { businessId, createdAt: range, ...branch },
       select: { walletId: true, direction: true, amount: true, refType: true, refId: true, createdAt: true },
     }),
-    prisma.billerTxn.findMany({ where: { businessId, voidedAt: null, kind: { in: ["SALE", "TOPUP"] }, createdAt: range, ...branch }, select: { id: true, kind: true, cashAmount: true, profit: true, createdAt: true } }),
+    prisma.billerTxn.findMany({
+      where: { businessId, voidedAt: null, kind: { in: ["SALE", "TOPUP"] }, createdAt: range, ...branch },
+      select: { id: true, kind: true, cashAmount: true, profit: true, createdAt: true, channel: true, biller: { select: { type: true } } },
+    }),
     prisma.incomeExpense.findMany({
       where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, currency: main, ...branch },
       select: { type: true, categoryName: true, amount: true, date: true, billerTxnId: true, purchaseId: true, fromPurchaseId: true },
@@ -564,6 +570,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
     distribution: distribute(totals.netProfit, settings, periodKeys(from, to, "month").length),
     rows: ordered,
     totals: { ...totals, saleCount: sales.length },
+    topupSales: channelSales(billerSales.map((b) => ({ kind: b.kind, cashAmount: b.cashAmount, channel: b.channel, billerType: b.biller.type }))),
     otherIncomeBy: Object.fromEntries([...otherBy].map(([period, m]) => [period, [...m].map(([label, amount]) => ({ label, amount }))])),
     serviceBy: Object.fromEntries([...serviceBy].map(([period, list]) => [period, [...list].sort((a, b) => a.date.localeCompare(b.date))])),
     incomeByCategory: [...incomeCats].map(([name, amount]) => ({ name, amount })).sort((a, b) => Number(b.amount - a.amount)),

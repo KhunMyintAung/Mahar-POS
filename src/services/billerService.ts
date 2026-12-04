@@ -6,6 +6,7 @@ import { postLedger } from "./walletService";
 import { recordBillProfitIncome } from "./incomeExpenseService";
 import { assertDateOpen } from "./closeGuard";
 import { businessNoon } from "@/lib/backdate";
+import { channelOfSale, type SaleChannel } from "@/lib/billerChannel";
 
 /** Top-up billers: the float a phone shop holds with each operator.
  *
@@ -130,6 +131,8 @@ export async function recordBillerTxn(
     note?: string;
     /** An earlier business day the trade is entered for (the caller checks who may). */
     date?: string;
+    /** Sales only: Eload or a top-up card. Left out, the biller's own type is used. */
+    channel?: SaleChannel;
   }
 ) {
   const biller = await tx.biller.findFirst({
@@ -180,6 +183,7 @@ export async function recordBillerTxn(
       balanceAfter,
       customerPhone: opts.customerPhone,
       note: opts.note,
+      channel: opts.kind === "SALE" ? channelOfSale(opts.channel, biller.type) : null,
       createdById: opts.userId,
       ...(at ? { createdAt: at } : {}),
     },

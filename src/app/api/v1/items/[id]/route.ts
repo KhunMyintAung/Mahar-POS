@@ -5,6 +5,7 @@ import { toMinor } from "@/lib/money";
 import { audit } from "@/lib/audit";
 import { correctProductName } from "@/lib/autoCorrect";
 import { itemsWithStock } from "@/lib/itemStock";
+import { addBarcode, assertBarcodeFree, setExtraBarcodes, setModelTags } from "@/services/itemAliasService";
 import { loadModuleAccess } from "@/lib/moduleAccess";
 import { isPhoneShop } from "@/lib/modules";
 import { EXPIRY_FORMAT_ERROR, EXPIRY_PATTERN, expiryDate } from "@/lib/expiry";
@@ -43,6 +44,11 @@ const schema = z.object({
   condition: z.string().trim().max(80).transform((v) => (v === "" ? null : v)).nullable().optional(),
   fitsModel: z.string().trim().max(80).transform((v) => (v === "" ? null : v)).nullable().optional(),
   batteryHealth: z.number().int().min(0).max(100).nullable().optional(),
+  labelName: z.string().trim().max(80).transform((v) => (v === "" ? null : v)).nullable().optional(),
+  compatibleModels: z.array(z.string().trim().min(1).max(80)).max(40).optional(),
+  extraBarcodes: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+  /** A newly scanned sticker. Kept beside the barcode the item already has. */
+  addBarcode: z.string().trim().min(1).max(40).optional(),
 });
 
 export const PATCH = withAuth("item.manage", async ({ req, user, params }) => {
@@ -55,15 +61,8 @@ export const PATCH = withAuth("item.manage", async ({ req, user, params }) => {
   const phoneShop = isPhoneShop(await loadModuleAccess(user.businessId));
   if (body.name) body.name = correctProductName(body.name, phoneShop);
   if (body.model) body.model = correctProductName(body.model, phoneShop);
-  if (body.barcode) {
-    body.barcode = body.barcode.trim();
-    const taken = await prisma.item.findFirst({
-      where: { businessId: user.businessId, barcode: body.barcode, deletedAt: null, id: { not: item.id } },
-      select: { name: true },
-    });
-    if (taken) throw new ApiError(409, `This barcode is already on ${taken.name}`);
-  }
-  const { costPrice, sellingPrice, expiresAt, ...rest } = body;
+  if (body.barcode) body.barcode = body.barcode.trim();
+  const { costPrice, sellingPrice, expiresAt, compatibleModels, extraBarcodes, addBarcode: scanned, ...rest } = body;
   const updated = await prisma.$transaction(async (tx) => {
     if (body.categoryId) {
       const category = await tx.itemCategory.findFirst({
@@ -88,6 +87,7 @@ export const PATCH = withAuth("item.manage", async ({ req, user, params }) => {
       const held = levels.find((l) => l.quantity !== 0)?.quantity ?? phones;
       if (held !== 0) throw new ApiError(422, `${item.name} still has ${held} in stock. Bring it to 0 with Adjust first.`);
     }
+    if (body.barcode) await assertBarcodeFree(tx, { businessId: user.businessId, code: body.barcode, itemId: item.id });
     const it = await tx.item.update({
       where: { id: item.id },
       data: {
@@ -98,6 +98,11 @@ export const PATCH = withAuth("item.manage", async ({ req, user, params }) => {
         ...(expiresAt !== undefined ? { expiresAt: expiryDate(expiresAt) } : {}),
       },
     });
+    if (extraBarcodes) {
+      await setExtraBarcodes(tx, { businessId: user.businessId, itemId: item.id, codes: extraBarcodes, primary: it.barcode });
+    }
+    if (compatibleModels) await setModelTags(tx, { businessId: user.businessId, itemId: item.id, names: compatibleModels });
+    if (scanned) await addBarcode(tx, { businessId: user.businessId, itemId: item.id, code: scanned });
     await audit(tx, {
       businessId: user.businessId, userId: user.id,
       action: "UPDATE", module: "item", resourceType: "Item", resourceId: it.id,
@@ -115,6 +120,8 @@ export const DELETE = withAuth("item.manage", async ({ user, params }) => {
   await prisma.$transaction(async (tx) => {
     const [stocked] = await itemsWithStock(tx, [item.id]);
     if (stocked) throw new ApiError(422, `${item.name} still has ${stocked.quantity} in stock, so it cannot be deleted`);
+    await tx.itemBarcode.deleteMany({ where: { itemId: item.id } });
+    await tx.itemModelTag.deleteMany({ where: { itemId: item.id } });
     await tx.item.update({ where: { id: item.id }, data: { deletedAt: new Date(), active: false } });
     await audit(tx, {
       businessId: user.businessId, userId: user.id,

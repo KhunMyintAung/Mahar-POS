@@ -55,7 +55,9 @@ export async function purgeBusiness(tx: Tx, businessId: string) {
   await run("walletReconciliation", () => tx.walletReconciliation.deleteMany({ where: { businessId } }));
   await run("wallet", () => tx.wallet.deleteMany({ where: { businessId } }));
 
-  // 5. Catalogue. Items reference categories and units.
+  // 5. Catalogue. Barcodes and model tags point at items; items reference categories and units.
+  await run("itemBarcode", () => tx.itemBarcode.deleteMany({ where: { businessId } }));
+  await run("itemModelTag", () => tx.itemModelTag.deleteMany({ where: { businessId } }));
   await run("item", () => tx.item.deleteMany({ where: { businessId } }));
   await run("itemCategory", () => tx.itemCategory.deleteMany({ where: { businessId } }));
   await run("unit", () => tx.unit.deleteMany({ where: { businessId } }));

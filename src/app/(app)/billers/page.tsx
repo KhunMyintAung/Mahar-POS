@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { BrandChip, BillerKindTag } from "@/components/BrandChip";
 import { LogoPicker, ColorPicker } from "@/components/LogoPicker";
 import type { CardReportRow, CardTally } from "@/lib/billerCards";
+import { channelOfSale } from "@/lib/billerChannel";
 import { printElement } from "@/lib/printReceipt";
 
 interface Biller {
@@ -29,7 +30,7 @@ const FLOAT_EXPENSE_KEY = "mahar.floatExpense";
 interface Txn {
   id: string; txnNo: string; kind: string; billerId: string;
   faceAmount: string; cashAmount: string; profit: string; balanceAfter: string;
-  customerPhone?: string; note?: string; createdAt: string;
+  customerPhone?: string; note?: string; createdAt: string; channel?: string | null;
   /** JSON {"1000": 2} when the sale was made by tapping cards. */
   cards?: string | null;
   voidedAt?: string | null; voidReason?: string | null;
@@ -110,7 +111,7 @@ export default function BillersPage() {
   // way until Edit at the top is pressed.
   const [editMode, setEditMode] = useState(false);
   const [trading, setTrading] = useState<{ biller: Biller; kind: string } | null>(null);
-  const [trade, setTrade] = useState({ faceAmount: "", leftAmount: "", cashAmount: "", cashTouched: false, walletId: "", customerPhone: "", note: "", date: "", cards: {} as Record<string, number> });
+  const [trade, setTrade] = useState({ faceAmount: "", leftAmount: "", cashAmount: "", cashTouched: false, walletId: "", customerPhone: "", note: "", date: "", cards: {} as Record<string, number>, channel: "TOPUP" as "ELOAD" | "TOPUP" });
   // A day's trades added up and entered afterwards: the owner or an admin picks the day.
   const [askDate, setAskDate] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", type: "TOPUP_CARD", openingBalance: "", notes: "", sellPercent: "", refillPercent: "", refillMode: "DISCOUNT" as RefillMode, logoUrl: null as string | null, color: null as string | null });
@@ -299,6 +300,7 @@ export default function BillersPage() {
       note: "",
       date: "",
       cards: {},
+      channel: biller.type === "ELOAD" ? "ELOAD" : "TOPUP",
     });
   }
 
@@ -323,6 +325,7 @@ export default function BillersPage() {
           commission: trading.kind === "SALE" ? String(commission) : "0",
           walletId: trading.kind === "ADJUST" ? undefined : (trade.walletId || undefined),
           note: trade.note || undefined,
+          channel: trading.kind === "SALE" ? trade.channel : undefined,
           date: otherDayOk && trade.date && trade.date !== todayDate() ? trade.date : undefined,
           // The cards tapped, when they still make up the amount (the amount may have been typed over).
           cards: trading.biller.type === "TOPUP_CARD" && (trading.kind === "SALE" || trading.kind === "TOPUP") && Object.keys(trade.cards).length > 0
@@ -658,6 +661,7 @@ export default function BillersPage() {
               </td>
               <td className="px-3 py-2.5">
                 <div>{t.biller.name}</div>
+                {t.kind === "SALE" && channelOfSale(t.channel, t.biller.type) && <div className="text-xs text-gray-500">{channelOfSale(t.channel, t.biller.type) === "ELOAD" ? "Eload" : "TOPUP"}</div>}
                 {t.customerPhone && <div className="text-xs text-gray-500">{t.customerPhone}</div>}
                 {!all && t.voidedAt && <div className="text-xs font-semibold text-red-600 no-underline" title={t.voidReason ?? ""}>Voided</div>}
               </td>
@@ -800,6 +804,16 @@ export default function BillersPage() {
               <span className="text-gray-500">Balance now</span>
               <b className="tabular-nums">{fmtMoney(trading.biller.currentBalance)}</b>
             </div>
+            {trading.kind === "SALE" && (
+              <div role="radiogroup" aria-label="Type" className="flex gap-2">
+                {(["ELOAD", "TOPUP"] as const).map((channel) => (
+                  <label key={channel} className={cn("flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium", trade.channel === channel ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-300 dark:border-gray-700")}>
+                    <input type="radio" name="sale-channel" className="h-4 w-4" checked={trade.channel === channel} onChange={() => setTrade({ ...trade, channel })} />
+                    {channel === "ELOAD" ? "Eload" : "TOPUP"}
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Input
                 label={trading.kind === "SALE" ? "Sold amount" : trading.kind === "TOPUP" ? "Balance added" : "Correct by"}

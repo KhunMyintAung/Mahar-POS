@@ -1,10 +1,12 @@
 "use client";
 
 import { todayBusinessDate } from "@/lib/dates";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { Eye, EyeOff, Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
+import { maskedPay, netSalary, paySlipHtml } from "@/lib/payrollMath";
+import { printHtmlSlip } from "@/lib/slipPrint";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, cn, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -36,10 +38,11 @@ interface Payment {
   commission: string; bonus: string; otherDeduction: string; net: string; walletId: string; createdAt: string;
   attendanceBonus: string; deposit: string;
 }
+interface Guarantee { previous: string; currentMonth: string; withdrawn: string; remaining: string }
 interface PayRow {
   staff: Staff; present: number; absent: number; half: number; leave: number; absentDays: number;
   absentDeduction: string; advance: string; commission: string; net: string; payment: Payment | null;
-  attendanceBonus: string; deposit: string;
+  attendanceBonus: string; deposit: string; grossBase: string; guarantee: Guarantee;
 }
 interface Bonus { id: string; staffId: string; amount: string; date: string; walletId?: string | null; held?: boolean; month?: string | null; note?: string | null; voidedAt?: string | null }
 /** The held balance: deposit, no days off bonus and profit bonus, less withdrawals. free is
@@ -67,6 +70,13 @@ const STATUSES = [
 const today = () => todayBusinessDate();
 const minorToInput = (v: string) => (BigInt(v) / 100n).toString();
 const num = (v: string) => parseFloat(v.replace(/,/g, "")) || 0;
+/** Salary figures stay hidden until the eye on the page is used. No separate PIN: this page
+ *  is already limited to people who manage staff. */
+function payAmount(minor: string | bigint, show: boolean, currency: string, withCode = false) {
+  if (!show) return maskedPay(currency);
+  const text = typeof minor === "bigint" ? minor.toString() : minor;
+  return withCode ? fmtMoney(text, currency) : fmtMoney(text);
+}
 
 /** Staff Management (switched on in Settings): the staff list with salaries, the day's
  *  attendance, advances paid before payday, and the month's payroll. Paying a salary or an
@@ -79,6 +89,7 @@ export default function StaffPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const { push } = useToast();
   const { hasPerm } = useAuth();
+  const [showPay, setShowPay] = useState(false);
 
   const loadStaff = useCallback(() => {
     api<Staff[]>("/api/v1/staff").then(setStaff).catch((e) => push(e.message, "error"));
@@ -94,7 +105,12 @@ export default function StaffPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-3">
-      <PageHeader title="Staff Management" lead={<span className="text-sm text-gray-600 dark:text-gray-300">Staff, attendance, advances and salaries. Salaries go into Income &amp; Expense as Staff Salary; an advance is not an expense, it comes off the salary.</span>} />
+      <PageHeader title="Staff Management" lead={<span className="text-sm text-gray-600 dark:text-gray-300">Staff, attendance, advances and salaries. Salaries go into Income &amp; Expense as Staff Salary; an advance is not an expense, it comes off the salary.</span>}>
+        <Button variant="secondary" aria-label={showPay ? "Hide salaries" : "Show salaries"} onClick={() => setShowPay((v) => !v)}>
+          {showPay ? <EyeOff size={16} className="mr-1 inline" /> : <Eye size={16} className="mr-1 inline" />}
+          {showPay ? "Hide salaries" : "Show salaries"}
+        </Button>
+      </PageHeader>
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
         {([["staff", "Staff"], ["attendance", "Attendance"], ["advances", "Advances"], ["payroll", "Salary"], ["bonus", "Bonus & Deposit"], ["earnings", "Earnings"],
           // Boss Share shows the shop's profit: only for someone who can see Reports (the owner, not HR).
@@ -105,18 +121,18 @@ export default function StaffPage() {
           </button>
         ))}
       </div>
-      {tab === "staff" && <StaffTab staff={staff} users={users} reload={loadStaff} />}
+      {tab === "staff" && <StaffTab staff={staff} users={users} reload={loadStaff} showPay={showPay} />}
       {tab === "attendance" && <AttendanceTab staff={active} />}
-      {tab === "advances" && <AdvancesTab staff={staff} wallets={wallets} />}
-      {tab === "payroll" && <PayrollTab wallets={wallets} />}
-      {tab === "bonus" && <BonusTab staff={staff} wallets={wallets} />}
-      {tab === "earnings" && <EarningsTab />}
+      {tab === "advances" && <AdvancesTab staff={staff} wallets={wallets} showPay={showPay} />}
+      {tab === "payroll" && <PayrollTab wallets={wallets} showPay={showPay} />}
+      {tab === "bonus" && <BonusTab staff={staff} wallets={wallets} showPay={showPay} />}
+      {tab === "earnings" && <EarningsTab showPay={showPay} />}
       {tab === "boss" && <BossTab staff={active} wallets={wallets} />}
     </div>
   );
 }
 
-function StaffTab({ staff, users, reload }: { staff: Staff[]; users: UserRow[]; reload: () => void }) {
+function StaffTab({ staff, users, reload, showPay }: { staff: Staff[]; users: UserRow[]; reload: () => void; showPay: boolean }) {
   const cur = useCurrency();
   const blank = {
     name: "", phone: "", position: "", salary: "", attendanceBonus: "", deposit: "", startDate: "", userId: "", note: "",
@@ -178,7 +194,7 @@ function StaffTab({ staff, users, reload }: { staff: Staff[]; users: UserRow[]; 
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-gray-600 dark:text-gray-300">Monthly salaries: <b className="tabular-nums">{fmtMoney(total.toString(), cur)}</b></span>
+        <span className="text-sm text-gray-600 dark:text-gray-300">Monthly salaries: <b className="tabular-nums">{payAmount(total, showPay, cur, true)}</b></span>
         <Button onClick={() => open("new")}><Plus size={16} className="mr-1 inline" />New staff</Button>
       </div>
       {fromUsers.length > 0 && (
@@ -203,7 +219,7 @@ function StaffTab({ staff, users, reload }: { staff: Staff[]; users: UserRow[]; 
                 <td className="px-3 py-2 text-sm">{s.phone ?? "—"}</td>
                 <td className="px-3 py-2 text-sm tabular-nums">{s.startDate ?? "—"}</td>
                 <td className="px-3 py-2 text-sm tabular-nums">{servedFor(s.startDate, s.active ? null : s.endDate) || "—"}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(s.salary)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(s.salary, showPay, cur)}</td>
                 <td className="px-3 py-2 text-sm">{s.active ? "Active" : <><span>{"Has left"}</span>{s.endDate ? <span className="ml-1 text-xs text-gray-500 tabular-nums">{s.endDate}</span> : null}</>}</td>
                 <td className="px-3 py-2"><Button size="sm" variant="secondary" onClick={() => open(s)}>Edit</Button></td>
               </tr>
@@ -224,7 +240,7 @@ function StaffTab({ staff, users, reload }: { staff: Staff[]; users: UserRow[]; 
           <Input label="Position" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} placeholder="Cashier, Technician…" />
           <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <Input label="Monthly salary" inputMode="decimal" value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} />
-          <Input label="No days off bonus (monthly)" inputMode="decimal" placeholder="20000" value={form.attendanceBonus} onChange={(e) => setForm({ ...form, attendanceBonus: e.target.value })} />
+          <Input label="Attendance bonus (monthly)" inputMode="decimal" placeholder="20000" value={form.attendanceBonus} onChange={(e) => setForm({ ...form, attendanceBonus: e.target.value })} />
           <Input label="Deposit kept from salary (monthly)" inputMode="decimal" placeholder="10000" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} />
           <Input label="Hiring date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
           <Select label="Login (for repair commission)" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
@@ -306,7 +322,7 @@ function AttendanceTab({ staff }: { staff: Staff[] }) {
   );
 }
 
-function AdvancesTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
+function AdvancesTab({ staff, wallets, showPay }: { staff: Staff[]; wallets: Wallet[]; showPay: boolean }) {
   const cur = useCurrency();
   const [rows, setRows] = useState<Advance[] | null>(null);
   const [show, setShow] = useState(false);
@@ -332,7 +348,7 @@ function AdvancesTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) 
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-gray-600 dark:text-gray-300">Not yet taken off a salary: <b className="tabular-nums">{fmtMoney(open.toString(), cur)}</b></span>
+        <span className="text-sm text-gray-600 dark:text-gray-300">Not yet taken off a salary: <b className="tabular-nums">{payAmount(open, showPay, cur, true)}</b></span>
         <Button onClick={() => { setForm({ staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "" }); setShow(true); }}>
           <Plus size={16} className="mr-1 inline" />Give advance
         </Button>
@@ -344,7 +360,7 @@ function AdvancesTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) 
               <tr key={a.id} className={cn(a.voidedAt && "opacity-50 line-through")}>
                 <td className="px-3 py-2 text-sm">{a.date}</td>
                 <td className="px-3 py-2 font-medium">{name(a.staffId)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(a.amount)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(a.amount, showPay, cur)}</td>
                 <td className="px-3 py-2 text-sm">{wallets.find((w) => w.id === a.walletId)?.name ?? "—"}</td>
                 <td className="px-3 py-2 text-sm">{a.note ?? ""}</td>
                 <td className="px-3 py-2 text-sm">{a.voidedAt ? "Cancelled" : a.salaryPaymentId ? "Taken off salary" : "Open"}</td>
@@ -378,15 +394,16 @@ function AdvancesTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) 
           <Button variant="secondary" onClick={() => setVoiding(null)}>Close</Button>
           <Button variant="danger" disabled={busy} onClick={() => voiding && void run(() => api(`/api/v1/staff/advances/${voiding.id}/void`, { method: "POST", body: { reason: "Advance cancelled" } }), "Cancelled")}>Cancel advance</Button>
         </>}>
-        <p className="text-sm">{voiding && `${name(voiding.staffId)} · ${fmtMoney(voiding.amount, cur)}`}</p>
+        <p className="text-sm">{voiding && `${name(voiding.staffId)} · ${payAmount(voiding.amount, showPay, cur, true)}`}</p>
         <p className="mt-1 text-xs text-gray-500">The money goes back into its wallet.</p>
       </Modal>
     </>
   );
 }
 
-function PayrollTab({ wallets }: { wallets: Wallet[] }) {
+function PayrollTab({ wallets, showPay }: { wallets: Wallet[]; showPay: boolean }) {
   const cur = useCurrency();
+  const { me } = useAuth();
   const [month, setMonth] = useState(today().slice(0, 7));
   const [rows, setRows] = useState<PayRow[] | null>(null);
   const [paying, setPaying] = useState<PayRow | null>(null);
@@ -413,16 +430,58 @@ function PayrollTab({ wallets }: { wallets: Wallet[] }) {
     finally { setBusy(false); }
   }
 
-  // The amount to pay as typed: salary less days off (salary ÷ days in month each), less
-  // advances, plus commission and bonus, less other deductions; the server works it out again.
-  const preview = useMemo(() => {
-    if (!paying) return 0;
+  // Gross base pay is the salary plus the attendance bonus. Days off, advances, other
+  // deductions and the deposit come off; commission and any other bonus are added.
+  const preview = (() => {
+    if (!paying) return 0n;
     const [y, m] = month.split("-").map(Number);
     const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const salary = Number(BigInt(paying.staff.salary) / 100n);
-    const off = Math.round((salary * num(form.absentDays)) / days / 1) || 0;
-    return salary - off - Number(BigInt(paying.advance) / 100n) + num(form.commission) + num(form.bonus) - num(form.otherDeduction) - num(form.deposit);
-  }, [paying, form, month]);
+    const basic = BigInt(paying.staff.salary);
+    const tenths = BigInt(Math.round(num(form.absentDays) * 10));
+    const exact = days > 0 ? (basic * tenths) / BigInt(days * 10) : 0n;
+    const minor = (box: string) => BigInt(Math.round(num(box) * 100));
+    return netSalary({
+      basic,
+      attendanceBonus: minor(form.attendanceBonus),
+      absentDeduction: ((exact + 50n) / 100n) * 100n,
+      advance: BigInt(paying.advance),
+      commission: minor(form.commission),
+      otherBonus: minor(form.bonus),
+      otherDeduction: minor(form.otherDeduction),
+      deposit: minor(form.deposit),
+    });
+  })();
+
+  function printSlip(r: PayRow) {
+    const paid = r.payment;
+    const basic = BigInt(paid?.baseSalary ?? r.staff.salary);
+    const attendanceBonus = BigInt(paid?.attendanceBonus ?? r.attendanceBonus ?? "0");
+    const html = paySlipHtml({
+      shopName: me?.business?.name ?? "Shop",
+      staffName: r.staff.name,
+      month,
+      currency: cur,
+      basic,
+      attendanceBonus,
+      absentDays: Number(paid?.absentDays ?? r.absentDays),
+      absentDeduction: BigInt(paid?.absentDeduction ?? r.absentDeduction),
+      otherBonus: BigInt(paid?.bonus ?? "0"),
+      advance: BigInt(paid?.advanceDeduction ?? r.advance),
+      commission: BigInt(paid?.commission ?? r.commission),
+      otherDeduction: BigInt(paid?.otherDeduction ?? "0"),
+      deposit: BigInt(paid?.deposit ?? r.deposit),
+      net: BigInt(paid?.net ?? r.net),
+      guarantee: {
+        previous: BigInt(r.guarantee?.previous ?? "0"),
+        currentMonth: BigInt(r.guarantee?.currentMonth ?? "0"),
+        withdrawn: BigInt(r.guarantee?.withdrawn ?? "0"),
+        remaining: BigInt(r.guarantee?.remaining ?? "0"),
+      },
+    });
+    if (!printHtmlSlip(`Pay slip · ${r.staff.name}`, html)) {
+      push("The browser blocked the print window. Allow pop-ups for this site and try again.", "error");
+    }
+  }
 
   const totals = (rows ?? []).reduce((t, r) => ({
     due: t.due + (r.payment ? 0n : BigInt(r.net)),
@@ -435,24 +494,25 @@ function PayrollTab({ wallets }: { wallets: Wallet[] }) {
         <div className="w-44"><Input label="Month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <StatCard label="Still to pay" value={fmtMoney(totals.due.toString(), cur)} tone="amber" />
-        <StatCard label="Paid this month" value={fmtMoney(totals.paid.toString(), cur)} tone="green" />
+        <StatCard label="Still to pay" value={payAmount(totals.due, showPay, cur, true)} tone="amber" />
+        <StatCard label="Paid this month" value={payAmount(totals.paid, showPay, cur, true)} tone="green" />
       </div>
       <Card>
         {!rows ? <Spinner /> : rows.length === 0 ? <Empty message="No staff yet" /> : (
-          <Table headers={["Staff", "Salary", "Days off", "Advance", "Commission", "To pay", "Status", ""]} rightAlign={[1, 2, 3, 4, 5]}>
+          <Table headers={["Staff", "Gross base", "Days off", "Advance", "Commission", "Net salary", "Status", ""]} rightAlign={[1, 2, 3, 4, 5]}>
             {rows.map((r) => (
               <tr key={r.staff.id}>
                 <td className="px-3 py-2 font-medium">{r.staff.name}
                   <div className="text-xs font-normal text-gray-500">{`P ${r.present} · A ${r.absent} · H ${r.half} · L ${r.leave}`}</div>
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.payment?.baseSalary ?? r.staff.salary)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.payment ? r.payment.absentDays : r.absentDays}{BigInt(r.payment?.absentDeduction ?? r.absentDeduction) > 0n && <div className="text-xs text-red-600">-{fmtMoney(r.payment?.absentDeduction ?? r.absentDeduction)}</div>}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.payment?.advanceDeduction ?? r.advance)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.payment?.commission ?? r.commission)}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtMoney(r.payment?.net ?? r.net)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.grossBase ?? r.staff.salary, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{r.payment ? r.payment.absentDays : r.absentDays}{BigInt(r.payment?.absentDeduction ?? r.absentDeduction) > 0n && <div className="text-xs text-red-600">-{payAmount(r.payment?.absentDeduction ?? r.absentDeduction, showPay, cur)}</div>}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.payment?.advanceDeduction ?? r.advance, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.payment?.commission ?? r.commission, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{payAmount(r.payment?.net ?? r.net, showPay, cur)}</td>
                 <td className="px-3 py-2 text-sm">{r.payment ? <span className="text-emerald-700 dark:text-emerald-400">Paid</span> : "Not paid"}</td>
                 <td className="px-3 py-2">
+                  <Button size="sm" variant="ghost" onClick={() => printSlip(r)}>Print slip</Button>
                   {r.payment
                     ? <Button size="sm" variant="ghost" onClick={() => setVoiding(r)}>Cancel</Button>
                     : r.staff.active && <Button size="sm" onClick={() => open(r)}>Pay</Button>}
@@ -465,7 +525,7 @@ function PayrollTab({ wallets }: { wallets: Wallet[] }) {
       <Modal open={Boolean(paying)} onClose={() => setPaying(null)} title={paying ? `Pay salary · ${paying.staff.name} · ${month}` : "Pay salary"}
         footer={<>
           <Button variant="secondary" onClick={() => setPaying(null)}>Cancel</Button>
-          <Button disabled={busy || !form.walletId || preview < 0} onClick={() => paying && void run(() => api("/api/v1/staff/payroll", {
+          <Button disabled={busy || !form.walletId || preview < 0n} onClick={() => paying && void run(() => api("/api/v1/staff/payroll", {
             method: "POST",
             body: {
               staffId: paying.staff.id, month, walletId: form.walletId, commission: form.commission || "0", bonus: form.bonus || "0",
@@ -477,14 +537,16 @@ function PayrollTab({ wallets }: { wallets: Wallet[] }) {
         {paying && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-y-1 text-sm">
-              <span>Salary</span><span className="text-right tabular-nums">{fmtMoney(paying.staff.salary)}</span>
-              <span>Advances to take off</span><span className="text-right tabular-nums">-{fmtMoney(paying.advance)}</span>
+              <span>Basic salary</span><span className="text-right tabular-nums">{payAmount(paying.staff.salary, showPay, cur)}</span>
+              <span>Attendance bonus</span><span className="text-right tabular-nums">{payAmount(BigInt(Math.round(num(form.attendanceBonus) * 100)), showPay, cur)}</span>
+              <span className="font-medium">Gross base pay</span><span className="text-right font-medium tabular-nums">{payAmount(BigInt(paying.staff.salary) + BigInt(Math.round(num(form.attendanceBonus) * 100)), showPay, cur)}</span>
+              <span>Advances to take off</span><span className="text-right tabular-nums">-{payAmount(paying.advance, showPay, cur)}</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input label="Days off (unpaid)" inputMode="decimal" value={form.absentDays} onChange={(e) => setForm({ ...form, absentDays: e.target.value })} />
               <Input label="Commission" inputMode="decimal" value={form.commission} onChange={(e) => setForm({ ...form, commission: e.target.value })} />
-              <Input label="Bonus" inputMode="decimal" value={form.bonus} onChange={(e) => setForm({ ...form, bonus: e.target.value })} />
-              <Input label="No days off bonus (held)" inputMode="decimal" value={form.attendanceBonus} onChange={(e) => setForm({ ...form, attendanceBonus: e.target.value })} />
+              <Input label="Other bonus" inputMode="decimal" value={form.bonus} onChange={(e) => setForm({ ...form, bonus: e.target.value })} />
+              <Input label="Attendance bonus" inputMode="decimal" value={form.attendanceBonus} onChange={(e) => setForm({ ...form, attendanceBonus: e.target.value })} />
               <Input label="Deposit kept (held)" inputMode="decimal" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} />
               <Input label="Other deduction" inputMode="decimal" value={form.otherDeduction} onChange={(e) => setForm({ ...form, otherDeduction: e.target.value })} />
               <Select label="Paid from" value={form.walletId} onChange={(e) => setForm({ ...form, walletId: e.target.value })}>
@@ -493,10 +555,10 @@ function PayrollTab({ wallets }: { wallets: Wallet[] }) {
               <Input label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
             </div>
             <div className="flex justify-between rounded-lg bg-gray-50 p-2 text-sm font-semibold dark:bg-gray-800">
-              <span>To pay</span><span className={cn("tabular-nums", preview < 0 && "text-red-600")}>{Math.round(preview).toLocaleString("en-US")} MMK</span>
+              <span>Net salary</span><span className={cn("text-lg tabular-nums", preview < 0n && "text-red-600")}>{payAmount(preview, showPay, cur, true)}</span>
             </div>
-            {num(form.attendanceBonus) + num(form.deposit) > 0 && (
-              <p className="text-xs text-gray-500">{`Into ${paying.staff.name}'s held balance: ${(num(form.attendanceBonus) + num(form.deposit)).toLocaleString("en-US")} MMK (no days off bonus and deposit), until withdrawn.`}</p>
+            {num(form.deposit) > 0 && (
+              <p className="text-xs text-gray-500">{`Into ${paying.staff.name}'s held balance: ${num(form.deposit).toLocaleString("en-US")} MMK (deposit), until withdrawn.`}</p>
             )}
           </div>
         )}
@@ -506,7 +568,7 @@ function PayrollTab({ wallets }: { wallets: Wallet[] }) {
           <Button variant="secondary" onClick={() => setVoiding(null)}>Close</Button>
           <Button variant="danger" disabled={busy} onClick={() => voiding?.payment && void run(() => api(`/api/v1/staff/payroll/${voiding.payment!.id}/void`, { method: "POST", body: { reason: "Salary cancelled" } }), "Cancelled")}>Cancel salary</Button>
         </>}>
-        <p className="text-sm">{voiding?.payment && `${voiding.staff.name} · ${month} · ${fmtMoney(voiding.payment.net, cur)}`}</p>
+        <p className="text-sm">{voiding?.payment && `${voiding.staff.name} · ${month} · ${payAmount(voiding.payment.net, showPay, cur, true)}`}</p>
         <p className="mt-1 text-xs text-gray-500">The money goes back into its wallet and the advances taken off are open again.</p>
       </Modal>
     </>
@@ -515,7 +577,7 @@ function PayrollTab({ wallets }: { wallets: Wallet[] }) {
 
 /** Bonuses paid on their own (year end, Thingyan…), and the deposit kept from salaries:
  *  what each person has held, and paying it back once ${months} months were kept. */
-function BonusTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
+function BonusTab({ staff, wallets, showPay }: { staff: Staff[]; wallets: Wallet[]; showPay: boolean }) {
   const cur = useCurrency();
   const [bonuses, setBonuses] = useState<Bonus[] | null>(null);
   const [dep, setDep] = useState<{ months: number; balances: DepositBal[]; returns: DepositReturn[] } | null>(null);
@@ -546,8 +608,8 @@ function BonusTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
   return (
     <>
       <div className="grid gap-2 sm:grid-cols-2">
-        <StatCard label="Bonuses this year" value={fmtMoney(bonuses.filter((b) => !b.voidedAt && b.date.startsWith(today().slice(0, 4))).reduce((n, b) => n + BigInt(b.amount), 0n).toString(), cur)} tone="green" />
-        <StatCard label="Held for staff" value={fmtMoney(held.toString(), cur)} tone="amber" />
+        <StatCard label="Bonuses this year" value={payAmount(bonuses.filter((b) => !b.voidedAt && b.date.startsWith(today().slice(0, 4))).reduce((n, b) => n + BigInt(b.amount), 0n), showPay, cur, true)} tone="green" />
+        <StatCard label="Held for staff" value={payAmount(held, showPay, cur, true)} tone="amber" />
       </div>
 
       <div className="flex items-center justify-between gap-2">
@@ -563,10 +625,10 @@ function BonusTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
               <tr key={b.id} className={cn(b.voidedAt && "opacity-50 line-through")}>
                 <td className="px-3 py-2 text-sm">{b.date}</td>
                 <td className="px-3 py-2 font-medium">{name(b.staffId)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(b.amount)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(b.amount, showPay, cur)}</td>
                 <td className="px-3 py-2 text-sm">{b.held ? `Held · ${b.month ?? ""}` : wallet(b.walletId ?? "")}</td>
                 <td className="px-3 py-2 text-sm">{b.note ?? ""}</td>
-                <td className="px-3 py-2">{!b.voidedAt && <Button size="sm" variant="ghost" onClick={() => setVoiding({ kind: "bonus", id: b.id, label: `${name(b.staffId)} · ${fmtMoney(b.amount, cur)}` })}>Cancel</Button>}</td>
+                <td className="px-3 py-2">{!b.voidedAt && <Button size="sm" variant="ghost" onClick={() => setVoiding({ kind: "bonus", id: b.id, label: `${name(b.staffId)} · ${payAmount(b.amount, showPay, cur, true)}` })}>Cancel</Button>}</td>
               </tr>
             ))}
           </Table>
@@ -575,15 +637,15 @@ function BonusTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
 
       <h3 className="pt-2 text-sm font-semibold">Held balance</h3>
       <Card>
-        {dep.balances.length === 0 ? <Empty message="Nothing held yet. The deposit and the no days off bonus go in at payday, and profit bonuses from Boss Share." /> : (
+        {dep.balances.length === 0 ? <Empty message="Nothing held yet. The deposit goes in at payday, and profit bonuses from Boss Share." /> : (
           <Table headers={["Staff", "Deposit", "Bonus", "Withdrawn", "Held", ""]} rightAlign={[1, 2, 3, 4]}>
             {dep.balances.map((b) => (
               <tr key={b.staffId}>
                 <td className="px-3 py-2 font-medium">{name(b.staffId)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(b.kept)}<div className="text-xs text-gray-500">{b.months < dep.months ? `${b.months} of ${dep.months} months` : `${b.months} months`}</div></td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney((BigInt(b.bonus) + BigInt(b.profit)).toString())}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(b.returned)}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtMoney(b.held)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(b.kept, showPay, cur)}<div className="text-xs text-gray-500">{b.months < dep.months ? `${b.months} of ${dep.months} months` : `${b.months} months`}</div></td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(BigInt(b.bonus) + BigInt(b.profit), showPay, cur)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(b.returned, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{payAmount(b.held, showPay, cur)}</td>
                 <td className="px-3 py-2">{BigInt(b.held) > 0n && (
                   <Button size="sm" variant="primary"
                     onClick={() => setForm({ kind: "deposit", staffId: b.staffId, amount: minorToInput(b.months >= dep.months ? b.held : b.free), walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })}>Withdraw</Button>
@@ -598,15 +660,15 @@ function BonusTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
             {dep.returns.map((r) => (
               <div key={r.id} className={cn("flex items-center justify-between gap-2 py-0.5", r.voidedAt && "opacity-50 line-through")}>
                 <span>{`${r.date} · ${name(r.staffId)} · ${wallet(r.walletId)}`}</span>
-                <span className="flex items-center gap-2 tabular-nums">{fmtMoney(r.amount)}
-                  {!r.voidedAt && <Button size="sm" variant="ghost" onClick={() => setVoiding({ kind: "deposit", id: r.id, label: `${name(r.staffId)} · ${fmtMoney(r.amount, cur)}` })}>Cancel</Button>}
+                <span className="flex items-center gap-2 tabular-nums">{payAmount(r.amount, showPay, cur)}
+                  {!r.voidedAt && <Button size="sm" variant="ghost" onClick={() => setVoiding({ kind: "deposit", id: r.id, label: `${name(r.staffId)} · ${payAmount(r.amount, showPay, cur, true)}` })}>Cancel</Button>}
                 </span>
               </div>
             ))}
           </div>
         )}
       </Card>
-      <p className="text-xs text-gray-500">{`Each payday the deposit and the no days off bonus go into the staff member's held balance, and stay there until withdrawn. Bonuses can come out any time; the deposit after ${dep.months} months. Withdrawn bonus and deposit go into Income & Expense as Staff Salary; a profit bonus as a withdrawal, since that profit was already counted.`}</p>
+      <p className="text-xs text-gray-500">{`Each payday the deposit goes into the staff member's held balance and stays there until withdrawn. The no days off bonus is paid with the salary. Bonuses already held can come out any time; the deposit after ${dep.months} months. Withdrawn bonus and deposit go into Income & Expense as Staff Salary; a profit bonus as a withdrawal, since that profit was already counted.`}</p>
 
       <Modal open={Boolean(form)} onClose={() => setForm(null)} title={form?.kind === "deposit" ? "Withdraw held balance" : "Give bonus"}
         footer={<>
@@ -629,7 +691,7 @@ function BonusTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
             <Input label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             <div className="sm:col-span-2"><Input label="Note" placeholder={form.kind === "bonus" ? "Year end, Thingyan…" : ""} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
             {form.kind === "deposit" && picked && (
-              <p className="text-sm sm:col-span-2">{`Held ${fmtMoney(picked.held, cur)} · free to withdraw ${fmtMoney(picked.months >= dep.months ? picked.held : picked.free, cur)} · deposit ${picked.months} of ${dep.months} months`}</p>
+              <p className="text-sm sm:col-span-2">{`Held ${payAmount(picked.held, showPay, cur, true)} · free to withdraw ${payAmount(picked.months >= dep.months ? picked.held : picked.free, showPay, cur, true)} · deposit ${picked.months} of ${dep.months} months`}</p>
             )}
             {tooEarly && (
               <label className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300 sm:col-span-2">
@@ -656,7 +718,7 @@ const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString
 const yearOptions = () => { const y = Number(today().slice(0, 4)); return [y, y - 1, y - 2, y - 3]; };
 
 /** What each person has earned: month by month for a year, the year, and all time. */
-function EarningsTab() {
+function EarningsTab({ showPay }: { showPay: boolean }) {
   const cur = useCurrency();
   const [year, setYear] = useState(today().slice(0, 4));
   const [data, setData] = useState<{ months: string[]; rows: EarnRow[] } | null>(null);
@@ -676,9 +738,9 @@ function EarningsTab() {
         </Select></div>
       </div>
       <div className="grid gap-2 sm:grid-cols-3">
-        <StatCard label={`Paid to staff in ${year}`} value={fmtMoney(sum((r) => r.year.total), cur)} />
-        <StatCard label="Paid to staff, all time" value={fmtMoney(sum((r) => r.allTime.total), cur)} />
-        <StatCard label="Held for staff" value={fmtMoney(sum((r) => r.depositHeld), cur)} tone="amber" />
+        <StatCard label={`Paid to staff in ${year}`} value={payAmount(sum((r) => r.year.total), showPay, cur, true)} />
+        <StatCard label="Paid to staff, all time" value={payAmount(sum((r) => r.allTime.total), showPay, cur, true)} />
+        <StatCard label="Held for staff" value={payAmount(sum((r) => r.depositHeld), showPay, cur, true)} tone="amber" />
       </div>
       <Card>
         {data.rows.length === 0 ? <Empty message="Nothing paid yet" /> : (
@@ -686,22 +748,22 @@ function EarningsTab() {
             {data.rows.map((r) => (
               <tr key={r.staff.id} className={cn("cursor-pointer", !r.staff.active && "opacity-60")} onClick={() => setOpen(open === r.staff.id ? null : r.staff.id)}>
                 <td className="px-3 py-2 font-medium">{r.staff.name} <span className="text-xs text-gray-400">{open === r.staff.id ? "▴" : "▾"}</span></td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.year.salary)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.year.commission)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.year.bonus)}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtMoney(r.year.total)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.allTime.total)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.depositHeld)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.year.salary, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.year.commission, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.year.bonus, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{payAmount(r.year.total, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.allTime.total, showPay, cur)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.depositHeld, showPay, cur)}</td>
               </tr>
             ))}
             <tr className="bg-gray-50 font-semibold dark:bg-gray-800/60">
               <td className="px-3 py-2">Total</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(sum((r) => r.year.salary))}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(sum((r) => r.year.commission))}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(sum((r) => r.year.bonus))}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(sum((r) => r.year.total))}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(sum((r) => r.allTime.total))}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(sum((r) => r.depositHeld))}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.salary), showPay, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.commission), showPay, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.bonus), showPay, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.total), showPay, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.allTime.total), showPay, cur)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.depositHeld), showPay, cur)}</td>
             </tr>
           </Table>
         )}
@@ -716,17 +778,17 @@ function EarningsTab() {
               {data.months.map((m) => (
                 <tr key={m} className={cn(BigInt(r.months[m].total) === 0n && "text-gray-400")}>
                   <td className="px-3 py-1.5">{monthName(m)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(r.months[m].salary)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(r.months[m].commission)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(r.months[m].bonus)}</td>
-                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{fmtMoney(r.months[m].total)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{payAmount(r.months[m].salary, showPay, cur)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{payAmount(r.months[m].commission, showPay, cur)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{payAmount(r.months[m].bonus, showPay, cur)}</td>
+                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{payAmount(r.months[m].total, showPay, cur)}</td>
                 </tr>
               ))}
             </Table>
           </Card>
         );
       })()}
-      <p className="text-xs text-gray-500">Salary is after days off and deductions, with the deposit counted (it is theirs). Bonus includes the no days off bonus, profit bonuses and bonuses paid on their own. Tap a name for each month.</p>
+      <p className="text-xs text-gray-500">Salary is basic pay plus the no days off bonus, after days off and deductions, with the deposit counted (it is theirs). Bonus is profit bonuses and bonuses paid on their own. Tap a name for each month.</p>
     </>
   );
 }
