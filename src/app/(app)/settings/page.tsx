@@ -7,6 +7,7 @@ import { ChevronRight, FileSpreadsheet, LayoutList, LocateFixed, MapPin, Printer
 import { Button, Card, CardTitle, Input, Spinner, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { RepairVoucherSettingsCard } from "@/components/RepairVoucherSettingsCard";
+import { RepairPrintCard } from "@/components/RepairPrintCard";
 import { RepairFlowCard } from "@/components/RepairFlowCard";
 import { CurrencyCard } from "@/components/CurrencyCard";
 import { BusinessLogoCard } from "@/components/BusinessLogoCard";
@@ -310,6 +311,7 @@ export default function SettingsPage() {
       {/* Any shop, including a mini mart. A phone uses it; a computer still prints as before. */}
       <ThirdPartyPrintCard />
 
+      {featureEnabled("repair") && <RepairPrintCard />}
       {featureEnabled("repair") && <RepairVoucherSettingsCard />}
 
       {/* Phone warranties (new and second-hand); a mini mart sells none. */}
