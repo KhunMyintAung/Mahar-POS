@@ -48,10 +48,10 @@ export interface VoucherText {
 }
 
 const MM: VoucherText = {
-  voucherTitle: "Repair Voucher",
-  receiptTitle: "Repair Receipt · ပြေစာ",
+  voucherTitle: "ပြုပြင်ရေး ဘောက်ချာ",
+  receiptTitle: "ပြင်ဆင် ပြေစာ",
   collected: "✔ ဖုန်းရွေးယူပြီး",
-  collectedSub: "Collected",
+  collectedSub: "",
   voucherNo: "ဘောက်ချာနံပါတ်",
   receivedDate: "လက်ခံရက်",
   deliveredDate: "ပြန်ပေးရက်",
@@ -73,7 +73,7 @@ const MM: VoucherText = {
   thanks: "ကျေးဇူးတင်ပါသည်",
   receiver: "လက်ခံသူ",
   collector: "ရွေးယူသူ",
-  keep: "Please keep this voucher.",
+  keep: "ဤဘောက်ချာကို သိမ်းထားပါ။",
   statuses: REPAIR_STATUS_MM as Record<RepairStatus, string>,
   terms: [
     "အရေးကြီး ဆင်းကဒ်များ မိမိကိုယ်တိုင် သိမ်းဆည်းရန်။",
@@ -175,27 +175,9 @@ const TH: VoucherText = {
 
 export const VOUCHER_TEXT: Record<AppLanguage, VoucherText> = { mm: MM, en: EN, th: TH };
 
-/** The Myanmar slip as the counter printer has always printed it: these labels in English.
- *  Kept so a shop already printing vouchers sees no change on paper. */
-const MM_PRINT: Partial<VoucherText> = {
-  collectedSub: "COLLECTED",
-  phone: "ဖုန်း",
-  device: "Device",
-  imei: "IMEI / Serial",
-  problem: "Problem",
-  accessories: "Accessories",
-  status: "Status",
-  charge: "Charge",
-  estimated: "Estimated",
-  paid: "Paid",
-  deposit: "Deposit",
-  balance: "Balance",
-};
-
-/** The words for the on-screen voucher, or for the slip sent to the printer. */
-export function voucherText(language: AppLanguage | undefined, use: "screen" | "print" = "screen"): VoucherText {
-  const lang = language ?? "mm";
-  return lang === "mm" && use === "print" ? { ...MM, ...MM_PRINT } : VOUCHER_TEXT[lang];
+/** Screen and paper use the same words. A Myanmar slip is not printed with English field labels. */
+export function voucherText(language: AppLanguage | undefined): VoucherText {
+  return VOUCHER_TEXT[language ?? "mm"];
 }
 
 /** The customer's status page (the voucher's QR). */

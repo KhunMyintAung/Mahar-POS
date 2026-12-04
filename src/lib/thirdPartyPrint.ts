@@ -4,12 +4,11 @@
  *  not in a native printer SDK. The page cannot open a Bluetooth socket itself. What a
  *  phone can do, from the Print button, is hand the slip to an app that can:
  *
- *  - RawBT (and other apps that register the rawbt: link) receives the slip as a
- *    bitmap. An M810's text fonts are ASCII only, so Myanmar sent as Unicode prints
- *    wrong. Pair the printer in that app once.
- *  - Share opens Android's share sheet, so any ESC/POS or Bluetooth print app the
- *    phone offers can take the same text. No vendor is hard-wired, and nothing is paid
- *    for inside this app.
+ *  - RawBT (and other apps that register the rawbt: link) receives a picture of the
+ *    on-screen slip. An M810's text fonts are ASCII only, so Myanmar sent as Unicode
+ *    prints wrong. Pair the printer in that app once.
+ *  - Share opens the phone share sheet with that same picture, so a Bluetooth print
+ *    app can print it. That is also the iPhone path: Safari cannot open the printer.
  *
  *  The choice is a shop setting (third_party_print). Any shop can turn it on, including
  *  a mini mart, and they can do that from a computer. It changes printing only on a

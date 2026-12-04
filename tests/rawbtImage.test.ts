@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTextReceipt, rawbtUrl, WIDTH_80MM } from "@/lib/thermalReceipt";
-import { DOTS_58MM, DOTS_80MM, dotsForPaper, escposRaster, monoFromRgba, rawbtHandoff, rawbtImageUrl } from "@/lib/rawbtImage";
+import { DOTS_80MM, dotsForPaper, escposRaster, fitRaster, monoFromRgba, printerSetup, rawbtHandoff, rawbtImageUrl } from "@/lib/rawbtImage";
 import type { ReceiptData } from "@/components/SaleReceipt";
 
 const sale: ReceiptData = {
@@ -10,26 +10,44 @@ const sale: ReceiptData = {
 };
 
 describe("RawBT image payload", () => {
-  it("keeps 58mm at 384 dots and 80mm at 576, beside the text columns", () => {
-    expect(dotsForPaper(58)).toBe(DOTS_58MM);
-    expect(dotsForPaper(80)).toBe(DOTS_80MM);
-    expect(DOTS_58MM).toBe(384);
+  it("prints the roll at 576 dots, and scales any preview width onto that head", () => {
+    expect(dotsForPaper()).toBe(DOTS_80MM);
     expect(DOTS_80MM).toBe(576);
     const text = buildTextReceipt(sale, WIDTH_80MM);
     expect(text.split("\n")[0].length).toBeLessThanOrEqual(WIDTH_80MM);
+    const fitted = fitRaster(302, 800);
+    expect(fitted.width).toBe(576);
+    expect(fitted.height).toBe(Math.round(800 * 576 / 302));
+    expect(fitted.width).not.toBe(384);
   });
 
-  it("packs a black pixel as GS v 0 raster, not as Unicode text", () => {
+  it("packs a black pixel as GS v 0 raster at normal size, and sets the head width", () => {
     const pixels = new Uint8Array(8);
     pixels[0] = 1;
     const raster = escposRaster(pixels, 8, 1);
-    expect([...raster.slice(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 1, 0, 1, 0]);
+    expect([...raster.slice(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x30, 1, 0, 1, 0]);
     expect(raster[8]).toBe(0x80);
     const url = rawbtImageUrl(raster);
     const bytes = Buffer.from(url.slice("rawbt:base64,".length), "base64");
     expect([...bytes.slice(0, 2)]).toEqual([0x1b, 0x40]);
-    expect([...bytes.slice(2, 6)]).toEqual([0x1d, 0x76, 0x30, 0x00]);
+    expect([...printerSetup(8)]).toEqual([...bytes.slice(0, printerSetup(8).length)]);
+    expect([...bytes.slice(printerSetup(8).length, printerSetup(8).length + 4)]).toEqual([0x1d, 0x76, 0x30, 0x30]);
     expect(bytes.subarray(0, 3)).not.toEqual(Buffer.from([0x1b, 0x74, 0xff]));
+    const wide = printerSetup(DOTS_80MM);
+    expect(wide[6]).toBe(0x1d);
+    expect(wide[7]).toBe(0x57);
+    expect(wide[8] + wide[9] * 256).toBe(576);
+  });
+
+  it("splits a tall picture into short strips so the head is not left with half a command", () => {
+    const height = 30;
+    const pixels = new Uint8Array(8 * height);
+    const raster = escposRaster(pixels, 8, 1 * height);
+    const heads: number[] = [];
+    for (let i = 0; i < raster.length - 3; i++) {
+      if (raster[i] === 0x1d && raster[i + 1] === 0x76 && raster[i + 2] === 0x30) heads.push(raster[i + 6] + raster[i + 7] * 256);
+    }
+    expect(heads).toEqual([24, 6]);
   });
 
   it("sends RawBT the picture when one was drawn, and the old text link only as a fallback", () => {
@@ -40,7 +58,8 @@ describe("RawBT image payload", () => {
     const image = rawbtHandoff(text, raster);
     const bytes = Buffer.from(image.slice("rawbt:base64,".length), "base64");
     expect(image.startsWith("rawbt:base64,")).toBe(true);
-    expect([...bytes.slice(2, 6)]).toEqual([0x1d, 0x76, 0x30, 0x00]);
+    const setup = printerSetup(DOTS_80MM).length;
+    expect([...bytes.slice(setup, setup + 4)]).toEqual([0x1d, 0x76, 0x30, 0x30]);
     expect(bytes.subarray(2).toString("utf8")).not.toContain("ဖုန်းကြိုး");
     expect(rawbtHandoff(text, null)).toBe(rawbtUrl(text));
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTextReceipt, buildTextRepair, centre, columnsForPaper, deviceTextColumns, row, wrap, WIDTH_58MM, WIDTH_80MM } from "@/lib/thermalReceipt";
+import { buildTextReceipt, buildTextRepair, centre, columnsForPaper, deviceTextColumns, row, wrap, WIDTH_80MM } from "@/lib/thermalReceipt";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
 import type { ReceiptData } from "@/components/SaleReceipt";
 
@@ -28,14 +28,14 @@ const sale: ReceiptData = {
 describe("row", () => {
   it("puts the amount hard against the right edge", () => {
     const line = row("Subtotal", "15,600");
-    expect(line).toHaveLength(WIDTH_58MM);
+    expect(line).toHaveLength(WIDTH_80MM);
     expect(line.endsWith("15,600")).toBe(true);
     expect(line.startsWith("Subtotal")).toBe(true);
   });
 
   it("shortens the name rather than the amount when they collide", () => {
     const line = row("A very long product name indeed", "1,234,567");
-    expect(line).toHaveLength(WIDTH_58MM);
+    expect(line).toHaveLength(WIDTH_80MM);
     // The number is what must survive intact: a price missing a digit is a wrong price.
     expect(line.endsWith("1,234,567")).toBe(true);
   });
@@ -43,21 +43,21 @@ describe("row", () => {
 
 describe("wrap", () => {
   it("breaks a long name across lines, none wider than the roll", () => {
-    const lines = wrap("Samsung Galaxy A54 Tempered Glass Screen Protector", WIDTH_58MM);
+    const lines = wrap("Samsung Galaxy A54 Tempered Glass Screen Protector", WIDTH_80MM);
     expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(line.length).toBeLessThanOrEqual(WIDTH_58MM);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
     expect(lines.join(" ")).toBe("Samsung Galaxy A54 Tempered Glass Screen Protector");
   });
 
   it("cuts a single word that cannot fit at all", () => {
-    expect(wrap("A".repeat(40), WIDTH_58MM)).toEqual(["A".repeat(32)]);
+    expect(wrap("A".repeat(60), WIDTH_80MM)).toEqual(["A".repeat(WIDTH_80MM)]);
   });
 });
 
 describe("centre", () => {
   it("never runs past the roll", () => {
-    expect(centre("Mahar Shwe Mobile").length).toBeLessThanOrEqual(WIDTH_58MM);
-    expect(centre("X".repeat(40))).toHaveLength(WIDTH_58MM);
+    expect(centre("Mahar Shwe Mobile").length).toBeLessThanOrEqual(WIDTH_80MM);
+    expect(centre("X".repeat(60))).toHaveLength(WIDTH_80MM);
   });
 });
 
@@ -73,7 +73,7 @@ describe("buildTextReceipt", () => {
   });
 
   it("carries the totals a customer checks", () => {
-    expect(lines.some((l) => l.startsWith("TOTAL") && l.endsWith("15,600"))).toBe(true);
+    expect(lines.some((l) => l.startsWith("Total") && l.endsWith("15,600"))).toBe(true);
     expect(lines.some((l) => l.startsWith("Paid") && l.endsWith("20,000"))).toBe(true);
     expect(lines.some((l) => l.startsWith("Change") && l.endsWith("4,400"))).toBe(true);
   });
@@ -85,7 +85,7 @@ describe("buildTextReceipt", () => {
   });
 
   it("keeps every line inside the roll", () => {
-    for (const line of lines) expect(line.length).toBeLessThanOrEqual(WIDTH_58MM);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
   });
 
   it("feeds past the tear-off edge at the end", () => {
@@ -135,17 +135,15 @@ describe("RawBT paper width", () => {
     paidAmount: 5000,
   };
 
-  it("keeps 32 columns on 58mm and uses 48 on 80mm", () => {
-    expect(columnsForPaper(58)).toBe(WIDTH_58MM);
-    expect(columnsForPaper(80)).toBe(WIDTH_80MM);
-    expect(WIDTH_80MM).toBeGreaterThanOrEqual(42);
-    expect(WIDTH_80MM).toBeLessThanOrEqual(48);
+  it("uses 48 columns on the 80mm roll, and a stored 58mm choice does not narrow it", () => {
+    expect(columnsForPaper()).toBe(WIDTH_80MM);
+    expect(WIDTH_80MM).toBe(48);
 
     withPaper("58", () => {
-      expect(deviceTextColumns()).toBe(WIDTH_58MM);
+      expect(deviceTextColumns()).toBe(WIDTH_80MM);
       const text = buildTextReceipt(sale);
-      for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(WIDTH_58MM);
-      expect(text.split("\n").some((line) => line.startsWith("TOTAL") && line.length === WIDTH_58MM)).toBe(true);
+      for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
+      expect(text.split("\n").some((line) => line.startsWith("Total") && line.length === WIDTH_80MM)).toBe(true);
     });
 
     withPaper("80", () => {
@@ -153,7 +151,7 @@ describe("RawBT paper width", () => {
       const text = buildTextReceipt(sale);
       const lines = text.split("\n");
       for (const line of lines) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
-      const total = lines.find((line) => line.startsWith("TOTAL"));
+      const total = lines.find((line) => line.startsWith("Total"));
       expect(total).toHaveLength(WIDTH_80MM);
       expect(total?.endsWith("15,600")).toBe(true);
       expect(text).toContain("Coca Cola 330ml");
@@ -161,21 +159,12 @@ describe("RawBT paper width", () => {
     });
 
     withPaper(null, () => {
-      expect(deviceTextColumns()).toBe(WIDTH_58MM);
+      expect(deviceTextColumns()).toBe(WIDTH_80MM);
     });
   });
 
-  it("lets an explicit width override the device, so a caller can still force 58mm", () => {
-    withPaper("80", () => {
-      const narrow = buildTextReceipt(sale, WIDTH_58MM);
-      expect(narrow.split("\n").some((line) => line.startsWith("TOTAL") && line.length === WIDTH_58MM)).toBe(true);
-      const wide = buildTextReceipt(sale, WIDTH_80MM);
-      expect(wide.split("\n").some((line) => line.startsWith("TOTAL") && line.length === WIDTH_80MM)).toBe(true);
-    });
-  });
-
-  it("lays a repair ticket out at the same device width, in one slip", () => {
-    withPaper("80", () => {
+  it("lays a repair ticket out at the roll width, in one slip", () => {
+    withPaper("58", () => {
       const text = buildTextRepair(ticket);
       expect(text).toContain("MS0012");
       expect(text).toContain("Vivo Y17s");
@@ -186,10 +175,6 @@ describe("RawBT paper width", () => {
       for (const line of lines) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
       expect(lines.some((line) => line.startsWith("Estimated") && line.length === WIDTH_80MM && line.endsWith("25,000"))).toBe(true);
       expect(text.match(/Thank you/g)?.length).toBe(1);
-    });
-    withPaper("58", () => {
-      const text = buildTextRepair(ticket);
-      for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(WIDTH_58MM);
     });
   });
 });

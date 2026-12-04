@@ -15,12 +15,14 @@ import type { RepairVoucherData } from "@/components/RepairVoucher";
 import type { RepairStatus } from "@/lib/repairStatus";
 import { voucherText } from "@/lib/repairVoucherText";
 import { receiptText } from "@/lib/saleReceiptText";
-import { targetPaperWidth } from "@/lib/printSettings";
 import { a5PrintCss, getDocumentPaper, usesA5Sheet } from "@/lib/documentPaper";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
-import { buildTextReceipt, buildTextRepair } from "@/lib/thermalReceipt";
+import { buildTextReceipt, buildTextRepair, repairSlipLanguage } from "@/lib/thermalReceipt";
 import { htmlToSlipText } from "@/lib/thirdPartyPrint";
-import { sendToPrintApp, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
+import { findSlipPreview } from "@/lib/slipSnapshot";
+import { sendSlipToPhone, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
+import { receiptLanguage } from "@/lib/slipLanguage";
+import { purchaseWords } from "@/lib/slipCopy";
 import { parseRepairCostItems } from "@/lib/repairCostItems";
 import { formatMinor } from "@/lib/money";
 import { shopZone } from "@/lib/dates";
@@ -50,7 +52,7 @@ export function printHtmlSlip(title: string, html: string): boolean {
     return true;
   }
   if (thirdPartyPrintActive()) {
-    void sendToPrintApp(title, htmlToSlipText(html));
+    void sendSlipToPhone(title, { html, text: htmlToSlipText(html) });
     return true;
   }
   const popup = openPrintWindow() ?? window.open("", "_blank", "width=430,height=760");
@@ -92,7 +94,7 @@ function printWindow(targetWindow: Window | null, html: string, title: string): 
     return true;
   }
   if (thirdPartyPrintActive()) {
-    void sendToPrintApp(title, htmlToSlipText(html));
+    void sendSlipToPhone(title, { html, text: htmlToSlipText(html) });
     return true;
   }
   const popup = targetWindow || window.open("", "_blank", "width=430,height=760");
@@ -103,7 +105,7 @@ function printWindow(targetWindow: Window | null, html: string, title: string): 
   return true;
 }
 
-const paper = () => (targetPaperWidth() === 58 ? "58mm" : "80mm");
+const paper = () => "80mm";
 
 /** Prints once the slip (and its logo and QR) has loaded. With closeAfter, the window
  *  closes itself once the print dialog is done, on a computer. A phone returns from print()
@@ -122,7 +124,7 @@ function baseStyles(): string {
     @page{margin:0}
     *{box-sizing:border-box}
     body{width:${width};max-width:100%;margin:0 auto;padding:1mm 2mm;font-family:Arial,'Pyidaungsu','Myanmar Text',sans-serif;color:#111;font-size:11px;background:#fff;overflow-wrap:anywhere}
-    .slip-logo{display:block;max-width:100%;height:56px;object-fit:contain;margin:0 auto 4px auto}
+    .slip-logo{display:block;max-width:70mm;height:18mm;object-fit:contain;margin:0 auto 4px auto}
     /* A thermal head prints black or nothing, so a coloured logo loses every shade lighter
        than mid-grey. A see-through PNG logo prints solid black; a JPEG in strong greys. */
     @media print{.slip-logo{filter:grayscale(1) contrast(1.8)}.slip-logo[src^="data:image/png"]{filter:grayscale(1) brightness(0)}}
@@ -156,11 +158,14 @@ function brandBlock(shop: { name: string; logo?: string; phone?: string; address
 export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null = null, paper = getDocumentPaper()): boolean {
   const a5 = usesA5Sheet(paper);
   if (!a5 && !cloudPrintActive() && thirdPartyPrintActive()) {
-    void sendToPrintApp(sale.txnNo, buildTextReceipt(sale));
-    return true;
+    const preview = findSlipPreview("sale");
+    if (preview) {
+      // The picture is the preview the shop is looking at, not a separate text slip.
+      void sendSlipToPhone(sale.txnNo, { node: preview, text: buildTextReceipt(sale) });
+      return true;
+    }
   }
-  // In the shop's currency, and in Thai for a THB shop.
-  const t = receiptText(sale.currency);
+  const t = receiptText(receiptLanguage(sale.currency));
   const cur = escapeHtml(sale.currency ?? "MMK");
   const foc = escapeHtml(t.foc);
   const items = sale.lines.map((item) => {
@@ -185,10 +190,14 @@ export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null 
     <div class="footer">${escapeHtml(t.thanks)}</div>
     ${autoPrint()}</body></html>`;
   if (a5) return printSheetWindow(targetWindow, html, sale.txnNo);
+  if (!cloudPrintActive() && thirdPartyPrintActive()) {
+    void sendSlipToPhone(sale.txnNo, { html, text: buildTextReceipt(sale) });
+    return true;
+  }
   return printWindow(targetWindow, html, sale.txnNo);
 }
 
-/** A purchase as the shop's slip printer prints it (80mm, or 58mm when set so): the same
+/** A purchase as the shop's slip printer prints it, on the 80mm roll: the same
  *  page as the sale receipt, with what was bought, its cost, the supplier and how it was paid. */
 export interface PurchaseSlipData {
   txnNo: string; createdAt: string; status: string; paymentStatus: string;
@@ -203,24 +212,25 @@ export interface PurchaseSlipData {
 }
 
 export function printPurchaseVoucher(p: PurchaseSlipData, targetWindow: Window | null = null): boolean {
+  const t = purchaseWords(receiptLanguage(p.currency));
   const cancelled = p.status === "CANCELLED";
   const owed = cancelled ? 0 : Math.max(0, p.total - p.paid);
   const items = p.lines.map((l) => `
     <tr>
       <td>${escapeHtml(l.name)}${l.imeis.length ? `<small>IMEI: ${escapeHtml(l.imeis.join(", "))}</small>` : ""}</td>
       <td class="center c-qty">${l.quantity}</td>
-      <td class="right c-price">${l.unitCost === 0 ? "FOC" : money(l.unitCost)}</td>
+      <td class="right c-price">${l.unitCost === 0 ? t.foc : money(l.unitCost)}</td>
       <td class="right c-total">${money(l.lineTotal)}</td>
     </tr>`).join("");
-  const state = cancelled ? "Cancelled" : owed <= 0 ? "Paid" : p.paid > 0 ? "Part paid" : "Credit";
+  const state = cancelled ? t.cancelled : owed <= 0 ? t.paid : p.paid > 0 ? t.partPaid : t.credit;
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(p.txnNo)}</title><style>${baseStyles()}</style></head><body>
-    ${brandBlock({ name: p.shopName, phone: p.shopPhone ?? undefined, address: p.shopAddress ?? undefined }, "Purchase Voucher")}
-    ${cancelled ? '<div class="void">CANCELLED</div>' : ""}
-    <div class="meta"><div><span>Voucher</span><b>${escapeHtml(p.txnNo)}</b></div><div><span>Date</span><b>${escapeHtml(when(p.createdAt))}</b></div><div><span>Supplier</span><b>${escapeHtml(p.supplierName ?? "—")}${p.supplierPhone ? ` · ${escapeHtml(p.supplierPhone)}` : ""}</b></div>${p.reference ? `<div><span>Reference</span><b>${escapeHtml(p.reference)}</b></div>` : ""}${p.createdByName ? `<div><span>Recorded by</span><b>${escapeHtml(p.createdByName)}</b></div>` : ""}</div>
-    <table class="items"><thead><tr><th>Item</th><th class="center c-qty">Qty</th><th class="right c-price">Cost</th><th class="right c-total">Amount</th></tr></thead><tbody>${items}</tbody></table>
-    <div class="summary">${p.discount > 0 ? `<div><span>Subtotal</span><b>${money(p.subtotal)}</b></div><div><span>Discount</span><b>-${money(p.discount)}</b></div>` : ""}<div class="grand"><span>Total</span><b>${money(p.total)} ${escapeHtml(p.currency ?? "MMK")}</b></div><div><span>Paid${p.walletName ? ` (${escapeHtml(p.walletName)})` : ""}</span><b>${money(p.paid - (p.paidSince ?? 0))}</b></div>${p.paidSince ? `<div><span>Paid to supplier since</span><b>${money(p.paidSince)}</b></div>` : ""}${owed > 0 ? `<div><span>Credit (still owed)</span><b>${money(owed)}</b></div>` : ""}<div><span>Status</span><b>${state}</b></div></div>
+    ${brandBlock({ name: p.shopName, phone: p.shopPhone ?? undefined, address: p.shopAddress ?? undefined }, t.title)}
+    ${cancelled ? `<div class="void">${escapeHtml(t.cancelled.toUpperCase())}</div>` : ""}
+    <div class="meta"><div><span>${escapeHtml(t.voucher)}</span><b>${escapeHtml(p.txnNo)}</b></div><div><span>${escapeHtml(t.date)}</span><b>${escapeHtml(when(p.createdAt))}</b></div><div><span>${escapeHtml(t.supplier)}</span><b>${escapeHtml(p.supplierName ?? "—")}${p.supplierPhone ? ` · ${escapeHtml(p.supplierPhone)}` : ""}</b></div>${p.reference ? `<div><span>${escapeHtml(t.reference)}</span><b>${escapeHtml(p.reference)}</b></div>` : ""}${p.createdByName ? `<div><span>${escapeHtml(t.recordedBy)}</span><b>${escapeHtml(p.createdByName)}</b></div>` : ""}</div>
+    <table class="items"><thead><tr><th>${escapeHtml(t.item)}</th><th class="center c-qty">${escapeHtml(t.qty)}</th><th class="right c-price">${escapeHtml(t.cost)}</th><th class="right c-total">${escapeHtml(t.amount)}</th></tr></thead><tbody>${items}</tbody></table>
+    <div class="summary">${p.discount > 0 ? `<div><span>${escapeHtml(t.subtotal)}</span><b>${money(p.subtotal)}</b></div><div><span>${escapeHtml(t.discount)}</span><b>-${money(p.discount)}</b></div>` : ""}<div class="grand"><span>${escapeHtml(t.total)}</span><b>${money(p.total)} ${escapeHtml(p.currency ?? "MMK")}</b></div><div><span>${escapeHtml(t.paidAt)}${p.walletName ? ` (${escapeHtml(p.walletName)})` : ""}</span><b>${money(p.paid - (p.paidSince ?? 0))}</b></div>${p.paidSince ? `<div><span>${escapeHtml(t.paidSince)}</span><b>${money(p.paidSince)}</b></div>` : ""}${owed > 0 ? `<div><span>${escapeHtml(t.stillOwed)}</span><b>${money(owed)}</b></div>` : ""}<div><span>${escapeHtml(t.status)}</span><b>${escapeHtml(state)}</b></div></div>
     ${p.notes ? `<p class="muted left">${nl2br(p.notes)}</p>` : ""}
-    <div class="sign"><div>Received by</div><div>Supplier</div></div>
+    <div class="sign"><div>${escapeHtml(t.receivedBy)}</div><div>${escapeHtml(t.supplier)}</div></div>
     ${autoPrint(true)}</body></html>`;
   return printWindow(targetWindow, html, p.txnNo);
 }
@@ -229,8 +239,10 @@ export function printPurchaseVoucher(p: PurchaseSlipData, targetWindow: Window |
  *  status page, its "paid" stamp and the shop's own terms from Settings. */
 export async function printRepairVoucher(repair: RepairVoucherData & { costItems?: unknown }, targetWindow: Window | null = null): Promise<boolean> {
   if (!cloudPrintActive() && thirdPartyPrintActive()) {
-    void sendToPrintApp(repair.jobNo, buildTextRepair(repair));
-    return true;
+    const preview = findSlipPreview("repair");
+    if (preview) {
+      return sendSlipToPhone(repair.jobNo, { node: preview, text: buildTextRepair(repair) });
+    }
   }
   const cloud = cloudPrintActive();
   const popup = targetWindow ?? openPrintWindow();
@@ -246,8 +258,8 @@ export async function printRepairVoucher(repair: RepairVoucherData & { costItems
   // A delivered job prints as the customer's receipt: no drop-off warnings, QR or signatures.
   const receipt = repair.status === "DELIVERED";
   if (receipt) qr = "";
-  // In the shop's language and currency (not the screen's): the voucher is the customer's.
-  const t = voucherText(repair.language, "print");
+  // The same language as the app, and the same words as the on-screen voucher.
+  const t = voucherText(repairSlipLanguage(repair));
   const cur = escapeHtml(repair.currency ?? "MMK");
   const terms = repair.terms ?? t.terms;
   const qrCaption = repair.qrCaption ?? t.qrCaption;
