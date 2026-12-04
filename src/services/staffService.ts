@@ -4,6 +4,7 @@ import { audit } from "@/lib/audit";
 import { createIncomeExpenseEntry, reverseIncomeExpense } from "@/services/incomeExpenseService";
 import { postLedger, reverseLedgerEntries } from "@/services/walletService";
 import { technicianPerformance } from "@/services/technicianService";
+import { grossBasePay, guaranteeFund, netSalary } from "@/lib/payrollMath";
 
 /** Salaries and advances are filed under this expense category, so Reports count them. */
 export const STAFF_SALARY_CATEGORY = "Staff Salary";
@@ -46,7 +47,7 @@ export function absentDeduction(salary: bigint, days: number, monthDays: number)
  *  salary, days off and what they cost, advances not yet taken off, the repair commission a
  *  linked Service Tech login earned, and the payment if the month was paid. */
 export async function payroll(businessId: string, month: string) {
-  const [staff, attendance, advances, payments] = await Promise.all([
+  const [staff, attendance, advances, payments, fundPays, fundDraws, fundProfits] = await Promise.all([
     prisma.staff.findMany({ where: { businessId }, orderBy: { name: "asc" } }),
     prisma.staffAttendance.findMany({
       where: { businessId, date: { gte: `${month}-01`, lte: `${month}-31` } },
@@ -57,6 +58,18 @@ export async function payroll(businessId: string, month: string) {
       select: { staffId: true, amount: true },
     }),
     prisma.staffSalaryPayment.findMany({ where: { businessId, month, voidedAt: null } }),
+    prisma.staffSalaryPayment.findMany({
+      where: { businessId, voidedAt: null },
+      select: { staffId: true, month: true, deposit: true, bonusHeld: true },
+    }),
+    prisma.staffDepositReturn.findMany({
+      where: { businessId, voidedAt: null },
+      select: { staffId: true, amount: true, date: true },
+    }),
+    prisma.staffBonus.findMany({
+      where: { businessId, voidedAt: null, held: true },
+      select: { staffId: true, amount: true, month: true, date: true },
+    }),
   ]);
   const linked = staff.some((s) => s.userId);
   const techs = linked ? (await technicianPerformance(businessId, month)).technicians : [];
@@ -72,6 +85,14 @@ export async function payroll(businessId: string, month: string) {
       const deduction = absentDeduction(s.salary, off, monthDays);
       const attendanceBonus = attendanceBonusFor(s.attendanceBonus, days.map((d) => d.status));
       const deposit = s.deposit;
+      const payment = payments.find((p) => p.staffId === s.id) ?? null;
+      const guarantee = guaranteeFund({
+        month,
+        payments: fundPays.filter((p) => p.staffId === s.id),
+        profits: fundProfits.filter((p) => p.staffId === s.id).map((p) => ({ month: p.month ?? p.date.slice(0, 7), amount: p.amount })),
+        withdrawals: fundDraws.filter((p) => p.staffId === s.id).map((p) => ({ month: p.date.slice(0, 7), amount: p.amount })),
+        pendingDeposit: payment ? 0n : deposit,
+      });
       return {
         staff: s,
         present: days.filter((d) => d.status === "PRESENT").length,
@@ -84,9 +105,14 @@ export async function payroll(businessId: string, month: string) {
         commission,
         attendanceBonus,
         deposit,
-        // The no days off bonus and the deposit go into the held balance, not the pay.
-        net: s.salary - deduction - advance + commission - deposit,
-        payment: payments.find((p) => p.staffId === s.id) ?? null,
+        grossBase: grossBasePay(payment ? payment.baseSalary : s.salary, payment ? payment.attendanceBonus : attendanceBonus),
+        guarantee,
+        // Attendance bonus is paid in the salary. Only the deposit is held back.
+        net: netSalary({
+          basic: s.salary, attendanceBonus, absentDeduction: deduction, advance, commission,
+          otherBonus: 0n, otherDeduction: 0n, deposit,
+        }),
+        payment,
       };
     });
 }
@@ -141,11 +167,11 @@ export async function voidAdvance(tx: Tx, opts: { businessId: string; userId: st
   await tx.staffAdvance.update({ where: { id: a.id }, data: { voidedAt: new Date() } });
 }
 
-/** Pays a month's salary: salary less days off and open advances, plus commission and bonus,
- *  less any other deduction and the deposit. The no days off bonus and the deposit go into the
- *  staff member's held balance. The Staff Salary expense is what is paid plus the advances
- *  taken off (they left the wallet earlier, as money owed); the advances are marked as taken
- *  off. One payment per person per month. */
+/** Pays a month's salary. Gross base pay is the salary plus the no-days-off bonus; days off,
+ *  open advances, other deductions and the deposit come off, and commission and any other
+ *  bonus are added. The deposit goes into the held balance. The no-days-off bonus is paid
+ *  now, with the salary. The Staff Salary expense is what is paid plus the advances taken
+ *  off (they left the wallet earlier). One payment per person per month. */
 export async function paySalary(tx: Tx, opts: {
   businessId: string; userId: string; staffId: string; month: string; walletId: string; date: string;
   commission: bigint; bonus: bigint; otherDeduction: bigint; absentDays?: number; note?: string;
@@ -172,7 +198,10 @@ export async function paySalary(tx: Tx, opts: {
   const advance = advances.reduce((n, a) => n + a.amount, 0n);
   const attendanceBonus = opts.attendanceBonus ?? attendanceBonusFor(s.attendanceBonus, days.map((d) => d.status));
   const deposit = opts.deposit ?? s.deposit;
-  const net = s.salary - deduction - advance + opts.commission + opts.bonus - opts.otherDeduction - deposit;
+  const net = netSalary({
+    basic: s.salary, attendanceBonus, absentDeduction: deduction, advance,
+    commission: opts.commission, otherBonus: opts.bonus, otherDeduction: opts.otherDeduction, deposit,
+  });
   if (net < 0n) throw new ApiError(422, "Deductions and advances are more than the pay");
   // Advances given the new way were not expenses: they count now, with the salary.
   const owedBack = advances.filter((a) => !a.expenseId).reduce((n, a) => n + a.amount, 0n);
@@ -189,7 +218,7 @@ export async function paySalary(tx: Tx, opts: {
     data: {
       businessId: opts.businessId, staffId: s.id, month: opts.month, baseSalary: s.salary,
       absentDays: off, absentDeduction: deduction, advanceDeduction: advance,
-      commission: opts.commission, bonus: opts.bonus, attendanceBonus, bonusHeld: attendanceBonus, otherDeduction: opts.otherDeduction, deposit, net,
+      commission: opts.commission, bonus: opts.bonus, attendanceBonus, bonusHeld: 0n, otherDeduction: opts.otherDeduction, deposit, net,
       walletId: opts.walletId, expenseId: expense?.id, note: opts.note, createdById: opts.userId,
     },
   });
@@ -418,10 +447,10 @@ export async function voidBossShare(tx: Tx, opts: { businessId: string; userId: 
 export interface EarnCell { salary: bigint; commission: bigint; bonus: bigint; total: bigint }
 const zeroCell = (): EarnCell => ({ salary: 0n, commission: 0n, bonus: 0n, total: 0n });
 
-/** What each member of staff earned, month by month for a year and in all: salary (less
- *  days off and other deductions, deposit included since it is theirs), commission, and
- *  bonuses (in the salary, for no days off, and paid on their own). Advances are not extra:
- *  they come off a salary. */
+/** What each member of staff earned, month by month for a year and in all: salary (basic
+ *  pay plus the no-days-off bonus, less days off and other deductions; the deposit counts
+ *  because it is theirs), commission, and other bonuses (profit bonuses and bonuses paid
+ *  on their own). Advances are not extra: they come off a salary. */
 export async function earnings(businessId: string, year: string) {
   const [staff, payments, bonuses, deposits] = await Promise.all([
     prisma.staff.findMany({ where: { businessId }, orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, active: true } }),
@@ -442,7 +471,7 @@ export async function earnings(businessId: string, year: string) {
       }
     };
     for (const p of payments.filter((x) => x.staffId === st.id)) {
-      add(p.month, { salary: p.baseSalary - p.absentDeduction - p.otherDeduction, commission: p.commission, bonus: p.bonus + p.attendanceBonus });
+      add(p.month, { salary: p.baseSalary + p.attendanceBonus - p.absentDeduction - p.otherDeduction, commission: p.commission, bonus: p.bonus });
     }
     for (const b of bonuses.filter((x) => x.staffId === st.id)) add(b.month ?? b.date.slice(0, 7), { bonus: b.amount });
     const dep = deposits.get(st.id);

@@ -1,0 +1,114 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Tx } from "@/lib/prisma";
+import {
+  findItemByCode, itemLabelHtml, itemMatchesQuery, itemTextSearch, parseBarcodeList, parseTagList, scanDeduction, stickerName,
+} from "@/lib/itemMaster";
+import { addBarcode, assertBarcodeFree, setExtraBarcodes, setModelTags } from "@/services/itemAliasService";
+
+const lcd = {
+  id: "lcd",
+  name: "TL BLACK TFT full spare glass for several Oppo and Realme phones",
+  sku: "LCD-TL",
+  barcode: "1111111111111",
+  extraBarcodes: ["2222222222222"],
+  labelName: "Oppo F19 / Reno 4 (TL BLACK TFT)",
+  compatibleModels: ["Oppo F19", "F19S", "F21 Pro 5G", "Reno 4", "Realme 8 Pro"],
+  stock: 14,
+};
+
+describe("master item search, stickers and barcodes", () => {
+  it("finds the one item from any phone it fits, and shows that item's stock", () => {
+    expect(itemMatchesQuery("Realme 8 Pro", lcd)).toBe(true);
+    expect(itemMatchesQuery("f19s", lcd)).toBe(true);
+    expect(itemMatchesQuery("reno 4", lcd)).toBe(true);
+    expect(itemMatchesQuery("oppo f21 pro", lcd)).toBe(true);
+    expect(itemMatchesQuery("Galaxy S22", lcd)).toBe(false);
+    expect(lcd.stock).toBe(14);
+  });
+
+  it("asks the item list to search tags and extra barcodes", () => {
+    const where = itemTextSearch("Realme 8 Pro");
+    const words = where.AND.map((part) => part.OR.some((clause) => "modelTags" in clause));
+    expect(words.every(Boolean)).toBe(true);
+    expect(JSON.stringify(where)).toContain("barcodes");
+    expect(JSON.stringify(where)).toContain("labelName");
+  });
+
+  it("prints the short label name on the sticker", () => {
+    expect(stickerName(lcd)).toBe("Oppo F19 / Reno 4 (TL BLACK TFT)");
+    expect(stickerName({ name: "LCD", labelName: "  " })).toBe("LCD");
+    const html = itemLabelHtml(lcd);
+    expect(html).toContain("Oppo F19 / Reno 4 (TL BLACK TFT)");
+    expect(html).toContain("1111111111111");
+    expect(html).not.toContain(lcd.name);
+  });
+
+  it("takes stock from the same item whichever sticker is scanned", () => {
+    const items = [lcd];
+    expect(findItemByCode(items, "1111111111111")?.id).toBe("lcd");
+    expect(findItemByCode(items, "2222222222222")?.id).toBe("lcd");
+    expect(scanDeduction(items, "1111111111111")).toEqual({ itemId: "lcd", quantity: -1 });
+    expect(scanDeduction(items, "2222222222222")).toEqual({ itemId: "lcd", quantity: -1 });
+    expect(scanDeduction(items, "999")).toBeNull();
+  });
+
+  it("reads model tags and extra barcodes from a comma list", () => {
+    expect(parseTagList("Oppo F19, F19S, oppo f19, Reno 4")).toEqual(["Oppo F19", "F19S", "Reno 4"]);
+    expect(parseBarcodeList("111, 222 333")).toEqual(["111", "222333"]);
+  });
+});
+
+describe("saving tags and barcodes on the item", () => {
+  it("keeps a second barcode beside the one the item already has", async () => {
+    const tx = {
+      item: {
+        findFirst: vi.fn(async (args: { select?: { barcode?: boolean } }) => (
+          args.select?.barcode ? { id: "lcd", barcode: "111", barcodes: [] } : null
+        )),
+      },
+      itemBarcode: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
+    };
+    const saved = await addBarcode(tx as unknown as Tx, { businessId: "b", itemId: "lcd", code: "222" });
+    expect(saved).toEqual({ barcode: "111", added: true });
+    expect(tx.itemBarcode.create).toHaveBeenCalledWith({ data: { businessId: "b", itemId: "lcd", code: "222" } });
+  });
+
+  it("does not add a barcode that already belongs to this item", async () => {
+    const tx = {
+      item: { findFirst: vi.fn().mockResolvedValue({ id: "lcd", barcode: "111", barcodes: [{ code: "222" }] }) },
+      itemBarcode: { create: vi.fn() },
+    };
+    const saved = await addBarcode(tx as unknown as Tx, { businessId: "b", itemId: "lcd", code: "222" });
+    expect(saved.added).toBe(false);
+    expect(tx.itemBarcode.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a barcode that is already on another item", async () => {
+    const tx = {
+      item: { findFirst: vi.fn().mockResolvedValue({ name: "Other LCD" }) },
+      itemBarcode: { findFirst: vi.fn() },
+    };
+    await expect(assertBarcodeFree(tx as unknown as Tx, { businessId: "b", code: "111", itemId: "lcd" })).rejects.toThrow(/already on Other LCD/);
+  });
+
+  it("replaces the model tags and the extra barcodes", async () => {
+    const tx = {
+      item: { findFirst: vi.fn().mockResolvedValue(null) },
+      itemBarcode: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        deleteMany: vi.fn(),
+        createMany: vi.fn(),
+      },
+      itemModelTag: { deleteMany: vi.fn(), createMany: vi.fn() },
+    };
+    await setModelTags(tx as unknown as Tx, { businessId: "b", itemId: "lcd", names: ["Realme 8 Pro", "realme 8 pro", "Reno 4"] });
+    expect(tx.itemModelTag.createMany).toHaveBeenCalledWith({
+      data: [
+        { businessId: "b", itemId: "lcd", name: "Realme 8 Pro" },
+        { businessId: "b", itemId: "lcd", name: "Reno 4" },
+      ],
+    });
+    await setExtraBarcodes(tx as unknown as Tx, { businessId: "b", itemId: "lcd", codes: ["222", "111"], primary: "111" });
+    expect(tx.itemBarcode.createMany).toHaveBeenCalledWith({ data: [{ businessId: "b", itemId: "lcd", code: "222" }] });
+  });
+});

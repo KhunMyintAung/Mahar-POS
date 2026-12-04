@@ -42,6 +42,9 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         throw new ApiError(422, `Still in stock, so not deleted: ${stocked.map((s) => s.name).join(", ")}`);
       }
       // Soft delete, as for a single item: past sales still point at these rows.
+      // Free the barcodes and model tags so another item can use them.
+      await tx.itemBarcode.deleteMany({ where: { itemId: { in: ids } } });
+      await tx.itemModelTag.deleteMany({ where: { itemId: { in: ids } } });
       await tx.item.updateMany({
         where: { id: { in: ids } },
         data: { deletedAt: new Date(), active: false },

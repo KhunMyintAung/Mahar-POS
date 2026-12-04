@@ -16,6 +16,7 @@ import type { RepairStatus } from "@/lib/repairStatus";
 import { voucherText } from "@/lib/repairVoucherText";
 import { receiptText } from "@/lib/saleReceiptText";
 import { targetPaperWidth } from "@/lib/printSettings";
+import { a5PrintCss, getDocumentPaper, usesA5Sheet } from "@/lib/documentPaper";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
 import { buildTextReceipt, buildTextRepair } from "@/lib/thermalReceipt";
 import { htmlToSlipText } from "@/lib/thirdPartyPrint";
@@ -42,6 +43,24 @@ const money = (value: number) => Math.round(value || 0).toLocaleString("en-US");
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { timeZone: shopZone(), day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+/** A slip that is already HTML: the 80mm print window, or the shop's cloud / phone print app. */
+export function printHtmlSlip(title: string, html: string): boolean {
+  if (cloudPrintActive()) {
+    void sendToCloudPrinter(title, html);
+    return true;
+  }
+  if (thirdPartyPrintActive()) {
+    void sendToPrintApp(title, htmlToSlipText(html));
+    return true;
+  }
+  const popup = openPrintWindow() ?? window.open("", "_blank", "width=430,height=760");
+  if (!popup) return false;
+  popup.document.open();
+  popup.document.write(html);
+  popup.document.close();
+  return true;
+}
+
 /** Opens the print window. Call it straight from the click; a window opened later, after
  *  an await, is blocked as a popup. */
 export function openPrintWindow(): Window | null {
@@ -53,6 +72,18 @@ export function openPrintWindow(): Window | null {
     popup.document.close();
   }
   return popup;
+}
+
+/** A cut sheet, such as an A5 invoice. It stays in this device's print window: the roll,
+ *  RawBT and the counter printer are for slips, and a sheet would not fit them. */
+function printSheetWindow(targetWindow: Window | null, html: string, title: string): boolean {
+  const popup = targetWindow || window.open("", "_blank", "width=640,height=900");
+  if (!popup) return false;
+  popup.document.open();
+  popup.document.write(html);
+  popup.document.close();
+  popup.document.title = title;
+  return true;
 }
 
 function printWindow(targetWindow: Window | null, html: string, title: string): boolean {
@@ -119,9 +150,12 @@ function brandBlock(shop: { name: string; logo?: string; phone?: string; address
   return `${logo}<h1>${escapeHtml(shop.name || "Mahar Shwe Mobile")}</h1><p>${escapeHtml(title)}</p>${shop.subtitle ? `<p class="muted">${escapeHtml(shop.subtitle)}</p>` : ""}${contacts ? `<p class="muted">${contacts}</p>` : ""}`;
 }
 
-/** The sale receipt, as the multishop app prints it. */
-export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null = null): boolean {
-  if (!cloudPrintActive() && thirdPartyPrintActive()) {
+/** The sale receipt, as the multishop app prints it.
+ *  `paper` forces the roll or an A5 sheet. Left out, it follows Invoice paper in Settings.
+ *  The roll test print passes "roll", so trying the receipt printer never becomes an A5 page. */
+export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null = null, paper = getDocumentPaper()): boolean {
+  const a5 = usesA5Sheet(paper);
+  if (!a5 && !cloudPrintActive() && thirdPartyPrintActive()) {
     void sendToPrintApp(sale.txnNo, buildTextReceipt(sale));
     return true;
   }
@@ -143,13 +177,14 @@ export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null 
       <td class="right c-total">${item.unitPrice === 0 ? foc : money(item.unitPrice * item.quantity)}</td>
     </tr>`;
   }).join("");
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.txnNo)}</title><style>${baseStyles()}</style></head><body>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.txnNo)}</title><style>${a5 ? a5PrintCss() : baseStyles()}</style></head><body>
     ${brandBlock({ name: sale.shopName, logo: sale.shopLogo, phone: sale.shopPhone, address: sale.shopAddress }, t.title)}
     <div class="meta"><div><span>${escapeHtml(t.invoice)}</span><b>${escapeHtml(sale.txnNo)}</b></div><div><span>${escapeHtml(t.date)}</span><b>${escapeHtml(when(sale.at))}</b></div>${sale.cashierName ? `<div><span>${escapeHtml(t.cashier)}</span><b>${escapeHtml(sale.cashierName)}</b></div>` : ""}</div>
     <table class="items"><thead><tr><th>${escapeHtml(t.item)}</th><th class="center c-qty">${escapeHtml(t.qty)}</th><th class="right c-price">${escapeHtml(t.price)}</th><th class="right c-total">${escapeHtml(t.amount)}</th></tr></thead><tbody>${items}</tbody></table>
     <div class="summary"><div><span>${escapeHtml(t.subtotal)}</span><b>${money(sale.subtotal)}</b></div>${sale.discount > 0 ? `<div><span>${escapeHtml(t.discount)}</span><b>${money(sale.discount)}</b></div>` : ""}<div class="grand"><span>${escapeHtml(t.total)}</span><b>${money(sale.total)} ${cur}</b></div>${sale.paid !== sale.total || sale.change > 0 ? `<div><span>${escapeHtml(t.paid)}</span><b>${money(sale.paid)}</b></div>` : ""}${sale.change > 0 ? `<div><span>${escapeHtml(t.change)}</span><b>${money(sale.change)}</b></div>` : ""}${sale.credit > 0 ? `<div><span>${escapeHtml(t.owing)}</span><b>${money(sale.credit)}</b></div>` : ""}<div><span>${escapeHtml(t.customer)}</span><b>${escapeHtml(sale.customerName || t.walkIn)}</b></div></div>
     <div class="footer">${escapeHtml(t.thanks)}</div>
     ${autoPrint()}</body></html>`;
+  if (a5) return printSheetWindow(targetWindow, html, sale.txnNo);
   return printWindow(targetWindow, html, sale.txnNo);
 }
 

@@ -7,6 +7,7 @@ import { fmtMoney } from "@/lib/format";
 import { playBeep, playError } from "@/lib/sound";
 import { downloadCsv, rowsToCsv } from "@/lib/csv";
 import { normalizeImei } from "@/lib/imeiInput";
+import { codeMatchesItem, itemMatchesQuery } from "@/lib/itemMaster";
 import { matchesWords } from "@/lib/searchWords";
 import { COUNT_REASONS, countReasonLabel } from "@/lib/stockCountReasons";
 import { Badge, Button, Card, ConfirmDialog, Empty, Input, Modal, ProgressBar, Select, Spinner, Switch, cn, useToast } from "@/components/ui";
@@ -28,6 +29,7 @@ interface CountRow {
 }
 interface Line {
   itemId: string; name: string; sku: string; barcode?: string | null; category: string; trackSerial: boolean;
+  labelName?: string | null; extraBarcodes?: string[]; compatibleModels?: string[];
   expectedQty: number; countedQty: number | null; countedImeis: string[]; expectedImeis: string[];
   adjustment: number | null; unitCost: string; reason?: string | null; note?: string | null;
 }
@@ -330,7 +332,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
       push(`${phone.name} ✓`);
       return "counted";
     }
-    const item = count.lines.find((l) => l.barcode === code || l.sku.toLowerCase() === code.toLowerCase());
+    const item = count.lines.find((l) => codeMatchesItem(l, code));
     if (item && !item.trackSerial) {
       save(item.itemId, (item.countedQty ?? 0) + 1);
       push(`${item.name} ✓`);
@@ -402,12 +404,12 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
   const shown = lines.filter((l) => {
     const d = diffOf(l);
     if (cat && l.category !== cat) return false;
-    if (kept.has(l.itemId)) return matchesWords(q, l.name, l.sku, l.barcode, l.category);
+    if (kept.has(l.itemId)) return itemMatchesQuery(q, l) || matchesWords(q, l.category);
     if (activeFilter === "todo" && l.countedQty !== null) return false;
     if (activeFilter === "short" && !(d !== null && d < 0)) return false;
     if (activeFilter === "over" && !(d !== null && d > 0)) return false;
     if (activeFilter === "ok" && d !== 0) return false;
-    return matchesWords(q, l.name, l.sku, l.barcode, l.category);
+    return itemMatchesQuery(q, l) || matchesWords(q, l.category);
   });
 
   const filters: [Filter, string, number][] = [

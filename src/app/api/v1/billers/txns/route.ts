@@ -6,6 +6,7 @@ import { toMinor } from "@/lib/money";
 import { dateRangeUtc, isValidBusinessDate, todayBusinessDate } from "@/lib/dates";
 import { otherDayProblem } from "@/lib/backdate";
 import { BILLER_TXN_KINDS, recordBillerTxn } from "@/services/billerService";
+import { SALE_CHANNELS } from "@/lib/billerChannel";
 import { cardsTotal, parseCards, tallyCards } from "@/lib/billerCards";
 
 export const GET = withAuth("biller.view", async ({ req, user }) => {
@@ -78,6 +79,8 @@ const createSchema = z.object({
   date: z.string().refine(isValidBusinessDate).optional(),
   /** A sale made by tapping cards: how many of each card amount (in kyat). */
   cards: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(10000)).optional(),
+  /** A sale: Eload or a top-up card. */
+  channel: z.enum(SALE_CHANNELS).optional(),
 });
 
 export const POST = withAuth("biller.trade", async ({ req, user }) => {
@@ -98,6 +101,7 @@ export const POST = withAuth("biller.trade", async ({ req, user }) => {
       walletId: body.walletId,
       customerPhone: body.customerPhone,
       note: body.note,
+      channel: body.channel,
       date: body.date && body.date < today ? body.date : undefined,
     }).then(async (record) => {
       // Kept only when the cards make up the amount sold, so the count is never wrong.

@@ -10,7 +10,9 @@ function fakeTx(item: Record<string, unknown>, onShelf = 1) {
     branch: { findFirst: vi.fn().mockResolvedValue({ id: "br" }) },
     stockLevel: {
       upsert: vi.fn().mockResolvedValue({ id: "l" }),
-      update: vi.fn().mockResolvedValue({ quantity: onShelf - 3 }),
+      update: vi.fn(async (args: { data?: { quantity?: { increment?: number } } }) => ({
+        quantity: onShelf + (args.data?.quantity?.increment ?? 0),
+      })),
     },
     stockMovement: { create: vi.fn().mockResolvedValue({ id: "m" }) },
   };
@@ -28,5 +30,19 @@ describe("moveStock and unlimited quantity", () => {
   it("still refuses to oversell a counted item", async () => {
     const tx = fakeTx({ trackStock: true });
     await expect(moveStock(tx as unknown as Tx, opts)).rejects.toThrow(/Insufficient stock/);
+    expect(tx.stockMovement.create).not.toHaveBeenCalled();
+  });
+
+  it("writes a ledger row with the signed change and the balance after it", async () => {
+    const tx = fakeTx({ trackStock: true }, 5);
+    const out = await moveStock(tx as unknown as Tx, { ...opts, type: "PURCHASE", quantity: 10, refType: "PURCHASE", refId: "p1" });
+    expect(out.qtyAfter).toBe(15);
+    expect(out.movement).toMatchObject({ id: "m" });
+    expect(tx.stockMovement.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        businessId: "b", itemId: "i", branchId: "br", type: "PURCHASE",
+        quantity: 10, qtyAfter: 15, refType: "PURCHASE", refId: "p1", createdById: "u",
+      }),
+    });
   });
 });
