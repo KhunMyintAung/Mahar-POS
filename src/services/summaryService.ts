@@ -147,7 +147,11 @@ export async function computeDayIncome(
       _sum: { amount: true },
     }),
     tx.billerTxn.aggregate({
-      where: { businessId, voidedAt: null, createdAt: range, kind: "SALE", ...branch },
+      // Till cards are inside the POS sale total. Leave them out of this top-up sum.
+      where: {
+        businessId, voidedAt: null, createdAt: range, kind: "SALE", ...branch,
+        OR: [{ note: null }, { note: { not: { startsWith: "pos-sale:" } } }],
+      },
       _sum: { cashAmount: true },
     }),
     salesTotal !== undefined

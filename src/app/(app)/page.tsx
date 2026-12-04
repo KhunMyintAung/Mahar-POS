@@ -108,9 +108,9 @@ export default function DashboardPage() {
         <div>
           <PageHeader title={<>Dashboard</>} />
         </div>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} />
-          <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2 sm:flex sm:w-auto">
+          <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} className="min-w-0" />
+          <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="branch-filter min-w-0">
             <option value="">All branches</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>
