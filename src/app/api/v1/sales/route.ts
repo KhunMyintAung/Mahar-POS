@@ -80,7 +80,9 @@ const lineSchema = z.object({
   note: z.string().trim().max(200).optional(),
   imeis: z.array(z.string().trim().max(40)).max(500).optional(),
   outside: z.object({ name: z.string().trim().min(1).max(120), cost: z.string().min(1) }).optional(),
-}).refine((l) => l.itemId || l.outside, "Each line needs an item");
+  /** A physical top-up card sold on the till. amount is one card's face value in kyat. */
+  topup: z.object({ billerId: z.string().min(1), amount: z.number().int().positive().max(10_000_000) }).optional(),
+}).refine((l) => l.itemId || l.outside || l.topup, "Each line needs an item");
 
 const schema = z.object({
   branchId: z.string().min(1),
@@ -150,6 +152,7 @@ export const POST = withAuth("sale.create", async ({ req, user }) => {
         note: l.note || undefined,
         imeis: l.imeis,
         outside: l.outside ? { name: l.outside.name, cost: toMinor(l.outside.cost) } : undefined,
+        topup: l.topup,
       })),
       discount: toMinor(body.discount),
       paidAmount: toMinor(body.paidAmount),

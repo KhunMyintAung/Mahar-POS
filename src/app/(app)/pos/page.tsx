@@ -28,7 +28,7 @@ import { businessDateOf } from "@/lib/dates";
 import { NetModeBar } from "@/components/NetModeBar";
 import { findItemByCode, itemMatchesQuery } from "@/lib/itemMaster";
 import { isCoverCategory, isPhoneCategory } from "@/lib/itemCategoryPresets";
-import { POS_TOPUP_CATEGORY, posTopupCards, posTopupGroups, type PosTopupCard } from "@/lib/posTopup";
+import { POS_TOPUP_CATEGORY, posTopupCards, type PosTopupCard } from "@/lib/posTopup";
 
 interface Item {
   id: string; name: string; sku: string; barcode?: string;
@@ -559,9 +559,9 @@ export default function PosPage() {
   const creditAmount = total - paidAmount;
   const received = readAmount(cashReceived);
   const change = payMode === "full" ? Math.max(0, received - total) : 0;
-  const split = splitOn && goodsPaid > 0;
-  const part2 = split ? Math.min(readAmount(splitAmount), goodsPaid) : 0;
-  const part1 = goodsPaid - part2;
+  const split = splitOn && paidAmount > 0;
+  const part2 = split ? Math.min(readAmount(splitAmount), paidAmount) : 0;
+  const part1 = paidAmount - part2;
   const splitOk = !split || (part2 > 0 && part1 > 0 && Boolean(wallet2Id) && wallet2Id !== walletId);
   const missingImei = cart.find((l) => l.item.trackSerial && l.quantity < 1);
   const outsideCost = cart.reduce((total, line) => total + (line.outside ? line.outside.cost * line.quantity : 0), 0);
@@ -611,13 +611,15 @@ export default function PosPage() {
     try {
       const goods = cart.filter((line) => !line.topup);
       const cards = cart.filter((line) => line.topup);
-      if (cards.length && netMode === "offline") {
-        throw new Error("Top-up cards need the internet. Connect and try again.");
-      }
       const body: Record<string, unknown> = {
           branchId: defaultBranchId,
           customerId: customerId || undefined,
-          lines: goods.map((line) => line.outside ? {
+          lines: cart.map((line) => line.topup ? {
+            itemId: "",
+            quantity: line.quantity,
+            unitPrice: line.unitPrice.toString(),
+            topup: { billerId: line.topup.billerId, amount: line.topup.amount },
+          } : line.outside ? {
             itemId: "",
             outside: { name: line.item.name, cost: line.outside.cost.toString() },
             quantity: line.quantity,
@@ -637,8 +639,8 @@ export default function PosPage() {
             imeis: line.item.trackSerial ? line.imeis : undefined,
           })),
           discount: disc.toString(),
-          paidAmount: goodsPaid.toString(),
-          walletId: goodsPaid > 0 ? walletId : undefined,
+          paidAmount: paidAmount.toString(),
+          walletId: paidAmount > 0 ? walletId : undefined,
           payments: split
             ? [{ walletId, amount: part1.toString() }, { walletId: wallet2Id, amount: part2.toString() }]
             : undefined,
@@ -713,70 +715,29 @@ export default function PosPage() {
         return { id: "", txnNo, total: Math.round(total * 100).toString(), profit: "0", offline: true, slip: kept };
       };
 
-      let sale: SaleResult & { slip: ReceiptData } | null = null;
-      if (goods.length === 0) {
-        sale = { id: "", txnNo: "TOPUP", total: Math.round(cardTotal * 100).toString(), profit: "0", slip: slip("TOPUP", at) };
-      } else if (netMode === "offline") {
+      let sale: SaleResult & { slip: ReceiptData };
+      if (netMode === "offline") {
         sale = keepOnDevice();
       } else {
         try {
           // A sale waits at most this long on a weak connection before the till decides.
+          // Top-up cards are lines of this same sale: one wallet receipt, and Sale History
+          // lists them with the other goods. The server records the float beside it.
           const sent = await api<SaleResult>("/api/v1/sales", { method: "POST", body, timeoutMs: 15_000 });
           sale = { ...sent, slip: slip(sent.txnNo, new Date()) };
         } catch (error) {
           if (!isNetworkError(error)) throw error;
-          if (cards.length || netMode !== "sync") throw new Error("No internet, or the connection is too slow: the sale is not confirmed. Press Complete sale again when connected; it will not be recorded twice.");
+          if (netMode !== "sync") throw new Error("No internet, or the connection is too slow: the sale is not confirmed. Press Complete sale again when connected; it will not be recorded twice.");
           sale = keepOnDevice();
         }
       }
-      if (cards.length) {
-        if (!walletId) throw new Error("Choose the wallet the top-up cards are paid into");
-        const groups = posTopupGroups(cards.map((line) => ({
-          billerId: line.topup!.billerId,
-          billerName: line.topup!.billerName,
-          amount: line.topup!.amount,
-          quantity: line.quantity,
-          sellPercent: line.topup!.sellPercent,
-        })));
-        const cardTxnNos: string[] = [];
-        try {
-          for (const group of groups) {
-            const saved = await api<{ txnNo: string }>("/api/v1/billers/txns", {
-              method: "POST",
-              body: {
-                billerId: group.billerId,
-                kind: "SALE",
-                faceAmount: String(group.face),
-                cashAmount: String(group.face),
-                commission: String(group.commission),
-                walletId,
-                channel: "TOPUP",
-                cards: group.cards,
-              },
-            });
-            cardTxnNos.push(saved.txnNo);
-          }
-        } catch (error) {
-          if (goods.length && sale) {
-            setReviewOpen(false);
-            setCart(cards);
-            attemptRef.current = null;
-            push(error instanceof Error ? `${error.message} The other items were saved. Press Complete sale again to record the top-up cards.` : "The other items were saved. The top-up cards were not.", "error");
-            return;
-          }
-          throw error;
-        }
+      if (!sale.offline && cards.length) {
         setTopupCards((list) => list.map((card) => {
           const sold = cards.find((line) => line.item.id === card.id);
           if (!sold || card.onHand == null) return card;
           return { ...card, onHand: Math.max(0, card.onHand - sold.quantity) };
         }));
-        if (goods.length === 0 && sale && cardTxnNos.length) {
-          const txnNo = cardTxnNos.join(" · ");
-          sale = { ...sale, txnNo, slip: { ...sale.slip, txnNo } };
-        }
       }
-      if (!sale) throw new Error("Sale failed");
       attemptRef.current = null;
       // The online order this sale rang up is done; the sale stands even if this fails.
       if (onlineOrder && !sale.offline) {

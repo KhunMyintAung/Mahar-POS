@@ -70,6 +70,54 @@ export interface PosTopupGroup {
   cards: Record<string, number>;
 }
 
+/** Written on the biller sale when the cash was already taken by a POS sale. */
+export const POS_SALE_NOTE_PREFIX = "pos-sale:";
+
+export function posSaleNote(saleId: string): string {
+  return `${POS_SALE_NOTE_PREFIX}${saleId}`;
+}
+
+/** A top-up card rung up on the till. Its cash is the POS sale; this row is the float and the count. */
+export function isPosLinkedTopup(note: string | null | undefined): boolean {
+  return typeof note === "string" && note.startsWith(POS_SALE_NOTE_PREFIX);
+}
+
+/** Top-up income adds a biller sale only when the till has not already recorded that cash. */
+export function includeBillerInTopupIncome(note: string | null | undefined): boolean {
+  return !isPosLinkedTopup(note);
+}
+
+/** E-load is not a till line. A top-up card is. */
+export function canSellOnTill(billerType: string): boolean {
+  return billerType === "TOPUP_CARD";
+}
+
+/** The name Sale History shows for one card. */
+export function topupSaleName(billerName: string, amountKyat: number): string {
+  return `${billerName} ${amountKyat.toLocaleString("en-US")}`;
+}
+
+export interface HistoryLine {
+  kind: "goods" | "topup" | "eload";
+  name: string;
+}
+
+/** Sale History lists goods and top-up cards. E-load stays on Top-up Billers. */
+export function saleHistoryLines<T extends HistoryLine>(lines: readonly T[]): T[] {
+  return lines.filter((line) => line.kind !== "eload");
+}
+
+/** One wallet receipt and one income figure. The channel split still sees the card cash. */
+export function tillCardPosting(cash: bigint): {
+  walletIn: bigint;
+  billerWalletIn: bigint;
+  salesIncome: bigint;
+  topupIncome: bigint;
+  channelCash: bigint;
+} {
+  return { walletIn: cash, billerWalletIn: 0n, salesIncome: cash, topupIncome: 0n, channelCash: cash };
+}
+
 /** One biller sale per operator, with every card of that operator in it. */
 export function posTopupGroups(lines: readonly PosTopupLine[]): PosTopupGroup[] {
   const by = new Map<string, { billerId: string; billerName: string; face: number; sellPercent: number; cards: Record<string, number> }>();
