@@ -30,6 +30,7 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   TRANSFER_OUT: "Branch transfer out",
   IMPORT: "CSV import",
   STOCK_COUNT: "Stock count",
+  TRADE_IN: "Trade-in",
 };
 
 /** The signed quantity for a reason: out reasons subtract, in reasons add. */

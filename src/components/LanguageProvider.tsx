@@ -2262,6 +2262,21 @@ const MM: Record<string, string> = {
   "Could not open the print app. Install RawBT, or choose Share.": "Print app မဖွင့်နိုင်ပါ။ RawBT ထည့်ပါ၊ သို့မဟုတ် Share ကို ရွေးပါ။",
   "Mahar Mini POS is free cloud software for phone shops, repair shops, and small businesses. Each shop keeps sales, stock, wallets, and reports in its own private workspace.": "Mahar Mini POS သည် ဖုန်းဆိုင်၊ ဖုန်းပြင်ဆိုင်နှင့် ဆိုင်ငယ်များအတွက် အခမဲ့ Cloud ဆော့ဖ်ဝဲ ဖြစ်ပါသည်။ ဆိုင်တစ်ဆိုင်ချင်းစီက အရောင်း၊ Stock၊ ငွေစာရင်းနှင့် Report ကို ကိုယ့်သီးသန့်နေရာမှာ ထားပါသည်။",
   "Could not load settings": "Settings ကို မဖွင့်နိုင်ပါ",
+  "Stock Movement History": "အဝင်/အထွက် မှတ်တမ်း",
+  "Price History": "ဝယ်ဈေးမှတ်တမ်း",
+  "Balance after": "ပြီးနောက် လက်ကျန်",
+  "Quantity change": "အရေအတွက် အပြောင်းအလဲ",
+  "Purchase date": "ဝယ်ယူသည့် ရက်စွဲ",
+  "Quantity purchased": "ဝယ်ယူသည့် အရေအတွက်",
+  "No stock movements yet": "အဝင်/အထွက် မှတ်တမ်း မရှိသေးပါ",
+  "Return": "ပြန်ဝင်",
+  "Date & time": "ရက်စွဲနှင့် အချိန်",
+  "This item is not stock-counted, so nothing is logged.": "ဒီပစ္စည်းကို Stock မမှတ်ထားသောကြောင့် အဝင်/အထွက် မှတ်တမ်း မရှိပါ။",
+  "Balance after is the stock left at that branch.": "ပြီးနောက် လက်ကျန်သည် ထိုဆိုင်ခွဲတွင် ကျန်သော အရေအတွက် ဖြစ်သည်။",
+  "Could not load this item": "ဒီပစ္စည်းကို မဖွင့်နိုင်ပါ",
+  "Sale return": "အရောင်း ပြန်ဝင်",
+  "Purchase return": "အဝယ် ပြန်ထုတ်",
+  "CSV import": "CSV ထည့်သွင်း",
 };
 
 const originalText = new WeakMap<Node, string>();
