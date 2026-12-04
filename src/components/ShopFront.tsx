@@ -5,14 +5,20 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, ChevronRight, Gamepad2, MapPin, Minus, Navigation, Phone, Plus, Search, ShoppingBag, Truck, Wallet, X } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
 import { cn } from "@/components/ui";
-import { groupByModel, variantLabel, type ModelGroup } from "@/lib/variants";
+import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
 import { matchesWords } from "@/lib/searchWords";
 
 /** The customer's side of the Online Shop: the shop's items as cards with photos, price and
  *  stock; a cart; and a short form (name, phone, address) that sends the order. Written in
  *  Myanmar first, for the shop's own customers. */
 
-interface ShopItem { id: string; name: string; description: string; category: string; price: string; stock: number; images: string[]; model: string; variant: string }
+interface ShopItem {
+  id: string; name: string; description: string; category: string; price: string; stock: number; images: string[]; model: string; variant: string;
+  /** Parent of a sub-category ("Phone" for Second), so a second-hand phone is not grouped. */
+  parentCategory?: string;
+  /** An IMEI phone is one unit: its own card, never a colour/GB variant of another. */
+  trackSerial?: boolean;
+}
 interface ShopLink { kind: "facebook" | "messenger" | "telegram" | "viber" | "tiktok"; href: string }
 interface ShopInfo {
   name: string; logo: string; address: string; phone: string; intro: string; delivery: string; payment: string;
@@ -150,9 +156,7 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
           const inCart = many ? g.items.reduce((n, it) => n + (cart[it.id] ?? 0), 0) : cart[item.id] ?? 0;
           const out = stock <= 0;
           const cover = g.items.find((it) => it.images.length)?.images[0];
-          const prices = g.items.map((it) => BigInt(it.price));
-          const low = prices.reduce((a, b) => (b < a ? b : a));
-          const high = prices.reduce((a, b) => (b > a ? b : a));
+          const { low, high } = priceSpan(g.items.map((it) => BigInt(it.price)));
           return (
             <div key={g.key} className={cn("flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100", out && "opacity-60")}>
               <button type="button" onClick={() => setViewing(g)} className="relative aspect-square bg-gray-100">

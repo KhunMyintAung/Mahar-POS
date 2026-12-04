@@ -248,7 +248,7 @@ export const MANUAL: ManualGuide[] = [
     description: "ပစ္စည်းအသစ်၊ SKU/Barcode၊ ဝယ်ဈေး/ရောင်းဈေး၊ အနည်းဆုံးလက်ကျန်၊ သက်တမ်းကုန်ရက်၊ Model/Variant၊ ဈေးအစုလိုက်ပြောင်းခြင်းနှင့် CSV သွင်း/ထုတ်။",
     steps: [
       { t: "ပစ္စည်းအသစ်", d: "ကုန်ပစ္စည်းများ → New item နှိပ်ပါ။ Name၊ Category၊ Unit၊ Cost price၊ Selling price၊ Min stock ဖြည့်ပါ။ SKU မထည့်လျှင် အမည်မှ အလိုအလျောက် ထုတ်ပေးပါသည်။ Barcode ကို Scanner ဖြင့် ဖတ်ထည့်နိုင်သည်။" },
-      { t: "Model နှင့် Variant", d: "iPhone 13 ကဲ့သို့ Storage/အရောင် အမျိုးမျိုးရှိလျှင် Model (groups variants) တွင် 'iPhone 13'၊ Variant တွင် '128GB · Blue' ထည့်ပါ။ POS တွင် Model တစ်ခုအောက် Variant များ စုပြပါမည်။" },
+      { t: "Model နှင့် Variant", d: "iPhone 13 ကဲ့သို့ Storage/အရောင် အမျိုးမျိုးရှိလျှင် Model (groups variants) တွင် 'iPhone 13'၊ Variant တွင် '128GB · Blue' ထည့်ပါ။ POS တွင် Model တစ်ခုအောက် Variant များ စုပြပါမည်။ IMEI မှတ်သော ဖုန်းနှင့် ဖုန်းအဟောင်း (Phone Second) သည် Model တူသော်လည်း တစ်လုံးချင်း စာရင်းပြပါသည်။" },
       { t: "သက်တမ်းကုန်ရက်", d: "အစားအသောက်/ဆေးဝါး ဖြစ်လျှင် Expiry date (optional) ထည့်ပါ။" },
       { t: "အရေအတွက် အကန့်အသတ်မရှိ", d: "ဝန်ဆောင်ခ၊ Fee ကဲ့သို့ မရေတွက်သော ပစ္စည်းဖြစ်လျှင် Stock မမှတ်ပါ (No track stock) ကို ဖွင့်ပါ။ POS တွင် အမြဲပေါ်ပြီး Stock မလျော့ပါ။ လက်ကျန်ရှိနေသော ပစ္စည်းကို Adjust ဖြင့် ၀ ညှိပြီးမှ ဖွင့်နိုင်ပါသည်။ အဝယ်မှတ်၍ မရပါ၊ ကုန်ကျငွေကို ထွက်ငွေအဖြစ် မှတ်ပါ။" },
       { t: "Category နှင့် Unit", d: "အမျိုးအစားနှင့် ယူနစ် (Categories & Units) တွင် Category၊ Unit အသစ်ထည့်ခြင်း/ပြင်ခြင်း လုပ်ပါ။ ဆိုင်အမျိုးအစားအလိုက် အဆင်သင့် Category များကို တစ်ချက်တည်း ထည့်နိုင်သည်။" },
