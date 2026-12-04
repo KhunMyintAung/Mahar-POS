@@ -239,45 +239,6 @@ function CreditContent() {
         <Card><Empty message={allDates ? `No ${tab} records` : "Nothing recorded on this day"} /></Card>
       ) : (
         <>
-          <div className="space-y-2 md:hidden">
-            {items.map((it) => (
-              <Card key={it.id} className="space-y-3 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate font-semibold">
-                      {nameCell(it, "")}
-                    </div>
-                    <div className="mt-0.5 text-xs text-gray-500">{it.txnNo}</div>
-                    <DebtFor it={it} onReprint={isRec && hasPerm("sale.view") ? reprint : undefined} />
-                  </div>
-                  <Badge status={it.status} />
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <span className="block text-gray-500">Original</span>
-                    <b className="tabular-nums">{fmtMoney(it.originalAmount)}</b>
-                  </div>
-                  <div>
-                    <span className="block text-gray-500">Paid</span>
-                    <b className="tabular-nums text-green-600">{fmtMoney(it.paidAmount)}</b>
-                  </div>
-                  <div>
-                    <span className="block text-gray-500">Remaining</span>
-                    <b className="tabular-nums">{fmtMoney(it.remainingAmount)}</b>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-3 text-xs text-gray-500">
-                  <span>{`Due: ${it.dueDate ?? "-"}`}</span>
-                  {canPay && it.status !== "PAID" && it.status !== "CANCELLED" && (
-                    <Button size="sm" variant="secondary" onClick={() => { setPay({ amount: "", walletId: "", notes: "" }); setPayItem(it); }}>
-                      {isRec ? "Record payment" : "Pay supplier"}
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
-          <div className="hidden md:block">
             <Table headers={["Txn", isRec ? "Customer" : "Supplier", "Original", "Paid", "Remaining", "Due date", "Aging", "Status", ""]} rightAlign={[2, 3, 4]}>
               {items.map((it) => (
                 <tr key={it.id}>
@@ -304,7 +265,6 @@ function CreditContent() {
                 </tr>
               ))}
             </Table>
-          </div>
         </>
       )}
 

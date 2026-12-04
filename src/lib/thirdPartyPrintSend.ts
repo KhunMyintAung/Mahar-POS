@@ -5,11 +5,12 @@
  *  Print asks this only on a phone, when the shop has turned it on, and Cloud Print is
  *  not taking the slip. A computer never asks. The call itself just hands over text: a
  *  rawbt: link, or the share sheet. Both have to run in the click, before any wait, or
- *  the browser drops them.
+ *  the browser drops them. RawBT receives a bitmap of the slip. Share still sends the text.
  */
 
 import { cloudPrintActive, isPhoneDevice } from "@/lib/cloudPrintSend";
-import { rawbtUrl } from "@/lib/thermalReceipt";
+import { deviceTextColumns, WIDTH_80MM } from "@/lib/thermalReceipt";
+import { DOTS_58MM, DOTS_80MM, rawbtHandoff, renderSlipRaster } from "@/lib/rawbtImage";
 import {
   DEFAULT_THIRD_PARTY_PRINT, parseThirdPartyPrint, selectPrintPath,
   type ThirdPartyApp, type ThirdPartyPrintSetting,
@@ -39,8 +40,11 @@ function notify(detail: PrintAppNotice) {
 }
 
 function openRawbt(text: string) {
+  // The M810 draws Myanmar from a picture, not from Unicode text. The dot width follows
+  // this device's paper (mahar.paperWidth): 576 on 80mm, 384 on 58mm.
+  const dots = deviceTextColumns() === WIDTH_80MM ? DOTS_80MM : DOTS_58MM;
   const link = document.createElement("a");
-  link.href = rawbtUrl(text);
+  link.href = rawbtHandoff(text, renderSlipRaster(text, dots));
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();

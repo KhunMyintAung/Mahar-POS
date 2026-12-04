@@ -2,9 +2,11 @@ import { prisma, type Tx } from "@/lib/prisma";
 import { ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { createIncomeExpenseEntry, reverseIncomeExpense } from "@/services/incomeExpenseService";
-import { postLedger, reverseLedgerEntries } from "@/services/walletService";
+import { reverseLedgerEntries } from "@/services/walletService";
 import { technicianPerformance } from "@/services/technicianService";
-import { grossBasePay, guaranteeFund, netSalary } from "@/lib/payrollMath";
+import { businessNoon } from "@/lib/backdate";
+import { todayBusinessDate } from "@/lib/dates";
+import { grossBasePay, guaranteeFund, netSalary, separatePayDates } from "@/lib/payrollMath";
 
 /** Salaries and advances are filed under this expense category, so Reports count them. */
 export const STAFF_SALARY_CATEGORY = "Staff Salary";
@@ -130,8 +132,9 @@ async function activeStaff(tx: Tx, businessId: string, staffId: string) {
   return s;
 }
 
-/** Money given before payday: it leaves the wallet now but is not an expense — the staff
- *  member owes it back, and it comes off the next salary, which is then the expense in full. */
+/** Money given before payday. It leaves the wallet on this date and is a Staff Salary
+ *  expense on this same date. It still comes off the next salary, which is its own expense
+ *  on the day that salary is paid. */
 export async function giveAdvance(tx: Tx, opts: {
   businessId: string; userId: string; staffId: string; amount: bigint; walletId: string; date: string; note?: string;
 }) {
@@ -139,16 +142,17 @@ export async function giveAdvance(tx: Tx, opts: {
   const s = await activeStaff(tx, opts.businessId, opts.staffId);
   if (!s.active) throw new ApiError(422, "This staff member is switched off");
   const branchId = await walletBranch(tx, opts.businessId, opts.walletId);
+  const expense = await createIncomeExpenseEntry(tx, {
+    businessId: opts.businessId, branchId, userId: opts.userId, type: "EXPENSE",
+    categoryName: STAFF_SALARY_CATEGORY, amount: opts.amount, walletId: opts.walletId, date: opts.date,
+    description: `Advance · ${s.name}${opts.note ? ` · ${opts.note}` : ""}`,
+    ledgerAt: opts.date === todayBusinessDate() ? undefined : businessNoon(opts.date),
+  });
   const a = await tx.staffAdvance.create({
     data: {
       businessId: opts.businessId, staffId: s.id, amount: opts.amount, date: opts.date,
-      walletId: opts.walletId, note: opts.note, createdById: opts.userId,
+      walletId: opts.walletId, expenseId: expense.id, note: opts.note, createdById: opts.userId,
     },
-  });
-  await postLedger(tx, {
-    businessId: opts.businessId, walletId: opts.walletId, direction: "CREDIT", amount: opts.amount,
-    refType: "STAFF_ADVANCE", refId: a.id, description: `Advance · ${s.name}${opts.note ? ` · ${opts.note}` : ""}`,
-    createdById: opts.userId,
   });
   await audit(tx, {
     businessId: opts.businessId, userId: opts.userId, branchId, action: "CREATE", module: "staff",
@@ -170,8 +174,9 @@ export async function voidAdvance(tx: Tx, opts: { businessId: string; userId: st
 /** Pays a month's salary. Gross base pay is the salary plus the no-days-off bonus; days off,
  *  open advances, other deductions and the deposit come off, and commission and any other
  *  bonus are added. The deposit goes into the held balance. The no-days-off bonus is paid
- *  now, with the salary. The Staff Salary expense is what is paid plus the advances taken
- *  off (they left the wallet earlier). One payment per person per month. */
+ *  now, with the salary, on the salary's own date — it does not move an advance onto that
+ *  day. The Staff Salary expense on payday is the net paid that day. An advance keeps the
+ *  date it was given. One payment per person per month. */
 export async function paySalary(tx: Tx, opts: {
   businessId: string; userId: string; staffId: string; month: string; walletId: string; date: string;
   commission: bigint; bonus: bigint; otherDeduction: bigint; absentDays?: number; note?: string;
@@ -203,15 +208,40 @@ export async function paySalary(tx: Tx, opts: {
     commission: opts.commission, otherBonus: opts.bonus, otherDeduction: opts.otherDeduction, deposit,
   });
   if (net < 0n) throw new ApiError(422, "Deductions and advances are more than the pay");
-  // Advances given the new way were not expenses: they count now, with the salary.
-  const owedBack = advances.filter((a) => !a.expenseId).reduce((n, a) => n + a.amount, 0n);
+  // The payday amount is the net only. Each advance stays on its own date.
+  const posted = separatePayDates({
+    payday: opts.date,
+    net,
+    advances: advances.map((a) => ({ date: a.date, amount: a.amount })),
+  });
 
   const branchId = await walletBranch(tx, opts.businessId, opts.walletId);
-  const expense = net + owedBack > 0n
+  // An advance from before this rule left the wallet without an expense. Record that
+  // expense on the advance's date, without moving the wallet again. A closed day is left
+  // alone: the amount is not moved onto payday.
+  for (const a of advances) {
+    if (a.expenseId || a.amount <= 0n) continue;
+    const wallet = await tx.wallet.findFirst({
+      where: { id: a.walletId, businessId: opts.businessId, deletedAt: null },
+      select: { branchId: true },
+    });
+    if (!wallet?.branchId) continue;
+    const close = await tx.dailyClose.findUnique({ where: { branchId_date: { branchId: wallet.branchId, date: a.date } } });
+    if (close && (close.status === "CLOSED" || close.status === "APPROVED")) continue;
+    const advanceExpense = await createIncomeExpenseEntry(tx, {
+      businessId: opts.businessId, branchId: wallet.branchId, userId: opts.userId, type: "EXPENSE",
+      categoryName: STAFF_SALARY_CATEGORY, amount: a.amount, moneyOut: 0n, walletId: a.walletId, date: a.date,
+      reference: a.id, description: `Advance · ${s.name}`,
+      ledgerAt: a.date === todayBusinessDate() ? undefined : businessNoon(a.date),
+    });
+    await tx.staffAdvance.update({ where: { id: a.id }, data: { expenseId: advanceExpense.id } });
+  }
+  const expense = posted.salary.amount > 0n
     ? await createIncomeExpenseEntry(tx, {
         businessId: opts.businessId, branchId, userId: opts.userId, type: "EXPENSE",
-        categoryName: STAFF_SALARY_CATEGORY, amount: net + owedBack, moneyOut: net, walletId: opts.walletId, date: opts.date,
-        reference: opts.month, description: `Salary ${opts.month} · ${s.name}${owedBack > 0n ? " (advance taken off)" : ""}`,
+        categoryName: STAFF_SALARY_CATEGORY, amount: posted.salary.amount, walletId: opts.walletId, date: posted.salary.date,
+        reference: opts.month, description: `Salary ${opts.month} · ${s.name}`,
+        ledgerAt: posted.salary.date === todayBusinessDate() ? undefined : businessNoon(posted.salary.date),
       })
     : null;
   const payment = await tx.staffSalaryPayment.create({
