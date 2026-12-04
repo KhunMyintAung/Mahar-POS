@@ -2248,4 +2248,13 @@ export const TH: Record<string, string> = {
   "Sale return": "คืนการขาย",
   "Purchase return": "คืนการซื้อ",
   "CSV import": "นำเข้า CSV",
+  "Label name": "ชื่อบนสติกเกอร์",
+  "Compatible models": "รุ่นที่ใช้ร่วมกัน",
+  "More barcodes": "บาร์โค้ดเพิ่มเติม",
+  "Printed on the barcode sticker instead of the long name.": "พิมพ์ชื่อนี้บนสติกเกอร์บาร์โค้ด แทนชื่อที่ยาว",
+  "Search for any of these and this item comes up, with its stock.": "ค้นหารุ่นใดรุ่นหนึ่งเหล่านี้แล้วสินค้านี้จะขึ้น พร้อมสต็อกของมัน",
+  "Old sticker barcodes, separated by commas": "บาร์โค้ดสติกเกอร์เก่า คั่นด้วยจุลภาค",
+  "Other barcodes that belong to this same item. Scanning any of them takes this stock.": "บาร์โค้ดอื่นของสินค้าชิ้นเดียวกัน สแกนอันใดก็ตัดสต็อกนี้",
+  "Print label": "พิมพ์สติกเกอร์",
+  "Adds another barcode": "เพิ่มบาร์โค้ดอีกอัน",
 };

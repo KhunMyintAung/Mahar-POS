@@ -2277,6 +2277,15 @@ const MM: Record<string, string> = {
   "Sale return": "အရောင်း ပြန်ဝင်",
   "Purchase return": "အဝယ် ပြန်ထုတ်",
   "CSV import": "CSV ထည့်သွင်း",
+  "Label name": "စတစ်ကာအမည်",
+  "Compatible models": "တွဲသုံးနိုင်သော မော်ဒယ်များ",
+  "More barcodes": "နောက်ထပ် ဘားကုဒ်များ",
+  "Printed on the barcode sticker instead of the long name.": "နာမည်ရှည်အစား ဘားကုဒ်စတစ်ကာပေါ်တွင် ဒီအမည်ကို ထုတ်ပါမည်။",
+  "Search for any of these and this item comes up, with its stock.": "ဒီထဲက မည်သည့်မော်ဒယ်ကို ရှာသည်ဖြစ်စေ ဤပစ္စည်းနှင့် လက်ကျန် ပေါ်ပါမည်။",
+  "Old sticker barcodes, separated by commas": "စတစ်ကာအဟောင်း ဘားကုဒ်များ၊ ကော်မာခြား",
+  "Other barcodes that belong to this same item. Scanning any of them takes this stock.": "ဤပစ္စည်းတစ်ခုတည်း၏ အခြားဘားကုဒ်များ။ မည်သည့်ဘားကုဒ်ကို Scan ဖတ်သည်ဖြစ်စေ ဤလက်ကျန်မှ နှုတ်ပါမည်။",
+  "Print label": "စတစ်ကာ ထုတ်မည်",
+  "Adds another barcode": "နောက်ထပ် ဘားကုဒ် ထပ်ထည့်မည်",
 };
 
 const originalText = new WeakMap<Node, string>();

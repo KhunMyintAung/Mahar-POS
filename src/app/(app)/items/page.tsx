@@ -20,6 +20,7 @@ import { CategoryManager, type MetaCategory, type MetaUnit } from "@/components/
 import { repriced, validRule, type RepriceDirection, type RepriceMode, type RepriceRule } from "@/lib/reprice";
 import { PageHeader } from "@/components/PageHeader";
 import { groupByModel, variantLabel, variantName } from "@/lib/variants";
+import { itemLabelHtml, itemMatchesQuery, parseBarcodeList, parseTagList } from "@/lib/itemMaster";
 import { StockAdjustModal, StockMovements, type StockLevel } from "@/components/StockTools";
 import { StockTransfers } from "@/components/StockTransfers";
 import { StockCounts } from "@/components/StockCounts";
@@ -39,6 +40,12 @@ interface Item {
   model?: string | null; variant?: string | null;
   /** A cover/case accessory: the phone it fits. */
   fitsModel?: string | null;
+  /** Short name printed on the barcode sticker. */
+  labelName?: string | null;
+  /** Phones this one part fits. */
+  compatibleModels?: string[];
+  /** Barcodes besides the main one; each sells this same item. */
+  extraBarcodes?: string[];
   /** Best before (a mini mart's food, drinks, medicine), as an ISO date. */
   expiresAt?: string | null;
   /** A second-hand phone: its condition and battery health (%). */
@@ -160,7 +167,7 @@ export default function ItemsPage() {
   };
   const ruleProblem = rule.value.trim() === "" ? "Enter a number" : validRule(parsedRule);
 
-  const empty = { name: "", sku: "", barcode: "", categoryId: "", unitId: "", costPrice: "", sellingPrice: "", minStock: "", trackSerial: false, trackStock: true, model: "", variant: "", expiresAt: "", condition: "", batteryHealth: "", fitsModel: "", profitPct: "" };
+  const empty = { name: "", sku: "", barcode: "", categoryId: "", unitId: "", costPrice: "", sellingPrice: "", minStock: "", trackSerial: false, trackStock: true, model: "", variant: "", expiresAt: "", condition: "", batteryHealth: "", fitsModel: "", profitPct: "", labelName: "", compatibleModels: "", extraBarcodes: "" };
   // The item a new variant is copied from, so it can be put under the same model too.
   const [variantOf, setVariantOf] = useState<Item | null>(null);
   // Models whose variants are shown in the list (closed by default).
@@ -190,7 +197,7 @@ export default function ItemsPage() {
         if (getNetMode() === "online" || !isNetworkError(e) || url === all) throw e;
         const words = q.trim().toLowerCase();
         const kept = await api<{ items: Item[] }>(all);
-        return { items: kept.items.filter((it) => [it.name, it.sku, it.barcode, it.model, it.fitsModel].some((v) => v?.toLowerCase().includes(words))) };
+        return { items: kept.items.filter((it) => itemMatchesQuery(words, it)) };
       })
       .then((d) => {
         setItems(d.items);
@@ -226,6 +233,9 @@ export default function ItemsPage() {
             condition: form.condition.trim(),
             fitsModel: form.fitsModel.trim(),
             batteryHealth: form.batteryHealth === "" ? null : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
+            labelName: form.labelName.trim(),
+            compatibleModels: parseTagList(form.compatibleModels),
+            extraBarcodes: parseBarcodeList(form.extraBarcodes),
           },
         });
         push("Item updated");
@@ -245,6 +255,9 @@ export default function ItemsPage() {
             condition: form.condition.trim() || undefined,
             fitsModel: form.fitsModel.trim() || undefined,
             batteryHealth: form.batteryHealth === "" ? undefined : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
+            labelName: form.labelName.trim() || undefined,
+            compatibleModels: parseTagList(form.compatibleModels),
+            extraBarcodes: parseBarcodeList(form.extraBarcodes),
           },
         });
         // A variant made from an item that had no model yet: put that item under it too.
@@ -503,6 +516,12 @@ export default function ItemsPage() {
                   </button>
                   {conditionText(it) && <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>{conditionText(it)}</div>}
                   {it.fitsModel && <div className={cn("text-xs font-normal text-blue-600 dark:text-blue-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
+                  {(it.labelName || (it.compatibleModels && it.compatibleModels.length > 0)) && (
+                    <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>
+                      {it.labelName && <div className="truncate">{it.labelName}</div>}
+                      {it.compatibleModels && it.compatibleModels.length > 0 && <div className="truncate">{it.compatibleModels.join(" · ")}</div>}
+                    </div>
+                  )}
                 </td>
                 {/* Stock sits next to the name: it is what a shop checks first. */}
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
@@ -536,6 +555,9 @@ export default function ItemsPage() {
                         expiresAt: it.expiresAt?.slice(0, 10) ?? "",
                         condition: it.condition ?? "",
                         fitsModel: it.fitsModel ?? "",
+                        labelName: it.labelName ?? "",
+                        compatibleModels: (it.compatibleModels ?? []).join(", "),
+                        extraBarcodes: (it.extraBarcodes ?? []).join(", "),
                         profitPct: marginPctOf(it.costPrice, it.sellingPrice),
                         batteryHealth: it.batteryHealth != null ? String(it.batteryHealth) : "",
                       });
@@ -582,6 +604,13 @@ export default function ItemsPage() {
                       <span key={l.branchId}>{`${branches.find((b) => b.id === l.branchId)?.name ?? "Branch"}: ${l.quantity}`}</span>
                     ))}
                     <Link href={`/items/${it.id}`} className="font-medium text-blue-600 hover:underline">Stock Movement History</Link>
+                    <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => {
+                      const popup = window.open("", "_blank", "width=420,height=320");
+                      if (!popup) { push("The browser blocked the print window. Allow pop-ups for this site and try again.", "error"); return; }
+                      popup.document.open();
+                      popup.document.write(itemLabelHtml(it));
+                      popup.document.close();
+                    }}>Print label</button>
                   </div>
                 </td>
               </tr>
@@ -795,6 +824,27 @@ export default function ItemsPage() {
                 onChange={(barcode) => setForm({ ...form, barcode })}
               />
             </div>
+            <Input
+              label="Label name"
+              value={form.labelName}
+              placeholder="Oppo F19 / Reno 4 (TL BLACK TFT)"
+              onChange={(e) => setForm({ ...form, labelName: e.target.value })}
+            />
+            <p className="-mt-1 text-xs text-gray-500">Printed on the barcode sticker instead of the long name.</p>
+            <Input
+              label="Compatible models"
+              value={form.compatibleModels}
+              placeholder="Oppo F19, F19S, F21 Pro 5G, Reno 4, Realme 8 Pro"
+              onChange={(e) => setForm({ ...form, compatibleModels: e.target.value })}
+            />
+            <p className="-mt-1 text-xs text-gray-500">Search for any of these and this item comes up, with its stock.</p>
+            <Input
+              label="More barcodes"
+              value={form.extraBarcodes}
+              placeholder="Old sticker barcodes, separated by commas"
+              onChange={(e) => setForm({ ...form, extraBarcodes: e.target.value })}
+            />
+            <p className="-mt-1 text-xs text-gray-500">Other barcodes that belong to this same item. Scanning any of them takes this stock.</p>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); }}>Cancel</Button>

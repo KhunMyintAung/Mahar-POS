@@ -16,7 +16,7 @@ import { PurchaseVoucherDialog } from "@/components/PurchaseVoucher";
 import { ContactCsvTools } from "@/components/ContactCsv";
 import { NewTradeInModal, TradeInList } from "@/components/TradeIn";
 import { QuickItemModal } from "@/components/QuickItemModal";
-import { matchesWords } from "@/lib/searchWords";
+import { itemMatchesQuery } from "@/lib/itemMaster";
 
 
 interface Purchase {
@@ -32,7 +32,7 @@ interface Purchase {
   line?: "SALE" | "SERVICE" | null;
   lines: { id: string; quantity: number; unitCost: string; item: { name: string } }[];
 }
-interface Item { id: string; name: string; sku: string; barcode?: string | null; costPrice: string; trackSerial?: boolean; trackStock?: boolean; model?: string | null }
+interface Item { id: string; name: string; sku: string; barcode?: string | null; costPrice: string; trackSerial?: boolean; trackStock?: boolean; model?: string | null; labelName?: string | null; compatibleModels?: string[]; extraBarcodes?: string[] }
 interface Wallet { id: string; name: string; currency: string; currentBalance: string }
 /** imeiText: for an IMEI-tracked phone, the IMEIs as typed or scanned; the quantity follows it. */
 /** foc: given free by the supplier with the order — stock comes in at no cost. */
@@ -150,7 +150,7 @@ export default function PurchasesPage() {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     return items
-      .filter((it) => matchesWords(q, it.name, it.sku) || (it.barcode ?? "").toLowerCase() === q)
+      .filter((it) => itemMatchesQuery(q, it))
       .slice(0, 8);
   }, [items, query]);
 

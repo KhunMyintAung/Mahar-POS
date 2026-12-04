@@ -22,8 +22,10 @@ export const GET = withAuth("stock.view", async ({ user, params }) => {
     include: {
       item: {
         select: {
-          name: true, sku: true, barcode: true, model: true, variant: true, costPrice: true, trackSerial: true,
+          name: true, sku: true, barcode: true, labelName: true, model: true, variant: true, costPrice: true, trackSerial: true,
           category: { select: { name: true, parentId: true } },
+          barcodes: { select: { code: true } },
+          modelTags: { select: { name: true } },
         },
       },
     },
@@ -59,6 +61,9 @@ export const GET = withAuth("stock.view", async ({ user, params }) => {
         name: l.item.name,
         sku: l.item.sku,
         barcode: l.item.barcode,
+        labelName: l.item.labelName,
+        extraBarcodes: l.item.barcodes.map((b) => b.code),
+        compatibleModels: l.item.modelTags.map((t) => t.name),
         category: l.item.category
           ? [l.item.category.parentId ? parentName.get(l.item.category.parentId) : null, l.item.category.name].filter(Boolean).join(" › ")
           : "",

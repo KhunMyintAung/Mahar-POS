@@ -917,6 +917,9 @@ model Item {
   condition     String?
   /// For a cover/case accessory: the phone it fits (iPhone 15). Free text.
   fitsModel     String?
+  /// Short name printed on a barcode sticker, so a long item name does not overflow
+  /// ("Oppo F19 / Reno 4 (TL BLACK TFT)").
+  labelName     String?
   /// A second-hand phone's battery health, 0–100 (%).
   batteryHealth Int?
   createdAt    DateTime      @default(now())
@@ -931,10 +934,40 @@ model Item {
   countLines    StockCountLine[]
   saleLines     SaleLine[]
   images        ItemImage[]
+  /// Other barcodes that sell or count this same item (an old sticker for one of the phones it fits).
+  barcodes      ItemBarcode[]
+  /// Phones this one part fits. Searching any of them finds this item and its stock.
+  modelTags     ItemModelTag[]
 
   @@unique([businessId, sku])
   @@index([businessId, name])
   @@index([businessId, model])
+}
+
+/// A barcode besides Item.barcode that belongs to the same item. Scanning any of them takes
+/// stock from that one item. The lower-case uniqueness is in the migration: "Ab" and "ab"
+/// are the same code.
+model ItemBarcode {
+  id         String @id @default(uuid())
+  businessId String
+  itemId     String
+  item       Item   @relation(fields: [itemId], references: [id])
+  code       String
+
+  @@unique([businessId, code])
+  @@index([itemId])
+}
+
+/// One phone this item fits ("Realme 8 Pro"). Many tags, one item, one stock count.
+model ItemModelTag {
+  id         String @id @default(uuid())
+  businessId String
+  itemId     String
+  item       Item   @relation(fields: [itemId], references: [id])
+  name       String
+
+  @@index([itemId])
+  @@index([businessId, name])
 }
 
 model StockLevel {

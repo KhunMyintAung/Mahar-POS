@@ -10,7 +10,8 @@ import { isPhoneCategory } from "@/lib/itemCategoryPresets";
 import { loadModuleAccess } from "@/lib/moduleAccess";
 import { isPhoneShop } from "@/lib/modules";
 import { EXPIRY_FORMAT_ERROR, EXPIRY_PATTERN, expiryDate } from "@/lib/expiry";
-import { searchWords, wordForms } from "@/lib/searchWords";
+import { itemTextSearch } from "@/lib/itemMaster";
+import { assertBarcodeFree, setExtraBarcodes, setModelTags, withAliases } from "@/services/itemAliasService";
 
 export const GET = withAuth("item.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -19,19 +20,8 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     businessId: user.businessId,
     deletedAt: null,
     // Word by word, in any order: "realme c15" finds "Oppo A15/A16k/Realme C12/C15/C11".
-    ...(sp.get("q")?.trim()
-      ? {
-          // "note9" also as "note 9": a model number typed without its space still finds the item.
-          AND: searchWords(sp.get("q")!).map((w) => ({
-            OR: wordForms(w).flatMap((f) => [
-              { name: { contains: f, mode: "insensitive" as const } },
-              { sku: { contains: f, mode: "insensitive" as const } },
-              { barcode: { contains: f, mode: "insensitive" as const } },
-              { fitsModel: { contains: f, mode: "insensitive" as const } },
-            ]),
-          })),
-        }
-      : {}),
+    // "note9" also as "note 9", and "Realme 8 Pro" finds the item tagged with that phone.
+    ...(sp.get("q")?.trim() ? itemTextSearch(sp.get("q")!) : {}),
     ...(sp.get("categoryId") ? { categoryId: sp.get("categoryId")! } : {}),
     ...(sp.get("active") === "1" ? { active: true } : {}),
   };
@@ -42,6 +32,8 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
         category: { select: { name: true, parentId: true } },
         unit: { select: { name: true } },
         stockLevels: true,
+        barcodes: { select: { code: true }, orderBy: { code: "asc" as const } },
+        modelTags: { select: { name: true }, orderBy: { name: "asc" as const } },
       },
       // Newest first: what was just added is what the shop is looking for.
       orderBy: [{ createdAt: "desc" }, { name: "asc" }],
@@ -58,7 +50,8 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     ? { ...it, category: { ...it.category, parentName: parents.get(it.category.parentId) ?? null } }
     : it));
   // A cashier or technician gets 0 for the cost price: the page shows "—" for them.
-  const shown = canSeeCost(user.permissions) ? withParent : withParent.map((it) => ({ ...it, costPrice: 0n }));
+  const aliased = withParent.map((it) => withAliases(it));
+  const shown = canSeeCost(user.permissions) ? aliased : aliased.map((it) => ({ ...it, costPrice: 0n }));
   return json({ items: shown, total, page, pageSize });
 });
 
@@ -87,6 +80,12 @@ const schema = z.object({
   condition: z.string().trim().max(80).optional(),
   fitsModel: z.string().trim().max(80).optional(),
   batteryHealth: z.number().int().min(0).max(100).nullable().optional(),
+  /** Short name for the barcode sticker. */
+  labelName: z.string().trim().max(80).optional(),
+  /** Phones this part fits. Searching any of them finds this item. */
+  compatibleModels: z.array(z.string().trim().min(1).max(80)).max(40).optional(),
+  /** Barcodes besides the main one; each sells this same item. */
+  extraBarcodes: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
 });
 
 export const POST = withAuth("item.manage", async ({ req, user }) => {
@@ -138,12 +137,14 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
       });
       if (!unit) throw new ApiError(404, "Unit not found");
     }
+    if (body.barcode?.trim()) await assertBarcodeFree(tx, { businessId: user.businessId, code: body.barcode });
     const it = await tx.item.create({
       data: {
         businessId: user.businessId,
         name: body.name,
         sku,
-        barcode: body.barcode,
+        barcode: body.barcode?.trim() || null,
+        labelName: body.labelName?.trim() || null,
         categoryId: body.categoryId,
         unitId: body.unitId,
         costPrice: toMinor(body.costPrice),
@@ -160,6 +161,12 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         batteryHealth: body.batteryHealth ?? null,
       },
     });
+    if (body.extraBarcodes?.length) {
+      await setExtraBarcodes(tx, { businessId: user.businessId, itemId: it.id, codes: body.extraBarcodes, primary: it.barcode });
+    }
+    if (body.compatibleModels?.length) {
+      await setModelTags(tx, { businessId: user.businessId, itemId: it.id, names: body.compatibleModels });
+    }
     await audit(tx, {
       businessId: user.businessId, userId: user.id,
       action: "CREATE", module: "item", resourceType: "Item", resourceId: it.id,
