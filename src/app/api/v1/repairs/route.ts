@@ -5,6 +5,7 @@ import { branchScope } from "@/lib/auth";
 import { assertBranchAccess } from "@/lib/tenant";
 import { toMinor } from "@/lib/money";
 import { createRepairJob, PRIORITIES, voucherNumberFormat } from "@/services/repairService";
+import { loadRepairFlow } from "@/services/repairProfitService";
 import { BENCH_STATUSES, READY_STATUSES } from "@/lib/repairStatus";
 import { trackToken } from "@/lib/repairTrack";
 import { autoCorrectName } from "@/lib/autoCorrect";
@@ -165,6 +166,7 @@ export const POST = withAuth("repair.create", async ({ req, user }) => {
     if (block && n >= block.first && n <= block.last) number = n;
   }
 
+  const recordOnly = (await loadRepairFlow(user.businessId)).money === "record";
   let job;
   try {
     job = await prisma.$transaction(async (tx) => {
@@ -189,7 +191,7 @@ export const POST = withAuth("repair.create", async ({ req, user }) => {
       priority: body.priority,
       estimatedCost: toMinor(body.estimatedCost),
       depositAmount: toMinor(body.depositAmount),
-      depositWalletId: body.depositWalletId,
+      depositWalletId: recordOnly ? undefined : body.depositWalletId,
       technicianId: body.technicianId,
       technicianName: body.technicianName || undefined,
       promisedAt: body.promisedAt ? new Date(body.promisedAt) : undefined,

@@ -32,6 +32,11 @@ vi.mock("@/services/currencyService", () => ({ businessCurrency: async () => moc
 vi.mock("@/lib/moduleAccess", () => ({ loadModuleAccess: async () => ({ features: { pos: true, repair: true, biller: true } }) }));
 vi.mock("@/lib/auth", () => ({ getAuthUser: mocks.getAuthUser, can: (user: { permissions: string[] }, perm: string) => user.permissions.includes(perm) }));
 vi.mock("@/lib/shopZone", () => ({ inShopZone: (_id: string, fn: () => unknown) => fn() }));
+vi.mock("@/lib/telegramNotify", () => ({ notifyAuditFeed: vi.fn(), repairStatusNotice: vi.fn(() => "paid"), repairNewNotice: vi.fn(() => "new") }));
+vi.mock("next/server", async () => {
+  const actual = await vi.importActual<typeof import("next/server")>("next/server");
+  return { ...actual, after: () => {} };
+});
 
 import { countsRepairJobParts, repairFinancialTotals, repairJobPartsExpense } from "@/lib/repairAccounting";
 import { normalizeCostItems } from "@/lib/repairCostItems";
@@ -41,6 +46,8 @@ import { computeDayIncome, computeDaySummary } from "@/services/summaryService";
 import { buildReport, REPAIR_PARTS_LABEL } from "@/services/reportService";
 import { serviceEntriesOn } from "@/services/repairProfitService";
 import { PATCH as detailsPatch } from "@/app/api/v1/repairs/[id]/details/route";
+import { POST as payPost } from "@/app/api/v1/repairs/[id]/pay/route";
+import { PATCH as statusPatch } from "@/app/api/v1/repairs/[id]/route";
 import { GET as dailyGet } from "@/app/api/v1/repairs/daily/route";
 import { GET as dashboardGet } from "@/app/api/v1/dashboard/summary/route";
 
@@ -129,6 +136,15 @@ describe("record-only repair job money and costs", () => {
     expect(mocks.audit).toHaveBeenCalledWith(db, expect.objectContaining({ after: expect.objectContaining({ recordOnly: true, collected: "0" }) }));
   });
 
+  it("does not post when the stored setting is already an object, the way Settings parses it", async () => {
+    db.systemSetting.findUnique.mockImplementation(async ({ where }) => where.businessId_key.key === "repair_flow" ? { value: { money: "record", parts: "stock" } } : null);
+    const paid = await payRepairBalance(db as never, { ...base, walletId: "wallet-1", at });
+    expect(paid.paidAmount).toBe(50_000_00n);
+    expect(mocks.postLedger).not.toHaveBeenCalled();
+    await updateRepairStatus(db as never, { ...base, status: "DELIVERED", walletId: "wallet-1", at });
+    expect(mocks.postLedger).not.toHaveBeenCalled();
+  });
+
   it("delivers and retains job status, amounts and costs without a wallet", async () => {
     const delivered = await updateRepairStatus(db as never, { ...base, status: "DELIVERED", costItems: costs, at });
     expect(delivered.status).toBe("DELIVERED");
@@ -213,6 +229,39 @@ describe("linked repair mode is preserved", () => {
     await createRepairJob(db as never, { businessId: base.businessId, branchId: "branch-1", userId: base.userId, deviceBrand: "iPhone", deviceModel: "11", problem: "Screen", estimatedCost: 50_000_00n, depositAmount: 5_000_00n, depositWalletId: "wallet-1", receivedAt: at });
     expect(mocks.postLedger).toHaveBeenCalledTimes(1);
     expect(mocks.postLedger).toHaveBeenCalledWith(db, expect.objectContaining({ amount: 5_000_00n, refType: "REPAIR_DEPOSIT", createdAt: at }));
+  });
+});
+
+const payRequest = (body: unknown) => new NextRequest("http://localhost/api/v1/repairs/job-1/pay", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+const statusRequest = (body: unknown) => new NextRequest("http://localhost/api/v1/repairs/job-1", { method: "PATCH", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+const params = { params: Promise.resolve({ id: "job-1" }) };
+
+describe("Mark as paid API", () => {
+  it("record-only Paid keeps the fee and writes no wallet repair payment", async () => {
+    const response = await payPost(payRequest({ walletId: "wallet-1", finalCost: "50000" }), params);
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data.paidAmount).toBe("5000000");
+    expect(data.finalCost).toBe("5000000");
+    expect(mocks.postLedger).not.toHaveBeenCalled();
+  });
+
+  it("record-only hand-back writes no wallet repair payment", async () => {
+    const response = await statusPatch(statusRequest({ status: "DELIVERED", finalCost: "50000", walletId: "wallet-1" }), params);
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data.status).toBe("DELIVERED");
+    expect(data.paidAmount).toBe("5000000");
+    expect(mocks.postLedger).not.toHaveBeenCalled();
+  });
+
+  it("job-money Paid still writes the outstanding repair payment", async () => {
+    flow("job");
+    mocks.getAuthUser.mockResolvedValue({ id: "user-1", businessId: "business-1", permissions: ["repair.update", "repair.view", "wallet.view"] });
+    const response = await payPost(payRequest({ walletId: "wallet-1" }), params);
+    expect(response.status).toBe(200);
+    expect(mocks.postLedger).toHaveBeenCalledTimes(1);
+    expect(mocks.postLedger).toHaveBeenCalledWith(db, expect.objectContaining({ direction: "DEBIT", amount: 45_000_00n, refType: "REPAIR_PAYMENT", walletId: "wallet-1" }));
   });
 });
 
