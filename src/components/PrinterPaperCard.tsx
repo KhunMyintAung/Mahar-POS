@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
-import { Button, Card, CardTitle, cn, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, Select, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { printSaleReceipt } from "@/lib/slipPrint";
 import { getPaperWidth, setPaperWidth, type PaperWidth } from "@/lib/printSettings";
+import { getDocumentPaper, setDocumentPaper, type DocumentPaper } from "@/lib/documentPaper";
 import { cloudPrintOnThisPhone, isPhoneDevice, setCloudPrintOnThisPhone } from "@/lib/cloudPrintSend";
 import Link from "next/link";
 
@@ -13,6 +14,7 @@ import Link from "next/link";
  *  that shows whether the print reaches both edges. */
 export function PrinterPaperCard() {
   const [width, setWidth] = useState<PaperWidth>(58);
+  const [documentPaper, setDocument] = useState<DocumentPaper>("roll");
   // Cloud print: whether this is a phone, and whether it sends slips to the counter printer.
   const [phone, setPhone] = useState(false);
   const [cloudOn, setCloudOn] = useState(true);
@@ -24,6 +26,7 @@ export function PrinterPaperCard() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setWidth(getPaperWidth());
+      setDocument(getDocumentPaper());
       setPhone(isPhoneDevice());
       setCloudOn(cloudPrintOnThisPhone());
     }, 0);
@@ -41,6 +44,12 @@ export function PrinterPaperCard() {
     setPaperWidth(next);
     setWidth(next);
     push(next === 80 ? "80mm paper (XP-80C and similar)" : "58mm paper");
+  }
+
+  function chooseDocument(next: DocumentPaper) {
+    setDocumentPaper(next);
+    setDocument(next);
+    push(next === "a5" ? "A5 invoice paper. The roll printer is unchanged." : "Invoices use the receipt roll");
   }
 
   return (
@@ -62,6 +71,11 @@ export function PrinterPaperCard() {
           </button>
         ))}
       </div>
+      <Select label="Invoice and quotation paper" value={documentPaper} onChange={(e) => chooseDocument(e.target.value === "a5" ? "a5" : "roll")}>
+        <option value="roll">Receipt roll (58mm / 80mm)</option>
+        <option value="a5">A5 (148mm × 210mm)</option>
+      </Select>
+      <p className="text-xs text-gray-500">Sale invoices print on this paper. A5 is 148mm × 210mm on a sheet printer. The roll above is unchanged.</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={() => {
           printSaleReceipt({
@@ -72,7 +86,7 @@ export function PrinterPaperCard() {
             cashierName: me?.user.name, customerName: undefined,
             lines: [{ name: `Test print · ${width}mm paper`, quantity: 1, unitPrice: 10000 }, { name: "Sample item with a longer name", quantity: 2, unitPrice: 2500 }],
             subtotal: 15000, discount: 0, total: 15000, paid: 15000, change: 0, credit: 0,
-          });
+          }, null, "roll");
         }}>
           <Printer size={16} className="mr-1 inline" />Test print
         </Button>

@@ -15,7 +15,8 @@ import { Paginated } from "@/components/Pager";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { RepairVoucher, RepairVoucherSlip, type RepairVoucherData } from "@/components/RepairVoucher";
-import { printRepairVoucher } from "@/lib/slipPrint";
+import { openPrintWindow, printRepairVoucher } from "@/lib/slipPrint";
+import { intakePrintPlan, repairAutoPrint } from "@/lib/repairPrint";
 import type { RepairVoucherSettings } from "@/lib/repairVoucherSettings";
 import { currencyLanguage, type AppLanguage } from "@/lib/currency";
 import { splitBrandModel } from "@/lib/deviceName";
@@ -279,8 +280,8 @@ export default function RepairsPage() {
   const moves = (from: string, shopPhone?: string | null) => nextStatuses(from)
     .filter((s) => (canTakeMoney || s !== "DELIVERED") && (!shopPhone || (s !== "DELIVERED" && s !== "CANCELLED")));
 
-  function openVoucher(job: Job) {
-    setVoucher({
+  function voucherFor(job: Job): RepairVoucherData {
+    return {
       jobNo: job.jobNo,
       at: job.receivedAt,
       shopName: me?.business?.name ?? "Mahar Mini POS",
@@ -306,7 +307,11 @@ export default function RepairsPage() {
       currency: me?.business?.currency ?? "MMK",
       language: currencyLanguage(me?.business?.currency),
       ...(voucherText ?? {}),
-    });
+    };
+  }
+
+  function openVoucher(job: Job) {
+    setVoucher(voucherFor(job));
   }
 
   // How this shop gets its parts (Settings → Repair parts): bought per job hides the stock picker.
@@ -372,6 +377,9 @@ export default function RepairsPage() {
   }, [editing, edit.deviceBrand, form.deviceBrand, suggestions]);
 
   async function create() {
+    const auto = intakePrintPlan(repairAutoPrint()) === "print";
+    // Opened in the click, before the save, so the browser still allows the print window.
+    const printTarget = auto ? openPrintWindow() : null;
     setBusy(true);
     try {
       const { job, kept } = await send("create", "new", {
@@ -398,11 +406,17 @@ export default function RepairsPage() {
       push(kept ? "Repair kept on this device; it is sent when the internet is back" : "Repair job created");
       setShowNew(false);
       setShowOptional(false);
-      // The customer leaves with a voucher, so it is ready to print the moment the job is saved.
-      openVoucher(job);
+      const slip = voucherFor(job);
+      if (auto) {
+        void printRepairVoucher(slip, printTarget).then((ok) => {
+          if (!ok) push("The browser blocked the print window. Allow pop-ups for this site and try again.", "error");
+        });
+      }
+      setVoucher(slip);
       setForm(blankForm);
       load();
     } catch (e) {
+      printTarget?.close();
       push(e instanceof Error ? e.message : "Failed", "error");
     } finally {
       setBusy(false);
