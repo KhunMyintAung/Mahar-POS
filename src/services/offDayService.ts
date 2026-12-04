@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { businessDateOf, dateRangeUtc, todayBusinessDate } from "@/lib/dates";
 import { countDays, NO_OFF_DAYS, OFF_DAYS_KEY, parseOffDays, type DayCounts, type OffDays } from "@/lib/offDays";
-import { DEFAULT_REPAIR_FLOW, parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
+import { DEFAULT_REPAIR_FLOW, repairFlowFromStored, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
 import { reportActivityDays } from "@/lib/reportActivityDays";
 
 export async function loadOffDays(businessId: string): Promise<OffDays> {
@@ -31,8 +31,7 @@ export async function activeDates(businessId: string, from: string, to: string, 
     prisma.receivablePayment.findMany({ where: { date: dates, receivable: { businessId, deletedAt: null, status: { not: "CANCELLED" }, ...branch } }, select: { date: true } }),
     prisma.payablePayment.findMany({ where: { date: dates, payable: { businessId, deletedAt: null, status: { not: "CANCELLED" }, ...branch } }, select: { date: true } }),
   ]);
-  let flow = DEFAULT_REPAIR_FLOW;
-  try { if (flowRow) flow = parseRepairFlow(JSON.parse(flowRow.value)); } catch { /* Same legacy default as repair settings. */ }
+  const flow = flowRow ? repairFlowFromStored(flowRow.value) : DEFAULT_REPAIR_FLOW;
   const repairJobs = flow.money === "job" ? await prisma.repairJob.findMany({
     where: { businessId, deletedAt: null, status: { not: "CANCELLED" }, OR: [{ receivedAt: range }, { deliveredAt: range }], ...branch },
     select: { receivedAt: true, deliveredAt: true, status: true },

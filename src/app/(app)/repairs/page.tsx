@@ -389,7 +389,7 @@ export default function RepairsPage() {
           branchId: defaultBranchId || undefined,
           estimatedCost: form.estimatedCost || "0",
           depositAmount: form.depositAmount || "0",
-          depositWalletId: form.depositWalletId || undefined,
+          depositWalletId: recordOnly ? undefined : (form.depositWalletId || undefined),
           promisedAt: form.promisedAt || undefined,
           customerName: form.customerName || undefined,
           customerPhone: form.customerPhone || undefined,
@@ -464,7 +464,8 @@ export default function RepairsPage() {
           partsCost: minorToInput(linesTotalMinor(payLines)),
         } : {}),
         ...(parts.length > 0 ? { parts } : {}),
-        walletId: pay.walletId || undefined,
+        // Record only keeps the fee on the job. The picker is hidden, and the id must not go either.
+        ...(recordOnly ? {} : { walletId: pay.walletId || undefined }),
       }, paying);
       if (kept) push("Payment kept on this device; it is sent when the internet is back");
       setPaying(null);
@@ -607,7 +608,7 @@ export default function RepairsPage() {
         finalCost: move.finalCost || undefined,
         costItems: costItemsPayload(moveLines),
         partsCost: minorToInput(linesTotalMinor(moveLines)),
-        walletId: move.walletId || undefined,
+        ...(move.status === "DELIVERED" && !recordOnly ? { walletId: move.walletId || undefined } : {}),
         notes: move.notes || undefined,
       }, working);
       setWorking(null);
