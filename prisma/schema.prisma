@@ -909,9 +909,10 @@ model Item {
   description  String?
   /// Shown in the shop's Online Shop, with its photos.
   onlineVisible Boolean      @default(false)
-  /// Variants, the light way: items with the same model ("iPhone 13") are shown together in
-  /// Items, POS and the Online Shop, each with its own variant ("128GB · Blue"). Each variant
-  /// is still an item of its own — its own price, stock, IMEIs and SKU.
+  /// Variants, the light way: new-stock items with the same model ("iPhone 13") are shown
+  /// together in Items, POS and the Online Shop, each with its own variant ("128GB · Blue").
+  /// An IMEI-tracked unit or a second-hand phone stays its own row even when the model matches.
+  /// Each item still has its own price, stock and SKU.
   model        String?
   variant      String?
   /// Best before, for food, drinks and medicine (a mini mart); the day only.

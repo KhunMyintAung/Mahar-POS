@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { storefrontOrder, storefrontProducts } from "../src/lib/storefrontApi";
 
-const item = (id: string, name: string, extra: Partial<{ model: string; variant: string; category: string; price: bigint; stock: number; images: string[] }> = {}) => ({
-  id, name, description: "", category: extra.category ?? "Phone", price: extra.price ?? 100_000_00n, stock: extra.stock ?? 3,
+const item = (id: string, name: string, extra: Partial<{ model: string; variant: string; category: string; parentCategory: string; trackSerial: boolean; price: bigint; stock: number; images: string[] }> = {}) => ({
+  id, name, description: "", category: extra.category ?? "Phone", parentCategory: extra.parentCategory ?? "", trackSerial: extra.trackSerial ?? false,
+  price: extra.price ?? 100_000_00n, stock: extra.stock ?? 3,
   images: extra.images ?? [], model: extra.model ?? "", variant: extra.variant ?? "",
 });
 
@@ -25,6 +26,19 @@ describe("storefront products", () => {
     expect(phone.ecommerceImages).toEqual([{ id: "img1", url: "/api/public/item-image/img1" }]);
     expect(r.products[1].variants[0].variantName).toBe("Default");
     expect(r.categories.map((c) => c.id)).toEqual(["Accessories", "Phone"]);
+  });
+
+  it("lists second-hand IMEI phones that share a model as separate products", () => {
+    const phones = [
+      item("p1", "Infinix Hot 40i 8/128", { model: "Infinix Hot 40i", category: "Phone Second", trackSerial: true, price: 180_000_00n }),
+      item("p2", "Infinix Hot 40i 8/256 Yellow", { model: "Infinix Hot 40i", category: "Second", parentCategory: "Phone", trackSerial: true, price: 0n }),
+    ];
+    const r = storefrontProducts(phones, { page: 1, search: "", categoryId: "", stockLevel: "" });
+    expect(r.total).toBe(2);
+    expect(r.products.map((p) => [p.id, p.name, p.variants.length])).toEqual([
+      ["p1", "Infinix Hot 40i 8/128", 1],
+      ["p2", "Infinix Hot 40i 8/256 Yellow", 1],
+    ]);
   });
 
   it("filters by search, category and stock", () => {
