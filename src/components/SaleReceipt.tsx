@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { fmtDateTime } from "@/lib/format";
 import { usePrintSlip } from "@/lib/usePrintSlip";
-import { receiptHasOwnLanguage, receiptText } from "@/lib/saleReceiptText";
+import { receiptText } from "@/lib/saleReceiptText";
+import { useLanguage } from "@/components/LanguageProvider";
 
 /** What a slip needs, captured at the moment of sale.
  *
@@ -43,9 +44,8 @@ function money(value: number): string {
   return Math.round(value).toLocaleString();
 }
 
-/** Sized for a 58mm till roll, which is what these counters have. Printing is done by the
- *  browser: no driver to install, and it works from a phone over Bluetooth just as well as
- *  from a desktop. */
+/** The on-screen slip. Phone printing photographs this, so what is on screen is what
+ *  comes out of RawBT or the iPhone share sheet. The roll is 80mm. */
 export function SaleReceipt({ data }: { data: ReceiptData }) {
   // Portalled to <body> so the print stylesheet can hide the slip's siblings and leave it
   // alone in the document. Rendered in place it sat several layers deep inside the page,
@@ -72,22 +72,20 @@ export function SaleReceipt({ data }: { data: ReceiptData }) {
  *
  *  Laid out like the multishop app's receipt, which shops found clear: the shop's name and
  *  "Sale Receipt" up top, the invoice details between dashed rules, a four-column item table,
- *  and a ruled grand total. Drawn at 58mm and scaled up whole for 80mm paper. */
+ *  and a ruled grand total. Drawn at 80mm, the roll width, not a 58mm strip. */
 export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
   const rule = "border-t border-dashed border-gray-500";
   const row = "flex justify-between gap-2 py-[1px]";
-  const t = receiptText(data.currency);
+  const t = receiptText(useLanguage());
   const cur = data.currency ?? "MMK";
-  // A Thai or English shop's receipt is its own text; an MMK shop's follows the screen as before.
-  const own = receiptHasOwnLanguage(data.currency) ? { "data-no-i18n": "" } : {};
   return (
-    <div {...own} className="w-full max-w-[58mm] px-1 text-[10px] leading-snug text-black" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
+    <div data-slip-preview="sale" data-no-i18n className="w-[80mm] max-w-full bg-white px-1 text-[12px] leading-snug text-black" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
       <div className="text-center">
         {data.shopLogo && (
           // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
-          <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[14mm] max-w-[46mm] object-contain" />
+          <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[70mm] object-contain" />
         )}
-        <div className="text-[14px] font-bold leading-tight">{data.shopName}</div>
+        <div className="text-[16px] font-bold leading-tight">{data.shopName}</div>
         <div className="mt-0.5">{t.title}</div>
         {(data.shopPhone || data.shopAddress) && (
           <div className="text-gray-600">{[data.shopPhone, data.shopAddress].filter(Boolean).join(" · ")}</div>

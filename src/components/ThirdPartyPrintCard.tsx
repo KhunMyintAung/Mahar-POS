@@ -12,8 +12,8 @@ import {
 import { setThirdPartyPrintState } from "@/lib/thirdPartyPrintSend";
 
 const APPS: { id: ThirdPartyApp; title: string; body: string }[] = [
-  { id: "rawbt", title: "RawBT (Bluetooth printer)", body: "On a phone, Print opens RawBT, the usual free Bluetooth print app. Pair the printer in RawBT once." },
-  { id: "share", title: "Share to another app", body: "On a phone, Print opens the Android share sheet, so any ESC/POS or Bluetooth print app can take the slip." },
+  { id: "rawbt", title: "RawBT (Bluetooth printer)", body: "On an Android phone, Print sends a picture of the preview to RawBT. Pair the printer in RawBT once. The picture is the slip, including the logo and Myanmar." },
+  { id: "share", title: "Share to another app", body: "Print shares a picture of the preview, so a Bluetooth print app can take the same slip. This is also how an iPhone prints." },
 ];
 
 /** Settings → Printing, for every shop: a phone can hand slips to a print app. */
@@ -79,7 +79,7 @@ export function ThirdPartyPrintCard() {
         <div>
           <h3 className="text-sm font-semibold">Third-party print app</h3>
           <p className="mt-1 text-xs text-gray-500">
-            On a phone, Print can hand the slip to a Bluetooth print app. A computer keeps the usual print window. You can turn this on here and print from the phone later.
+            On a phone, Print sends a picture of the slip preview to a Bluetooth print app. A computer keeps the usual print window. You can turn this on here and print from the phone later.
           </p>
         </div>
         <Button variant={setting.enabled ? "primary" : "secondary"} disabled={busy} onClick={() => void save({ ...setting, enabled: !setting.enabled })}>
@@ -104,7 +104,7 @@ export function ThirdPartyPrintCard() {
         ))}
       </div>
       <p className="text-xs text-gray-500">
-        RawBT is the usual free app. Install it on the phone and pair the printer there. A computer still uses the print window. This site cannot talk to a Bluetooth printer itself, so a phone sends the slip with a link or the share sheet. When Cloud Print is on for that phone, the slip still goes to the counter printer.
+        On Android, RawBT is the usual free app. Install it and pair the printer there. The slip it receives is a picture of the preview, at 80mm, because the M810 text fonts are ASCII only. On an iPhone, Print shares that same picture: open it in a Bluetooth printer app and print the picture to the M810. Safari cannot open the printer itself; a one-tap connection would need a native app. A computer still uses the print window. When Cloud Print is on for that phone, the slip still goes to the counter printer.
       </p>
       <Button variant="secondary" disabled={!setting.enabled} onClick={testPrint}>
         <Printer size={16} className="mr-1 inline" />Test with print app

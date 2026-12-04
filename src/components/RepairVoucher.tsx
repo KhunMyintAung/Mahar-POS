@@ -8,6 +8,7 @@ import type { AppLanguage } from "@/lib/currency";
 import type { RepairStatus } from "@/lib/repairStatus";
 import { voucherText } from "@/lib/repairVoucherText";
 import { usePrintSlip } from "@/lib/usePrintSlip";
+import { useLanguage } from "@/components/LanguageProvider";
 
 /** The slip handed to the customer when a device is taken in, and again whenever asked. */
 export interface RepairVoucherData {
@@ -48,7 +49,7 @@ export interface RepairVoucherData {
 
 const money = (value: number) => Math.round(value).toLocaleString("en-US");
 
-/** The printed copy: sized for a 58mm roll like the sale slip, and printed through the
+/** The printed copy: sized for the 80mm roll like the sale slip, and printed through the
  *  same stylesheet. Portalled to <body> so that stylesheet can isolate it, as SaleReceipt
  *  explains; the on-screen preview is a separate RepairVoucherSlip. */
 export function RepairVoucher({ data }: { data: RepairVoucherData }) {
@@ -80,7 +81,7 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
     return () => { live = false; };
   }, [data.trackUrl]);
 
-  const t = voucherText(data.language);
+  const t = voucherText(useLanguage());
   const cur = data.currency ?? "MMK";
   const balance = Math.max(0, data.finalCost - data.paidAmount);
   // Once the phone is back with its owner the slip is their receipt: what was done and
@@ -106,13 +107,12 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
   return (
       // overflow-wrap:anywhere: a long run with no spaces (an email, an Apple ID) wraps
       // instead of widening the slip past the paper and losing its end.
-      // data-no-i18n: the voucher is in the shop's language, so the screen's language pass
-      // (and its MMK-to-currency swap) leaves it alone.
-      <div data-no-i18n className="w-full max-w-[58mm] px-1 text-[10px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
+      // data-no-i18n: the words are already in the app language.
+      <div data-slip-preview="repair" data-no-i18n className="w-[80mm] max-w-full bg-white px-1 text-[12px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
         <div className="text-center">
           {data.shopLogo && (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
-            <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[14mm] max-w-[46mm] object-contain" />
+            <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[70mm] object-contain" />
           )}
           <div className="text-[14px] font-bold leading-tight">{data.shopName}</div>
           <div className="mt-0.5">{receipt ? t.receiptTitle : t.voucherTitle}</div>

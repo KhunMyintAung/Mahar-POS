@@ -95,6 +95,23 @@ describe("pay slip", () => {
     expect(html).toContain("312,000");
   });
 
+  it("is an 80mm slip, and follows the app language when one is passed", () => {
+    expect(html).toContain("width: 80mm");
+    expect(html).not.toContain("58mm");
+    const mm = paySlipHtml({
+      shopName: "Shop", shopLogo: "data:image/png;base64,aaaa", staffName: "Su Su", month: "2026-11", currency: "MMK",
+      basic: 1n, attendanceBonus: 0n, absentDays: 0, absentDeduction: 0n, otherBonus: 0n, advance: 0n,
+      commission: 0n, otherDeduction: 0n, deposit: 0n, net: 1n,
+      guarantee: { previous: 0n, currentMonth: 0n, withdrawn: 0n, remaining: 0n },
+    }, "mm");
+    expect(mm).toContain("လစာစလစ်");
+    expect(mm).toContain("အခြေခံလစာ");
+    expect(mm).toContain("data:image/png;base64,aaaa");
+    expect(mm).not.toContain("Basic salary");
+    expect(mm).not.toContain("Pay slip");
+    expect(mm).toContain("နိုဝင်ဘာ 2026");
+  });
+
   it("summarises the guarantee fund", () => {
     expect(html).toContain("Deposit / Guarantee fund");
     expect(html).toContain("Previous balance");

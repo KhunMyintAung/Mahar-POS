@@ -54,6 +54,31 @@ describe("phone receipt locale compatibility", () => {
     const text = buildTextReceipt({ ...sale, currency: "USD" }, WIDTH_80MM);
     expect(text).toContain("123.45 USD");
     expect(text).toContain("Subtotal");
-    expect(text).toContain("TOTAL");
+    expect(text).toContain("Total");
+  });
+
+  it("follows the app language, so a Myanmar screen is a Myanmar slip", () => {
+    const previous = globalThis.localStorage;
+    const stored = new Map<string, string>([["wn-language", "mm"]]);
+    globalThis.localStorage = {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: () => {},
+      removeItem: () => {},
+      clear: () => {},
+      key: () => null,
+      length: 0,
+    } as Storage;
+    try {
+      const text = buildTextReceipt({ ...sale, currency: "USD", shopName: "Shop" }, WIDTH_80MM);
+      expect(text).toContain("အရောင်း ပြေစာ");
+      expect(text).toContain("စုစုပေါင်း");
+      expect(text).toContain("123.45 USD");
+      expect(text).not.toContain("Subtotal");
+      expect(text).not.toContain("Thank you");
+      expect(text).not.toContain("TOTAL");
+    } finally {
+      if (previous) globalThis.localStorage = previous;
+      else delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
   });
 });

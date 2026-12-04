@@ -66,7 +66,7 @@ export function SaleReprintDialog({ receipt, onClose }: { receipt: ReceiptData |
           <div className="space-y-3">
             {/* What will print, on a paper-white strip the width of the roll. */}
             <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
-              <div className="mx-auto w-[58mm] max-w-full bg-white py-2 shadow">
+              <div className="mx-auto w-[80mm] max-w-full bg-white py-2 shadow">
                 <SaleReceiptSlip data={receipt} />
               </div>
             </div>
