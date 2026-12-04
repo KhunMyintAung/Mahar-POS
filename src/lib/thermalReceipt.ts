@@ -10,9 +10,10 @@ import { businessDateOf, shopZone } from "@/lib/dates";
  *  A counter's printer is an Xprinter-class roll printer paired over Bluetooth, and those
  *  are not printers as far as a browser is concerned — there is no driver behind
  *  window.print(), so the browser offers Save as PDF and nothing else. The way through on
- *  Android is RawBT, which every shop with one of these already has: it takes the text
- *  over a rawbt: link and does the talking to the printer. The share sheet sends the same
- *  text. The PC print window is a separate HTML page and does not use this file.
+ *  Android is RawBT, which every shop with one of these already has. The share sheet
+ *  sends this text. RawBT itself is handed a picture of the same slip (lib/rawbtImage.ts),
+ *  because an M810's text fonts are ASCII only and Myanmar comes out wrong as Unicode.
+ *  The PC print window is a separate HTML page and does not use this file.
  *
  *  So the output is columns of characters, not a layout. 58mm at the usual font is 32
  *  characters, and 80mm at that same font is 48 (576 dots / 12). The device's choice is

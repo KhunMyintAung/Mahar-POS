@@ -28,6 +28,7 @@ import { businessDateOf } from "@/lib/dates";
 import { NetModeBar } from "@/components/NetModeBar";
 import { findItemByCode, itemMatchesQuery } from "@/lib/itemMaster";
 import { isCoverCategory, isPhoneCategory } from "@/lib/itemCategoryPresets";
+import { POS_TOPUP_CATEGORY, posTopupCards, posTopupGroups, type PosTopupCard } from "@/lib/posTopup";
 
 interface Item {
   id: string; name: string; sku: string; barcode?: string;
@@ -62,14 +63,15 @@ interface Contact { id: string; name: string; type: string }
  *  its cost counts against the sale's profit. listPrice is the price to go back to. */
 /** outside: goods the shop does not stock, fetched from another shop for this sale at its
  *  best price (cost). Its item is made up here (id "outside:…") and on the server. */
-interface CartLine { item: Item; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { cost: number; kind?: OutsideKind } }
+interface CartTopup { billerId: string; billerName: string; amount: number; sellPercent: number; onHand: number | null }
+interface CartLine { item: Item; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { cost: number; kind?: OutsideKind }; topup?: CartTopup }
 /** offline: kept on this device, to be sent later; txnNo is then the device's own number. */
 interface SaleResult { id: string; txnNo: string; total: string; profit: string; offline?: boolean }
 /** An Online Shop order being rung up: Online Shop → Orders puts it in the draft. */
 interface OnlineOrderRef { id: string; orderNo: string; customerName: string; customerPhone: string }
 interface Draft {
   savedAt: number;
-  lines: { itemId: string; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { name: string; cost: number; kind?: OutsideKind } }[];
+  lines: { itemId: string; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { name: string; cost: number; kind?: OutsideKind }; topup?: CartTopup }[];
   discount: string;
   walletId: string;
   customerId: string;
@@ -97,6 +99,18 @@ function outsideItemOf(name: string, kind: OutsideKind = ""): Item {
 
 const stockLabel = (left: number) => (left === Infinity ? "Unlimited" : `stock ${left}`);
 
+function topupItemOf(card: CartTopup): Item {
+  return {
+    id: `topup:${card.billerId}:${card.amount}`,
+    name: `${card.billerName} ${card.amount.toLocaleString("en-US")}`,
+    sku: "",
+    sellingPrice: "0",
+    stockLevels: [],
+    trackStock: false,
+    category: { name: POS_TOPUP_CATEGORY },
+  };
+}
+
 function readAmount(value: string) {
   return parseFloat(value.replace(/,/g, "")) || 0;
 }
@@ -113,6 +127,7 @@ function cashSuggestions(total: number) {
 export default function PosPage() {
   const cur = useCurrency();
   const [items, setItems] = useState<Item[] | null>(null);
+  const [topupCards, setTopupCards] = useState<PosTopupCard[]>([]);
   // Phone models the shop carries, to suggest when a cover is sold "for" a phone.
   const phoneModels = useMemo(() => {
     const set = new Set<string>();
@@ -203,6 +218,15 @@ export default function PosPage() {
 
   useEffect(load, [load]);
 
+  const billerOn = featureEnabled("biller") && hasPerm("biller.view");
+  useEffect(() => {
+    if (!billerOn) return;
+    Promise.all([
+      api<{ billers: { id: string; name: string; type: string; active: boolean; sellPercent: number }[] }>("/api/v1/billers"),
+      api<{ amounts: number[]; onHand: Record<string, Record<string, number>> }>("/api/v1/billers/cards"),
+    ]).then(([list, cards]) => setTopupCards(posTopupCards(list.billers, cards.amounts, cards.onHand))).catch(() => {});
+  }, [billerOn]);
+
   // A changed sale is a different sale: it gets its own id when completed.
   useEffect(() => { attemptRef.current = null; }, [cart, discount, customerId, walletId, payMode, partialAmount]);
 
@@ -221,6 +245,7 @@ export default function PosPage() {
         if (draft && Date.now() - draft.savedAt < DRAFT_LIFETIME) {
           const byId = new Map(items.map((item) => [item.id, item]));
           setCart(draft.lines.flatMap((line): CartLine[] => {
+            if (line.topup) return [{ item: topupItemOf(line.topup), quantity: line.quantity, unitPrice: line.unitPrice, topup: line.topup }];
             if (line.outside) return [{ item: outsideItemOf(line.outside.name, line.outside.kind), quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, outside: { cost: line.outside.cost, kind: line.outside.kind } }];
             const item = byId.get(line.itemId);
             if (!item) return [];
@@ -255,7 +280,7 @@ export default function PosPage() {
     if (!draftReady) return;
     const draft: Draft = {
       savedAt: Date.now(),
-      lines: cart.map((line) => ({ itemId: line.item.id, quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty, note: line.note, imeis: line.imeis, foc: line.foc, listPrice: line.listPrice, outside: line.outside ? { name: line.item.name, cost: line.outside.cost, kind: line.outside.kind } : undefined })),
+      lines: cart.map((line) => ({ itemId: line.item.id, quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty, note: line.note, imeis: line.imeis, foc: line.foc, listPrice: line.listPrice, outside: line.outside ? { name: line.item.name, cost: line.outside.cost, kind: line.outside.kind } : undefined, topup: line.topup })),
       discount, walletId, customerId, payMode, partialAmount, cashReceived, onlineOrder,
     };
     localStorage.setItem(draftKey, JSON.stringify(draft));
@@ -395,9 +420,30 @@ export default function PosPage() {
       setCart((current) => current.filter((entry) => entry.item.id !== itemId));
       return;
     }
-    setCart((current) => current.map((entry) =>
-      entry.item.id === itemId ? { ...entry, quantity: entry.outside ? quantity : Math.min(quantity, stockOf(entry.item)) } : entry
-    ));
+    setCart((current) => current.map((entry) => {
+      if (entry.item.id !== itemId) return entry;
+      if (entry.topup) {
+        const cap = entry.topup.onHand;
+        return { ...entry, quantity: cap == null ? quantity : Math.min(quantity, cap) };
+      }
+      if (entry.outside) return { ...entry, quantity };
+      return { ...entry, quantity: Math.min(quantity, stockOf(entry.item)) };
+    }));
+  }
+
+  function addTopupCard(card: PosTopupCard) {
+    if (card.onHand === 0) return;
+    setCart((current) => {
+      const line = current.find((entry) => entry.item.id === card.id);
+      if (line) {
+        if (card.onHand != null && line.quantity >= card.onHand) return current;
+        return current.map((entry) => entry.item.id === card.id ? { ...entry, quantity: entry.quantity + 1 } : entry);
+      }
+      const topup = { billerId: card.billerId, billerName: card.billerName, amount: card.amount, sellPercent: card.sellPercent, onHand: card.onHand };
+      return [{ item: topupItemOf(topup), quantity: 1, unitPrice: card.amount, topup }, ...current];
+    });
+    playBeep();
+    showAdded(card.id);
   }
 
   /** Adds goods fetched from another shop: named, priced, at that shop's best price. */
@@ -500,21 +546,27 @@ export default function PosPage() {
     });
   }
 
-  const subtotal = cart.reduce((total, line) => total + line.quantity * line.unitPrice, 0);
+  const cardTotal = cart.reduce((sum, line) => sum + (line.topup ? line.quantity * line.unitPrice : 0), 0);
+  const goodsSubtotal = cart.reduce((sum, line) => sum + (line.topup ? 0 : line.quantity * line.unitPrice), 0);
+  // A card's face value is not discounted: the biller sale has to match the cards.
+  const subtotal = goodsSubtotal + cardTotal;
   const disc = readAmount(discount);
-  const total = Math.max(0, subtotal - disc);
-  const paidAmount = payMode === "full" ? total : payMode === "credit" ? 0 : Math.min(total, readAmount(partialAmount));
+  const goodsTotal = Math.max(0, goodsSubtotal - disc);
+  const total = goodsTotal + cardTotal;
+  const goodsPaid = payMode === "full" ? goodsTotal : payMode === "credit" ? 0 : Math.min(goodsTotal, readAmount(partialAmount));
+  // Cards are paid in cash with the sale. Credit applies only to the other goods.
+  const paidAmount = goodsPaid + cardTotal;
   const creditAmount = total - paidAmount;
   const received = readAmount(cashReceived);
   const change = payMode === "full" ? Math.max(0, received - total) : 0;
-  const split = splitOn && paidAmount > 0;
-  const part2 = split ? Math.min(readAmount(splitAmount), paidAmount) : 0;
-  const part1 = paidAmount - part2;
+  const split = splitOn && goodsPaid > 0;
+  const part2 = split ? Math.min(readAmount(splitAmount), goodsPaid) : 0;
+  const part1 = goodsPaid - part2;
   const splitOk = !split || (part2 > 0 && part1 > 0 && Boolean(wallet2Id) && wallet2Id !== walletId);
   const missingImei = cart.find((l) => l.item.trackSerial && l.quantity < 1);
   const outsideCost = cart.reduce((total, line) => total + (line.outside ? line.outside.cost * line.quantity : 0), 0);
   const outsideOk = outsideCost <= 0 || (outsideMode === "PAID" ? Boolean(outsideWalletId) : outsideShop.trim().length > 0);
-  const canCheckout = cart.length > 0 && !missingImei && outsideOk && disc >= 0 && disc <= subtotal &&
+  const canCheckout = cart.length > 0 && !missingImei && outsideOk && disc >= 0 && disc <= goodsSubtotal &&
     (paidAmount === 0 || Boolean(walletId)) && splitOk &&
     (creditAmount === 0 || Boolean(customerId)) &&
     (payMode !== "full" || !cashReceived || received >= total);
@@ -557,10 +609,15 @@ export default function PosPage() {
     if (!canCheckout) return;
     setBusy(true);
     try {
+      const goods = cart.filter((line) => !line.topup);
+      const cards = cart.filter((line) => line.topup);
+      if (cards.length && netMode === "offline") {
+        throw new Error("Top-up cards need the internet. Connect and try again.");
+      }
       const body: Record<string, unknown> = {
           branchId: defaultBranchId,
           customerId: customerId || undefined,
-          lines: cart.map((line) => line.outside ? {
+          lines: goods.map((line) => line.outside ? {
             itemId: "",
             outside: { name: line.item.name, cost: line.outside.cost.toString() },
             quantity: line.quantity,
@@ -580,8 +637,8 @@ export default function PosPage() {
             imeis: line.item.trackSerial ? line.imeis : undefined,
           })),
           discount: disc.toString(),
-          paidAmount: paidAmount.toString(),
-          walletId: paidAmount > 0 ? walletId : undefined,
+          paidAmount: goodsPaid.toString(),
+          walletId: goodsPaid > 0 ? walletId : undefined,
           payments: split
             ? [{ walletId, amount: part1.toString() }, { walletId: wallet2Id, amount: part2.toString() }]
             : undefined,
@@ -646,7 +703,7 @@ export default function PosPage() {
         // Until it is sent, the till still counts what left the shelf: stock goes down here,
         // and a phone sold by IMEI is not offered again.
         const sold = new Map<string, number>();
-        for (const line of cart) if (!line.outside) sold.set(line.item.id, (sold.get(line.item.id) ?? 0) + line.quantity);
+        for (const line of goods) if (!line.outside && !line.topup) sold.set(line.item.id, (sold.get(line.item.id) ?? 0) + line.quantity);
         setItems((list) => list?.map((it) => sold.has(it.id)
           ? { ...it, stockLevels: it.stockLevels.map((s) => s.branchId === defaultBranchId ? { ...s, quantity: s.quantity - sold.get(it.id)! } : s) }
           : it) ?? list);
@@ -656,8 +713,10 @@ export default function PosPage() {
         return { id: "", txnNo, total: Math.round(total * 100).toString(), profit: "0", offline: true, slip: kept };
       };
 
-      let sale: SaleResult & { slip: ReceiptData };
-      if (netMode === "offline") {
+      let sale: SaleResult & { slip: ReceiptData } | null = null;
+      if (goods.length === 0) {
+        sale = { id: "", txnNo: "TOPUP", total: Math.round(cardTotal * 100).toString(), profit: "0", slip: slip("TOPUP", at) };
+      } else if (netMode === "offline") {
         sale = keepOnDevice();
       } else {
         try {
@@ -666,10 +725,58 @@ export default function PosPage() {
           sale = { ...sent, slip: slip(sent.txnNo, new Date()) };
         } catch (error) {
           if (!isNetworkError(error)) throw error;
-          if (netMode !== "sync") throw new Error("No internet, or the connection is too slow: the sale is not confirmed. Press Complete sale again when connected; it will not be recorded twice.");
+          if (cards.length || netMode !== "sync") throw new Error("No internet, or the connection is too slow: the sale is not confirmed. Press Complete sale again when connected; it will not be recorded twice.");
           sale = keepOnDevice();
         }
       }
+      if (cards.length) {
+        if (!walletId) throw new Error("Choose the wallet the top-up cards are paid into");
+        const groups = posTopupGroups(cards.map((line) => ({
+          billerId: line.topup!.billerId,
+          billerName: line.topup!.billerName,
+          amount: line.topup!.amount,
+          quantity: line.quantity,
+          sellPercent: line.topup!.sellPercent,
+        })));
+        const cardTxnNos: string[] = [];
+        try {
+          for (const group of groups) {
+            const saved = await api<{ txnNo: string }>("/api/v1/billers/txns", {
+              method: "POST",
+              body: {
+                billerId: group.billerId,
+                kind: "SALE",
+                faceAmount: String(group.face),
+                cashAmount: String(group.face),
+                commission: String(group.commission),
+                walletId,
+                channel: "TOPUP",
+                cards: group.cards,
+              },
+            });
+            cardTxnNos.push(saved.txnNo);
+          }
+        } catch (error) {
+          if (goods.length && sale) {
+            setReviewOpen(false);
+            setCart(cards);
+            attemptRef.current = null;
+            push(error instanceof Error ? `${error.message} The other items were saved. Press Complete sale again to record the top-up cards.` : "The other items were saved. The top-up cards were not.", "error");
+            return;
+          }
+          throw error;
+        }
+        setTopupCards((list) => list.map((card) => {
+          const sold = cards.find((line) => line.item.id === card.id);
+          if (!sold || card.onHand == null) return card;
+          return { ...card, onHand: Math.max(0, card.onHand - sold.quantity) };
+        }));
+        if (goods.length === 0 && sale && cardTxnNos.length) {
+          const txnNo = cardTxnNos.join(" · ");
+          sale = { ...sale, txnNo, slip: { ...sale.slip, txnNo } };
+        }
+      }
+      if (!sale) throw new Error("Sale failed");
       attemptRef.current = null;
       // The online order this sale rang up is done; the sale stands even if this fails.
       if (onlineOrder && !sale.offline) {
@@ -727,10 +834,42 @@ export default function PosPage() {
             <Select value={category} onChange={(event) => setCategory(event.target.value)}>
               <option value="ALL">All categories</option>
               {categories.map((name) => <option key={name} value={name}>{name}</option>)}
+              {topupCards.length > 0 && <option value={POS_TOPUP_CATEGORY}>{POS_TOPUP_CATEGORY}</option>}
             </Select>
           </div>
           <div className="grid max-h-[42dvh] grid-cols-2 content-start gap-2 overflow-y-auto sm:max-h-[55dvh] sm:grid-cols-3 lg:max-h-[calc(100dvh-8.5rem)] lg:grid-cols-2 xl:grid-cols-3">
-            {groupByModel(filtered).map((g) => {
+            {(category === "ALL" || category === POS_TOPUP_CATEGORY) && topupCards.filter((card) => {
+              const needle = q.trim().toLowerCase();
+              if (!needle) return true;
+              return `${card.billerName} ${card.amount}`.toLowerCase().includes(needle);
+            }).map((card) => {
+              const line = cart.find((entry) => entry.item.id === card.id);
+              const left = card.onHand == null ? null : card.onHand - (line?.quantity ?? 0);
+              const name = `${card.billerName} ${card.amount.toLocaleString("en-US")}`;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => addTopupCard(card)}
+                  disabled={left === 0}
+                  title={name}
+                  className={cn(
+                    "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-amber-200 bg-amber-50/50 p-2.5 text-left shadow-sm transition hover:border-amber-400 dark:border-amber-900 dark:bg-amber-950/20",
+                    left === 0 && "opacity-40"
+                  )}
+                >
+                  <div className="min-w-0">
+                    <div className="line-clamp-2 text-xs font-medium leading-[1.35]">{name}</div>
+                    <div className="text-[11px] text-amber-800 dark:text-amber-200">{POS_TOPUP_CATEGORY}</div>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-bold tabular-nums text-blue-600">{card.amount.toLocaleString("en-US")}</span>
+                    <span className="shrink-0 text-[11px] text-gray-500">{left == null ? "Card" : stockLabel(left)}</span>
+                  </div>
+                </button>
+              );
+            })}
+            {category !== POS_TOPUP_CATEGORY && groupByModel(filtered).map((g) => {
               // A model with variants is one tile; the variant is picked from it.
               if (g.items.length > 1) {
                 const left = g.items.reduce((n, it) => n + Math.max(0, stockOf(it) - inCart(it.id)), 0);
@@ -853,7 +992,7 @@ export default function PosPage() {
                       <div className="flex h-8 shrink-0 items-center overflow-hidden rounded-md border border-gray-300 dark:border-gray-700">
                         <button type="button" onClick={() => changeQuantity(line.item.id, line.quantity - 1)} className="flex h-full w-8 items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-800" aria-label="Decrease quantity"><Minus size={14} /></button>
                         <span className="w-7 text-center text-sm font-semibold tabular-nums">{line.quantity}</span>
-                        <button type="button" onClick={() => changeQuantity(line.item.id, line.quantity + 1)} disabled={!line.outside && line.quantity >= stockOf(line.item)} className="flex h-full w-8 items-center justify-center hover:bg-gray-50 disabled:opacity-30 dark:hover:bg-gray-800" aria-label="Increase quantity"><Plus size={14} /></button>
+                        <button type="button" onClick={() => changeQuantity(line.item.id, line.quantity + 1)} disabled={line.topup ? line.topup.onHand != null && line.quantity >= line.topup.onHand : !line.outside && line.quantity >= stockOf(line.item)} className="flex h-full w-8 items-center justify-center hover:bg-gray-50 disabled:opacity-30 dark:hover:bg-gray-800" aria-label="Increase quantity"><Plus size={14} /></button>
                       </div>
                     )}
                     <b className="w-24 shrink-0 text-right tabular-nums">{(line.unitPrice * line.quantity).toLocaleString()}</b>
@@ -861,7 +1000,7 @@ export default function PosPage() {
                       <Trash2 size={15} />
                     </button>
                   </div>
-                  <div className="flex items-center gap-2 text-xs">
+                  {!line.topup && <div className="flex items-center gap-2 text-xs">
                     {line.foc ? (
                       <span className="flex h-7 items-center font-medium text-pink-700 dark:text-pink-300">Free gift · 0 MMK</span>
                     ) : (
@@ -892,8 +1031,8 @@ export default function PosPage() {
                       />
                       FOC
                     </label>}
-                  </div>
-                  {(() => {
+                  </div>}
+                  {!line.topup && (() => {
                     const condition = phoneCondition(line.item);
                     const options = warrantyOptionsFor(offered, condition);
                     if (options.length === 0) return null;
@@ -1115,7 +1254,7 @@ export default function PosPage() {
                 <input value={discount} onChange={(event) => setDiscount(event.target.value)} className="h-7 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100" inputMode="decimal" />
               </label>
             </div>
-            {disc > subtotal && <p className="text-xs text-red-600">Discount cannot exceed subtotal.</p>}
+            {disc > goodsSubtotal && <p className="text-xs text-red-600">Discount cannot exceed subtotal.</p>}
             {missingImei && (
               <p className="text-xs font-medium text-red-600">
                 <span>Pick the IMEI for</span> <span>{missingImei.item.name}</span>
