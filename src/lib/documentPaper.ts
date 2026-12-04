@@ -1,8 +1,7 @@
 /** Paper for a sale invoice (and a quotation, which uses the same sheet).
  *
- *  Kept apart from the 58mm / 80mm roll. The roll is the receipt printer. A5 is a cut sheet,
- *  148mm by 210mm, and only the invoice uses it. The default is the roll, so a shop that
- *  never picks A5 keeps the slip it already prints.
+ *  The receipt roll is 80mm. A5 is a cut sheet, 148mm by 210mm, and only the invoice
+ *  uses it. The default is the roll.
  */
 
 export const DOCUMENT_PAPERS = ["roll", "a5"] as const;

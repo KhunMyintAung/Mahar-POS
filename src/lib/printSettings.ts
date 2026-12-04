@@ -1,61 +1,53 @@
 "use client";
 
-/** The receipt paper of the printer attached to this device.
+/** Receipt rolls are 80mm. Invoices and quotations may use an A5 sheet instead
+ *  (see documentPaper.ts). There is no 58mm roll: an old `mahar.paperWidth` value is
+ *  dropped so a device cannot keep laying the slip out at 58mm.
  *
- *  Kept per device rather than per shop, because the printer belongs to the counter: a
- *  phone with a 58mm Bluetooth printer and a till PC with an 80mm XP-80C can share a shop.
+ *  The slip is drawn at 80mm. It is not a 58mm design scaled up. Cloud Print stores the
+ *  HTML the browser built; it does not keep a paper width of its own.
  */
 
-import { cloudPrintActive } from "@/lib/cloudPrintSend";
+const LEGACY_WIDTH_KEY = "mahar.paperWidth";
 
-export type PaperWidth = 58 | 80;
+/** The roll every receipt, voucher, pay slip and warranty card is laid out for. */
+export const ROLL_MM = 80;
 
-const KEY = "mahar.paperWidth";
+/** Same width, under the name the print frame already uses. */
+export const SLIP_LAYOUT_MM = ROLL_MM;
 
-/** What a slip is laid out at; every slip is designed for this width. */
-export const SLIP_LAYOUT_MM = 58;
-
-/** The page margin on 80mm paper. Same setup as the multishop app, which prints cleanly on
- *  the XP-80C: the printer is told the paper is 80mm and keeps 3mm clear at each side. */
-export const PAGE_MARGIN_MM = 3;
-
-export function getPaperWidth(): PaperWidth {
+/** Drop a stored 58mm or 80mm choice. The roll is always 80mm. */
+export function forgetLegacyPaperWidth() {
   try {
-    return window.localStorage.getItem(KEY) === "80" ? 80 : 58;
+    window.localStorage.removeItem(LEGACY_WIDTH_KEY);
   } catch {
-    return 58;
+    // A private window has nothing stored.
   }
 }
 
-export function setPaperWidth(width: PaperWidth) {
-  try {
-    window.localStorage.setItem(KEY, String(width));
-  } catch {
-    // A private window cannot keep it; printing then uses 58mm.
-  }
+export function getPaperWidth(): typeof ROLL_MM {
+  forgetLegacyPaperWidth();
+  return ROLL_MM;
 }
 
-/** The roll the slip will come out on. A phone sending to the shop's counter printer
- *  (cloud print) prints on the XP-80C's 80mm, whatever paper its own printer takes. */
-export function targetPaperWidth(): PaperWidth {
-  return cloudPrintActive() ? 80 : getPaperWidth();
+/** The roll the slip comes out on. Cloud Print uses the same 80mm counter roll. */
+export function targetPaperWidth(): typeof ROLL_MM {
+  forgetLegacyPaperWidth();
+  return ROLL_MM;
 }
 
-/** How wide the slip itself prints: inside the margins on 80mm, edge to edge on 58mm. */
-export function printableMm(width: PaperWidth = targetPaperWidth()): number {
-  return width === 80 ? 80 - 2 * PAGE_MARGIN_MM : 58;
+/** The slip fills the roll. It is not inset as a scaled 58mm page. */
+export function printableMm(): number {
+  return ROLL_MM;
 }
 
-/** How much the 58mm slip is scaled to fill that width. */
-export function slipZoom(width: PaperWidth = targetPaperWidth()): number {
-  return printableMm(width) / SLIP_LAYOUT_MM;
+/** No zoom. The slip is already drawn at the roll width. */
+export function slipZoom(): number {
+  return 1;
 }
 
-/** The print page rules. 80mm names the paper size and its margins, as the multishop app
- *  does. 58mm keeps margin 0 and no size: Android's print view ignored a 58mm size and
- *  printed the slip small in the corner of a full page. */
-export function pageCss(width: PaperWidth = targetPaperWidth()): string {
-  return width === 80
-    ? `@page{size:80mm auto;margin:${PAGE_MARGIN_MM}mm}`
-    : "@page{margin:0}";
+/** 80mm roll, no extra page margin. A named size with a margin used to leave the slip
+ *  sitting in the middle of the paper at the old 58mm design width. */
+export function pageCss(): string {
+  return "@page{size:80mm auto;margin:0}";
 }

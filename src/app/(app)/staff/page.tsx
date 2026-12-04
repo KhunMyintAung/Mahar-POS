@@ -466,6 +466,7 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
     const attendanceBonus = BigInt(paid?.attendanceBonus ?? r.attendanceBonus ?? "0");
     const html = paySlipHtml({
       shopName: me?.business?.name ?? "Shop",
+      shopLogo: me?.business?.logoUrl ?? undefined,
       staffName: r.staff.name,
       month,
       currency: cur,

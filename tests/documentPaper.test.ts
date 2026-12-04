@@ -19,7 +19,7 @@ describe("invoice paper", () => {
     expect(css).toContain("page-break-inside:avoid");
     expect(css).not.toContain("80mm");
     expect(css).not.toContain("58mm");
-    expect(pageCss(58)).toBe("@page{margin:0}");
-    expect(pageCss(80)).toBe("@page{size:80mm auto;margin:3mm}");
+    expect(pageCss()).toBe("@page{size:80mm auto;margin:0}");
+    expect(pageCss()).not.toContain("58");
   });
 });

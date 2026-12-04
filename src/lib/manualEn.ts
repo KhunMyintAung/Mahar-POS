@@ -55,15 +55,15 @@ export const MANUAL_EN: Record<string, ManualText> = {
     ],
   },
   "printer-setup": {
-    title: "Voucher printer (80mm / 58mm) and voucher layout",
+    title: "Voucher printer (80mm) and voucher layout",
     description: "Printing vouchers on a thermal printer, and setting the repair voucher's number prefix, warning lines and phone warranty options.",
     steps: [
-      { t: "Choose the paper size", d: "In Settings → Printing choose 80mm or 58mm. The choice is remembered for each device." },
+      { t: "The receipt roll is 80mm", d: "Settings → Printing prints receipts, vouchers and pay slips on an 80mm roll. There is no 58mm choice. Only sale invoices and quotations can use an A5 sheet." },
       { t: "Repair voucher layout", d: "Under Printing → Repair voucher set the Voucher prefix (for example MS), Digits, Next number, Line under shop name, Warnings (one per line) and Text under QR, then press Save voucher settings." },
       { t: "Phone warranty", d: "Under Phone warranty enter the warranty-period options for new and used phones and the terms. The first line prints as the heading." },
       { t: "Print", d: "Pressing Print on a voucher opens the print window. Choose the printer and set Margins: None. A repair voucher closes by itself after printing." },
       { t: "Printing from a phone on the shop printer (Cloud Print)", d: "In a shop with Cloud Print switched on, pressing Print on a phone prints on the printer at the counter (XP-80C). On the phone, turn on Settings → Printing → Counter printer (Cloud Print); when it is off, the phone prints only on its own printer. On the computer the printer is connected to, open the Print station page (app.maharpos.shop/print-station), sign in once and leave it open — when it shows 'Waiting for slips' it is ready. Pause / Resume stops it for a while, and Print again under Recent slips reprints one. To print without the print dialog, make the desktop shortcut described on that page and set the XP-80C as the default printer. To have Cloud Print switched on for your shop, contact the support team." },
-      { t: "A third-party print app on a phone (RawBT)", d: "Any shop, including a mini mart, can enable Settings → Printing → Third-party print app, even from a computer. Computers keep the usual print window. On a phone, Print opens RawBT; pair the printer in RawBT first. Choose Share to another app to use Android's share sheet with another print app. If Cloud Print is enabled on that phone, the counter printer still takes priority. The website sends the slip through a link or the share sheet rather than connecting directly to the Bluetooth printer." },
+      { t: "A third-party print app on a phone (RawBT / iPhone)", d: "Any shop, including a mini mart, can enable Settings → Printing → Third-party print app, even from a computer. Computers keep the usual print window. On Android, Print sends RawBT a picture of the on-screen slip (logo, language, 80mm). The M810's text fonts are ASCII only, so the picture is what prints. On an iPhone, Print shares that same picture: open it in a Bluetooth printer app and print the picture to the M810. Safari cannot open the printer itself. If Cloud Print is enabled on that phone, the counter printer still takes priority." },
       { t: "Saving as PDF", d: "If you choose Save as PDF, the file is named after the voucher number." },
     ],
     tips: [

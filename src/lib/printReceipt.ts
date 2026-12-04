@@ -12,10 +12,10 @@
  *  once printed the app screen instead of the slip.
  */
 
-import { pageCss, printableMm, SLIP_LAYOUT_MM, slipZoom } from "@/lib/printSettings";
+import { pageCss, printableMm, SLIP_LAYOUT_MM } from "@/lib/printSettings";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
 import { htmlToSlipText } from "@/lib/thirdPartyPrint";
-import { sendToPrintApp, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
+import { sendSlipToPhone, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
 
 const FRAME_ID = "print-frame";
 
@@ -32,10 +32,8 @@ function frameDocument(slip: Element): string {
   return `<!doctype html><html lang="my" class="${htmlClass}"><head><meta charset="utf-8">`
     + `<title>${document.title}</title>${styles}`
     + `<style>${pageCss()}html,body{margin:0;padding:0;background:#fff;color:#000}`
-    // The slip is laid out at 58mm. It sits in a 58mm box that is scaled up whole for 80mm
-    // paper, so text, logo and QR keep their proportions, and centred like the multishop
-    // slip, so it lands in the middle of the roll whatever page width the driver reports.
-    + `.slip-box{width:${SLIP_LAYOUT_MM}mm;margin:0 auto;zoom:${slipZoom()}}.slip-box>*{margin-left:auto;margin-right:auto}`
+    // The slip is already drawn at 80mm. It is not a 58mm page scaled up.
+    + `.slip-box{width:${SLIP_LAYOUT_MM}mm;margin:0 auto}.slip-box>*{margin-left:auto;margin-right:auto;width:100%}`
     // A thermal head prints black or nothing, so a coloured logo loses every shade lighter
     // than mid-grey (yellow and orange vanish). A see-through PNG logo prints solid black;
     // a JPEG, which has a white ground, is printed in strong greys instead.
@@ -76,7 +74,8 @@ export async function printElement(slip: Element) {
     return;
   }
   if (thirdPartyPrintActive()) {
-    await sendToPrintApp(document.title, htmlToSlipText(slip.outerHTML));
+    const node = slip instanceof HTMLElement ? slip : null;
+    await sendSlipToPhone(document.title, { node, html: frameDocument(slip), text: htmlToSlipText(slip.outerHTML) });
     return;
   }
   document.getElementById(FRAME_ID)?.remove();

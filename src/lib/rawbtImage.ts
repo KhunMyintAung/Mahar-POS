@@ -5,19 +5,36 @@
  *  POS_PrintPicture is how that printer draws anything else. RawBT is given the same
  *  idea as ESC/POS raster bytes (GS v 0): a bitmap of the slip, not the characters.
  *
- *  58mm is 384 dots and 80mm is 576, the widths that SDK names. The text slip's
- *  character columns (32 and 48) stay as they are; this is the dot width of the image.
+ *  The roll is 80mm, 576 dots, the width the SDK names for a 3-inch head. The bitmap
+ *  is that wide so the head prints the full slip, not a 384-dot (58mm) strip.
  */
 
 import { rawbtUrl } from "@/lib/thermalReceipt";
 
-/** Dots across a 58mm roll. The M810 SDK's maximum for a 2-inch printer. */
-export const DOTS_58MM = 384;
-/** Dots across an 80mm roll. The M810 SDK's maximum for a 3-inch printer. */
+/** Dots across the 80mm roll. The M810 SDK's maximum for a 3-inch printer. */
 export const DOTS_80MM = 576;
 
-export function dotsForPaper(paper: 58 | 80): number {
-  return paper === 80 ? DOTS_80MM : DOTS_58MM;
+export function dotsForPaper(): number {
+  return DOTS_80MM;
+}
+
+/** Scale a laid-out slip so the printer head is full. Width is always 576 dots. */
+export function fitRaster(cssWidth: number, cssHeight: number, dots = DOTS_80MM): { width: number; height: number } {
+  if (!(cssWidth > 0) || !(cssHeight > 0)) throw new Error("Slip has no size");
+  return { width: dots, height: Math.max(1, Math.round((cssHeight * dots) / cssWidth)) };
+}
+
+/** ESC @, left margin 0, print-area width, left align, line spacing 0.
+ *  Without the area width the M810 keeps a narrow head and the right side of a
+ *  576-dot picture never reaches the paper. */
+export function printerSetup(widthDots: number): Uint8Array {
+  return Uint8Array.from([
+    0x1b, 0x40,
+    0x1d, 0x4c, 0x00, 0x00,
+    0x1d, 0x57, widthDots & 0xff, (widthDots >> 8) & 0xff,
+    0x1b, 0x61, 0x00,
+    0x1b, 0x33, 0x00,
+  ]);
 }
 
 /** 1 = black, 0 = white, row-major. Width must be a multiple of 8. */
@@ -29,13 +46,16 @@ export function escposRaster(pixels: Uint8Array, widthDots: number, heightDots: 
     throw new Error("Raster is shorter than its width and height");
   }
   const widthBytes = widthDots / 8;
-  const stripLines = 200;
+  // Short strips: a Bluetooth buffer that is handed one tall GS v 0 drops the rest,
+  // and the paper then shows only the top of the slip.
+  const stripLines = 24;
   const parts: number[] = [];
   for (let y0 = 0; y0 < heightDots; y0 += stripLines) {
     const rows = Math.min(stripLines, heightDots - y0);
-    // GS v 0 m xL xH yL yH — m = 0, normal size, one dot per pixel.
+    // GS v 0 m xL xH yL yH. m = 48 ('0'), normal size. Some heads treat m = 0 as
+    // double width and then only the left half of the picture lands on the roll.
     parts.push(
-      0x1d, 0x76, 0x30, 0x00,
+      0x1d, 0x76, 0x30, 0x30,
       widthBytes & 0xff, (widthBytes >> 8) & 0xff,
       rows & 0xff, (rows >> 8) & 0xff,
     );
@@ -72,15 +92,25 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** The rawbt: link for a raster. ESC @ resets the printer; a short feed clears the tear bar.
- *  There is no ESC t 255 text selector: the bytes are a picture, not characters. */
-export function rawbtImageUrl(raster: Uint8Array): string {
-  const init = new Uint8Array([0x1b, 0x40]);
+/** Width in dots claimed by the first GS v 0 in a raster, else the 80mm head. */
+export function rasterWidthDots(raster: Uint8Array): number {
+  for (let i = 0; i + 6 < raster.length; i++) {
+    if (raster[i] === 0x1d && raster[i + 1] === 0x76 && raster[i + 2] === 0x30) {
+      return (raster[i + 4] + raster[i + 5] * 256) * 8;
+    }
+  }
+  return DOTS_80MM;
+}
+
+/** The rawbt: link for a raster. The head is set to the picture's width, then the
+ *  picture, then a short feed. There is no ESC t 255 text selector: the bytes are a picture. */
+export function rawbtImageUrl(raster: Uint8Array, widthDots = rasterWidthDots(raster)): string {
+  const setup = printerSetup(widthDots);
   const feed = new Uint8Array([0x1b, 0x64, 0x03]);
-  const all = new Uint8Array(init.length + raster.length + feed.length);
-  all.set(init, 0);
-  all.set(raster, init.length);
-  all.set(feed, init.length + raster.length);
+  const all = new Uint8Array(setup.length + raster.length + feed.length);
+  all.set(setup, 0);
+  all.set(raster, setup.length);
+  all.set(feed, setup.length + raster.length);
   return `rawbt:base64,${bytesToBase64(all)}`;
 }
 
