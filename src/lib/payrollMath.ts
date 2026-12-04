@@ -27,9 +27,29 @@ export function netSalary(part: {
     - part.deposit;
 }
 
-/** Salary figures hidden until someone asks to see them. */
+/** Salary figures hidden until someone asks to see that one person. */
 export function maskedPay(currency = "MMK"): string {
   return `**** ${currency}`;
+}
+
+export interface DatedPay {
+  date: string;
+  amount: bigint;
+}
+
+/** An advance stays on the day it was given. The salary, whose net already includes the
+ *  attendance bonus in basic pay, stays on payday. The bonus does not move the advance
+ *  onto payday, and the advance is not added into the payday amount. */
+export function separatePayDates(input: {
+  payday: string;
+  /** Net paid that day. The attendance bonus is already inside it. */
+  net: bigint;
+  advances: { date: string; amount: bigint }[];
+}): { salary: DatedPay; advances: DatedPay[] } {
+  return {
+    salary: { date: input.payday, amount: input.net > 0n ? input.net : 0n },
+    advances: input.advances.map((row) => ({ date: row.date, amount: row.amount })),
+  };
 }
 
 export interface GuaranteeInput {

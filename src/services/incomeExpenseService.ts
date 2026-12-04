@@ -27,9 +27,11 @@ export async function createIncomeExpenseEntry(
     description?: string;
     /** The supplier an expense was paid to. */
     supplierId?: string;
-    /** What leaves the wallet now, when less than the amount: a salary whose advance was
-     *  paid out earlier counts in full as expense but only the rest leaves the wallet. */
+    /** What leaves the wallet now. Pass 0 to record the expense without moving the wallet
+     *  again (an advance whose cash already left on its own day). */
     moneyOut?: bigint;
+    /** When the wallet movement should show, for a day other than the moment of entry. */
+    ledgerAt?: Date;
   }
 ) {
   if (opts.amount <= 0n) throw new ApiError(422, "Amount must be greater than zero");
@@ -86,6 +88,7 @@ export async function createIncomeExpenseEntry(
     refId: it.id,
     description: `${txnNo} ${categoryName}`,
     createdById: opts.userId,
+    ...(opts.ledgerAt ? { createdAt: opts.ledgerAt } : {}),
   });
 
   await audit(tx, {

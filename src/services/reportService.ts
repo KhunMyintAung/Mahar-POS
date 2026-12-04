@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { businessDateOf, dateRangeUtc } from "@/lib/dates";
 import { channelSales } from "@/lib/billerChannel";
+import { includeBillerInTopupIncome } from "@/lib/posTopup";
 import { bucketForKey } from "@/lib/incomeCategories";
 import { isPhoneShop, type FeatureVisibility } from "@/lib/modules";
 import { loadModuleAccess } from "@/lib/moduleAccess";
@@ -354,7 +355,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }),
     prisma.billerTxn.findMany({
       where: { businessId, voidedAt: null, kind: { in: ["SALE", "TOPUP"] }, createdAt: range, ...branch },
-      select: { id: true, kind: true, cashAmount: true, profit: true, createdAt: true, channel: true, biller: { select: { type: true } } },
+      select: { id: true, kind: true, cashAmount: true, profit: true, createdAt: true, channel: true, note: true, biller: { select: { type: true } } },
     }),
     prisma.incomeExpense.findMany({
       where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, currency: main, ...branch },
@@ -417,6 +418,9 @@ export async function buildReport(businessId: string, from: string, to: string, 
   const dayTopup = new Map<string, bigint>();
   const addDayTopup = (day: string, amount: bigint) => dayTopup.set(day, (dayTopup.get(day) ?? 0n) + amount);
   for (const b of billerSales) {
+    // A top-up card sold on the till is already in the POS sale. The biller row still
+    // carries the channel and the card count, and the split below still reads its cash.
+    if (!includeBillerInTopupIncome(b.note)) continue;
     const day = businessDateOf(b.createdAt);
     addBillerTxn(at(day), b, profitBooked.has(b.id));
     if (b.kind === "SALE") addDayTopup(day, b.cashAmount - b.profit);

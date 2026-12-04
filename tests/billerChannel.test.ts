@@ -8,6 +8,8 @@ vi.mock("@/services/incomeExpenseService", () => ({ recordBillProfitIncome: vi.f
 vi.mock("@/services/closeGuard", () => ({ assertDateOpen: vi.fn() }));
 
 import { recordBillerTxn } from "@/services/billerService";
+import { postLedger } from "@/services/walletService";
+import { recordBillProfitIncome } from "@/services/incomeExpenseService";
 
 function txFor(type: string) {
   return {
@@ -42,6 +44,19 @@ describe("choosing a top-up type", () => {
     const tx = txFor("ELOAD");
     await recordBillerTxn(tx as never, sale);
     expect(tx.billerTxn.create).toHaveBeenCalledWith({ data: expect.objectContaining({ channel: "ELOAD" }) });
+  });
+
+  it("does not post the wallet again when the till sale already took the cash", async () => {
+    const tx = txFor("TOPUP_CARD");
+    await recordBillerTxn(tx as never, {
+      ...sale, channel: "TOPUP", faceAmount: 100_000n, cashAmount: 100_000n, commission: 2_000n,
+      postedWithSale: true, note: "pos-sale:sale-1", cards: { "1000": 1 },
+    });
+    expect(postLedger).not.toHaveBeenCalled();
+    expect(recordBillProfitIncome).not.toHaveBeenCalled();
+    expect(tx.billerTxn.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ channel: "TOPUP", cashAmount: 100_000n, cards: "{\"1000\":1}", note: "pos-sale:sale-1" }),
+    });
   });
 
   it("leaves a float purchase untyped", async () => {

@@ -136,7 +136,7 @@ export function Input({ label, error, ...props }: {
   label?: string; error?: string;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="block">
+    <label className="block min-w-0 max-w-full">
       {label && <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>}
       <input
         {...props}
@@ -154,12 +154,12 @@ export function Select({ label, children, ...props }: {
   label?: string; children: ReactNode;
 } & React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <label className="block">
+    <label className="block min-w-0 max-w-full">
       {label && <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>}
       <select
         {...props}
         className={cn(
-          "min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100 sm:min-h-10 sm:text-sm",
+          "min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100 sm:min-h-10 sm:text-sm",
           props.className
         )}
       >
