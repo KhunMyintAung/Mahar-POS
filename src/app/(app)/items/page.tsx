@@ -2,6 +2,7 @@
 
 import { shopZone } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { correctProductName } from "@/lib/autoCorrect";
 import { Download, Plus } from "lucide-react";
 import { api } from "@/lib/client";
@@ -513,6 +514,7 @@ export default function ItemsPage() {
                 <td className="px-3 py-2.5 text-right font-medium tabular-nums">{fmtMoney(it.sellingPrice)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-xs text-gray-500">{it.sku}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                  <Link href={`/items/${it.id}`} className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">History</Link>
                   {levels.get(it.id)?.trackSerial && (
                     <Button size="sm" variant="ghost" onClick={() => setImeiFor(levels.get(it.id)!)}>{`IMEI ${levels.get(it.id)!.imeiInStock ?? 0}/${levels.get(it.id)!.totalQty}`}</Button>
                   )}
@@ -579,6 +581,7 @@ export default function ItemsPage() {
                     {it.stockLevels.length > 1 && it.stockLevels.map((l) => (
                       <span key={l.branchId}>{`${branches.find((b) => b.id === l.branchId)?.name ?? "Branch"}: ${l.quantity}`}</span>
                     ))}
+                    <Link href={`/items/${it.id}`} className="font-medium text-blue-600 hover:underline">Stock Movement History</Link>
                   </div>
                 </td>
               </tr>
