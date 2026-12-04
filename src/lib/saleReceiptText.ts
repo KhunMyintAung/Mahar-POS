@@ -1,9 +1,8 @@
-/** The words on a sale receipt. Like the repair voucher it is the customer's, so it follows
- *  the shop's main currency, not the language the till is shown in: Thai for a THB shop,
- *  English otherwise (an MMK shop's receipt has always printed in English).
+/** The words on a sale receipt. They follow the language the app is showing
+ *  (Myanmar, English or Thai), so a slip is not half in one language and half in another.
  */
 
-import { currencyLanguage } from "@/lib/currency";
+import type { AppLanguage } from "@/lib/currency";
 
 export interface ReceiptText {
   title: string;
@@ -54,6 +53,29 @@ const EN: ReceiptText = {
   foc: "FOC",
 };
 
+const MM: ReceiptText = {
+  title: "အရောင်း ပြေစာ",
+  invoice: "ဘောက်ချာ",
+  date: "ရက်စွဲ",
+  cashier: "ငွေကိုင်",
+  item: "ပစ္စည်း",
+  qty: "အရေအတွက်",
+  price: "ဈေးနှုန်း",
+  amount: "ငွေပမာဏ",
+  subtotal: "စုစုပေါင်းခွဲ",
+  discount: "လျှော့ဈေး",
+  total: "စုစုပေါင်း",
+  paid: "ပေးချေပြီး",
+  change: "အကြွေ",
+  owing: "ကျန်ငွေ",
+  customer: "ဖောက်သည်",
+  walkIn: "လမ်းလျှောက် ဖောက်သည်",
+  thanks: "ကျေးဇူးတင်ပါသည်။",
+  until: "ထိ",
+  note: "မှတ်ချက်",
+  foc: "အခမဲ့",
+};
+
 const TH: ReceiptText = {
   title: "ใบเสร็จรับเงิน",
   invoice: "เลขที่",
@@ -77,12 +99,14 @@ const TH: ReceiptText = {
   foc: "ฟรี",
 };
 
-/** True when the receipt is written in the shop's own language and must be left as it is,
- *  rather than following the screen's language like the rest of the page. */
-export function receiptHasOwnLanguage(currency: string | null | undefined): boolean {
-  return currencyLanguage(currency) !== "mm";
+/** The slip text is already the app language, for every shop currency, so the page-wide
+ *  language pass must leave it. */
+export function receiptHasOwnLanguage(currency?: string | null): boolean {
+  return !currency || currency.length > 0;
 }
 
-export function receiptText(currency: string | null | undefined): ReceiptText {
-  return currencyLanguage(currency) === "th" ? TH : EN;
+export function receiptText(language: AppLanguage = "en"): ReceiptText {
+  if (language === "mm") return MM;
+  if (language === "th") return TH;
+  return EN;
 }

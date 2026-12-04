@@ -5,7 +5,7 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { Button, Card, CardTitle, useToast } from "@/components/ui";
 
-/** Largest stored logo. Wide word-mark logos keep their full width; plenty for a 58mm slip
+/** Largest stored logo. Wide word-mark logos keep their full width; plenty for an 80mm slip
  *  and small enough to live in the database and travel with every print. */
 const MAX_WIDTH = 640;
 const MAX_HEIGHT = 320;

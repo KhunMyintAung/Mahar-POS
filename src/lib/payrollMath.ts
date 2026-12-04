@@ -1,3 +1,7 @@
+import type { AppLanguage } from "@/lib/currency";
+import { paySlipWords, slipMonthLabel } from "@/lib/slipCopy";
+import { readAppLanguage } from "@/lib/slipLanguage";
+
 /** Payroll figures shared by the salary screen, the payment, and the pay slip.
  *
  *  The no-days-off bonus is part of basic pay, not a bonus held with the deposit:
@@ -116,6 +120,8 @@ export function guaranteeFund(input: GuaranteeInput): GuaranteeSummary {
 
 export interface PaySlip {
   shopName: string;
+  /** Settings → Business logo, as a data URL. Printed above the shop name. */
+  shopLogo?: string | null;
   staffName: string;
   month: string;
   currency: string;
@@ -145,22 +151,20 @@ function esc(value: string): string {
   return value.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 }
 
-function monthLabel(month: string): string {
-  const [y, m] = month.split("-").map(Number);
-  if (!y || !m) return month;
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
-}
-
-/** 80mm pay slip. Net salary is the large line; the guarantee fund is its own block. */
-export function paySlipHtml(slip: PaySlip): string {
+/** 80mm pay slip. Net salary is the large line; the guarantee fund is its own block.
+ *  The words follow the app language. A logo, when the shop has one, is on the slip. */
+export function paySlipHtml(slip: PaySlip, language: AppLanguage = readAppLanguage() ?? "en"): string {
+  const t = paySlipWords(language);
   const cur = esc(slip.currency || "MMK");
   const row = (label: string, amount: bigint, extra = "") =>
-    `<div class="row"><span>${label}</span><b class="${extra}">${money(amount)} ${cur}</b></div>`;
+    `<div class="row"><span>${esc(label)}</span><b class="${extra}">${money(amount)} ${cur}</b></div>`;
   const gross = grossBasePay(slip.basic, slip.attendanceBonus);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Pay slip</title>
+  const logo = slip.shopLogo ? `<img class="slip-logo" src="${esc(slip.shopLogo)}" alt=""/>` : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(t.title)}</title>
 <style>
-  @page { margin: 0; }
-  body { width: 80mm; margin: 0 auto; padding: 2mm; font-family: Arial, 'Pyidaungsu', sans-serif; color: #111; font-size: 12px; }
+  @page { size: 80mm auto; margin: 0; }
+  body { width: 80mm; margin: 0 auto; padding: 2mm; font-family: Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif; color: #111; font-size: 12px; background: #fff; }
+  .slip-logo { display: block; max-width: 70mm; height: 16mm; object-fit: contain; margin: 0 auto 4px; }
   h1 { font-size: 16px; text-align: center; margin: 0; }
   h2 { font-size: 13px; text-align: center; margin: 2px 0 8px; font-weight: 600; }
   .who { text-align: center; margin: 0 0 8px; }
@@ -169,25 +173,26 @@ export function paySlipHtml(slip: PaySlip): string {
   .net b { font-size: 20px; }
   h3 { font-size: 12px; margin: 12px 0 4px; border-top: 1px dashed #777; padding-top: 6px; }
 </style></head><body>
+${logo}
 <h1>${esc(slip.shopName || "Shop")}</h1>
-<h2>Pay slip</h2>
-<p class="who"><b>${esc(slip.staffName)}</b><br/>${esc(monthLabel(slip.month))}</p>
-${row("Basic salary", slip.basic)}
-${row("Attendance bonus", slip.attendanceBonus)}
-${row("Gross base pay", gross)}
-<div class="row"><span>Absent days</span><b>${slip.absentDays}</b></div>
-${row("Absence deduction", -slip.absentDeduction)}
-${row("Other bonus", slip.otherBonus)}
-${row("Advance", -slip.advance)}
-${slip.commission !== 0n ? row("Commission", slip.commission) : ""}
-${slip.otherDeduction !== 0n ? row("Other deduction", -slip.otherDeduction) : ""}
-${slip.deposit !== 0n ? row("Deposit kept", -slip.deposit) : ""}
-<div class="row net"><span>Net salary</span><b>${money(slip.net)} ${cur}</b></div>
-<h3>Deposit / Guarantee fund</h3>
-${row("Previous balance", slip.guarantee.previous)}
-${row("This month", slip.guarantee.currentMonth)}
-${row("Withdrawn", -slip.guarantee.withdrawn)}
-${row("Remaining balance", slip.guarantee.remaining)}
+<h2>${esc(t.title)}</h2>
+<p class="who"><b>${esc(slip.staffName)}</b><br/>${esc(slipMonthLabel(slip.month, language))}</p>
+${row(t.basic, slip.basic)}
+${row(t.attendance, slip.attendanceBonus)}
+${row(t.gross, gross)}
+<div class="row"><span>${esc(t.absentDays)}</span><b>${slip.absentDays}</b></div>
+${row(t.absence, -slip.absentDeduction)}
+${row(t.otherBonus, slip.otherBonus)}
+${row(t.advance, -slip.advance)}
+${slip.commission !== 0n ? row(t.commission, slip.commission) : ""}
+${slip.otherDeduction !== 0n ? row(t.otherDeduction, -slip.otherDeduction) : ""}
+${slip.deposit !== 0n ? row(t.deposit, -slip.deposit) : ""}
+<div class="row net"><span>${esc(t.net)}</span><b>${money(slip.net)} ${cur}</b></div>
+<h3>${esc(t.fund)}</h3>
+${row(t.previous, slip.guarantee.previous)}
+${row(t.thisMonth, slip.guarantee.currentMonth)}
+${row(t.withdrawn, -slip.guarantee.withdrawn)}
+${row(t.remaining, slip.guarantee.remaining)}
 <script>window.onload=function(){window.print();}<\/script>
 </body></html>`;
 }

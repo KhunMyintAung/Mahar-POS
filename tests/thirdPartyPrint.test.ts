@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildTextRepair, buildTextReceipt, rawbtUrl } from "@/lib/thermalReceipt";
+import { buildTextRepair, buildTextReceipt, rawbtUrl, WIDTH_80MM } from "@/lib/thermalReceipt";
 import type { ReceiptData } from "@/components/SaleReceipt";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
 import { htmlToSlipText, parseThirdPartyPrint, selectPrintPath } from "@/lib/thirdPartyPrint";
+import { phoneDelivery } from "@/lib/thirdPartyPrintSend";
 
 const sale: ReceiptData = {
   txnNo: "SAL-1", at: "2026-08-13T07:20:00.000Z", shopName: "Mahar Shwe Mobile",
@@ -49,6 +50,15 @@ describe("third-party print setting", () => {
   });
 });
 
+describe("phone picture delivery", () => {
+  it("shares a picture on iPhone and on Android Share, and sends RawBT the raster on Android", () => {
+    expect(phoneDelivery({ ios: true, app: "rawbt" })).toBe("image-share");
+    expect(phoneDelivery({ ios: true, app: "share" })).toBe("image-share");
+    expect(phoneDelivery({ ios: false, app: "share" })).toBe("image-share");
+    expect(phoneDelivery({ ios: false, app: "rawbt" })).toBe("rawbt-image");
+  });
+});
+
 describe("repair ticket text", () => {
   const ticket: RepairVoucherData = {
     jobNo: "MS0012", at: "2026-08-13T07:20:00.000Z", shopName: "Mahar Shwe Mobile",
@@ -63,6 +73,6 @@ describe("repair ticket text", () => {
     expect(text).toContain("No display");
     expect(text).toContain("25,000");
     expect(text).toContain("5,000");
-    for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(32);
+    for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
   });
 });

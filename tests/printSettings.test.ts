@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { pageCss, printableMm, slipZoom } from "@/lib/printSettings";
+import { pageCss, printableMm, ROLL_MM, slipZoom } from "@/lib/printSettings";
 
 describe("receipt paper", () => {
-  it("prints a 58mm slip as it is on 58mm paper", () => {
-    expect(slipZoom(58)).toBe(1);
-    expect(pageCss(58)).toBe("@page{margin:0}");
-  });
-
-  it("tells the printer the paper is 80mm and fills the space inside 3mm margins", () => {
-    expect(pageCss(80)).toBe("@page{size:80mm auto;margin:3mm}");
-    expect(printableMm(80)).toBe(74);
-    expect(slipZoom(80) * 58).toBeCloseTo(74);
+  it("lays the roll out at 80mm with no zoom and no 58mm page", () => {
+    expect(ROLL_MM).toBe(80);
+    expect(printableMm()).toBe(80);
+    expect(slipZoom()).toBe(1);
+    expect(pageCss()).toBe("@page{size:80mm auto;margin:0}");
+    expect(pageCss()).not.toContain("58mm");
   });
 });

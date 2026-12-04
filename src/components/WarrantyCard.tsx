@@ -6,6 +6,8 @@ import { api } from "@/lib/client";
 import { fmtDateTime } from "@/lib/format";
 import { printElement } from "@/lib/printReceipt";
 import { DEFAULT_WARRANTY, WARRANTY_SETTING, parseWarrantySettings } from "@/lib/warranty";
+import { warrantyWords } from "@/lib/slipCopy";
+import { useLanguage } from "@/components/LanguageProvider";
 import { Button, Modal } from "@/components/ui";
 import type { ReceiptData } from "@/components/SaleReceipt";
 
@@ -29,7 +31,7 @@ export function WarrantyCardDialog({ receipt, onClose }: { receipt: ReceiptData 
       {receipt && (
         <div className="space-y-3">
           <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
-            <div ref={slip} className="mx-auto w-[58mm] max-w-full bg-white py-2 shadow">
+            <div ref={slip} className="mx-auto w-[80mm] max-w-full bg-white py-2 shadow">
               <WarrantyCardSlip receipt={receipt} terms={terms} />
             </div>
           </div>
@@ -62,8 +64,9 @@ export function WarrantyCardSlip({ receipt, terms }: {
   receipt: ReceiptData;
   terms: { NEW: string; SECOND: string };
 }) {
+  const t = warrantyWords(useLanguage());
   return (
-    <div className="w-full max-w-[58mm] text-black">
+    <div data-slip-preview="warranty" data-no-i18n className="w-[80mm] max-w-full bg-white text-black">
       {warrantyLines(receipt).map((line, index) => {
         const [heading, ...body] = (line.warrantyCondition === "SECOND" ? terms.SECOND : terms.NEW)
           .split("\n").map((l) => l.trim()).filter(Boolean);
@@ -72,28 +75,28 @@ export function WarrantyCardSlip({ receipt, terms }: {
             <div className="text-center">
               {receipt.shopLogo && (
                 // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
-                <img src={receipt.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[46mm] object-contain" />
+                <img src={receipt.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[70mm] object-contain" />
               )}
               <div className="text-[13px] font-bold">{receipt.shopName}</div>
               {(receipt.shopPhone || receipt.shopAddress) && (
                 <div>{[receipt.shopPhone, receipt.shopAddress].filter(Boolean).join(" · ")}</div>
               )}
-              <div className="mt-1 text-[12px] font-bold">WARRANTY CARD</div>
+              <div className="mt-1 text-[14px] font-bold">{t.title}</div>
             </div>
 
             <div className="my-1 border-t border-dashed border-black" />
 
-            <div className="flex justify-between"><span>Voucher</span><b className="font-mono">{receipt.txnNo}</b></div>
-            <div className="flex justify-between"><span>Date</span><span>{fmtDateTime(receipt.at)}</span></div>
-            {receipt.customerName && <div className="flex justify-between"><span>Customer</span><span>{receipt.customerName}</span></div>}
-            <div className="mt-1 text-[12px] font-bold">{line.name}</div>
-            <div className="flex justify-between"><span>Price</span><span>{money(line.unitPrice)} MMK</span></div>
+            <div className="flex justify-between"><span>{t.voucher}</span><b className="font-mono">{receipt.txnNo}</b></div>
+            <div className="flex justify-between"><span>{t.date}</span><span>{fmtDateTime(receipt.at)}</span></div>
+            {receipt.customerName && <div className="flex justify-between"><span>{t.customer}</span><span>{receipt.customerName}</span></div>}
+            <div className="mt-1 text-[13px] font-bold">{line.name}</div>
+            <div className="flex justify-between"><span>{t.price}</span><span>{money(line.unitPrice)} {receipt.currency ?? "MMK"}</span></div>
             {line.imeis && line.imeis.length > 0 && <div className="font-mono">IMEI: {line.imeis.join(", ")}</div>}
-            {line.note && <div>Note: {line.note}</div>}
+            {line.note && <div>{t.note}: {line.note}</div>}
 
             <div className="mx-auto my-1.5 w-fit rounded border-2 border-black px-2 py-0.5 text-center font-bold">
               ✔ {line.warranty}
-              {line.warrantyUntil && <div className="text-[9px] font-normal">until {day(line.warrantyUntil)}</div>}
+              {line.warrantyUntil && <div className="text-[10px] font-normal">{t.until} {day(line.warrantyUntil)}</div>}
             </div>
 
             {heading && (
@@ -109,9 +112,9 @@ export function WarrantyCardSlip({ receipt, terms }: {
             <div className="mt-6 flex items-end justify-between">
               <div className="text-center">
                 {receipt.cashierName && <div className="font-bold uppercase">{receipt.cashierName}</div>}
-                <div className="border-t border-black px-1">ရောင်းသူ</div>
+                <div className="border-t border-black px-1">{t.seller}</div>
               </div>
-              <div className="border-t border-black px-1">ဝယ်သူ</div>
+              <div className="border-t border-black px-1">{t.buyer}</div>
             </div>
           </div>
         );

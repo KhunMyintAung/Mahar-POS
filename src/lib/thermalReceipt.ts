@@ -3,6 +3,8 @@ import type { RepairVoucherData } from "@/components/RepairVoucher";
 import { REPAIR_STATUS_LABELS, type RepairStatus } from "@/lib/repairStatus";
 import { receiptText } from "@/lib/saleReceiptText";
 import { voucherText } from "@/lib/repairVoucherText";
+import { readAppLanguage, receiptLanguage } from "@/lib/slipLanguage";
+import type { AppLanguage } from "@/lib/currency";
 import { businessDateOf, shopZone } from "@/lib/dates";
 
 /** The slip as plain text for RawBT and the share-to-print-app path.
@@ -15,33 +17,22 @@ import { businessDateOf, shopZone } from "@/lib/dates";
  *  because an M810's text fonts are ASCII only and Myanmar comes out wrong as Unicode.
  *  The PC print window is a separate HTML page and does not use this file.
  *
- *  So the output is columns of characters, not a layout. 58mm at the usual font is 32
- *  characters, and 80mm at that same font is 48 (576 dots / 12). The device's choice is
- *  localStorage `mahar.paperWidth` (Settings → Printing). Callers that omit the width,
- *  including `buildTextReceipt(sale)`, follow that choice.
+ *  So the output is columns of characters, not a layout. An 80mm roll at the usual font
+ *  is 48 characters (576 dots / 12). Phone printing does not send this text to RawBT:
+ *  it prints a picture of the on-screen slip. This text is the share fallback and the
+ *  picture's fallback when the preview cannot be drawn.
  */
 
-/** Characters across a 58mm roll in the printer's normal font. */
-export const WIDTH_58MM = 32;
-/** Characters across an 80mm roll in that same font. */
+/** Characters across the 80mm roll in the printer's normal font. */
 export const WIDTH_80MM = 48;
 
-/** Same key as getPaperWidth() in printSettings.ts. Kept here so a text slip does not
- *  pull in the browser print helpers. */
-const PAPER_KEY = "mahar.paperWidth";
-
-export function columnsForPaper(paper: 58 | 80): number {
-  return paper === 80 ? WIDTH_80MM : WIDTH_58MM;
+export function columnsForPaper(): number {
+  return WIDTH_80MM;
 }
 
-/** Columns for the paper this device chose. 58mm when nothing is stored or storage is blocked. */
+/** Columns for the roll. A stored 58mm choice is not read. */
 export function deviceTextColumns(): number {
-  try {
-    const storage = (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage;
-    return storage?.getItem(PAPER_KEY) === "80" ? WIDTH_80MM : WIDTH_58MM;
-  } catch {
-    return WIDTH_58MM;
-  }
+  return WIDTH_80MM;
 }
 
 function money(value: number): string {
@@ -95,9 +86,10 @@ export function wrap(text: string, width = deviceTextColumns()): string[] {
 export function buildTextReceipt(data: ReceiptData, width = deviceTextColumns()): string {
   const rule = "-".repeat(width);
   const lines: string[] = [];
-  const t = receiptText(data.currency);
+  const t = receiptText(receiptLanguage(data.currency));
 
   lines.push(centre(data.shopName, width));
+  lines.push(centre(t.title, width));
   if (data.shopPhone) lines.push(centre(data.shopPhone, width));
   if (data.shopAddress) for (const part of wrap(data.shopAddress, width)) lines.push(centre(part, width));
   lines.push(rule);
@@ -105,31 +97,36 @@ export function buildTextReceipt(data: ReceiptData, width = deviceTextColumns())
   lines.push(data.txnNo);
   lines.push(new Date(data.at).toLocaleString("en-GB", { hour12: false, timeZone: shopZone() }));
   if (data.customerName) lines.push(`${t.customer}: ${data.customerName}`);
-  if (data.cashierName) lines.push(`${data.currency === "THB" ? t.cashier : "By"}: ${data.cashierName}`);
+  if (data.cashierName) lines.push(`${t.cashier}: ${data.cashierName}`);
   lines.push(rule);
 
   for (const line of data.lines) {
     // The name gets its own line so a long one never squeezes the numbers.
     for (const part of wrap(line.name, width)) lines.push(part);
     lines.push(line.unitPrice === 0
-      ? row(`  ${line.quantity} x ${data.currency === "THB" ? t.foc : "FOC (gift)"}`, t.foc, width)
+      ? row(`  ${line.quantity} x ${t.foc}`, t.foc, width)
       : row(`  ${line.quantity} x ${money(line.unitPrice)}`, money(line.quantity * line.unitPrice), width));
   }
   lines.push(rule);
 
   lines.push(row(t.subtotal, money(data.subtotal), width));
   if (data.discount > 0) lines.push(row(t.discount, `-${money(data.discount)}`, width));
-  lines.push(row(data.currency === "THB" ? t.total : "TOTAL", `${money(data.total)}${data.currency ? ` ${data.currency}` : ""}`, width));
+  lines.push(row(t.total, `${money(data.total)}${data.currency ? ` ${data.currency}` : ""}`, width));
   lines.push(row(t.paid, money(data.paid), width));
   if (data.change > 0) lines.push(row(t.change, money(data.change), width));
   if (data.credit > 0) lines.push(row(t.owing, money(data.credit), width));
 
   lines.push(rule);
-  lines.push(centre(data.currency === "THB" ? t.thanks : "Thank you", width));
+  lines.push(centre(t.thanks, width));
   // Blank lines so the last line clears the tear-off edge on printers with no cutter.
   lines.push("", "", "");
 
   return lines.join("\n");
+}
+
+/** App language, then the voucher's own language, then the shop currency. */
+export function repairSlipLanguage(data: { language?: AppLanguage; currency?: string }): AppLanguage {
+  return readAppLanguage() ?? data.language ?? (data.currency === "THB" ? "th" : "en");
 }
 
 /** A repair voucher or receipt as plain text, for the same Bluetooth print app. */
@@ -137,8 +134,7 @@ export function buildTextRepair(data: RepairVoucherData, width = deviceTextColum
   const rule = "-".repeat(width);
   const lines: string[] = [];
   const receipt = data.status === "DELIVERED";
-  // Explicit voucher language wins; older unlabelled calls retain their English output.
-  const t = voucherText(data.language ?? (data.currency === "THB" ? "th" : "en"));
+  const t = voucherText(repairSlipLanguage(data));
   const amount = (value: number) => `${money(value)}${data.currency ? ` ${data.currency}` : ""}`;
   const push = (text: string) => {
     for (const part of wrap(text, width)) lines.push(part);
@@ -154,7 +150,7 @@ export function buildTextRepair(data: RepairVoucherData, width = deviceTextColum
   const parsed = new Date(data.at);
   const day = Number.isNaN(parsed.getTime()) ? data.at.slice(0, 10) : businessDateOf(parsed);
   if (/^\d{4}-\d{2}-\d{2}/.test(day)) lines.push(day);
-  if (data.customerName) push(`${data.language || data.currency ? t.name : "Customer"}: ${data.customerName}`);
+  if (data.customerName) push(`${t.name}: ${data.customerName}`);
   if (data.customerPhone) push(data.customerPhone);
   const device = [data.deviceBrand, data.deviceModel].filter(Boolean).join(" ");
   if (device) push(device);
