@@ -224,13 +224,19 @@ export async function publicShop(slug: string) {
   const items = await prisma.item.findMany({
     where: { businessId: business.id, onlineVisible: true, active: true, deletedAt: null },
     select: {
-      id: true, name: true, description: true, sellingPrice: true, model: true, variant: true,
-      category: { select: { name: true } },
+      id: true, name: true, description: true, sellingPrice: true, model: true, variant: true, trackSerial: true,
+      category: { select: { name: true, parentId: true } },
       images: { select: { id: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] },
     },
     orderBy: { name: "asc" },
   });
   const stock = await stockByItem(items.map((i) => i.id));
+  // A sub-category is "Second" under "Phone". The leaf name stays what the shop shows;
+  // the parent is only so a second-hand phone is not folded into a variant group.
+  const parentIds = [...new Set(items.map((i) => i.category?.parentId).filter((id): id is string => Boolean(id)))];
+  const parents = parentIds.length
+    ? new Map((await prisma.itemCategory.findMany({ where: { id: { in: parentIds } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]))
+    : new Map<string, string>();
   return {
     business,
     cfg,
@@ -239,6 +245,8 @@ export async function publicShop(slug: string) {
       name: i.name,
       description: i.description ?? "",
       category: i.category?.name ?? "",
+      parentCategory: i.category?.parentId ? parents.get(i.category.parentId) ?? "" : "",
+      trackSerial: i.trackSerial,
       model: i.model ?? "",
       variant: i.variant ?? "",
       price: i.sellingPrice,

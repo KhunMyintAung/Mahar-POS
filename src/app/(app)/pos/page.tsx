@@ -20,7 +20,7 @@ import { printSaleReceipt } from "@/lib/slipPrint";
 import { PageHeader } from "@/components/PageHeader";
 import { BrandChip } from "@/components/BrandChip";
 import { RepairHandBack, type HandBackJob } from "@/components/RepairHandBack";
-import { groupByModel, variantLabel, type ModelGroup } from "@/lib/variants";
+import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
 import { isNetworkError, useNetMode } from "@/lib/netMode";
 import { enqueueSale } from "@/lib/offlineSales";
 import { posDataUrls } from "@/lib/posData";
@@ -734,9 +734,7 @@ export default function PosPage() {
               // A model with variants is one tile; the variant is picked from it.
               if (g.items.length > 1) {
                 const left = g.items.reduce((n, it) => n + Math.max(0, stockOf(it) - inCart(it.id)), 0);
-                const prices = g.items.map((it) => BigInt(it.sellingPrice));
-                const low = prices.reduce((a, b) => (b < a ? b : a));
-                const high = prices.reduce((a, b) => (b > a ? b : a));
+                const { low, high } = priceSpan(g.items.map((it) => BigInt(it.sellingPrice)));
                 return (
                   <button
                     key={g.key}

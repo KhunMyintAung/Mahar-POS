@@ -231,7 +231,7 @@ export const MANUAL_EN: Record<string, ManualText> = {
     description: "New items, SKU/barcode, cost and selling price, minimum stock, expiry date, model/variant, changing prices in bulk, and CSV import/export.",
     steps: [
       { t: "New item", d: "Items → New item. Fill in Name, Category, Unit, Cost price, Selling price and Min stock. If you leave SKU empty it is made from the name. The barcode can be read in with a scanner." },
-      { t: "Model and variant", d: "For something like the iPhone 13 that comes in several storage sizes and colours, enter 'iPhone 13' under Model (groups variants) and '128GB · Blue' under Variant. The POS shows the variants grouped under the model." },
+      { t: "Model and variant", d: "For something like the iPhone 13 that comes in several storage sizes and colours, enter 'iPhone 13' under Model (groups variants) and '128GB · Blue' under Variant. The POS shows the variants grouped under the model. A second-hand phone, or any phone tracked by IMEI, stays on its own row even when the model is the same." },
       { t: "Expiry date", d: "For food or medicine, enter the Expiry date (optional)." },
       { t: "Unlimited quantity", d: "For something that is not counted, such as a service charge or a fee, switch on No track stock. It always shows in the POS and stock is not reduced. An item that still has stock must be adjusted to 0 first. It cannot be purchased; record its cost as an expense." },
       { t: "Category and unit", d: "Add or edit categories and units under Categories & Units. Ready-made categories for your kind of shop can be added in one press." },
