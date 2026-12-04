@@ -18,6 +18,8 @@ function fakeTx(order: string[]) {
     user: del("user"),
     branch: del("branch"),
     item: del("item"),
+    itemBarcode: del("itemBarcode"),
+    itemModelTag: del("itemModelTag"),
     sale: del("sale"),
     purchase: del("purchase"),
     receivable: del("receivable"),
@@ -76,6 +78,8 @@ describe("purgeBusiness", () => {
     before("purchaseLine", "purchase");
     before("stockTransferLine", "stockTransfer");
     before("stockTransferLine", "item");
+    before("itemBarcode", "item");
+    before("itemModelTag", "item");
     before("receivablePayment", "receivable");
     before("payablePayment", "payable");
     before("stockLevel", "item");
