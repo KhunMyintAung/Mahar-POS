@@ -7,6 +7,8 @@ import { recordBillProfitIncome } from "./incomeExpenseService";
 import { assertDateOpen } from "./closeGuard";
 import { businessNoon } from "@/lib/backdate";
 import { channelOfSale, type SaleChannel } from "@/lib/billerChannel";
+import { cardsTotal } from "@/lib/billerCards";
+import { isPosLinkedTopup } from "@/lib/posTopup";
 
 /** Top-up billers: the float a phone shop holds with each operator.
  *
@@ -133,6 +135,10 @@ export async function recordBillerTxn(
     date?: string;
     /** Sales only: Eload or a top-up card. Left out, the biller's own type is used. */
     channel?: SaleChannel;
+    /** Top-up cards tapped on the till: face value in kyat to how many. */
+    cards?: Record<string, number>;
+    /** The POS sale already put this cash in the wallet. Do not post it, or Bill Profit, again. */
+    postedWithSale?: boolean;
   }
 ) {
   const biller = await tx.biller.findFirst({
@@ -168,6 +174,10 @@ export async function recordBillerTxn(
   });
 
   const txnNo = await nextNumber(tx, opts.businessId, "BILLER");
+  const storedFace = opts.kind === "ADJUST" ? delta : opts.faceAmount;
+  const cardJson = opts.cards && opts.kind !== "ADJUST" && biller.type === "TOPUP_CARD" && cardsTotal(opts.cards) * 100n === storedFace
+    ? JSON.stringify(opts.cards)
+    : undefined;
   const record = await tx.billerTxn.create({
     data: {
       txnNo,
@@ -175,7 +185,7 @@ export async function recordBillerTxn(
       branchId: opts.branchId ?? biller.branchId,
       billerId: biller.id,
       kind: opts.kind,
-      faceAmount: opts.kind === "ADJUST" ? delta : opts.faceAmount,
+      faceAmount: storedFace,
       commission,
       cashAmount: opts.cashAmount,
       profit,
@@ -184,14 +194,16 @@ export async function recordBillerTxn(
       customerPhone: opts.customerPhone,
       note: opts.note,
       channel: opts.kind === "SALE" ? channelOfSale(opts.channel, biller.type) : null,
+      cards: cardJson,
       createdById: opts.userId,
       ...(at ? { createdAt: at } : {}),
     },
   });
 
   // Buying credit takes money out of the drawer; selling it puts money in. An adjustment
-  // is a correction to the float alone and never touches a wallet.
-  if (opts.kind !== "ADJUST" && opts.cashAmount > 0n && opts.walletId) {
+  // is a correction to the float alone and never touches a wallet. A till sale already
+  // posted this cash with the POS sale, so the float moves and the wallet does not.
+  if (!opts.postedWithSale && opts.kind !== "ADJUST" && opts.cashAmount > 0n && opts.walletId) {
     await postLedger(tx, {
       businessId: opts.businessId,
       walletId: opts.walletId,
@@ -206,7 +218,8 @@ export async function recordBillerTxn(
   }
 
   // The profit on a sale goes into Income as Bill Profit (Other income) by itself.
-  if (opts.kind === "SALE" && profit > 0n) await recordBillProfitIncome(tx, { businessId: opts.businessId, userId: opts.userId, billerTxnId: record.id });
+  // A till sale's cash is already the POS sale, so that profit is not entered again.
+  if (!opts.postedWithSale && opts.kind === "SALE" && profit > 0n) await recordBillProfitIncome(tx, { businessId: opts.businessId, userId: opts.userId, billerTxnId: record.id });
 
   await audit(tx, {
     businessId: opts.businessId,
@@ -235,7 +248,7 @@ export async function recordBillerTxn(
  */
 export async function voidBillerTxn(
   tx: Tx,
-  opts: { businessId: string; userId: string; txnId: string; reason: string }
+  opts: { businessId: string; userId: string; txnId: string; reason: string; /** Set when the POS sale that took the cash is being cancelled. */ withSale?: boolean }
 ) {
   const record = await tx.billerTxn.findFirst({
     where: { id: opts.txnId, businessId: opts.businessId },
@@ -244,6 +257,8 @@ export async function voidBillerTxn(
   if (!record) throw new ApiError(404, "Movement not found");
   if (record.voidedAt) throw new ApiError(422, `${record.txnNo} is already voided`);
   if (record.biller.deletedAt) throw new ApiError(422, "This biller has been deleted, so its movements can no longer be voided");
+  const linkedToSale = isPosLinkedTopup(record.note);
+  if (linkedToSale && !opts.withSale) throw new ApiError(422, "This top-up was sold on the till. Cancel that POS sale.");
 
   const kind = record.kind as BillerTxnKind;
   // faceAmount is stored signed for an adjustment, so it is the delta itself.
@@ -253,7 +268,8 @@ export async function voidBillerTxn(
     data: { currentBalance: { decrement: delta } },
   });
 
-  if (kind !== "ADJUST" && record.cashAmount > 0n && record.walletId) {
+  // The till wallet movement belongs to the POS sale. Undoing the float does not take the cash out twice.
+  if (!linkedToSale && kind !== "ADJUST" && record.cashAmount > 0n && record.walletId) {
     await postLedger(tx, {
       businessId: opts.businessId,
       walletId: record.walletId,

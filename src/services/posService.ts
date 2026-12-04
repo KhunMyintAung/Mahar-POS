@@ -8,6 +8,9 @@ import { audit } from "@/lib/audit";
 import { assertDateOpen } from "./closeGuard";
 import { cleanImeis, receiveSerials, releaseSaleSerials, removePurchaseSerials, removeTradeInSerials, sellSerials, serialsCost, trackedItemIds } from "./serialService";
 import { averageCost, averageCostWithout } from "@/lib/costing";
+import { todayBusinessDate } from "@/lib/dates";
+import { canSellOnTill, posSaleNote, topupSaleName } from "@/lib/posTopup";
+import { recordBillerTxn, voidBillerTxn } from "@/services/billerService";
 
 // Purchases and sales tie inventory to the money system:
 // - purchase: stock in; paid part leaves a wallet, unpaid part becomes a Payable
@@ -29,12 +32,30 @@ export interface LineInput {
   /** Sales only: goods the shop does not stock, fetched from another shop for this sale.
    *  `cost` is what that shop charges (its best price); itemId is then left empty. */
   outside?: { name: string; cost: bigint };
+  /** Sales only: a physical top-up card. `amount` is one card's face value in kyat.
+   *  The line price is that face value. E-load is not sold this way. */
+  topup?: { billerId: string; amount: number };
 }
 
 /** Items made for goods fetched from another shop carry this SKU prefix. They are kept out
  *  of every list (deleted from the start) and never hold stock; they exist so the sale line,
  *  its receipt and the reports name what was sold. */
 export const OUTSIDE_SKU = "OUTSIDE-";
+/** A top-up card sold on the till. Hidden from the item list; the float stays on the biller. */
+export const TOPUP_SKU = "TOPUP-";
+
+async function topupCardItem(tx: Tx, businessId: string, name: string) {
+  const clean = name.trim().slice(0, 120);
+  const found = await tx.item.findFirst({ where: { businessId, sku: { startsWith: TOPUP_SKU }, name: clean } });
+  if (found) return found;
+  return tx.item.create({
+    data: {
+      businessId, name: clean, sku: `${TOPUP_SKU}${randomUUID().slice(0, 8).toUpperCase()}`,
+      active: false, deletedAt: new Date(), trackStock: false,
+      description: "Top-up card sold on the till. The float and the card count stay on the biller.",
+    },
+  });
+}
 
 async function outsideItem(tx: Tx, businessId: string, name: string, cost: bigint) {
   const clean = name.trim().slice(0, 120);
@@ -276,6 +297,20 @@ export async function createSale(
   if (opts.lines.length === 0) throw new ApiError(422, "A sale needs at least one line");
   // Goods fetched from another shop get their hidden item first, so each line has an item.
   const outsideCost = opts.lines.reduce((a, l) => a + (l.outside ? BigInt(l.quantity) * l.outside.cost : 0n), 0n);
+  if (opts.lines.some((l) => l.topup && l.outside)) throw new ApiError(422, "A line cannot be both a top-up card and an outside item");
+  const topupIds = [...new Set(opts.lines.filter((l) => l.topup).map((l) => l.topup!.billerId))];
+  const topupBillers = topupIds.length
+    ? await tx.biller.findMany({ where: { id: { in: topupIds }, businessId: opts.businessId, deletedAt: null } })
+    : [];
+  const billerById = new Map(topupBillers.map((b) => [b.id, b]));
+  for (const l of opts.lines) {
+    if (!l.topup) continue;
+    const biller = billerById.get(l.topup.billerId);
+    if (!biller || !canSellOnTill(biller.type)) throw new ApiError(422, "E-load stays on Top-up Billers. Only a top-up card is sold on the till.");
+    if (!biller.active) throw new ApiError(422, `${biller.name} is switched off`);
+    if (l.unitPrice !== BigInt(l.topup.amount) * 100n) throw new ApiError(422, "A top-up card is sold at its face value");
+    l.itemId = (await topupCardItem(tx, opts.businessId, topupSaleName(biller.name, l.topup.amount))).id;
+  }
   for (const l of opts.lines) {
     if (!l.outside) continue;
     if (l.outside.cost < 0n) throw new ApiError(422, "The other shop's price cannot be negative");
@@ -344,6 +379,21 @@ export async function createSale(
   const soldItems: { name: string; quantity: number }[] = [];
   const saleImeis = await imeisPerLine(tx, opts.businessId, opts.lines);
   for (const [i, l] of opts.lines.entries()) {
+    if (l.topup) {
+      const biller = billerById.get(l.topup.billerId)!;
+      const name = topupSaleName(biller.name, l.topup.amount);
+      soldItems.push({ name, quantity: l.quantity });
+      const lineTotal = BigInt(l.quantity) * l.unitPrice;
+      // Sold at face value: the margin was taken when the float was bought, not again here.
+      totalCost += lineTotal;
+      await tx.saleLine.create({
+        data: {
+          saleId: sale.id, itemId: l.itemId, quantity: l.quantity, unitPrice: l.unitPrice, unitCost: l.unitPrice,
+          lineTotal, note: l.note || null,
+        },
+      });
+      continue;
+    }
     if (l.outside) {
       // Not stocked here: nothing leaves the shelf, and its cost is the other shop's price.
       soldItems.push({ name: l.outside.name.trim(), quantity: l.quantity });
@@ -397,6 +447,40 @@ export async function createSale(
   }
   const profit = total - totalCost;
   await tx.sale.update({ where: { id: sale.id }, data: { totalCost, profit } });
+
+  // The till posts the cash once, on this sale, including any top-up cards. The biller
+  // row moves the float and keeps the card count and the TOPUP channel. It does not
+  // post the wallet or Bill Profit again.
+  const cardGroups = new Map<string, { face: bigint; cards: Record<string, number>; sellPercent: number }>();
+  for (const l of opts.lines) {
+    if (!l.topup) continue;
+    const biller = billerById.get(l.topup.billerId)!;
+    const group = cardGroups.get(biller.id) ?? { face: 0n, cards: {}, sellPercent: biller.sellPercent };
+    group.face += l.unitPrice * BigInt(l.quantity);
+    group.cards[String(l.topup.amount)] = (group.cards[String(l.topup.amount)] ?? 0) + l.quantity;
+    cardGroups.set(biller.id, group);
+  }
+  const saleWallet = receipts[0]?.walletId ?? opts.walletId;
+  for (const [billerId, group] of cardGroups) {
+    const faceKyat = Number(group.face / 100n);
+    const commission = BigInt(Math.max(0, Math.round(faceKyat * group.sellPercent / 100))) * 100n;
+    await recordBillerTxn(tx, {
+      businessId: opts.businessId,
+      userId: opts.userId,
+      branchId: opts.branchId,
+      billerId,
+      kind: "SALE",
+      faceAmount: group.face,
+      cashAmount: group.face,
+      commission,
+      walletId: saleWallet,
+      channel: "TOPUP",
+      cards: group.cards,
+      note: posSaleNote(sale.id),
+      postedWithSale: true,
+      date: opts.date < todayBusinessDate() ? opts.date : undefined,
+    });
+  }
 
   for (const r of receipts) {
     await postLedger(tx, {
@@ -581,6 +665,13 @@ export async function cancelSaleOrPurchase(
       if (owed && owed.paidAmount > 0n)
         throw new ApiError(422, "Cannot cancel: the other shop has already been paid part of what was owed");
       if (owed) await tx.payable.update({ where: { id: owed.id }, data: { status: "CANCELLED", remainingAmount: 0n } });
+    }
+    const linked = await tx.billerTxn.findMany({
+      where: { businessId: opts.businessId, voidedAt: null, note: posSaleNote(record.id) },
+      select: { id: true },
+    });
+    for (const txn of linked) {
+      await voidBillerTxn(tx, { businessId: opts.businessId, userId: opts.userId, txnId: txn.id, reason: opts.reason, withSale: true });
     }
     if (s.receivableId) {
       const rec = await tx.receivable.findUnique({ where: { id: s.receivableId } });
