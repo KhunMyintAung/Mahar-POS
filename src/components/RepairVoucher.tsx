@@ -7,6 +7,7 @@ import { fmtDateTime } from "@/lib/format";
 import type { AppLanguage } from "@/lib/currency";
 import type { RepairStatus } from "@/lib/repairStatus";
 import { voucherText } from "@/lib/repairVoucherText";
+import { buildRepairVoucherHtml } from "@/lib/slipPrint";
 import { usePrintSlip } from "@/lib/usePrintSlip";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -211,5 +212,37 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
           <div className="border-t border-black px-1">{t.collector}</div>
         </div>}
       </div>
+  );
+}
+
+/** Shows the exact HTML document used by Desktop printing, without running its auto-print script. */
+export function RepairVoucherPrintPreview({ data }: { data: RepairVoucherData & { costItems?: unknown } }) {
+  const [preview, setPreview] = useState<{ data: RepairVoucherData & { costItems?: unknown }; html: string } | null>(null);
+  const [height, setHeight] = useState(420);
+
+  useEffect(() => {
+    let live = true;
+    void buildRepairVoucherHtml(data, { preview: true }).then((html) => {
+      if (live) setPreview({ data, html });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [data]);
+
+  const srcDoc = preview?.data === data ? preview.html : "";
+
+  return (
+    <iframe
+      title="Repair voucher print preview"
+      srcDoc={srcDoc}
+      scrolling="no"
+      onLoad={(event) => {
+        const doc = event.currentTarget.contentDocument;
+        if (!doc) return;
+        const contentHeight = Math.max(doc.body?.scrollHeight ?? 0, doc.documentElement?.scrollHeight ?? 0);
+        if (contentHeight > 0) setHeight(contentHeight);
+      }}
+      className="block w-[80mm] max-w-full border-0 bg-white"
+      style={{ height: `${height}px` }}
+    />
   );
 }

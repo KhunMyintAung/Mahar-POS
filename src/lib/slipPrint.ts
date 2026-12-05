@@ -17,7 +17,7 @@ import { voucherText } from "@/lib/repairVoucherText";
 import { receiptText } from "@/lib/saleReceiptText";
 import { a5PrintCss, getDocumentPaper, usesA5Sheet } from "@/lib/documentPaper";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
-import { buildTextReceipt, buildTextRepair, repairSlipLanguage } from "@/lib/thermalReceipt";
+import { buildTextReceipt, repairSlipLanguage } from "@/lib/thermalReceipt";
 import { htmlToSlipText } from "@/lib/thirdPartyPrint";
 import { findSlipPreview } from "@/lib/slipSnapshot";
 import { sendSlipToPhone, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
@@ -235,18 +235,11 @@ export function printPurchaseVoucher(p: PurchaseSlipData, targetWindow: Window |
   return printWindow(targetWindow, html, p.txnNo);
 }
 
-/** The repair voucher, as the multishop app prints it, with this app's QR to the customer's
- *  status page, its "paid" stamp and the shop's own terms from Settings. */
-export async function printRepairVoucher(repair: RepairVoucherData & { costItems?: unknown }, targetWindow: Window | null = null): Promise<boolean> {
-  if (!cloudPrintActive() && thirdPartyPrintActive()) {
-    const preview = findSlipPreview("repair");
-    if (preview) {
-      return sendSlipToPhone(repair.jobNo, { node: preview, text: buildTextRepair(repair) });
-    }
-  }
-  const cloud = cloudPrintActive();
-  const popup = targetWindow ?? openPrintWindow();
-  if (!popup && !cloud) return false;
+/** The single repair-voucher document used by the on-screen preview and every print path. */
+export async function buildRepairVoucherHtml(
+  repair: RepairVoucherData & { costItems?: unknown },
+  options: { preview?: boolean } = {},
+): Promise<string> {
   let qr = "";
   if (repair.trackUrl) {
     try {
@@ -283,6 +276,19 @@ export async function printRepairVoucher(repair: RepairVoucherData & { costItems
     ${qr ? `<img class="qr" src="${qr}" alt="QR"/>${qrCaption ? `<p class="qr-link">${escapeHtml(qrCaption)}</p>` : ""}` : ""}
     <div class="footer">${receipt ? escapeHtml(t.thanks) : terms.length > 0 ? `<b>${escapeHtml(t.notice)}</b><ul class="terms">${terms.map((line) => `<li>${nl2br(line)}</li>`).join("")}</ul>` : escapeHtml(t.keep)}</div>
     ${receipt ? "" : `<div class="sign"><div>${repair.receivedByName ? `<b>${escapeHtml(repair.receivedByName)}</b><br/>` : ""}${escapeHtml(t.receiver)}</div><div>${escapeHtml(t.collector)}</div></div>`}
-    ${autoPrint(true)}</body></html>`;
+    ${options.preview ? "" : autoPrint(true)}</body></html>`;
+  return html;
+}
+
+/** Print the same document shown in the repair-voucher preview. */
+export async function printRepairVoucher(repair: RepairVoucherData & { costItems?: unknown }, targetWindow: Window | null = null): Promise<boolean> {
+  const cloud = cloudPrintActive();
+  const phonePrint = !cloud && thirdPartyPrintActive();
+  const popup = targetWindow ?? (phonePrint ? null : openPrintWindow());
+  if (!popup && !cloud && !phonePrint) return false;
+  const html = await buildRepairVoucherHtml(repair);
+  // Use the exact same voucher markup for the desktop print window and the phone's
+  // M810 raster and on-screen preview.
+  if (phonePrint) return sendSlipToPhone(repair.jobNo, { html, text: htmlToSlipText(html) });
   return printWindow(popup, html, repair.jobNo);
 }

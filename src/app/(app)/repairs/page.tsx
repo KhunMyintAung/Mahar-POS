@@ -14,7 +14,7 @@ import { parseRepairFlow, REPAIR_FLOW_KEY, type RepairParts } from "@/lib/repair
 import { Paginated } from "@/components/Pager";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
-import { RepairVoucher, RepairVoucherSlip, type RepairVoucherData } from "@/components/RepairVoucher";
+import { RepairVoucher, RepairVoucherPrintPreview, type RepairVoucherData } from "@/components/RepairVoucher";
 import { openPrintWindow, printRepairVoucher } from "@/lib/slipPrint";
 import { intakePrintPlan, repairAutoPrint } from "@/lib/repairPrint";
 import type { RepairVoucherSettings } from "@/lib/repairVoucherSettings";
@@ -1106,8 +1106,8 @@ export default function RepairsPage() {
           <div className="space-y-3">
             {/* What will print, on a paper-white strip the width of the roll. */}
             <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
-              <div className="mx-auto w-[80mm] max-w-full bg-white py-2 shadow">
-                <RepairVoucherSlip data={voucher} />
+              <div className="mx-auto w-[80mm] max-w-full bg-white shadow">
+                <RepairVoucherPrintPreview data={voucher} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
