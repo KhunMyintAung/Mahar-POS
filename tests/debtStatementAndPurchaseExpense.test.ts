@@ -6,7 +6,7 @@ vi.mock("@/lib/incomeCategories", () => ({ ensureStandardCategories: vi.fn() }))
 vi.mock("@/services/currencyService", () => ({ businessCurrency: vi.fn(async () => "MMK") }));
 vi.mock("@/services/walletService", () => ({ postLedger: vi.fn(), reverseLedgerEntries: vi.fn() }));
 
-import { billView, debtTransactions, debtsByPerson, isOutstandingDebt, isSettledDebt, outstandingDebts, peopleStillOwing, settledDebts, statementLines, statementTotals, type DebtRecord } from "@/components/DebtStatement";
+import { billView, debtTransactions, debtsByPerson, isOutstandingDebt, isSettledDebt, outstandingDebts, paidDetail, peopleStillOwing, settledDebts, statementLines, statementTotals, stillOwedLines, type DebtRecord } from "@/components/DebtStatement";
 import { recordPurchaseExpense, removePurchaseExpense } from "@/services/incomeExpenseService";
 import { todayBusinessDate } from "@/lib/dates";
 import { reverseLedgerEntries } from "@/services/walletService";
@@ -96,10 +96,25 @@ describe("one person's debt statement", () => {
     expect(bill.took).toBe(214050000n);
     expect(bill.left).toBe(179100000n);
     expect(bill.payments).toEqual([{ id: "at-pay", date: "2026-12-09", amount: "34950000", notes: "Paid at purchase" }]);
-    expect(statementTotals([rec({
+    const fone = rec({
       id: "pay", originalAmount: "179100000", remainingAmount: "179100000", status: "PARTIAL",
-      purchase: { txnNo: "PUR-000012", date: "2026-12-09", total: "214050000", paidAtPurchase: "34950000", items: [] },
-    })])).toEqual({ took: 214050000n, paid: 34950000n, owed: 179100000n });
+      purchase: { txnNo: "PUR-000012", date: "2026-12-09", total: "214050000", paidAtPurchase: "34950000", items: [{ name: "Screen", quantity: 2 }] },
+    });
+    expect(statementTotals([fone])).toEqual({ took: 214050000n, paid: 34950000n, owed: 179100000n });
+    expect(stillOwedLines([fone])).toEqual([{ id: "pay", date: "2026-12-09", ref: "PUR-000012", what: "Screen ×2", left: 179100000n }]);
+    expect(paidDetail([fone]).payments.map((p) => [p.date, p.amount, p.notes])).toEqual([["2026-12-09", "34950000", "Paid at purchase"]]);
+    expect(paidDetail([fone]).settled).toEqual([]);
+  });
+
+  it("keeps a payment on an open customer bill out of the still-owed lines", () => {
+    const open = rec({
+      id: "a", txnNo: "SAL-000009", creditDate: "2026-12-01", originalAmount: "5000000", remainingAmount: "3000000", status: "PARTIAL",
+      payments: [{ id: "p", amount: "2000000", date: "2026-12-02", notes: "" }],
+    });
+    const paid = rec({ id: "paid", txnNo: "SAL-000001", originalAmount: "4000000", remainingAmount: "0", status: "PAID", payments: [{ id: "p9", amount: "4000000", date: "2026-12-03" }] });
+    expect(stillOwedLines([open, paid]).map((l) => l.id)).toEqual(["a"]);
+    expect(paidDetail([open, paid]).payments.map((p) => p.id)).toEqual(["p"]);
+    expect(paidDetail([open, paid]).settled.map((r) => r.id)).toEqual(["paid"]);
   });
 });
 

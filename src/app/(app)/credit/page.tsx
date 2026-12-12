@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { DayPicker, todayDate } from "@/components/DayPicker";
 import { receiptForSale, SaleReprintDialog, type SavedSale } from "@/components/SaleReprint";
 import type { ReceiptData } from "@/components/SaleReceipt";
-import { DebtStatement, debtTransactions, debtsByPerson, outstandingDebts, peopleStillOwing, settledDebts, type DebtRecord } from "@/components/DebtStatement";
+import { DebtStatement, debtTransactions, debtsByPerson, outstandingDebts, paidDetail, peopleStillOwing, settledDebts, stillOwedLines, type DebtRecord } from "@/components/DebtStatement";
 
 interface Item {
   id: string; txnNo: string; originalAmount: string; paidAmount: string; remainingAmount: string;
@@ -190,6 +190,7 @@ function CreditContent() {
   const openItems = items ? outstandingDebts(items) : null;
   const settledSource: DebtRecord[] = view === "people" ? (everyRecord ?? []) : (items ?? []);
   const settledItems = settledDebts(settledSource);
+  const paidOnOpen = (openItems ?? []).flatMap((it) => paidDetail([it]).payments.map((p) => ({ ...p, who: (isRec ? it.customer : it.supplier)?.name ?? "" })));
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -224,7 +225,7 @@ function CreditContent() {
           ))}
         </div>
         {view === "records" && <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
-        {settledItems.length > 0 && (
+        {(settledItems.length > 0 || paidOnOpen.length > 0) && (
           <Button size="sm" variant="secondary" onClick={() => setShowPaid(true)}>Details</Button>
         )}
       </div>
@@ -260,11 +261,11 @@ function CreditContent() {
                   <td className="px-3 py-2 text-right font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtMoney(it.remainingAmount)}</td>
                   <td className="px-3 py-2 text-xs">
                     <ul className="space-y-0.5">
-                      {debtTransactions(it).map((t, i) => (
-                        <li key={`${t.kind}-${t.date}-${i}`} className="flex justify-between gap-3">
-                          <span className="text-gray-500">{t.date}</span>
-                          <span className={t.kind === "paid" ? "text-green-700 dark:text-green-300" : ""}>{t.note}</span>
-                          <span className="tabular-nums">{fmtMoney(t.amount.toString())}</span>
+                      {stillOwedLines([it]).map((l) => (
+                        <li key={l.id} className="flex justify-between gap-3">
+                          <span className="text-gray-500">{l.date}</span>
+                          <span>{l.ref}</span>
+                          <span className="tabular-nums">{fmtMoney(l.left.toString())}</span>
                         </li>
                       ))}
                     </ul>
@@ -362,9 +363,17 @@ function CreditContent() {
           </div>
         </div>
       </Modal>
-      <Modal open={showPaid} onClose={() => setShowPaid(false)} title="Paid off" wide>
-        {settledItems.length === 0 ? <Empty message="No credit records" /> : (
+      <Modal open={showPaid} onClose={() => setShowPaid(false)} title="Details" wide>
+        {settledItems.length === 0 && paidOnOpen.length === 0 ? <Empty message="No credit records" /> : (
           <Table headers={["Date", isRec ? "Customer" : "Supplier", "Bill", "Transactions"]} rightAlign={[]}>
+            {paidOnOpen.map((p) => (
+              <tr key={p.id}>
+                <td className="whitespace-nowrap px-3 py-2 text-xs">{p.date}</td>
+                <td className="px-3 py-2 text-sm">{p.who}</td>
+                <td className="px-3 py-2 text-xs">{p.bill}</td>
+                <td className="px-3 py-2 text-xs text-green-700 dark:text-green-300">{p.notes} <span className="tabular-nums">{fmtMoney(p.amount)}</span></td>
+              </tr>
+            ))}
             {settledItems.map((it) => (
               <tr key={it.id}>
                 <td className="whitespace-nowrap px-3 py-2 text-xs">{it.creditDate ?? it.payableDate}</td>

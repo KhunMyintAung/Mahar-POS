@@ -150,6 +150,43 @@ export function debtsByPerson(records: readonly DebtRecord[], kind: "receivable"
   return [...m.values()].sort((a, b) => a.owed === b.owed ? a.name.localeCompare(b.name) : b.owed > a.owed ? 1 : -1);
 }
 
+/** The main list: each bill that is still open, and only the amount still owed. A payment
+ *  already made is not in this list. */
+export function stillOwedLines(records: readonly DebtRecord[]) {
+  return records
+    .filter((r) => r.status !== "CANCELLED" && isOutstandingDebt(r.status, r.remainingAmount))
+    .map((r) => {
+      const v = billView(r);
+      return { id: r.id, date: v.date, ref: v.ref, what: v.what, left: v.left };
+    });
+}
+
+/** Payments already made, including on a bill that is still open, plus bills paid off.
+ *  These belong in Details, not beside what is still owed. */
+export function paidDetail(records: readonly DebtRecord[]) {
+  const bills = records.filter((r) => r.status !== "CANCELLED");
+  const settled = bills.filter((r) => isSettledDebt(r.status, r.remainingAmount));
+  const payments = bills.filter((r) => isOutstandingDebt(r.status, r.remainingAmount)).flatMap((r) => {
+    const v = billView(r);
+    return v.payments.map((p) => ({ id: p.id, date: p.date, bill: v.ref, what: v.what, amount: p.amount, notes: p.notes?.trim() || "Payment" }));
+  });
+  return { settled, payments };
+}
+
+function owedRow(r: DebtRecord) {
+  const v = billView(r);
+  return (
+    <tr key={`d-${r.id}`}>
+      <td className="whitespace-nowrap px-2 py-1.5 text-xs">{v.date}</td>
+      <td className="px-2 py-1.5 text-xs">
+        <div className="font-medium">{v.ref}</div>
+        {v.what && <div className="text-gray-500">{v.what}</div>}
+      </td>
+      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtMoney(v.left.toString())}</td>
+    </tr>
+  );
+}
+
 function billRows(r: DebtRecord) {
   const v = billView(r);
   return [
@@ -200,15 +237,16 @@ export function DebtStatement({ kind, person, onClose }: {
   }, [kind, person, push]);
 
   const s = records ? statementTotals(records) : null;
-  // One block per bill. Payments sit under that bill, so a payment is not a second debt.
-  // Left is the amount stored on the bill, not a new sum. A supplier's purchases are all
-  // listed, settled ones included, so a payment is visible on its own date.
+  // The list is only what is still owed. A payment already made, and a bill already paid,
+  // sit under Details so they are not mixed into that list. The three totals stay the stored amounts.
   const bills = (records ?? [])
     .filter((r) => r.status !== "CANCELLED")
     .slice()
     .sort((a, b) => (a.creditDate ?? a.payableDate ?? "").localeCompare(b.creditDate ?? b.payableDate ?? ""));
   const openBills = bills.filter((r) => isOutstandingDebt(r.status, r.remainingAmount));
   const settledBills = bills.filter((r) => isSettledDebt(r.status, r.remainingAmount));
+  const paid = paidDetail(bills);
+  const hasDetail = paid.payments.length > 0 || settledBills.length > 0;
   return (
     <Modal open={!!person} onClose={onClose} title={person?.name ?? ""} wide>
       {!s || !records ? <Spinner /> : (
@@ -240,26 +278,37 @@ export function DebtStatement({ kind, person, onClose }: {
                 </div>
               )}
               {openBills.length === 0 && <Empty message="Nothing still owed" />}
-              {kind === "receivable" && settledBills.length > 0 && (
+              {openBills.length > 0 && (
+                <Table headers={["Date", "Bill", "Still owed"]} rightAlign={[2]} dense>
+                  {openBills.map((r) => owedRow(r))}
+                  <tr className="border-t-2 border-gray-300 font-semibold dark:border-gray-600">
+                    <td className="px-2 py-2" colSpan={2}>Total</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.owed.toString())}</td>
+                  </tr>
+                </Table>
+              )}
+              {hasDetail && (
                 <button type="button" onClick={() => { if (person) setShowPaidFor(showPaid ? null : person.id); }} className="text-sm font-medium text-blue-600 hover:underline">
                   {showPaid ? "Hide details" : "Details"}
                 </button>
               )}
-              {kind === "receivable" && showPaid && settledBills.length > 0 && (
+              {showPaid && hasDetail && (
                 <Table headers={["Date", "Bill", "Took", "Paid", "Left"]} rightAlign={[2, 3, 4]} dense>
+                  {paid.payments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500">{p.date}</td>
+                      <td className="px-2 py-1.5 text-xs">
+                        <span className="font-medium">{p.bill}</span>
+                        {p.what && <span className="text-gray-500">{` · ${p.what}`}</span>}
+                        <div className="text-green-700 dark:text-green-300">{p.notes}</div>
+                      </td>
+                      <td className="px-2 py-1.5" />
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums text-green-700 dark:text-green-300">{fmtMoney(p.amount)}</td>
+                      <td className="px-2 py-1.5" />
+                    </tr>
+                  ))}
                   {settledBills.flatMap((r) => billRows(r))}
                 </Table>
-              )}
-              {(kind === "payable" ? bills : openBills).length > 0 && (
-              <Table headers={["Date", "Bill", "Took", "Paid", "Left"]} rightAlign={[2, 3, 4]} dense>
-                {(kind === "payable" ? bills : openBills).flatMap((r) => billRows(r))}
-                <tr className="border-t-2 border-gray-300 font-semibold dark:border-gray-600">
-                  <td className="px-2 py-2" colSpan={2}>Total</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.took.toString())}</td>
-                  <td className="px-2 py-2 text-right tabular-nums text-green-700 dark:text-green-300">{fmtMoney(s.paid.toString())}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.owed.toString())}</td>
-                </tr>
-              </Table>
               )}
             </>
           )}
