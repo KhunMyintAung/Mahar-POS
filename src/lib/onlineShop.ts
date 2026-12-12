@@ -1,4 +1,5 @@
 import { UNLIMITED_STOCK } from "./unlimitedStock";
+import { ancestorPath, type CategoryNode } from "./categoryTree";
 import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 
@@ -231,12 +232,12 @@ export async function publicShop(slug: string) {
     orderBy: { name: "asc" },
   });
   const stock = await stockByItem(items.map((i) => i.id));
-  // A sub-category is "Second" under "Phone". The leaf name stays what the shop shows;
-  // the parent is only so a second-hand phone is not folded into a variant group.
-  const parentIds = [...new Set(items.map((i) => i.category?.parentId).filter((id): id is string => Boolean(id)))];
-  const parents = parentIds.length
-    ? new Map((await prisma.itemCategory.findMany({ where: { id: { in: parentIds } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]))
-    : new Map<string, string>();
+  // The whole path ("Phone › Second"), so a brand under Second is not folded into a variant group.
+  const catRows = await prisma.itemCategory.findMany({
+    where: { businessId: business.id },
+    select: { id: true, name: true, parentId: true },
+  });
+  const catById = new Map<string, CategoryNode>(catRows.map((c) => [c.id, c]));
   return {
     business,
     cfg,
@@ -245,7 +246,7 @@ export async function publicShop(slug: string) {
       name: i.name,
       description: i.description ?? "",
       category: i.category?.name ?? "",
-      parentCategory: i.category?.parentId ? parents.get(i.category.parentId) ?? "" : "",
+      parentCategory: ancestorPath(i.category?.parentId, catById) ?? "",
       trackSerial: i.trackSerial,
       model: i.model ?? "",
       variant: i.variant ?? "",

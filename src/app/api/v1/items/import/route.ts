@@ -113,8 +113,17 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   const newIds = new Set<string>();
   const notes = new Map<string, { file: string; to: string; isNew: boolean }>();
   const labelOf = (c: CategoryLike) => {
-    const parent = c.parentId ? cats.find((x) => x.id === c.parentId) : undefined;
-    return parent ? `${parent.name}${CATEGORY_SEP}${c.name}` : c.name;
+    const names = [c.name];
+    const seen = new Set<string>([c.id]);
+    let id = c.parentId;
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      const parent = cats.find((x) => x.id === id);
+      if (!parent) break;
+      names.push(parent.name);
+      id = parent.parentId;
+    }
+    return names.reverse().join(CATEGORY_SEP);
   };
   async function pick(name: string, parentId: string | null, anyLevel: boolean, write: boolean): Promise<CategoryLike> {
     const find = (list: typeof cats) =>
@@ -140,11 +149,14 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   async function categoryFor(product: ParsedProduct, write: boolean): Promise<string | undefined> {
     const name = product.category.trim();
     if (!name) return undefined;
-    const parent = await pick(name, null, !product.subCategory, write);
-    const leaf = product.subCategory ? await pick(product.subCategory, parent.id, false, write) : parent;
-    const file = product.subCategory ? `${name}${CATEGORY_SEP}${product.subCategory}` : name;
+    // "Second › iPhone" under Phone is Phone › Second › iPhone, one level at a time.
+    const parts = product.subCategory.split(CATEGORY_SEP).map((s) => s.trim()).filter(Boolean);
+    const root = await pick(name, null, parts.length === 0, write);
+    let leaf = root;
+    for (const part of parts) leaf = await pick(part, leaf.id, false, write);
+    const file = parts.length ? `${name}${CATEGORY_SEP}${parts.join(CATEGORY_SEP)}` : name;
     if (!notes.has(file.toLowerCase())) {
-      notes.set(file.toLowerCase(), { file, to: labelOf(leaf), isNew: newIds.has(leaf.id) || newIds.has(parent.id) });
+      notes.set(file.toLowerCase(), { file, to: labelOf(leaf), isNew: newIds.has(leaf.id) || newIds.has(root.id) });
     }
     return leaf.id.startsWith("new:") ? undefined : leaf.id;
   }

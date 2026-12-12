@@ -151,6 +151,42 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
     );
   }
 
+  /** Sub-categories under a category, and one more level under those (Phone › Second › iPhone). */
+  function nest(parent: { id: string; name: string }, level: number) {
+    const subs = subsOf(parent.id);
+    const adding = subFor?.id === parent.id;
+    return (
+      <div className="ml-3 space-y-0.5 border-l-2 border-gray-200 pl-2 dark:border-gray-700">
+        {subs.map((x) => (
+          <div key={x.id} className="space-y-0.5">
+            {row("category", x, (x.itemCount ?? 0) + subsOf(x.id).reduce((n, y) => n + (y.itemCount ?? 0), 0), { sub: true, hasSubs: subsOf(x.id).length > 0 })}
+            {level < 3 && nest(x, level + 1)}
+          </div>
+        ))}
+        {adding ? (
+          <div className="flex items-center gap-1.5 py-0.5">
+            <input
+              autoFocus
+              value={subFor.name}
+              onChange={(e) => setSubFor({ id: parent.id, name: e.target.value })}
+              onKeyDown={(e) => { if (e.key === "Enter" && subFor.name.trim()) void addSub(subFor); if (e.key === "Escape") setSubFor(null); }}
+              placeholder={`Sub-category of ${parent.name}`}
+              aria-label={`Sub-category of ${parent.name}`}
+              className={smallField + " min-w-0 flex-1"}
+            />
+            <Button variant="secondary" size="sm" onClick={() => setSubFor(null)}>Cancel</Button>
+            <Button size="sm" disabled={busy || !subFor.name.trim()} onClick={() => void addSub(subFor)}>Add</Button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => { setSubFor({ id: parent.id, name: "" }); setEditing(null); }}
+            className="flex items-center gap-1 py-0.5 text-xs text-blue-600 hover:underline dark:text-blue-400">
+            <Plus size={12} />{`Sub-category under ${parent.name}`}
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <Modal open={open} onClose={onClose} title="Categories & Units">
       <div className="space-y-4">
@@ -185,33 +221,11 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
             {mains.length === 0 && <p className="text-sm text-gray-500">No categories yet</p>}
             {mains.map((c) => {
               const subs = subsOf(c.id);
-              const total = (c.itemCount ?? 0) + subs.reduce((n, x) => n + (x.itemCount ?? 0), 0);
+              const total = (c.itemCount ?? 0) + subs.reduce((n, x) => n + (x.itemCount ?? 0) + subsOf(x.id).reduce((m, y) => m + (y.itemCount ?? 0), 0), 0);
               return (
                 <div key={c.id} className="space-y-0.5">
                   {row("category", c, total, { hasSubs: subs.length > 0 })}
-                  <div className="ml-3 space-y-0.5 border-l-2 border-gray-200 pl-2 dark:border-gray-700">
-                    {subs.map((x) => row("category", x, x.itemCount ?? 0, { sub: true }))}
-                    {subFor?.id === c.id ? (
-                      <div className="flex items-center gap-1.5 py-0.5">
-                        <input
-                          autoFocus
-                          value={subFor.name}
-                          onChange={(e) => setSubFor({ id: c.id, name: e.target.value })}
-                          onKeyDown={(e) => { if (e.key === "Enter" && subFor.name.trim()) void addSub(subFor); if (e.key === "Escape") setSubFor(null); }}
-                          placeholder={`Sub-category of ${c.name}`}
-                          aria-label={`Sub-category of ${c.name}`}
-                          className={smallField + " min-w-0 flex-1"}
-                        />
-                        <Button variant="secondary" size="sm" onClick={() => setSubFor(null)}>Cancel</Button>
-                        <Button size="sm" disabled={busy || !subFor.name.trim()} onClick={() => void addSub(subFor)}>Add</Button>
-                      </div>
-                    ) : (
-                      <button type="button" onClick={() => { setSubFor({ id: c.id, name: "" }); setEditing(null); }}
-                        className="flex items-center gap-1 py-0.5 text-xs text-blue-600 hover:underline dark:text-blue-400">
-                        <Plus size={12} />{`Sub-category under ${c.name}`}
-                      </button>
-                    )}
-                  </div>
+                  {nest(c, 2)}
                 </div>
               );
             })}

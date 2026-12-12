@@ -73,21 +73,64 @@ export function stickerName(item: { name: string; labelName?: string | null }): 
   return item.labelName?.trim() || item.name;
 }
 
-export function itemLabelHtml(item: { name: string; labelName?: string | null; barcode?: string | null }): string {
-  const title = stickerName(item);
-  const code = item.barcode?.trim() || "";
+/** Sizes for the YAEN APrinter M810, an 80mm roll. The width is the sticker;
+ *  the roll itself stays 80mm, so a narrower sticker sits in the middle. */
+export const LABEL_SIZES = [
+  { id: "40x30", widthMm: 40, heightMm: 30 },
+  { id: "50x30", widthMm: 50, heightMm: 30 },
+  { id: "60x40", widthMm: 60, heightMm: 40 },
+  { id: "80x40", widthMm: 80, heightMm: 40 },
+  { id: "80x50", widthMm: 80, heightMm: 50 },
+] as const;
+
+export type LabelSizeId = (typeof LABEL_SIZES)[number]["id"];
+
+export function labelSizeOf(id: string | null | undefined): (typeof LABEL_SIZES)[number] {
+  return LABEL_SIZES.find((s) => s.id === id) ?? LABEL_SIZES[1];
+}
+
+/** How many copies of each sticker. Blank or nonsense becomes 1; the roll is not asked for hundreds. */
+export function labelCopies(value: string | number | null | undefined): number {
+  const n = typeof value === "number" ? value : parseInt(String(value ?? ""), 10);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(50, Math.floor(n));
+}
+
+export interface StickerItem { name: string; labelName?: string | null; barcode?: string | null }
+
+/** One sheet of stickers. Every copy uses the sticker name, then the item name when there is none.
+ *  The page is the 80mm roll; each sticker is the chosen height, so the M810 feeds one label at a time. */
+export function itemLabelsHtml(
+  items: readonly StickerItem[],
+  options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean },
+): string {
+  const size = labelSizeOf(options?.sizeId);
+  const copies = labelCopies(options?.copies);
   const text = (value: string) => value.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${text(title)}</title>
+  const stickers = items.flatMap((item) => Array.from({ length: copies }, () => item));
+  const namePx = size.heightMm <= 30 ? 11 : size.heightMm <= 40 ? 13 : 15;
+  const body = stickers.map((item) => {
+    const title = stickerName(item);
+    const code = item.barcode?.trim() || "";
+    return `<section class="label"><div class="inner"><h1>${text(title)}</h1>${code ? `<div class="code">${text(code)}</div>` : ""}</div></section>`;
+  }).join("");
+  const print = options?.autoPrint === false ? "" : "<script>window.onload=function(){window.print();}</script>";
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${text(stickers[0] ? stickerName(stickers[0]) : "Labels")}</title>
 <style>
-  @page { size: 50mm 30mm; margin: 2mm; }
-  body { margin: 0; font-family: Arial, sans-serif; text-align: center; }
-  h1 { font-size: 11px; line-height: 1.25; margin: 0 0 4px; font-weight: 700; }
-  .code { font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: 0.5px; }
+  @page { size: 80mm ${size.heightMm}mm; margin: 0; }
+  body { margin: 0; width: 80mm; font-family: Arial, "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", sans-serif; color: #000; background: #fff; }
+  .label { width: 80mm; height: ${size.heightMm}mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; }
+  .inner { width: ${size.widthMm}mm; max-width: 76mm; text-align: center; padding: 1mm; }
+  h1 { font-size: ${namePx}px; line-height: 1.25; margin: 0 0 2px; font-weight: 700; }
+  .code { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.4px; }
 </style></head><body>
-<h1>${text(title)}</h1>
-${code ? `<div class="code">${text(code)}</div>` : ""}
-<script>window.onload=function(){window.print();}<\/script>
+${body}
+${print}
 </body></html>`;
+}
+
+export function itemLabelHtml(item: StickerItem): string {
+  return itemLabelsHtml([item]);
 }
 
 /** Comma, semicolon or new line. Repeats and blanks dropped; order kept. */
