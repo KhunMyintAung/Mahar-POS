@@ -73,6 +73,39 @@ describe("groupByModel", () => {
     ]);
   });
 
+  it("on the items list, splits Phone › Second by storage and colour without folding the phones", () => {
+    const blue = item("a", {
+      name: "iPhone 13 128GB Blue",
+      model: "iPhone 13",
+      variant: "128GB · Blue",
+      trackSerial: true,
+      category: { name: "Second", parentName: "Phone" },
+    });
+    const black = item("b", {
+      name: "iPhone 13 256GB Black",
+      model: "iPhone 13",
+      variant: "256GB · Black",
+      trackSerial: true,
+      category: "Phone › Second › iPhone",
+    });
+    const fresh = item("n", {
+      name: "iPhone 13 128GB Blue",
+      model: "iPhone 13",
+      variant: "128GB · Blue",
+      category: { name: "New", parentName: "Phone" },
+    });
+    const lone = item("c", { name: "Redmi Note 12", trackSerial: true, category: "Phone Second" });
+    const groups = groupByModel([black, blue, fresh, lone], { groupSecondHand: true });
+    const used = groups.find((g) => g.separateUnits);
+    expect(used?.model).toBe("iPhone 13");
+    expect(used?.items.map((i) => i.id)).toEqual(["a", "b"]);
+    expect(used?.items[0]).toBe(blue);
+    expect(used?.items[1]).toBe(black);
+    expect(used?.items.every((i) => i.trackSerial)).toBe(true);
+    expect(groups.find((g) => g.items.some((i) => i.id === "n"))?.items.map((i) => i.id)).toEqual(["n"]);
+    expect(groups.find((g) => g.items.some((i) => i.id === "c"))?.model).toBe("Redmi Note 12");
+  });
+
   it("does not pull an IMEI phone into a new-stock group that shares its model", () => {
     const groups = groupByModel([
       item("v1", { name: "iPhone 13 128GB", model: "iPhone 13", variant: "128GB", category: { name: "New", parentName: "Phone" } }),
