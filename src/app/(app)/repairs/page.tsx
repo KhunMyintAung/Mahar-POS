@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { autoCorrectDevice } from "@/lib/autoCorrect";
-import { Banknote, Check, CheckCircle2, ChevronDown, Clock3, Hourglass, PackageCheck, Phone, Plus, Printer, Search, Wrench, Ban, X } from "lucide-react";
+import { Banknote, CheckCircle2, ChevronDown, Clock3, PackageCheck, Phone, Plus, Printer, Search, Wrench, Ban, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { shopZone } from "@/lib/dates";
@@ -122,18 +122,12 @@ function listAmount(job: Pick<Job, "finalCost" | "estimatedCost">): string {
 
 /** The list's first pill. The job still has its real status; this is only how the row looks.
  *  Work still on the bench is "To repair", finished work is "Completed" or "Cannot repair". */
-function progressFace(job: Pick<Job, "status" | "cannotRepair">): { label: string; tone: string; icon: "wait" | "ok" | "no" } {
+function progressFace(job: Pick<Job, "status" | "cannotRepair">): { label: string; tone: string } {
   const failed = job.status === "CANNOT_REPAIR" || (job.status === "DELIVERED" && job.cannotRepair);
-  if (job.status === "CANCELLED") return { label: "Cancelled", tone: "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200", icon: "no" };
-  if (failed) return { label: "Cannot repair", tone: "bg-gray-400 text-white", icon: "no" };
-  if (job.status === "DONE" || job.status === "DELIVERED") return { label: "Completed", tone: "bg-green-600 text-white", icon: "ok" };
-  return { label: "To repair", tone: "bg-orange-200 text-orange-900 dark:bg-orange-900/50 dark:text-orange-50", icon: "wait" };
-}
-
-function faceIcon(kind: "wait" | "ok" | "no") {
-  if (kind === "ok") return <Check size={12} strokeWidth={3} />;
-  if (kind === "no") return <X size={12} strokeWidth={3} />;
-  return <Hourglass size={11} />;
+  if (job.status === "CANCELLED") return { label: "Cancelled", tone: "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200" };
+  if (failed) return { label: "Cannot repair", tone: "bg-gray-400 text-white" };
+  if (job.status === "DONE" || job.status === "DELIVERED") return { label: "Completed", tone: "bg-green-600 text-white" };
+  return { label: "To repair", tone: "bg-orange-200 text-orange-900 dark:bg-orange-900/50 dark:text-orange-50" };
 }
 
 /** The problem, edited in the cell. Empty is not saved: a job has to say what is wrong. */
@@ -161,10 +155,10 @@ function ProblemCell({ problem, canEdit, onSave }: { problem: string; canEdit: b
  *  Not a native select: browsers draw their own arrow and text on one, which came out large
  *  and doubled on some phones. The list is fixed-positioned so the table's sideways scroll
  *  does not clip it. */
-function StatusMenu({ status, options, disabled, onPick, label, tone, icon }: {
+function StatusMenu({ status, options, disabled, onPick, label, tone }: {
   status: string; options: RepairStatus[]; disabled?: boolean; onPick: (s: RepairStatus) => void;
   /** The closed pill. The menu still lists the real statuses the job can move to. */
-  label?: string; tone?: string; icon?: ReactNode;
+  label?: string; tone?: string;
 }) {
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -203,7 +197,6 @@ function StatusMenu({ status, options, disabled, onPick, label, tone, icon }: {
           tone ?? STATUS_TONE[status] ?? STATUS_TONE.CANCELLED,
         )}
       >
-        {icon}
         {label ?? REPAIR_STATUS_LABELS[status as RepairStatus] ?? status}
         <ChevronDown size={11} className="opacity-70" />
       </button>
@@ -812,12 +805,11 @@ export default function RepairsPage() {
                       disabled={quickSaving === job.id}
                       label={face.label}
                       tone={face.tone}
-                      icon={faceIcon(face.icon)}
                       onPick={(s) => quickStatus(job, s)}
                     />
                   ) : (
-                    <span className={cn("inline-flex items-center gap-1 rounded-full py-0.5 pl-2 pr-1.5 text-[11px] font-semibold", face.tone)} title={REPAIR_STATUS_LABELS[job.status as RepairStatus] ?? job.status}>
-                      {faceIcon(face.icon)}{face.label}
+                    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold", face.tone)} title={REPAIR_STATUS_LABELS[job.status as RepairStatus] ?? job.status}>
+                      {face.label}
                     </span>
                   )}
                 </td>
@@ -826,24 +818,21 @@ export default function RepairsPage() {
                 </td>
                 <td className="whitespace-nowrap px-1.5 py-1">
                   {job.status === "DELIVERED" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-600 py-0.5 pl-2 pr-1.5 text-[11px] font-semibold text-white">
-                      <Hourglass size={11} />Collected
+                    <span className="inline-flex items-center rounded-full bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                      Collected
                     </span>
                   ) : canCollect ? (
                     <button
                       type="button"
                       title="Delivered"
-                      aria-label="Collected"
                       disabled={quickSaving === job.id}
                       onClick={() => quickStatus(job, "DELIVERED")}
-                      className="inline-flex h-6 min-w-8 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-500 hover:border-gray-400 dark:border-gray-600 dark:bg-gray-900"
+                      className="inline-flex h-6 items-center rounded-md border border-gray-300 bg-white px-2 text-[11px] font-medium text-gray-600 hover:border-gray-400 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-300"
                     >
-                      <ChevronDown size={14} />
+                      Collect
                     </button>
                   ) : (
-                    <span className="inline-flex h-6 min-w-8 items-center justify-center text-gray-300 dark:text-gray-600" aria-hidden>
-                      <ChevronDown size={14} />
-                    </span>
+                    <span className="text-xs text-gray-300 dark:text-gray-600">—</span>
                   )}
                 </td>
                 <td className="px-1 py-1 text-right">

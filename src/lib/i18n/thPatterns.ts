@@ -57,6 +57,7 @@ export const TH_PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^(\d+) item\(s\) in stock$/, (n) => `สินค้าในสต็อก ${n} รายการ`],
   [/^(.+) if it all sells$/, (a) => `${a} หากขายได้ทั้งหมด`],
   [/^(\d+) item\(s\)$/, (n) => `สินค้า ${n} รายการ`],
+  [/^(\d+) item\(s\) · (\d+) label\(s\)$/, (items, labels) => `สินค้า ${items} รายการ · สติกเกอร์ ${labels} ดวง`],
   [/^(\d+) item\(s\) deleted$/, (n) => `ลบสินค้าแล้ว ${n} รายการ`],
   [/^Delete (\d+) item\(s\)$/, (n) => `ลบสินค้า ${n} รายการ`],
   [/^Reprice (\d+) item\(s\)$/, (n) => `เปลี่ยนราคาสินค้า ${n} รายการ`],

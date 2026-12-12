@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Tx } from "@/lib/prisma";
 import {
-  findItemByCode, itemLabelHtml, itemMatchesQuery, itemTextSearch, parseBarcodeList, parseTagList, scanDeduction, stickerName,
+  findItemByCode, itemLabelHtml, itemLabelsHtml, itemMatchesQuery, itemTextSearch, labelCopies, parseBarcodeList, parseTagList, scanDeduction, stickerName,
 } from "@/lib/itemMaster";
 import { addBarcode, assertBarcodeFree, setExtraBarcodes, setModelTags } from "@/services/itemAliasService";
 
@@ -41,6 +41,26 @@ describe("master item search, stickers and barcodes", () => {
     expect(html).toContain("Oppo F19 / Reno 4 (TL BLACK TFT)");
     expect(html).toContain("1111111111111");
     expect(html).not.toContain(lcd.name);
+    expect(html).toContain("size: 80mm 30mm");
+    expect(html).toContain("width: 50mm");
+  });
+
+  it("prints a category with the sticker name, the chosen size, and the chosen number of each", () => {
+    const glass = { name: "Tempered glass full name", labelName: "F19 Glass", barcode: "333" };
+    const plain = { name: "Screw", labelName: "", barcode: null };
+    const html = itemLabelsHtml([lcd, glass, plain], { sizeId: "80x40", copies: 2, autoPrint: false });
+    expect(html).toContain("Oppo F19 / Reno 4 (TL BLACK TFT)");
+    expect(html).toContain("F19 Glass");
+    expect(html).toContain("Screw");
+    expect(html).not.toContain(lcd.name);
+    expect(html).not.toContain(glass.name);
+    expect(html).toContain("size: 80mm 40mm");
+    expect(html).toContain("width: 80mm");
+    expect(html.match(/<section class="label">/g)).toHaveLength(6);
+    expect(html).not.toContain("window.print");
+    expect(labelCopies("0")).toBe(1);
+    expect(labelCopies("12")).toBe(12);
+    expect(labelCopies("99")).toBe(50);
   });
 
   it("takes stock from the same item whichever sticker is scanned", () => {
