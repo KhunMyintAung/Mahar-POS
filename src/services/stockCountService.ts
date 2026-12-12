@@ -5,6 +5,7 @@ import { nextNumber } from "@/lib/sequence";
 import { moveStock } from "@/services/stockService";
 import { cleanImeis, receiveSerials, removeSerials } from "@/services/serialService";
 import { countReasonLabel } from "@/lib/stockCountReasons";
+import { withDescendants } from "@/lib/categoryTree";
 
 /** A stock count (stocktake), done the standard way: the books are the list. Every item the
  *  books hold for the branch (or one category) is a line, so an item that is in the books but
@@ -29,8 +30,8 @@ export async function startStockCount(
   if (opts.categoryId) {
     const cat = await tx.itemCategory.findFirst({ where: { id: opts.categoryId, businessId: opts.businessId }, select: { id: true, name: true } });
     if (!cat) throw new ApiError(404, "Category not found");
-    const subs = await tx.itemCategory.findMany({ where: { businessId: opts.businessId, parentId: cat.id }, select: { id: true } });
-    categoryIds = [cat.id, ...subs.map((s) => s.id)];
+    const tree = await tx.itemCategory.findMany({ where: { businessId: opts.businessId }, select: { id: true, parentId: true } });
+    categoryIds = withDescendants([cat.id], tree);
     categoryName = cat.name;
   }
 

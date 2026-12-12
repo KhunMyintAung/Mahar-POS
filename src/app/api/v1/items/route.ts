@@ -7,6 +7,7 @@ import { generateSku } from "@/lib/sku";
 import { audit } from "@/lib/audit";
 import { correctProductName } from "@/lib/autoCorrect";
 import { isPhoneCategory } from "@/lib/itemCategoryPresets";
+import { ancestorPath, type CategoryNode } from "@/lib/categoryTree";
 import { loadModuleAccess } from "@/lib/moduleAccess";
 import { isPhoneShop } from "@/lib/modules";
 import { EXPIRY_FORMAT_ERROR, EXPIRY_PATTERN, expiryDate } from "@/lib/expiry";
@@ -41,13 +42,15 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     }),
     prisma.item.count({ where }),
   ]);
-  // A sub-category comes with its category's name (Phone › Second), for the warranty at the till.
-  const parentIds = [...new Set(items.map((i) => i.category?.parentId).filter((x): x is string => Boolean(x)))];
-  const parents = parentIds.length
-    ? new Map((await prisma.itemCategory.findMany({ where: { id: { in: parentIds } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]))
-    : new Map<string, string>();
-  const withParent = items.map((it) => (it.category?.parentId
-    ? { ...it, category: { ...it.category, parentName: parents.get(it.category.parentId) ?? null } }
+  // A sub-category comes with the whole path (Phone › Second › iPhone), so a brand
+  // filed under Second is still a second-hand phone at the till.
+  const catRows = await prisma.itemCategory.findMany({
+    where: { businessId: user.businessId },
+    select: { id: true, name: true, parentId: true },
+  });
+  const catById = new Map<string, CategoryNode>(catRows.map((c) => [c.id, c]));
+  const withParent = items.map((it) => (it.category
+    ? { ...it, category: { ...it.category, parentName: ancestorPath(it.category.parentId, catById) } }
     : it));
   // A cashier or technician gets 0 for the cost price: the page shows "—" for them.
   const aliased = withParent.map((it) => withAliases(it));
@@ -126,9 +129,14 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         select: { id: true, name: true, parentId: true },
       });
       if (!category) throw new ApiError(404, "Category not found");
-      // A sub-category reads with its category ("Phone New"), so Phone › New is a phone.
-      const parent = category.parentId ? await tx.itemCategory.findUnique({ where: { id: category.parentId }, select: { name: true } }) : null;
-      categoryName = parent ? `${parent.name} ${category.name}` : category.name;
+      // The whole path ("Phone Second iPhone"), so a brand under Second still tracks an IMEI.
+      const tree = await tx.itemCategory.findMany({
+        where: { businessId: user.businessId },
+        select: { id: true, name: true, parentId: true },
+      });
+      const byId = new Map<string, CategoryNode>(tree.map((c) => [c.id, c]));
+      const parent = ancestorPath(category.parentId, byId);
+      categoryName = parent ? `${parent} ${category.name}` : category.name;
     }
     if (body.unitId) {
       const unit = await tx.unit.findFirst({

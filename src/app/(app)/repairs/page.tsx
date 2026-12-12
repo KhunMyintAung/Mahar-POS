@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { autoCorrectDevice } from "@/lib/autoCorrect";
 import { Banknote, CheckCircle2, ChevronDown, Clock3, PackageCheck, Phone, Plus, Printer, Search, Wrench, Ban, X } from "lucide-react";
 import { api } from "@/lib/client";
-import { fmtMoney, fmtDateTime } from "@/lib/format";
+import { fmtMoney } from "@/lib/format";
+import { shopZone } from "@/lib/dates";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, cn, useToast } from "@/components/ui";
 import { RepairPartPicker } from "@/components/RepairPartPicker";
 import { RepairCostLines } from "@/components/RepairCostLines";
@@ -104,30 +105,60 @@ const STATUS_TONE: Record<string, string> = {
   CANCELLED: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
 };
 
-const PRIORITY_TONE: Record<string, string> = {
-  HIGH: "text-orange-600",
-  URGENT: "font-bold text-red-600",
-};
-
-function StatusPill({ status }: { status: string }) {
-  return (
-    <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", STATUS_TONE[status] ?? STATUS_TONE.CANCELLED)}>
-      {REPAIR_STATUS_LABELS[status as RepairStatus] ?? status}
-    </span>
-  );
-}
-
 /** A charge is set and all of it has been taken. */
 const settled = (job: Pick<Job, "finalCost" | "paidAmount">) =>
   Number(job.finalCost) > 0 && Number(job.paidAmount) >= Number(job.finalCost);
+
+/** 11/12/2026, the shop's own day. */
+function listDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: shopZone(), day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+/** The charge when one is set, otherwise the estimate. Blank when neither is. */
+function listAmount(job: Pick<Job, "finalCost" | "estimatedCost">): string {
+  const minor = Number(job.finalCost) || Number(job.estimatedCost) || 0;
+  return minor > 0 ? fmtMoney(String(minor)) : "";
+}
+
+/** The list's first pill. The job still has its real status; this is only how the row looks.
+ *  Work still on the bench is "To repair", finished work is "Completed" or "Cannot repair". */
+function progressFace(job: Pick<Job, "status" | "cannotRepair">): { label: string; tone: string } {
+  const failed = job.status === "CANNOT_REPAIR" || (job.status === "DELIVERED" && job.cannotRepair);
+  if (job.status === "CANCELLED") return { label: "Cancelled", tone: "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200" };
+  if (failed) return { label: "Cannot repair", tone: "bg-gray-400 text-white" };
+  if (job.status === "DONE" || job.status === "DELIVERED") return { label: "Completed", tone: "bg-green-600 text-white" };
+  return { label: "To repair", tone: "bg-orange-200 text-orange-900 dark:bg-orange-900/50 dark:text-orange-50" };
+}
+
+/** The problem, edited in the cell. Empty is not saved: a job has to say what is wrong. */
+function ProblemCell({ problem, canEdit, onSave }: { problem: string; canEdit: boolean; onSave: (next: string) => void }) {
+  const [value, setValue] = useState(problem);
+  if (!canEdit) return <span className="block max-w-[8rem] truncate" title={problem}>{problem}</span>;
+  return (
+    <input
+      value={value}
+      aria-label="Problem"
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => {
+        const next = value.trim();
+        if (!next || next === problem) { setValue(problem); return; }
+        onSave(next);
+      }}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }}
+      className="w-full min-w-[3.5rem] max-w-[8rem] rounded border border-transparent bg-transparent px-1 py-0 text-xs outline-none focus:border-blue-500 focus:bg-white dark:focus:bg-gray-900"
+    />
+  );
+}
 
 /** The status pill, which opens a small list of the moves allowed from here.
  *
  *  Not a native select: browsers draw their own arrow and text on one, which came out large
  *  and doubled on some phones. The list is fixed-positioned so the table's sideways scroll
  *  does not clip it. */
-function StatusMenu({ status, options, disabled, onPick }: {
+function StatusMenu({ status, options, disabled, onPick, label, tone }: {
   status: string; options: RepairStatus[]; disabled?: boolean; onPick: (s: RepairStatus) => void;
+  /** The closed pill. The menu still lists the real statuses the job can move to. */
+  label?: string; tone?: string;
 }) {
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -149,7 +180,6 @@ function StatusMenu({ status, options, disabled, onPick }: {
     <>
       <button
         type="button"
-        title="Change status"
         disabled={disabled}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -161,13 +191,14 @@ function StatusMenu({ status, options, disabled, onPick }: {
             ? { left, bottom: window.innerHeight - r.top + 4 }
             : { left, top: r.bottom + 4 });
         }}
+        title={REPAIR_STATUS_LABELS[status as RepairStatus] ?? status}
         className={cn(
-          "inline-flex items-center gap-0.5 whitespace-nowrap rounded-full py-0.5 pl-2 pr-1.5 text-xs font-medium disabled:opacity-60",
-          STATUS_TONE[status] ?? STATUS_TONE.CANCELLED,
+          "inline-flex items-center gap-1 whitespace-nowrap rounded-full py-0.5 pl-2 pr-1 text-[11px] font-semibold disabled:opacity-60",
+          tone ?? STATUS_TONE[status] ?? STATUS_TONE.CANCELLED,
         )}
       >
-        {REPAIR_STATUS_LABELS[status as RepairStatus] ?? status}
-        <ChevronDown size={11} className="opacity-60" />
+        {label ?? REPAIR_STATUS_LABELS[status as RepairStatus] ?? status}
+        <ChevronDown size={11} className="opacity-70" />
       </button>
       {at && (
         <>
@@ -241,8 +272,6 @@ export default function RepairsPage() {
   }, []);
   const [busy, setBusy] = useState(false);
   const [quickSaving, setQuickSaving] = useState<string | null>(null);
-  // The row whose problem text is shown in full in the list.
-  const [openProblem, setOpenProblem] = useState<string | null>(null);
   const [working, setWorking] = useState<Job | null>(null);
   const [move, setMove] = useState({ status: "", finalCost: "", walletId: "", notes: "" });
   const [moveLines, setMoveLines] = useState<CostDraft[]>([]);
@@ -734,77 +763,79 @@ export default function RepairsPage() {
       ) : (
         <Paginated rows={shown} resetKey={[q, status, month]}>{(pageRows) => (
         <Table
-          headers={["Voucher No", "Device", "Customer", "Problem", "Status", "Charge", "Paid", ""]}
-          rightAlign={[5, 6]}
+          headers={["Date", "Voucher", "Customer", "Device", "Problem", "Status", "Amount", "Collected", ""]}
+          rightAlign={[6]}
+          grid
+          dense
         >
           {pageRows.map((job) => {
-            const options = moves(job.status, job.serialId);
+            const options = moves(job.status, job.serialId).filter((s) => s !== "DELIVERED");
             const canQuick = hasPerm("repair.update") && options.length > 0;
+            const canCollect = hasPerm("repair.update") && moves(job.status, job.serialId).includes("DELIVERED");
+            const face = progressFace(job);
+            const device = [job.deviceBrand, job.deviceModel].filter(Boolean).join(" ");
+            const amount = listAmount(job);
             return (
-              <tr key={job.id} className="align-top">
-                <td className="px-2 py-1.5">
-                  <div className="font-mono font-medium">{job.jobNo}</div>
-                  <div className="whitespace-nowrap text-[11px] text-gray-500">{fmtDateTime(job.receivedAt)}</div>
-                  {job.offline === "pending" && <div className="text-[11px] font-medium text-amber-600">Not sent yet</div>}
-                  {job.offline === "failed" && <div className="text-[11px] font-medium text-red-600" title={job.offlineError}>Not sent: check</div>}
-                  {job.priority && job.priority !== "NORMAL" && (
-                    <div className={cn("text-xs", PRIORITY_TONE[job.priority] ?? "text-gray-500")}>{job.priority}</div>
-                  )}
+              <tr key={job.id} className="align-middle">
+                <td className="whitespace-nowrap px-1.5 py-1 text-xs tabular-nums">{listDate(job.receivedAt)}</td>
+                <td className="whitespace-nowrap px-1.5 py-1 font-mono text-xs font-medium" title={[job.priority !== "NORMAL" ? job.priority : "", job.offline === "pending" ? "Not sent yet" : "", job.offlineError].filter(Boolean).join(" · ")}>
+                  {job.jobNo}
+                  {job.offline === "pending" && <span className="ml-1 text-amber-600">·</span>}
+                  {job.offline === "failed" && <span className="ml-1 text-red-600" title={job.offlineError}>·</span>}
                 </td>
-                <td className="px-2 py-1.5">
-                  <div className="font-medium">{job.deviceBrand} {job.deviceModel}</div>
-                  {job.technicianName && <div className="text-xs text-blue-700 dark:text-blue-300">{job.technicianName}</div>}
-                  {job.imei && (
-                    <div className="font-mono text-xs text-gray-500">{job.imei}</div>
-                  )}
+                <td className="max-w-[9rem] truncate px-1.5 py-1 text-xs" title={[job.customerName, job.customerPhone, job.serialId ? "Shop phone" : ""].filter(Boolean).join(" · ")}>
+                  {job.customerName || "—"}
                 </td>
-                <td className="px-2 py-1.5">
-                  <div>{job.customerName || "-"}</div>
-                  {job.serialId && <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Shop phone</span>}
-                  {job.customerPhone && <div className="text-xs text-gray-500">{job.customerPhone}</div>}
+                <td className="max-w-[8rem] truncate px-1.5 py-1 text-xs" title={[device, job.imei, job.technicianName].filter(Boolean).join(" · ")}>
+                  {device}
                 </td>
-                {/* One short line so the buttons on the right stay in view; a tap shows all of
-                    it (the intake condition too), and Edit and the voucher have it in full. */}
-                <td className="w-36 max-w-[9rem] px-2 py-1.5 text-sm text-gray-600 dark:text-gray-300">
-                  <button
-                    type="button"
-                    title={job.intakeCondition ? `${job.problem}\nCondition: ${job.intakeCondition}` : job.problem}
-                    onClick={() => setOpenProblem((id) => (id === job.id ? null : job.id))}
-                    className={cn("block w-full text-left [overflow-wrap:anywhere]", openProblem !== job.id && "truncate")}
-                  >
-                    {job.problem}
-                  </button>
-                  {openProblem === job.id && job.intakeCondition && <div className="text-xs text-gray-400 [overflow-wrap:anywhere]">Condition: {job.intakeCondition}</div>}
+                <td className="px-1 py-0.5">
+                  <ProblemCell
+                    key={`${job.id}:${job.problem}`}
+                    problem={job.problem}
+                    canEdit={hasPerm("repair.update")}
+                    onSave={(problem) => { void send("details", job.id, { problem }, job).then(() => load()).catch((e) => push(e instanceof Error ? e.message : "Failed", "error")); }}
+                  />
                 </td>
-                <td className="whitespace-nowrap px-2 py-1.5">
+                <td className="whitespace-nowrap px-1.5 py-1">
                   {canQuick ? (
-                    // Picking a status here saves it at once, so a mistake is one more pick away.
                     <StatusMenu
                       status={job.status}
                       options={options}
                       disabled={quickSaving === job.id}
+                      label={face.label}
+                      tone={face.tone}
                       onPick={(s) => quickStatus(job, s)}
                     />
                   ) : (
-                    <StatusPill status={job.status} />
-                  )}
-                  {/* Where a phone that could not be fixed is now: still here, or gone home. */}
-                  {job.status === "CANNOT_REPAIR" && <div className="text-xs font-medium text-red-600">Not handed back yet</div>}
-                  {job.status === "DELIVERED" && job.cannotRepair && <div className="text-xs font-medium text-red-600">Cannot repair, handed back</div>}
-                  {quickSaving === job.id && <div className="text-xs text-gray-400">Saving…</div>}
-                </td>
-                <td className="px-2 py-1.5 text-right tabular-nums">
-                  {fmtMoney(Number(job.finalCost) ? job.finalCost : job.estimatedCost)}
-                  {!Number(job.finalCost) && <div className="text-xs text-gray-400">estimate</div>}
-                </td>
-                <td className="px-2 py-1.5 text-right tabular-nums">
-                  {fmtMoney(job.paidAmount)}
-                  {settled(job) && <div className="text-xs font-semibold text-green-600">Paid</div>}
-                  {!settled(job) && Number(job.finalCost) > Number(job.paidAmount) && job.status !== "CANCELLED" && (
-                    <div className="text-xs font-semibold text-red-600">Owes {fmtMoney(String(Number(job.finalCost) - Number(job.paidAmount)))}</div>
+                    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold", face.tone)} title={REPAIR_STATUS_LABELS[job.status as RepairStatus] ?? job.status}>
+                      {face.label}
+                    </span>
                   )}
                 </td>
-                <td className="px-2 py-1.5 text-right">
+                <td className="whitespace-nowrap px-1.5 py-1 text-right text-xs tabular-nums" title={!Number(job.finalCost) && amount ? "estimate" : settled(job) ? "Paid" : ""}>
+                  {amount}
+                </td>
+                <td className="whitespace-nowrap px-1.5 py-1">
+                  {job.status === "DELIVERED" ? (
+                    <span className="inline-flex items-center rounded-full bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                      Collected
+                    </span>
+                  ) : canCollect ? (
+                    <button
+                      type="button"
+                      title="Delivered"
+                      disabled={quickSaving === job.id}
+                      onClick={() => quickStatus(job, "DELIVERED")}
+                      className="inline-flex h-6 items-center rounded-md border border-gray-300 bg-white px-2 text-[11px] font-medium text-gray-600 hover:border-gray-400 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-300"
+                    >
+                      Collect
+                    </button>
+                  ) : (
+                    <span className="text-xs text-gray-300 dark:text-gray-600">—</span>
+                  )}
+                </td>
+                <td className="px-1 py-1 text-right">
                   <div className="flex justify-end gap-0.5">
                     {/* Just the printer: the row's widest button, and the icon says it. */}
                     <Button variant="ghost" size="sm" onClick={() => openVoucher(job)} title="Voucher" aria-label="Voucher">
