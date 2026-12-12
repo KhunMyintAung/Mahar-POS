@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Search, Trash2, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
@@ -17,6 +17,7 @@ import { ContactCsvTools } from "@/components/ContactCsv";
 import { NewTradeInModal, TradeInList } from "@/components/TradeIn";
 import { QuickItemModal } from "@/components/QuickItemModal";
 import { itemMatchesQuery } from "@/lib/itemMaster";
+import { purchaseLineChosen, purchasePurposeAsk, type PurchaseLine } from "@/lib/purchasePurpose";
 
 
 interface Purchase {
@@ -58,7 +59,10 @@ export default function PurchasesPage() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
-  const { hasPerm, defaultBranchId, phoneShop, featureEnabled } = useAuth();
+  const { hasPerm, defaultBranchId, phoneShop, featureEnabled, me } = useAuth();
+  const purposeAsk = purchasePurposeAsk({ category: me?.modules.category, phoneShop });
+  const [askPurpose, setAskPurpose] = useState(false);
+  const saving = useRef(false);
   // Suppliers live here, beside what was bought from them: a tab of their own, a supplier's
   // purchases one tap away, and a new supplier added from the purchase form itself.
   const canSuppliers = featureEnabled("suppliers") && hasPerm("customer.view");
@@ -160,7 +164,7 @@ export default function PurchasesPage() {
   const unpaid = total - paid;
 
   function openNew(supplier?: Supplier) {
-    setLines([]); setForm({ ...blankForm, supplierId: supplier?.id ?? "" }); setPayMode("full"); setForLine(""); setQuery("");
+    setLines([]); setForm({ ...blankForm, supplierId: supplier?.id ?? "" }); setPayMode("full"); setForLine(""); setQuery(""); setAskPurpose(false);
     setShowNew(true);
   }
 
@@ -198,7 +202,7 @@ export default function PurchasesPage() {
     : lines.some((l) => !l.foc && !num(l.unitPrice)) ? "Enter a cost for every item, or tick FOC"
     : paid > 0 && !walletId ? "Choose the wallet you paid from"
     : unpaid > 0 && !form.supplierId ? "Choose a supplier for the unpaid amount"
-    : !forLine ? "Choose Sale or Service"
+    : purposeAsk === "inline" && !forLine ? "Choose Sale or Service"
     : "";
 
   // Purchases whose full item list is opened in the table.
@@ -232,7 +236,10 @@ export default function PurchasesPage() {
     }
   }
 
-  async function create() {
+  async function create(line: PurchaseLine) {
+    if (saving.current) return;
+    saving.current = true;
+    setAskPurpose(false);
     setBusy(true);
     try {
       const saved = await api<{ id: string; txnNo: string; total: string }>("/api/v1/purchases", {
@@ -249,7 +256,7 @@ export default function PurchasesPage() {
           paidAmount: String(paid),
           walletId: paid > 0 ? walletId : undefined,
           dueDate: unpaid > 0 && form.dueDate ? form.dueDate : undefined,
-          line: forLine || undefined,
+          line,
         },
       });
       push("Purchase recorded — stock updated");
@@ -258,15 +265,21 @@ export default function PurchasesPage() {
       // A purchase is stock in, so money out: its paid cost always goes into expense. To
       // add stock without an expense, use Items -> Manual adjustment instead.
       if (paid > 0) {
-        addPurchaseExpense({ id: saved.id, total: String(Math.round(paid * 100)), line: forLine || "SALE" }, true);
+        addPurchaseExpense({ id: saved.id, total: String(Math.round(paid * 100)), line }, true);
       }
       setShowNew(false);
       load();
     } catch (e) {
       push(e instanceof Error ? e.message : "Failed", "error");
     } finally {
+      saving.current = false;
       setBusy(false);
     }
+  }
+
+  function confirmPurchase() {
+    if (purposeAsk === "popup") { setAskPurpose(true); return; }
+    void create(purposeAsk === "hidden" ? "SALE" : purchaseLineChosen(forLine));
   }
 
   async function cancel() {
@@ -439,7 +452,7 @@ export default function PurchasesPage() {
         />
       )}
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title="New purchase" wide>
+      <Modal open={showNew} onClose={() => { if (!askPurpose) setShowNew(false); }} title="New purchase" wide>
         <div className="space-y-4">
           <div>
             <Select label="Supplier" value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })}>
@@ -595,7 +608,9 @@ export default function PurchasesPage() {
               <span className="text-lg font-bold tabular-nums">{total.toLocaleString()} MMK</span>
             </div>
 
-            {/* What it was bought for: decides which expense it goes into. */}
+            {/* A mini mart is not asked. A phone shop is asked on the next step. Other shops
+                keep the choice here, where it already was. */}
+            {purposeAsk === "inline" && (
             <div className="space-y-1">
               <p className="text-xs font-medium text-gray-600 dark:text-gray-300">Bought for</p>
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-gray-900">
@@ -611,6 +626,7 @@ export default function PurchasesPage() {
                 ))}
               </div>
             </div>
+            )}
 
             {/* Paid or on credit: the first thing asked about the money. */}
             <div className="space-y-1">
@@ -656,9 +672,28 @@ export default function PurchasesPage() {
           <div className="flex items-center justify-end gap-2">
             {problem && <span className="mr-auto text-xs text-gray-500">{problem}</span>}
             <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button onClick={create} disabled={busy || Boolean(problem)}>
+            <Button onClick={confirmPurchase} disabled={busy || Boolean(problem)}>
               {busy ? "Saving…" : "Confirm purchase"}
             </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={askPurpose} onClose={() => { void create("SALE"); }} title="Bought for">
+        <div className="space-y-3">
+          <p className="text-sm text-gray-600 dark:text-gray-300">Closing this records it as Daily Sale Expense.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => void create("SALE")} className="rounded-lg bg-blue-600 px-3 py-3 text-left text-white">
+              <span className="block text-sm font-semibold">Sale</span>
+              <span className="block text-xs text-blue-100">Daily Sale Expense</span>
+            </button>
+            <button type="button" onClick={() => void create("SERVICE")} className="rounded-lg border border-gray-300 px-3 py-3 text-left dark:border-gray-600">
+              <span className="block text-sm font-semibold">Service</span>
+              <span className="block text-xs text-gray-500">Daily Service Expense</span>
+            </button>
+          </div>
+          <div className="flex justify-end">
+            <Button variant="secondary" onClick={() => setAskPurpose(false)}>Back</Button>
           </div>
         </div>
       </Modal>
