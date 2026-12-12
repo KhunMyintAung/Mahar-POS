@@ -8,6 +8,7 @@ import { loadModuleAccess } from "@/lib/moduleAccess";
 import { jobsPaidBetween, loadRepairFlow } from "@/services/repairProfitService";
 import { businessCurrency } from "@/services/currencyService";
 import { countsRepairJobParts } from "@/lib/repairAccounting";
+import { withDescendants } from "@/lib/categoryTree";
 
 /** The business report for any period: a day, a month, a year or a range.
  *
@@ -621,9 +622,9 @@ export function brandOf(name: string): string {
 /** Items in the chosen categories (and their sub-categories) with the stock on hand now. */
 async function stockOf(businessId: string, categoryIds: string[], byBrand: boolean, branchIds?: string[]) {
   if (!categoryIds.length) return [];
-  const children = await prisma.itemCategory.findMany({ where: { businessId, parentId: { in: categoryIds } }, select: { id: true } });
+  const tree = await prisma.itemCategory.findMany({ where: { businessId }, select: { id: true, parentId: true } });
   const items = await prisma.item.findMany({
-    where: { businessId, deletedAt: null, active: true, trackStock: true, categoryId: { in: [...categoryIds, ...children.map((c) => c.id)] } },
+    where: { businessId, deletedAt: null, active: true, trackStock: true, categoryId: { in: withDescendants(categoryIds, tree) } },
     select: { name: true, costPrice: true, category: { select: { name: true, parentId: true } }, stockLevels: { where: branchIds ? { branchId: { in: branchIds } } : {}, select: { quantity: true } } },
     orderBy: [{ category: { name: "asc" } }, { name: "asc" }],
   });

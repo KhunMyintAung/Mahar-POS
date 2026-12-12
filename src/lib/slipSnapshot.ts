@@ -8,6 +8,7 @@
  */
 
 import { DOTS_80MM, escposRaster, fitRaster, monoFromRgba } from "@/lib/rawbtImage";
+import { canvasFont, scriptRuns, textClusters, type FontChoice } from "@/lib/slipText";
 
 export interface SlipBitmap {
   raster: Uint8Array;
@@ -25,7 +26,10 @@ export function findSlipPreview(kind: string): HTMLElement | null {
 function waitImages(root: ParentNode): Promise<void> {
   const imgs = [...root.querySelectorAll("img")];
   return Promise.all(imgs.map((img) => {
-    if (img.complete) return Promise.resolve();
+    // A cloned logo can say it is complete before the pixels are decoded.
+    // decode() waits for the picture, so the shop logo is on the slip.
+    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+    if (typeof img.decode === "function") return img.decode().catch(() => undefined);
     return new Promise<void>((resolve) => {
       img.onload = () => resolve();
       img.onerror = () => resolve();
@@ -33,7 +37,9 @@ function waitImages(root: ParentNode): Promise<void> {
   })).then(() => undefined);
 }
 
-/** One text node can wrap. Each line of that wrap is its own rectangle. */
+/** One text node can wrap. Each line of that wrap is its own rectangle.
+ *  The walk is by syllable, not by UTF-16 unit: measuring "ာ" on its own used
+ *  to end the line, and the vowel was then drawn apart from "ဟ". */
 function stylesOf(el: Element): CSSStyleDeclaration {
   const view = el.ownerDocument.defaultView ?? window;
   return view.getComputedStyle(el);
@@ -42,30 +48,65 @@ function stylesOf(el: Element): CSSStyleDeclaration {
 function textLines(node: Text): { text: string; x: number; y: number; height: number }[] {
   const raw = node.data ?? "";
   if (!raw.trim()) return [];
+  const clusters = textClusters(raw);
   const range = node.ownerDocument.createRange();
   const lines: { text: string; x: number; y: number; height: number }[] = [];
+  const boxOf = (index: number) => {
+    const cluster = clusters[index];
+    range.setStart(node, cluster.start);
+    range.setEnd(node, cluster.end);
+    return range.getBoundingClientRect();
+  };
   let i = 0;
-  while (i < raw.length) {
-    if (raw[i] === "\n") { i += 1; continue; }
-    range.setStart(node, i);
-    range.setEnd(node, i + 1);
-    const first = range.getBoundingClientRect();
-    if (first.width === 0 && first.height === 0) { i += 1; continue; }
+  while (i < clusters.length) {
+    if (clusters[i].text === "\n" || clusters[i].text === "\r") { i += 1; continue; }
+    const first = boxOf(i);
+    const lineTop = first.top;
+    const lineHeight = Math.max(first.height, 1);
     let end = i + 1;
-    while (end < raw.length && raw[end] !== "\n") {
-      range.setEnd(node, end + 1);
-      const next = range.getBoundingClientRect();
-      if (Math.abs(next.top - first.top) > 1) break;
+    while (end < clusters.length && clusters[end].text !== "\n" && clusters[end].text !== "\r") {
+      const next = boxOf(end);
+      // A stacked mark sits higher than the first letter. That is the same
+      // line. A new line is one whose top has dropped by most of a line.
+      if (next.height > 0 && next.top > lineTop + Math.max(lineHeight * 0.55, 3)) break;
       end += 1;
     }
-    range.setStart(node, i);
-    range.setEnd(node, end);
+    const start = clusters[i].start;
+    const stop = clusters[end - 1].end;
+    range.setStart(node, start);
+    range.setEnd(node, stop);
     const rect = range.getBoundingClientRect();
-    const text = raw.slice(i, end).replace(/\s+/g, " ");
-    if (text.trim()) lines.push({ text, x: rect.left, y: rect.top, height: rect.height || first.height });
+    const text = raw.slice(start, stop);
+    if (text.trim()) {
+      if (rect.width === 0 && rect.height === 0 && lines.length > 0) lines[lines.length - 1].text += text;
+      else lines.push({ text, x: rect.left, y: rect.top, height: rect.height || first.height });
+    }
     i = end;
   }
   return lines;
+}
+
+/** Faces the page has already loaded for Myanmar, tried before the named ones. */
+function loadedMyanmarFaces(doc: Document): string[] {
+  const names: string[] = [];
+  const push = (raw: string) => {
+    const name = raw.trim().replace(/^['"]|['"]$/g, "");
+    if (name && !names.includes(name)) names.push(name);
+  };
+  try {
+    const view = doc.defaultView ?? window;
+    push(view.getComputedStyle(doc.documentElement).getPropertyValue("--font-noto-myanmar"));
+  } catch { /* the slip is not in a document with that variable */ }
+  try {
+    for (const face of document.fonts) {
+      if (face.status === "loaded" && /myanmar/i.test(face.family)) push(face.family);
+    }
+  } catch { /* document.fonts is missing */ }
+  return names;
+}
+
+function faceOf(cs: CSSStyleDeclaration): FontChoice {
+  return { fontStyle: cs.fontStyle, fontWeight: cs.fontWeight, fontSize: cs.fontSize, fontFamily: cs.fontFamily };
 }
 
 function paintBorders(ctx: CanvasRenderingContext2D, rect: DOMRect, cs: CSSStyleDeclaration) {
@@ -106,15 +147,21 @@ function paint(el: Element, ctx: CanvasRenderingContext2D) {
     }
     paintBorders(ctx, rect, cs);
   }
+  const loaded = loadedMyanmarFaces(el.ownerDocument);
   for (const child of el.childNodes) {
     if (child.nodeType !== Node.TEXT_NODE) continue;
     const parentStyle = stylesOf(el);
+    const face = faceOf(parentStyle);
     ctx.save();
     ctx.fillStyle = parentStyle.color || "#000";
-    ctx.font = parentStyle.font;
     ctx.textBaseline = "top";
     for (const line of textLines(child as Text)) {
-      ctx.fillText(line.text, line.x, line.y);
+      let x = line.x;
+      for (const run of scriptRuns(line.text)) {
+        ctx.font = canvasFont(run.script, face, loaded);
+        ctx.fillText(run.text, x, line.y);
+        x += ctx.measureText(run.text).width;
+      }
     }
     ctx.restore();
   }

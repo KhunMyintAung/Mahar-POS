@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { Button, Input, Modal, Select, useToast } from "@/components/ui";
+import { categoryLabel, type CategoryNode } from "@/lib/categoryTree";
 
 /** An item made from inside another form (a purchase), so a part on a supplier's slip that
  *  is not in the list yet is added without leaving it. Name, category and selling price only;
@@ -25,9 +26,9 @@ export function QuickItemModal({ name: startName, onClose, onMade }: { name: str
 
   // Each main category, then its sub-categories as "Spare Parts › LCD".
   const choices = useMemo(() => {
-    const byId = new Map(categories.map((c) => [c.id, c]));
+    const byId = new Map<string, CategoryNode>(categories.map((c) => [c.id, { id: c.id, name: c.name, parentId: c.parentId ?? null }]));
     return categories
-      .map((c) => ({ id: c.id, label: c.parentId ? `${byId.get(c.parentId)?.name ?? ""} › ${c.name}` : c.name }))
+      .map((c) => ({ id: c.id, label: categoryLabel(c.id, byId) }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [categories]);
 

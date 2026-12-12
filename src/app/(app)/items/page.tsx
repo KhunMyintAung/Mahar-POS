@@ -9,7 +9,7 @@ import { api } from "@/lib/client";
 import { getNetMode, isNetworkError } from "@/lib/netMode";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
-import { PHONE_CONDITIONS, isCoverCategory, isMarginPriced, isPhoneCategory, isSecondHandPhone } from "@/lib/itemCategoryPresets";
+import { PHONE_CONDITIONS, isCoverCategory, isMarginPriced, isPhoneCategory, isSecondHandPhone, isStickerCategory } from "@/lib/itemCategoryPresets";
 import { CATEGORY_SEP } from "@/lib/productCsv";
 import { Paginated } from "@/components/Pager";
 import { useAuth } from "@/components/AppShell";
@@ -124,7 +124,9 @@ export default function ItemsPage() {
     { mode: "percent", value: "", direction: "down", roundTo: "100" }
   );
   const { push } = useToast();
-  const { hasPerm, featureEnabled, branches, defaultBranchId, phoneShop } = useAuth();
+  const { hasPerm, featureEnabled, branches, defaultBranchId, phoneShop, me } = useAuth();
+  /** A mini mart's shelves are groceries. Phone fields stay off that form. */
+  const miniMart = me?.modules.category === "MINI_MART";
 
   function toggle(id: string) {
     setSelected((current) => {
@@ -185,17 +187,24 @@ export default function ItemsPage() {
   // The server sends 0 for the cost to a cashier or technician; the page shows "—" instead.
   const showCost = hasPerm("report.view") || hasPerm("item.manage");
   const costText = (minor: string) => (showCost ? fmtMoney(minor) : "—");
-  // A sub-category shows with its category: "Accessory › Earphone", "Phone › Second".
+  // The whole path: "Accessory › Earphone", "Phone › Second › iPhone".
   const catLabel = (id: string | null | undefined, fallback?: string) => {
-    const c = id ? meta.categories.find((x) => x.id === id) : undefined;
-    if (!c) return fallback;
-    const parent = c.parentId ? meta.categories.find((x) => x.id === c.parentId) : undefined;
-    return parent ? `${parent.name}${CATEGORY_SEP}${c.name}` : c.name;
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let cur = id ? meta.categories.find((x) => x.id === id) : undefined;
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      names.push(cur.name);
+      const parentId = cur.parentId;
+      cur = parentId ? meta.categories.find((x) => x.id === parentId) : undefined;
+    }
+    if (!names.length) return fallback;
+    return names.reverse().join(CATEGORY_SEP);
   };
   /** Path used to tell a second-hand phone from a new-stock one. Meta when it has loaded;
-   *  otherwise the parent and name the item API already sent (Phone › Second). */
+   *  otherwise the parent and name the item API already sent (Phone › Second › iPhone). */
   const categoryPath = (id: string | null | undefined, item?: { categoryId?: string | null; category?: { name?: string | null; parentName?: string | null } | null } | null) =>
-    catLabel(id, item && item.categoryId === id ? [item.category?.parentName, item.category?.name].filter(Boolean).join(" ") : undefined) ?? "";
+    catLabel(id, item && item.categoryId === id ? [item.category?.parentName, item.category?.name].filter(Boolean).join(CATEGORY_SEP) : undefined) ?? "";
 
   const load = useCallback(() => {
     const params = new URLSearchParams({ pageSize: "1000" });
@@ -230,6 +239,23 @@ export default function ItemsPage() {
   async function save() {
     setBusy(true);
     try {
+      const path = categoryPath(form.categoryId, editItem);
+      const secondHand = isSecondHandPhone(path);
+      const sticker = !miniMart && isStickerCategory(path);
+      // A mini mart does not send the phone fields, so a saved IMEI or model is left as it is.
+      const phone = miniMart ? {} : {
+        trackSerial: form.trackSerial,
+        model: form.model,
+        variant: form.model ? form.variant : "",
+        condition: form.condition.trim(),
+        fitsModel: form.fitsModel.trim(),
+        batteryHealth: form.batteryHealth === "" ? null : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
+      };
+      const stickerBody = sticker ? {
+        labelName: form.labelName.trim(),
+        compatibleModels: parseTagList(form.compatibleModels),
+        extraBarcodes: parseBarcodeList(form.extraBarcodes),
+      } : {};
       if (editItem) {
         await api(`/api/v1/items/${editItem.id}`, {
           method: "PATCH",
@@ -237,41 +263,42 @@ export default function ItemsPage() {
             name: form.name, barcode: form.barcode || undefined,
             categoryId: form.categoryId || null, unitId: form.unitId || null,
             costPrice: form.costPrice || "0", sellingPrice: form.sellingPrice || "0", minStock: minStockValue(form.minStock),
-            trackSerial: form.trackSerial,
             trackStock: form.trackStock,
-            model: form.model, variant: form.model ? form.variant : "",
             expiresAt: form.expiresAt,
-            condition: form.condition.trim(),
-            fitsModel: form.fitsModel.trim(),
-            batteryHealth: form.batteryHealth === "" ? null : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
-            labelName: form.labelName.trim(),
-            compatibleModels: parseTagList(form.compatibleModels),
-            extraBarcodes: parseBarcodeList(form.extraBarcodes),
+            ...phone,
+            ...stickerBody,
           },
         });
         push("Item updated");
       } else {
         // A second-hand phone is not a variant. Leave the model off even if one was
         // typed before the category was switched.
-        const secondHand = isSecondHandPhone(categoryPath(form.categoryId, editItem));
         await api("/api/v1/items", {
           method: "POST",
           body: {
-            ...form,
+            name: form.name,
+            sku: form.sku,
             costPrice: form.costPrice || "0",
             sellingPrice: form.sellingPrice || "0",
             minStock: minStockValue(form.minStock),
+            trackStock: form.trackStock,
+            expiresAt: form.expiresAt,
             barcode: form.barcode || undefined,
             categoryId: form.categoryId || undefined,
             unitId: form.unitId || undefined,
-            model: secondHand ? undefined : form.model || undefined,
-            variant: secondHand || !form.model ? undefined : form.variant || undefined,
-            condition: form.condition.trim() || undefined,
-            fitsModel: form.fitsModel.trim() || undefined,
-            batteryHealth: form.batteryHealth === "" ? undefined : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
-            labelName: form.labelName.trim() || undefined,
-            compatibleModels: parseTagList(form.compatibleModels),
-            extraBarcodes: parseBarcodeList(form.extraBarcodes),
+            ...(miniMart ? {} : {
+              trackSerial: form.trackSerial,
+              model: secondHand ? undefined : form.model || undefined,
+              variant: secondHand || !form.model ? undefined : form.variant || undefined,
+              condition: form.condition.trim() || undefined,
+              fitsModel: form.fitsModel.trim() || undefined,
+              batteryHealth: form.batteryHealth === "" ? undefined : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
+            }),
+            ...(sticker ? {
+              labelName: form.labelName.trim() || undefined,
+              compatibleModels: parseTagList(form.compatibleModels),
+              extraBarcodes: parseBarcodeList(form.extraBarcodes),
+            } : {}),
           },
         });
         // A variant made from an item that had no model yet: put that item under it too.
@@ -294,18 +321,31 @@ export default function ItemsPage() {
   // Filtered by category the same way as Stock, so a whole shelf — all the glass, all the
   // spare parts — can be picked out and selected at once.
   const NONE = "—";
-  const categoryOf = (it: Item) => catLabel(it.categoryId, it.category?.name) ?? NONE;
+  const categoryOf = (it: Item) => catLabel(it.categoryId, it.category?.parentName ? `${it.category.parentName}${CATEGORY_SEP}${it.category.name}` : it.category?.name) ?? NONE;
   // The chips show main categories only; a main one picked shows its sub-categories in a
-  // second row, so a file with many sub-categories does not fill the screen with chips.
+  // second row, and Phone › Second (like New) shows its own in a third.
   const mainOf = (it: Item) => categoryOf(it).split(CATEGORY_SEP)[0];
   const byNone = (a: string, b: string) => (a === NONE ? 1 : b === NONE ? -1 : a.localeCompare(b));
   const categories = [...new Set(items.map(mainOf))].sort(byNone);
-  const openMain = category === "ALL" ? null : category.split(CATEGORY_SEP)[0];
+  const openParts = category === "ALL" ? [] : category.split(CATEGORY_SEP);
+  const openMain = openParts[0] ?? null;
+  const openMid = openParts.length >= 2 ? openParts.slice(0, 2).join(CATEGORY_SEP) : null;
   const subChips = openMain
-    ? [...new Set(items.filter((it) => mainOf(it) === openMain).map(categoryOf))].filter((c) => c !== openMain).sort()
+    ? [...new Set(items.filter((it) => mainOf(it) === openMain).map((it) => {
+        const parts = categoryOf(it).split(CATEGORY_SEP);
+        return parts.length >= 2 ? parts.slice(0, 2).join(CATEGORY_SEP) : "";
+      }).filter(Boolean))].sort()
     : [];
-  const inCategory = (it: Item) =>
-    category === "ALL" || categoryOf(it) === category || (!category.includes(CATEGORY_SEP) && mainOf(it) === category);
+  const thirdChips = openMid
+    ? [...new Set(items.filter((it) => categoryOf(it).startsWith(openMid + CATEGORY_SEP)).map((it) => {
+        const parts = categoryOf(it).split(CATEGORY_SEP);
+        return parts.length >= 3 ? parts.slice(0, 3).join(CATEGORY_SEP) : "";
+      }).filter(Boolean))].sort()
+    : [];
+  const inCategory = (it: Item) => {
+    const own = categoryOf(it);
+    return category === "ALL" || own === category || own.startsWith(category + CATEGORY_SEP);
+  };
   const isLow = (it: Item) => Boolean(levels.get(it.id)?.low);
   const isExpiring = (it: Item) => Boolean(it.expiresAt) && daysLeft(it.expiresAt!, today()) <= EXPIRY_WARN_DAYS;
   const shownItems = items.filter((it) => inCategory(it) && (!lowOnly || isLow(it)) && (!expiringOnly || isExpiring(it)));
@@ -380,7 +420,7 @@ export default function ItemsPage() {
       </PageHeader>
 
       {view === "count" ? <StockCounts /> : view === "transfers" ? <StockTransfers /> : view === "movements" ? <StockMovements /> : (<>
-      {q.trim() && [...levels.values()].some((l) => l.trackSerial) && <ImeiMatches query={q} />}
+      {!miniMart && q.trim() && [...levels.values()].some((l) => l.trackSerial) && <ImeiMatches query={q} />}
 
       {items.length > 0 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -421,6 +461,30 @@ export default function ItemsPage() {
               {c === openMain ? "All" : c.split(CATEGORY_SEP)[1]}
               <span className="text-gray-400">
                 {c === openMain ? items.filter((it) => mainOf(it) === c).length : items.filter((it) => categoryOf(it) === c).length}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {openMid && thirdChips.length > 0 && (
+        <div className="-mt-1 flex gap-1.5 overflow-x-auto pb-1 pl-4">
+          {[openMid, ...thirdChips].map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCategory(c)}
+              className={cn(
+                "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
+                category === c
+                  ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-900/40 dark:text-blue-200"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              )}
+            >
+              {c === openMid ? "All" : c.split(CATEGORY_SEP)[2]}
+              <span className="text-gray-400">
+                {c === openMid
+                  ? items.filter((it) => categoryOf(it) === c || categoryOf(it).startsWith(c + CATEGORY_SEP)).length
+                  : items.filter((it) => categoryOf(it) === c || categoryOf(it).startsWith(c + CATEGORY_SEP)).length}
               </span>
             </button>
           ))}
@@ -522,11 +586,11 @@ export default function ItemsPage() {
                   >
                     <span className="min-w-0 truncate">{inGroup ? <><span className="text-gray-400">└ </span>{variantLabel(it)}</> : it.name}</span>
                     {it.expiresAt && <ExpiryPill expiresAt={it.expiresAt} />}
-                    {it.trackSerial && <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">IMEI</span>}
+                    {!miniMart && it.trackSerial && <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">IMEI</span>}
                   </button>
-                  {conditionText(it) && <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>{conditionText(it)}</div>}
-                  {it.fitsModel && <div className={cn("text-xs font-normal text-blue-600 dark:text-blue-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
-                  {(it.labelName || (it.compatibleModels && it.compatibleModels.length > 0)) && (
+                  {!miniMart && conditionText(it) && <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>{conditionText(it)}</div>}
+                  {!miniMart && it.fitsModel && <div className={cn("text-xs font-normal text-blue-600 dark:text-blue-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
+                  {!miniMart && isStickerCategory(categoryPath(it.categoryId, it)) && (it.labelName || (it.compatibleModels && it.compatibleModels.length > 0)) && (
                     <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>
                       {it.labelName && <div className="truncate">{it.labelName}</div>}
                       {it.compatibleModels && it.compatibleModels.length > 0 && <div className="truncate">{it.compatibleModels.join(" · ")}</div>}
@@ -544,7 +608,7 @@ export default function ItemsPage() {
                 <td className="whitespace-nowrap px-3 py-2.5 text-xs text-gray-500">{it.sku}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right">
                   <Link href={`/items/${it.id}`} className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">History</Link>
-                  {levels.get(it.id)?.trackSerial && (
+                  {!miniMart && levels.get(it.id)?.trackSerial && (
                     <Button size="sm" variant="ghost" onClick={() => setImeiFor(levels.get(it.id)!)}>{`IMEI ${levels.get(it.id)!.imeiInStock ?? 0}/${levels.get(it.id)!.totalQty}`}</Button>
                   )}
                   {canStock && hasPerm("stock.adjust") && levels.get(it.id) && (
@@ -578,7 +642,7 @@ export default function ItemsPage() {
                   {/* A phone shop: colour/GB variants are for new-stock phones, not a second-hand
                       handset (each of those is its own phone) and not a spare part named after one.
                       Other shops: only once a model is already started. */}
-                  {hasPerm("item.manage") && !isSecondHandPhone(categoryPath(it.categoryId, it)) && (phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : Boolean(it.model)) && (
+                  {!miniMart && hasPerm("item.manage") && !isSecondHandPhone(categoryPath(it.categoryId, it)) && (phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : Boolean(it.model)) && (
                     <Button size="sm" variant="ghost" title="Add a variant of this model (another storage, colour…)" onClick={() => {
                       // A copy of this item, ready for the one thing that differs.
                       setForm({
@@ -650,13 +714,29 @@ export default function ItemsPage() {
         <div className="space-y-3">
           {/* Category, then one of its sub-categories (Spare Parts › LCD) when it has any, and the unit. */}
           {(() => {
-            const picked = meta.categories.find((c) => c.id === form.categoryId);
-            const mainId = picked?.parentId ?? picked?.id ?? "";
-            const subs = meta.categories.filter((c) => c.parentId && c.parentId === mainId).sort((a, b) => a.name.localeCompare(b.name));
+            const chainOf = (id: string) => {
+              const out: { id: string; parentId?: string | null }[] = [];
+              const seen = new Set<string>();
+              let cur = meta.categories.find((c) => c.id === id);
+              while (cur && !seen.has(cur.id)) {
+                seen.add(cur.id);
+                out.push(cur);
+                const parentId = cur.parentId;
+                cur = parentId ? meta.categories.find((c) => c.id === parentId) : undefined;
+              }
+              return out.reverse();
+            };
+            const chain = form.categoryId ? chainOf(form.categoryId) : [];
+            const rootId = chain[0]?.id ?? "";
+            const level2 = chain[1];
+            const level3 = chain[2];
+            const childrenOf = (id: string) => meta.categories.filter((c) => c.parentId === id).sort((a, b) => a.name.localeCompare(b.name));
+            const subs = rootId ? childrenOf(rootId) : [];
+            const thirds = level2 ? childrenOf(level2.id) : [];
             const choose = (id: string) => {
               const name = catLabel(id);
               // A new second-hand phone is one unit. Drop a model typed under another category
-              // so it is not saved as a variant group.
+              // so it is not saved as a variant group. Each IMEI phone stays its own row.
               const dropModel = !editItem && isSecondHandPhone(name);
               setForm({
                 ...form,
@@ -667,7 +747,9 @@ export default function ItemsPage() {
             };
             const canAdd = hasPerm("item.manage");
             // The sub-category picker shows once a main is picked: to choose one, or add the first.
-            const showSubs = subs.length > 0 || (canAdd && Boolean(mainId));
+            // Phone › New and Phone › Second both open one more level (a brand under either).
+            const showSubs = Boolean(rootId) && (subs.length > 0 || canAdd);
+            const showThird = Boolean(level2) && (thirds.length > 0 || canAdd);
             const saveNew = async () => {
               if (!newCat?.name.trim()) return;
               setAddingCat(true);
@@ -677,7 +759,16 @@ export default function ItemsPage() {
                 });
                 const fresh = await api<Meta>("/api/v1/item-meta");
                 setMeta(fresh);
-                const name = [newCat.parentId ? fresh.categories.find((c) => c.id === newCat.parentId)?.name : "", made.name].filter(Boolean).join(" ");
+                const pathNames: string[] = [];
+                const seen = new Set<string>();
+                let cur = fresh.categories.find((c) => c.id === made.id);
+                while (cur && !seen.has(cur.id)) {
+                  seen.add(cur.id);
+                  pathNames.push(cur.name);
+                  const parentId = cur.parentId;
+                  cur = parentId ? fresh.categories.find((c) => c.id === parentId) : undefined;
+                }
+                const name = pathNames.reverse().join(CATEGORY_SEP);
                 const dropModel = !editItem && isSecondHandPhone(name);
                 setForm((f) => ({
                   ...f,
@@ -695,8 +786,8 @@ export default function ItemsPage() {
             };
             return (
               <>
-              <div className={cn("grid items-end gap-3", showSubs ? "grid-cols-3" : "grid-cols-2")}>
-                <Select label="Category" value={mainId} onChange={(e) => {
+              <div className={cn("grid items-end gap-3", showThird ? "grid-cols-2 sm:grid-cols-4" : showSubs ? "grid-cols-3" : "grid-cols-2")}>
+                <Select label="Category" value={rootId} onChange={(e) => {
                   if (e.target.value === "__new__") { setNewCat({ parentId: null, name: "" }); return; }
                   setNewCat(null);
                   choose(e.target.value);
@@ -707,13 +798,24 @@ export default function ItemsPage() {
                   {canAdd && <option value="__new__">+ New category</option>}
                 </Select>
                 {showSubs && (
-                  <Select label="Sub-category" value={picked?.parentId ? picked.id : ""} onChange={(e) => {
-                    if (e.target.value === "__new__") { setNewCat({ parentId: mainId, name: "" }); return; }
+                  <Select label="Sub-category" value={level2?.id ?? ""} onChange={(e) => {
+                    if (e.target.value === "__new__") { setNewCat({ parentId: rootId, name: "" }); return; }
                     setNewCat(null);
-                    choose(e.target.value || mainId);
+                    choose(e.target.value || rootId);
                   }}>
                     <option value="">—</option>
                     {subs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {canAdd && <option value="__new__">+ New sub-category</option>}
+                  </Select>
+                )}
+                {showThird && level2 && (
+                  <Select label="Sub-category" value={level3?.id ?? ""} onChange={(e) => {
+                    if (e.target.value === "__new__") { setNewCat({ parentId: level2.id, name: "" }); return; }
+                    setNewCat(null);
+                    choose(e.target.value || level2.id);
+                  }}>
+                    <option value="">—</option>
+                    {thirds.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     {canAdd && <option value="__new__">+ New sub-category</option>}
                   </Select>
                 )}
@@ -742,7 +844,7 @@ export default function ItemsPage() {
           })()}
           {/* Model and variant come after the category: in a phone shop for new-stock phones.
               A second-hand phone is one unit, so it is not asked which group it belongs to. */}
-          {!isSecondHandPhone(categoryPath(form.categoryId, editItem)) && (form.model || (form.categoryId && (!phoneShop || isPhoneCategory(categoryPath(form.categoryId, editItem))))) && (
+          {!miniMart && !isSecondHandPhone(categoryPath(form.categoryId, editItem)) && (form.model || (form.categoryId && (!phoneShop || isPhoneCategory(categoryPath(form.categoryId, editItem))))) && (
             <>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
@@ -770,11 +872,11 @@ export default function ItemsPage() {
             </div>
             </>
           )}
-          {form.categoryId && isCoverCategory(catLabel(form.categoryId)) && (
+          {!miniMart && form.categoryId && isCoverCategory(catLabel(form.categoryId)) && (
             <Input label="Fits phone" value={form.fitsModel} placeholder="iPhone 15" onChange={(e) => setForm({ ...form, fitsModel: e.target.value })} />
           )}
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onBlur={() => setForm((f) => ({ ...f, name: correctProductName(f.name, phoneShop) }))} />
-          {(isSecondHandPhone(catLabel(form.categoryId)) || form.condition || form.batteryHealth) && (
+          {!miniMart && (isSecondHandPhone(catLabel(form.categoryId)) || form.condition || form.batteryHealth) && (
             // A second-hand phone: what a buyer asks first.
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -826,7 +928,7 @@ export default function ItemsPage() {
               <span className="block text-xs text-gray-500">Unlimited quantity: it can always be sold, and no stock is counted. For services, fees and the like.</span>
             </span>
           </label>
-          {form.trackStock && (phoneShop || form.trackSerial) && <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+          {!miniMart && form.trackStock && (phoneShop || form.trackSerial) && <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
             <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.trackSerial} onChange={(e) => setForm({ ...form, trackSerial: e.target.checked })} />
             <span>
               <span className="font-medium">Track IMEI / serial</span>
@@ -850,27 +952,31 @@ export default function ItemsPage() {
                 onChange={(barcode) => setForm({ ...form, barcode })}
               />
             </div>
-            <Input
-              label="Label name"
-              value={form.labelName}
-              placeholder="Oppo F19 / Reno 4 (TL BLACK TFT)"
-              onChange={(e) => setForm({ ...form, labelName: e.target.value })}
-            />
-            <p className="-mt-1 text-xs text-gray-500">Printed on the barcode sticker instead of the long name.</p>
-            <Input
-              label="Compatible models"
-              value={form.compatibleModels}
-              placeholder="Oppo F19, F19S, F21 Pro 5G, Reno 4, Realme 8 Pro"
-              onChange={(e) => setForm({ ...form, compatibleModels: e.target.value })}
-            />
-            <p className="-mt-1 text-xs text-gray-500">Search for any of these and this item comes up, with its stock.</p>
-            <Input
-              label="More barcodes"
-              value={form.extraBarcodes}
-              placeholder="Old sticker barcodes, separated by commas"
-              onChange={(e) => setForm({ ...form, extraBarcodes: e.target.value })}
-            />
-            <p className="-mt-1 text-xs text-gray-500">Other barcodes that belong to this same item. Scanning any of them takes this stock.</p>
+            {!miniMart && isStickerCategory(catLabel(form.categoryId)) && (
+              <>
+                <Input
+                  label="Label name"
+                  value={form.labelName}
+                  placeholder="Oppo F19 / Reno 4 (TL BLACK TFT)"
+                  onChange={(e) => setForm({ ...form, labelName: e.target.value })}
+                />
+                <p className="-mt-1 text-xs text-gray-500">Printed on the barcode sticker instead of the long name.</p>
+                <Input
+                  label="Compatible models"
+                  value={form.compatibleModels}
+                  placeholder="Oppo F19, F19S, F21 Pro 5G, Reno 4, Realme 8 Pro"
+                  onChange={(e) => setForm({ ...form, compatibleModels: e.target.value })}
+                />
+                <p className="-mt-1 text-xs text-gray-500">Search for any of these and this item comes up, with its stock.</p>
+                <Input
+                  label="More barcodes"
+                  value={form.extraBarcodes}
+                  placeholder="Old sticker barcodes, separated by commas"
+                  onChange={(e) => setForm({ ...form, extraBarcodes: e.target.value })}
+                />
+                <p className="-mt-1 text-xs text-gray-500">Other barcodes that belong to this same item. Scanning any of them takes this stock.</p>
+              </>
+            )}
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); }}>Cancel</Button>
