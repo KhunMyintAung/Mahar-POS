@@ -295,7 +295,7 @@ export default function IncomeExpensePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-3">
       <PageHeader
-        title={<>Income & Expense</>}
+        title={<>Other income & expense</>}
         lead={<DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
       >
         {hasPerm("income_expense.create") && (

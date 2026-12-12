@@ -214,7 +214,7 @@ const NAV: NavItem[] = [
   { href: "/customers", label: "Customers", icon: Users, perm: "customer.view", feature: "customers", section: "Workspace", group: "Customers" },
   { href: "/credit", label: "Credit & Payable", icon: HandCoins, perm: "credit.view", feature: "credit", section: "Workspace", parent: "/customers" },
   { href: "/wallets", label: "Wallets", icon: Wallet, perm: null, tabs: WALLET_TABS, section: "Money" },
-  { href: "/income-expense", label: "Income & Expense", icon: Receipt, perm: "income_expense.view", feature: "incomeExpense", section: "Money" },
+  { href: "/income-expense", label: "Other income & expense", icon: Receipt, perm: "income_expense.view", feature: "incomeExpense", section: "Money" },
   { href: "/billers", label: "Top-up Billers", icon: Smartphone, perm: "biller.view", feature: "biller", section: "Money" },
   { href: "/reports", label: "Reports", icon: FileBarChart, perm: "report.view", feature: "reports", section: "Money" },
   // Running the online shop (its orders, prices and photos), not just seeing the items in it.

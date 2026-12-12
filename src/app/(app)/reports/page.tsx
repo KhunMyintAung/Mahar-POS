@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, Settings2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtBusinessDay, fmtMoney } from "@/lib/format";
-import { Button, Card, Input, Modal, Spinner, StatCard, cn, exportButtonClass, useToast } from "@/components/ui";
-import { shownTopupSales } from "@/lib/billerChannel";
+import { Button, Card, Input, Modal, Spinner, cn, exportButtonClass, useToast } from "@/components/ui";
 import { todayBusinessDate } from "@/lib/dates";
 import { useAuth } from "@/components/AppShell";
 import Link from "next/link";
@@ -117,7 +116,6 @@ export default function ReportsPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [showQuietDays, setShowQuietDays] = useState(false);
-  const [topupFilter, setTopupFilter] = useState<"ALL" | "ELOAD" | "TOPUP">("ALL");
 
   /** Explicit date override, or null to resume automatic detection: owner only. */
   async function setOff(date: string, off: boolean | null) {
@@ -207,30 +205,6 @@ export default function ReportsPage() {
 
       {!report || !t || !d || !s ? <Spinner /> : (
         <>
-          {report.shown.topup && report.topupSales && (
-            <Card className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">Top-up sales</h3>
-                <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 text-sm dark:bg-gray-800">
-                  {([["ALL", "All"], ["ELOAD", "Eload"], ["TOPUP", "TOPUP"]] as const).map(([key, label]) => (
-                    <button key={key} type="button" onClick={() => setTopupFilter(key)} className={cn("rounded-md px-3 py-1 font-medium", topupFilter === key ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>{label}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {(() => {
-                  const shownSales = shownTopupSales(topupFilter, report.topupSales!);
-                  return (
-                    <>
-                      {shownSales.eload !== null && <StatCard label="Eload sales" value={fmtMoney(shownSales.eload)} />}
-                      {shownSales.topup !== null && <StatCard label="TOPUP sales" value={fmtMoney(shownSales.topup)} />}
-                    </>
-                  );
-                })()}
-              </div>
-            </Card>
-          )}
-
           <Card>
             <h3 className="mb-3 text-sm font-semibold">{report.groupBy === "day" ? "Daily summary" : "Monthly summary"}</h3>
             <div className="max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
