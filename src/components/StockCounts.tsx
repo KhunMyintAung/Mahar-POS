@@ -101,7 +101,7 @@ function CountList({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="space-y-2">
           {rows.map((c) => (
             <button key={c.id} type="button" onClick={() => onOpen(c.id)} className="block w-full text-left">
-              <Card className={cn("space-y-2 transition hover:border-blue-400", c.status === "OPEN" && "border-blue-300 dark:border-blue-800", c.status === "CANCELLED" && "opacity-60")}>
+              <Card className={cn("space-y-2 transition hover:border-blue-400", c.status === "OPEN" && "border-blue-300 dark:border-blue-800", (c.status === "CANCELLED" || c.status === "UNDONE") && "opacity-60")}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{c.txnNo}</span>
                   <Badge status={c.status} />
@@ -520,6 +520,9 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
       {count.status === "CANCELLED" && (
         <p className="no-print rounded-md bg-gray-100 px-3 py-1.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">This count was cancelled. No stock changed.</p>
       )}
+      {count.status === "UNDONE" && (
+        <p className="no-print rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">This count was undone. The stock corrections were put back.</p>
+      )}
 
       <form className="no-print flex gap-2" onSubmit={submit}>
         <div className="relative min-w-0 flex-1">
@@ -618,7 +621,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
         </div>}
       >
         <div className="space-y-3 text-sm">
-          <p className="text-gray-600 dark:text-gray-300">The stock of every counted item becomes what was counted. This cannot be undone.</p>
+          <p className="text-gray-600 dark:text-gray-300">The stock of every counted item becomes what was counted. The shop owner can undo this from the audit log if it was a mistake.</p>
           {variances.length === 0 ? (
             <p className="rounded-lg bg-green-50 px-3 py-2 text-green-800 dark:bg-green-950/40 dark:text-green-300">Nothing will change: every counted item matches the books.</p>
           ) : (
