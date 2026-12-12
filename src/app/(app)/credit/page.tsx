@@ -5,14 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { ChevronDown, Plus, Printer } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
-import { Button, Card, Input, Select, Modal, Spinner, Badge, Table, Empty, cn, useToast } from "@/components/ui";
+import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { PageHeader } from "@/components/PageHeader";
 import { DayPicker, todayDate } from "@/components/DayPicker";
 import { receiptForSale, SaleReprintDialog, type SavedSale } from "@/components/SaleReprint";
 import type { ReceiptData } from "@/components/SaleReceipt";
-import { DebtStatement, debtsByPerson, type DebtRecord } from "@/components/DebtStatement";
+import { DebtStatement, debtTransactions, debtsByPerson, outstandingDebts, peopleStillOwing, settledDebts, type DebtRecord } from "@/components/DebtStatement";
 
 interface Item {
   id: string; txnNo: string; originalAmount: string; paidAmount: string; remainingAmount: string;
@@ -21,6 +21,7 @@ interface Item {
   creditDate?: string; payableDate?: string; category?: string; reference?: string;
   /** The POS sale the debt came from, with what was bought. */
   sale?: { saleNo: string; date: string; items: { name: string; quantity: number; lineTotal: string }[] } | null;
+  payments?: { id: string; amount: string; date: string; notes?: string | null }[];
 }
 
 /** What a debt is for. A POS sale's number opens its items on a tap, beside a Reprint of
@@ -85,6 +86,7 @@ function CreditContent() {
   const [view, setView] = useState<"records" | "people">("records");
   const [everyRecord, setEveryRecord] = useState<DebtRecord[] | null>(null);
   const [statementFor, setStatementFor] = useState<{ id: string; name: string } | null>(null);
+  const [showPaid, setShowPaid] = useState(false);
 
   /** The slip of the sale a debt came from, rebuilt from the saved sale. */
   async function reprint(saleNo: string) {
@@ -173,18 +175,21 @@ function CreditContent() {
   const contactOptions = contacts.filter((c) => (isRec
     ? c.type !== "SUPPLIER" && c.type !== "CREDITOR"
     : c.type === "SUPPLIER" || c.type === "CREDITOR" || c.type === "OTHER"));
-  const personOf = (it: Item) => {
+  const personOf = (it: DebtRecord) => {
     const who = isRec ? it.customer : it.supplier;
     return who?.id ? { id: who.id, name: who.name } : null;
   };
-  const nameCell = (it: Item, className: string) => {
+  const nameCell = (it: DebtRecord, className: string) => {
     const who = personOf(it);
     const name = (isRec ? it.customer : it.supplier)?.name;
     return who
       ? <button type="button" onClick={() => setStatementFor(who)} className={cn("text-left text-blue-600 hover:underline", className)}>{name}</button>
       : <span className={className}>{name}</span>;
   };
-  const people = everyRecord ? debtsByPerson(everyRecord, isRec ? "receivable" : "payable") : null;
+  const people = everyRecord ? peopleStillOwing(debtsByPerson(everyRecord, isRec ? "receivable" : "payable")) : null;
+  const openItems = items ? outstandingDebts(items) : null;
+  const settledSource: DebtRecord[] = view === "people" ? (everyRecord ?? []) : (items ?? []);
+  const settledItems = settledDebts(settledSource);
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -219,28 +224,31 @@ function CreditContent() {
           ))}
         </div>
         {view === "records" && <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
+        {settledItems.length > 0 && (
+          <Button size="sm" variant="secondary" onClick={() => setShowPaid(true)}>Details</Button>
+        )}
       </div>
 
       {view === "people" ? (!people ? <Spinner /> : people.length === 0 ? (
-        <Card><Empty message={`No ${tab} records`} /></Card>
+        <Card><Empty message={settledItems.length > 0 ? "Nothing still owed" : `No ${tab} records`} /></Card>
       ) : (
-        <Table headers={[isRec ? "Customer" : "Supplier", "Records", "Took", "Paid", "Still owed"]} rightAlign={[1, 2, 3, 4]}>
+        <Table headers={[isRec ? "Customer" : "Supplier", "Still owed", "Records", "Took", "Paid"]} rightAlign={[1, 2, 3, 4]}>
           {people.map((p) => (
             <tr key={p.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => setStatementFor({ id: p.id, name: p.name })}>
               <td className="px-3 py-2.5 font-medium text-blue-600">{p.name}</td>
+              <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtMoney(p.owed.toString())}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{p.count}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(p.took.toString())}</td>
               <td className="px-3 py-2.5 text-right tabular-nums text-green-600">{fmtMoney(p.paid.toString())}</td>
-              <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{p.owed > 0n ? fmtMoney(p.owed.toString()) : "—"}</td>
             </tr>
           ))}
         </Table>
-      )) : !items ? <Spinner /> : items.length === 0 ? (
-        <Card><Empty message={allDates ? `No ${tab} records` : "Nothing recorded on this day"} /></Card>
+      )) : !openItems ? <Spinner /> : openItems.length === 0 ? (
+        <Card><Empty message={settledItems.length > 0 ? "Nothing still owed" : allDates ? `No ${tab} records` : "Nothing recorded on this day"} /></Card>
       ) : (
         <>
-            <Table headers={["Txn", isRec ? "Customer" : "Supplier", "Original", "Paid", "Remaining", "Due date", "Aging", "Status", ""]} rightAlign={[2, 3, 4]}>
-              {items.map((it) => (
+            <Table headers={["Txn", isRec ? "Customer" : "Supplier", "Still owed", "Transactions", "Due date", "Aging", ""]} rightAlign={[2]}>
+              {openItems.map((it) => (
                 <tr key={it.id}>
                   <td className="px-3 py-2 text-xs">{it.txnNo}</td>
                   <td className="px-3 py-2">
@@ -249,14 +257,22 @@ function CreditContent() {
                     </div>
                     <DebtFor it={it} onReprint={isRec && hasPerm("sale.view") ? reprint : undefined} />
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(it.originalAmount)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-green-600">{fmtMoney(it.paidAmount)}</td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtMoney(it.remainingAmount)}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtMoney(it.remainingAmount)}</td>
+                  <td className="px-3 py-2 text-xs">
+                    <ul className="space-y-0.5">
+                      {debtTransactions(it).map((t, i) => (
+                        <li key={`${t.kind}-${t.date}-${i}`} className="flex justify-between gap-3">
+                          <span className="text-gray-500">{t.date}</span>
+                          <span className={t.kind === "paid" ? "text-green-700 dark:text-green-300" : ""}>{t.note}</span>
+                          <span className="tabular-nums">{fmtMoney(t.amount.toString())}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
                   <td className="px-3 py-2 text-xs">{it.dueDate ?? "-"}</td>
                   <td className="px-3 py-2 text-xs">{it.aging === "CURRENT" ? "Current" : `${it.aging} days`}</td>
-                  <td className="px-3 py-2"><Badge status={it.status} /></td>
                   <td className="px-3 py-2">
-                    {canPay && it.status !== "PAID" && it.status !== "CANCELLED" && (
+                    {canPay && (
                       <Button size="sm" variant="secondary" onClick={() => { setPay({ amount: "", walletId: "", notes: "" }); setPayItem(it); }}>
                         {isRec ? "Record payment" : "Pay"}
                       </Button>
@@ -345,6 +361,30 @@ function CreditContent() {
             </Button>
           </div>
         </div>
+      </Modal>
+      <Modal open={showPaid} onClose={() => setShowPaid(false)} title="Paid off" wide>
+        {settledItems.length === 0 ? <Empty message="No credit records" /> : (
+          <Table headers={["Date", isRec ? "Customer" : "Supplier", "Bill", "Transactions"]} rightAlign={[]}>
+            {settledItems.map((it) => (
+              <tr key={it.id}>
+                <td className="whitespace-nowrap px-3 py-2 text-xs">{it.creditDate ?? it.payableDate}</td>
+                <td className="px-3 py-2 text-sm">{nameCell(it, "")}</td>
+                <td className="px-3 py-2 text-xs">{it.sale?.saleNo ?? it.txnNo}</td>
+                <td className="px-3 py-2 text-xs">
+                  <ul className="space-y-0.5">
+                    {debtTransactions(it).map((t, i) => (
+                      <li key={`${t.kind}-${t.date}-${i}`} className="flex justify-between gap-3">
+                        <span className="text-gray-500">{t.date}</span>
+                        <span className={t.kind === "paid" ? "text-green-700 dark:text-green-300" : ""}>{t.note}</span>
+                        <span className="tabular-nums">{fmtMoney(t.amount.toString())}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
       </Modal>
       <SaleReprintDialog receipt={receipt} onClose={() => setReceipt(null)} />
       <DebtStatement kind={isRec ? "receivable" : "payable"} person={statementFor} onClose={() => setStatementFor(null)} />
