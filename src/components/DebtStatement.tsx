@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
-import { Modal, Spinner, Table, Empty, StatCard, useToast } from "@/components/ui";
+import { Modal, Spinner, Table, Empty, StatCard, cn, useToast } from "@/components/ui";
 
 /** One debt record as the receivables/payables lists send it. */
 export interface DebtRecord {
@@ -78,33 +78,82 @@ export function DebtStatement({ kind, person, onClose }: {
   }, [kind, person, push]);
 
   const s = records ? statementLines(records) : null;
+  // One block per bill. Payments sit under that bill, so the same voucher number is not a second debt.
+  // Left is the amount stored on the bill, not a new sum.
+  const bills = (records ?? [])
+    .filter((r) => r.status !== "CANCELLED")
+    .slice()
+    .sort((a, b) => (a.creditDate ?? a.payableDate ?? "").localeCompare(b.creditDate ?? b.payableDate ?? ""));
+  const openBills = bills.filter((r) => OPEN(r.status) && BigInt(r.remainingAmount) > 0n);
   return (
     <Modal open={!!person} onClose={onClose} title={person?.name ?? ""} wide>
-      {!s ? <Spinner /> : (
+      {!s || !records ? <Spinner /> : (
         <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-3">
             <StatCard label={kind === "receivable" ? "Total taken" : "Total bought on credit"} value={fmtMoney(s.took.toString())} />
             <StatCard label="Total paid" value={fmtMoney(s.paid.toString())} tone="green" />
             <StatCard label="Still owed" value={fmtMoney(s.owed.toString())} tone={kind === "receivable" ? "amber" : "red"} />
           </div>
-          {s.lines.length === 0 ? <Empty message="No credit records" /> : (
-            <Table headers={["Date", "Details", "Took", "Paid", "Balance"]} rightAlign={[2, 3, 4]}>
-              {s.lines.map((l) => (
-                <tr key={l.key}>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">{l.date}<br /><span className="text-gray-500">{l.ref}</span></td>
-                  <td className="px-3 py-2 text-xs">{l.what || "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{l.took > 0n ? fmtMoney(l.took.toString()) : ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-green-600">{l.paid > 0n ? fmtMoney(l.paid.toString()) : ""}</td>
-                  <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(l.balance.toString())}</td>
+          {bills.length === 0 ? <Empty message="No credit records" /> : (
+            <>
+              {openBills.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 dark:border-amber-900 dark:bg-amber-950/30">
+                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">Still open</p>
+                  <ul className="mt-1 space-y-1">
+                    {openBills.map((r) => {
+                      const what = r.sale ? r.sale.items.map((l) => `${l.name} ×${l.quantity}`).join(", ") : r.reference || "";
+                      return (
+                        <li key={r.id} className="flex items-baseline justify-between gap-3 text-sm">
+                          <span className="min-w-0 truncate">
+                            <span className="font-medium">{r.sale?.saleNo ?? r.txnNo}</span>
+                            {what && <span className="text-gray-600 dark:text-gray-300">{` · ${what}`}</span>}
+                          </span>
+                          <b className="shrink-0 tabular-nums text-amber-800 dark:text-amber-200">{fmtMoney(r.remainingAmount)}</b>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+              <Table headers={["Date", "Bill", "Took", "Paid", "Left"]} rightAlign={[2, 3, 4]} dense>
+                {bills.flatMap((r) => {
+                  const day = r.creditDate ?? r.payableDate ?? "";
+                  const what = r.sale ? r.sale.items.map((l) => `${l.name} ×${l.quantity}`).join(", ") : r.reference || (r.notes?.startsWith("Auto-created") ? "" : r.notes) || "";
+                  const ref = r.sale?.saleNo ?? r.txnNo;
+                  const left = BigInt(r.remainingAmount);
+                  const payments = [...(r.payments ?? [])].sort((a, b) => a.date < b.date ? -1 : 1);
+                  return [
+                    <tr key={`d-${r.id}`} className="bg-gray-50/80 dark:bg-gray-800/40">
+                      <td className="whitespace-nowrap px-2 py-1.5 text-xs">{day}</td>
+                      <td className="px-2 py-1.5 text-xs">
+                        <div className="font-medium">{ref}</div>
+                        {what && <div className="text-gray-500">{what}</div>}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums">{fmtMoney(r.originalAmount)}</td>
+                      <td className="px-2 py-1.5" />
+                      <td className={cn("whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums", left > 0n ? "text-amber-700 dark:text-amber-300" : "text-gray-400")}>
+                        {left > 0n ? fmtMoney(r.remainingAmount) : "Paid off"}
+                      </td>
+                    </tr>,
+                    ...payments.map((p) => (
+                      <tr key={`p-${p.id}`}>
+                        <td className="whitespace-nowrap px-2 py-1 pl-4 text-xs text-gray-500">{p.date}</td>
+                        <td className="px-2 py-1 text-xs text-green-700 dark:text-green-300">{p.notes?.trim() || "Payment"}</td>
+                        <td className="px-2 py-1" />
+                        <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums text-green-700 dark:text-green-300">{fmtMoney(p.amount)}</td>
+                        <td className="px-2 py-1" />
+                      </tr>
+                    )),
+                  ];
+                })}
+                <tr className="border-t-2 border-gray-300 font-semibold dark:border-gray-600">
+                  <td className="px-2 py-2" colSpan={2}>Total</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.took.toString())}</td>
+                  <td className="px-2 py-2 text-right tabular-nums text-green-700 dark:text-green-300">{fmtMoney(s.paid.toString())}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.owed.toString())}</td>
                 </tr>
-              ))}
-              <tr className="border-t-2 border-gray-300 font-semibold dark:border-gray-600">
-                <td className="px-3 py-2" colSpan={2}>Total</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(s.took.toString())}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-green-600">{fmtMoney(s.paid.toString())}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(s.owed.toString())}</td>
-              </tr>
-            </Table>
+              </Table>
+            </>
           )}
         </div>
       )}

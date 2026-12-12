@@ -20,7 +20,8 @@ import { CategoryManager, type MetaCategory, type MetaUnit } from "@/components/
 import { repriced, validRule, type RepriceDirection, type RepriceMode, type RepriceRule } from "@/lib/reprice";
 import { PageHeader } from "@/components/PageHeader";
 import { groupByModel, priceSpan, variantLabel, variantName } from "@/lib/variants";
-import { itemLabelHtml, itemMatchesQuery, parseBarcodeList, parseTagList } from "@/lib/itemMaster";
+import { LABEL_SIZES, itemMatchesQuery, labelCopies, parseBarcodeList, parseTagList, stickerName } from "@/lib/itemMaster";
+import { printStickers } from "@/lib/printLabels";
 import { StockAdjustModal, StockMovements, type StockLevel } from "@/components/StockTools";
 import { StockTransfers } from "@/components/StockTransfers";
 import { StockCounts } from "@/components/StockCounts";
@@ -114,6 +115,10 @@ export default function ItemsPage() {
   const [showNew, setShowNew] = useNewModal();
   const [editItem, setEditItem] = useState<Item | null>(null);
   const [showMeta, setShowMeta] = useState(false);
+  /** Stickers for one item, or for every item in the category on screen. */
+  const [labelJob, setLabelJob] = useState<null | { mode: "item" | "category"; itemId?: string }>(null);
+  const [labelSizeId, setLabelSizeId] = useState<string>(LABEL_SIZES[1].id);
+  const [labelQty, setLabelQty] = useState("1");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("ALL");
@@ -410,6 +415,7 @@ export default function ItemsPage() {
           {hasPerm("item.manage") && (
             <>
               <Button variant="secondary" onClick={() => setShowMeta(true)}>Categories & Units</Button>
+              <Button variant="secondary" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "category" }); }} disabled={shownItems.length === 0}>Print by category</Button>
               <ProductImport onDone={load} />
               <Button onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
                 <Plus size={16} className="mr-1 inline" />New item
@@ -679,13 +685,7 @@ export default function ItemsPage() {
                       <span key={l.branchId}>{`${branches.find((b) => b.id === l.branchId)?.name ?? "Branch"}: ${l.quantity}`}</span>
                     ))}
                     <Link href={`/items/${it.id}`} className="font-medium text-blue-600 hover:underline">Stock Movement History</Link>
-                    <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => {
-                      const popup = window.open("", "_blank", "width=420,height=320");
-                      if (!popup) { push("The browser blocked the print window. Allow pop-ups for this site and try again.", "error"); return; }
-                      popup.document.open();
-                      popup.document.write(itemLabelHtml(it));
-                      popup.document.close();
-                    }}>Print label</button>
+                    <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "item", itemId: it.id }); }}>Print label</button>
                   </div>
                 </td>
               </tr>
@@ -1099,6 +1099,57 @@ export default function ItemsPage() {
       </Modal>
 
       <CategoryManager open={showMeta} onClose={() => setShowMeta(false)} categories={meta.categories} units={meta.units} onChanged={load} />
+
+      {(() => {
+        const one = labelJob?.mode === "item" ? items.find((it) => it.id === labelJob.itemId) ?? null : null;
+        const batch = labelJob?.mode === "category" ? shownItems : one ? [one] : [];
+        const copies = labelCopies(labelQty);
+        const total = batch.length * copies;
+        const where = labelJob?.mode === "category" ? (category === "ALL" ? "All" : category) : one ? stickerName(one) : "";
+        return (
+          <Modal
+            open={labelJob !== null}
+            onClose={() => setLabelJob(null)}
+            title={labelJob?.mode === "category" ? "Print by category" : "Print label"}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setLabelJob(null)}>Cancel</Button>
+                <Button
+                  disabled={batch.length === 0}
+                  onClick={() => {
+                    void printStickers(
+                      batch.map((it) => ({ name: it.name, labelName: it.labelName, barcode: it.barcode })),
+                      { sizeId: labelSizeId, copies: labelQty },
+                    ).then(() => setLabelJob(null)).catch((e) => push(e instanceof Error ? e.message : "Failed", "error"));
+                  }}
+                >
+                  Print
+                </Button>
+              </>
+            }
+          >
+            <div className="space-y-3">
+              <p className="text-sm font-medium">{where}</p>
+              <p className="text-sm text-gray-500">{`${batch.length} item(s) · ${total} label(s)`}</p>
+              <Select label="Label size" value={labelSizeId} onChange={(e) => setLabelSizeId(e.target.value)}>
+                {LABEL_SIZES.map((s) => (
+                  <option key={s.id} value={s.id}>{`${s.widthMm} × ${s.heightMm} mm`}</option>
+                ))}
+              </Select>
+              <Input
+                label="How many"
+                type="number"
+                min={1}
+                max={50}
+                inputMode="numeric"
+                value={labelQty}
+                onChange={(e) => setLabelQty(e.target.value.replace(/\D/g, "").slice(0, 2))}
+              />
+              <p className="text-xs text-gray-500">Copies of each item. The sticker name is printed. The long name is used when there is no sticker name. The roll is 80mm.</p>
+            </div>
+          </Modal>
+        );
+      })()}
     </div>
   );
 }
