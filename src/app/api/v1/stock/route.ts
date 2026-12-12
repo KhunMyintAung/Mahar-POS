@@ -12,6 +12,7 @@ import { cleanImeis, receiveSerials, removeSerials, trackedItemIds } from "@/ser
 import { filterByBusinessPeriod, periodFetchRange } from "@/lib/movementPeriod";
 import { notifyAuditFeed, stockMoveNotice } from "@/lib/telegramNotify";
 import { applyStockCost } from "@/lib/repairCostItems";
+import { ancestorPath, type CategoryNode } from "@/lib/categoryTree";
 
 // GET: stock levels (with item info); ?movements=1 returns movements instead — the latest
 // 100, or every one in a day (?date=YYYY-MM-DD) or a month (?month=YYYY-MM).
@@ -38,10 +39,11 @@ export const GET = withAuth("stock.view", async ({ req, user }) => {
     const movements = range ? filterByBusinessPeriod(fetchedMovements, period) : fetchedMovements;
     // Each item's category with its main category's name (Spare Parts › LCD), so the list can be
     // narrowed to a category; the cost price only for those who may see it.
-    const parentIds = [...new Set(movements.map((m) => m.item.category?.parentId).filter((x): x is string => Boolean(x)))];
-    const parents = parentIds.length
-      ? new Map((await prisma.itemCategory.findMany({ where: { id: { in: parentIds } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]))
-      : new Map<string, string>();
+    const catRows = await prisma.itemCategory.findMany({
+      where: { businessId: user.businessId },
+      select: { id: true, name: true, parentId: true },
+    });
+    const catById = new Map<string, CategoryNode>(catRows.map((c) => [c.id, c]));
     const seeCost = canSeeCost(user.permissions);
     // A delivery shows what each unit was bought for, the purchase no and the supplier.
     const purchaseIds = seeCost ? [...new Set(movements.filter((m) => m.refType === "PURCHASE" && m.refId).map((m) => m.refId!))] : [];
@@ -70,7 +72,7 @@ export const GET = withAuth("stock.view", async ({ req, user }) => {
         name: m.item.name,
         sku: m.item.sku,
         costPrice: seeCost ? m.item.costPrice : 0n,
-        category: m.item.category ? { name: m.item.category.name, parentName: m.item.category.parentId ? parents.get(m.item.category.parentId) ?? null : null } : null,
+        category: m.item.category ? { name: m.item.category.name, parentName: ancestorPath(m.item.category.parentId, catById) } : null,
       },
     })));
   }

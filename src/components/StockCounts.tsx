@@ -158,10 +158,19 @@ function NewCountModal({ branches, defaultBranchId, openCounts, onClose, onConti
   // Main categories, each followed by its sub-categories.
   const options = useMemo(() => {
     const mains = categories.filter((c) => !c.parentId);
-    return mains.flatMap((m) => [
-      { id: m.id, label: m.name },
-      ...categories.filter((c) => c.parentId === m.id).map((s) => ({ id: s.id, label: `${m.name} › ${s.name}` })),
-    ]);
+    return mains.flatMap((m) => {
+      const subs = categories.filter((c) => c.parentId === m.id);
+      return [
+        { id: m.id, label: m.name },
+        ...subs.flatMap((s) => {
+          const kids = categories.filter((c) => c.parentId === s.id);
+          return [
+            { id: s.id, label: `${m.name} › ${s.name}` },
+            ...kids.map((k) => ({ id: k.id, label: `${m.name} › ${s.name} › ${k.name}` })),
+          ];
+        }),
+      ];
+    });
   }, [categories]);
 
   // One open count per branch: say so up front, with the way to carry on with it, instead of

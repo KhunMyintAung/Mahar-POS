@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { MAX_CATEGORY_DEPTH, categoryDepth, withDescendants, type CategoryNode } from "@/lib/categoryTree";
 
 // Categories and units for the item catalog, managed together.
 
@@ -25,11 +26,17 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   const body = await parseBody(req, schema);
   if (body.kind === "category") {
     if (body.parentId) {
-      const parent = await prisma.itemCategory.findFirst({
-        where: { id: body.parentId, businessId: user.businessId, active: true },
-        select: { id: true },
+      const rows = await prisma.itemCategory.findMany({
+        where: { businessId: user.businessId, active: true },
+        select: { id: true, name: true, parentId: true },
       });
+      const byId = new Map<string, CategoryNode>(rows.map((c) => [c.id, c]));
+      const parent = byId.get(body.parentId);
       if (!parent) throw new ApiError(404, "Parent category not found");
+      // Phone › New › iPhone is as deep as it goes, for New and for Second alike.
+      if (categoryDepth(parent.id, byId) >= MAX_CATEGORY_DEPTH) {
+        throw new ApiError(422, "That category cannot have a sub-category under it.");
+      }
     }
     // One deleted before comes back rather than clashing with its old name.
     const old = await prisma.itemCategory.findFirst({
@@ -114,8 +121,8 @@ export const DELETE = withAuth("item.manage", async ({ req, user }) => {
     }
     const cat = await tx.itemCategory.findFirst({ where: { id: body.id, businessId, active: true }, select: { id: true } });
     if (!cat) throw new ApiError(404, "Category not found");
-    const subs = await tx.itemCategory.findMany({ where: { businessId, parentId: cat.id, active: true }, select: { id: true } });
-    const ids = [cat.id, ...subs.map((c) => c.id)];
+    const tree = await tx.itemCategory.findMany({ where: { businessId, active: true }, select: { id: true, parentId: true } });
+    const ids = withDescendants([cat.id], tree);
     if (body.moveTo) {
       const to = await tx.itemCategory.findFirst({ where: { id: body.moveTo, businessId, active: true }, select: { id: true } });
       if (!to || ids.includes(to.id)) throw new ApiError(422, "Pick another one to move the items to");

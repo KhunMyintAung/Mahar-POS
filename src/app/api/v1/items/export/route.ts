@@ -5,6 +5,7 @@ import { todayBusinessDate } from "@/lib/dates";
 import { loadModuleAccess } from "@/lib/moduleAccess";
 import { isPhoneShop } from "@/lib/modules";
 import { CATEGORY_SEP } from "@/lib/productCsv";
+import { ancestorPath, type CategoryNode } from "@/lib/categoryTree";
 
 /** The item list as a CSV in exactly the columns the import reads, so a shop can export,
  *  change prices or stock in a spreadsheet, and import the same file back.
@@ -31,21 +32,25 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
   const category = req.nextUrl.searchParams.get("category");
   // Every category, so a sub-category is written under its own category's name.
   const cats = await prisma.itemCategory.findMany({ where: { businessId: user.businessId }, select: { id: true, name: true, parentId: true } });
-  const byId = new Map(cats.map((c) => [c.id, c]));
+  const byId = new Map<string, CategoryNode>(cats.map((c) => [c.id, c]));
   const split = (id: string | null) => {
     const c = id ? byId.get(id) : undefined;
     if (!c) return { category: "", sub: "" };
-    const parent = c.parentId ? byId.get(c.parentId) : undefined;
-    return parent ? { category: parent.name, sub: c.name } : { category: c.name, sub: "" };
+    const parent = ancestorPath(c.parentId, byId);
+    if (!parent) return { category: c.name, sub: "" };
+    const [root, ...rest] = parent.split(CATEGORY_SEP);
+    return { category: root, sub: [...rest, c.name].join(CATEGORY_SEP) };
   };
-  // ?category= is a name ("Phone": it and every sub-category under it) or "Phone › New".
+  // ?category= is a name ("Phone": it and every category under it) or "Phone › Second › iPhone".
   let categoryIds: string[] | null = null;
   if (category && category !== "—") {
-    const [top, sub] = category.split(CATEGORY_SEP);
+    const parts = category.split(CATEGORY_SEP);
+    const top = parts[0];
+    const sub = parts.slice(1).join(CATEGORY_SEP);
     categoryIds = cats
       .filter((c) => {
         const s = split(c.id);
-        return sub ? s.category === top && s.sub === sub : c.name === top || s.category === top;
+        return sub ? s.category === top && (s.sub === sub || s.sub.startsWith(sub + CATEGORY_SEP)) : c.name === top || s.category === top;
       })
       .map((c) => c.id);
   }

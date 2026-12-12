@@ -91,6 +91,14 @@ export function isPhoneCategory(name: string | null | undefined): boolean {
   return /\bphone\b|ဖုန်း/.test(n);
 }
 
+/** Spare Parts and Glass, including a sub-category (Spare Parts › LCD, Glass › iPhone).
+ *  The sticker name, the compatible models and the extra barcodes are only for these. */
+export function isStickerCategory(name: string | null | undefined): boolean {
+  const text = (name ?? "").toLowerCase();
+  if (!text.trim()) return false;
+  return /spare\s*parts?|\bglass\b|အပိုပစ္စည်း|မှန်/.test(text);
+}
+
 /** A phone cover / case category: these are made for one phone, so the item records which
  *  phone it fits (iPhone 15). */
 export function isCoverCategory(name: string | null | undefined): boolean {

@@ -53,6 +53,14 @@ describe("groupByModel", () => {
     expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([["a"], ["b"], ["c"]]);
   });
 
+  it("keeps phones filed under Phone › Second › a brand as their own rows", () => {
+    const groups = groupByModel([
+      item("a", { name: "iPhone 11 64GB", model: "iPhone 11", trackSerial: true, category: { name: "iPhone", parentName: "Phone › Second" } }),
+      item("b", { name: "iPhone 11 128GB", model: "iPhone 11", trackSerial: true, category: { name: "iPhone", parentName: "Phone › Second" } }),
+    ]);
+    expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([["a"], ["b"]]);
+  });
+
   it("still groups a real non-IMEI colour/GB variant set", () => {
     const groups = groupByModel([
       item("hi", { name: "iPhone 13 256GB Black", model: "IPHONE 13", variant: "256GB · Black", category: "Phone New" }),

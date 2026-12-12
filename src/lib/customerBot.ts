@@ -3,6 +3,7 @@ import { matchesWords, searchWords } from "./searchWords";
 import { stockByItem } from "./onlineShop";
 import { fmtMoneyPlain } from "./format";
 import { REPAIR_STATUS_MM } from "./repairStatus";
+import { withDescendants } from "./categoryTree";
 
 // ---------------------------------------------------------------------------
 // What the shop's bot tells a customer besides its online list: where their repair stands,
@@ -103,7 +104,7 @@ const PARTS_CATEGORY = /spare|^parts?$|အပိုပစ္စည်း/i;
 async function partCategoryIds(businessId: string): Promise<string[]> {
   const cats = await prisma.itemCategory.findMany({ where: { businessId, active: true }, select: { id: true, name: true, parentId: true } });
   const top = cats.filter((c) => !c.parentId && PARTS_CATEGORY.test(c.name.trim())).map((c) => c.id);
-  return [...top, ...cats.filter((c) => c.parentId && top.includes(c.parentId)).map((c) => c.id)];
+  return withDescendants(top, cats);
 }
 
 export async function hasSpareParts(businessId: string): Promise<boolean> {

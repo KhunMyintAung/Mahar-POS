@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MINI_MART_ITEM_CATEGORIES, PHONE_SHOP_ITEM_CATEGORIES, PRESET_SUBCATEGORIES, itemCategoryPresets } from "@/lib/itemCategoryPresets";
+import { MINI_MART_ITEM_CATEGORIES, PHONE_SHOP_ITEM_CATEGORIES, PRESET_SUBCATEGORIES, isSecondHandPhone, isStickerCategory, itemCategoryPresets } from "@/lib/itemCategoryPresets";
 import { phoneCondition } from "@/lib/warranty";
 
 describe("item category presets", () => {
@@ -29,5 +29,24 @@ describe("item category presets", () => {
     expect(phoneCondition({ name: "Vivo Y28", category: { name: "New", parentName: "Phone" } })).toBe("NEW");
     expect(phoneCondition({ name: "iPhone 11", category: { name: "Second", parentName: "Phone" } })).toBe("SECOND");
     expect(PRESET_SUBCATEGORIES.Phone).toEqual(["New", "Second"]);
+  });
+
+  it("treats a brand under Phone › Second as a second-hand phone, same as Second itself", () => {
+    expect(isSecondHandPhone("Phone › Second › iPhone")).toBe(true);
+    expect(isSecondHandPhone("Phone › New › iPhone")).toBe(false);
+  });
+
+  it("offers the sticker fields only for spare parts and glass, including a sub-category", () => {
+    expect(isStickerCategory("Spare Parts")).toBe(true);
+    expect(isStickerCategory("Spare Part")).toBe(true);
+    expect(isStickerCategory("Spare Parts › LCD")).toBe(true);
+    expect(isStickerCategory("Glass")).toBe(true);
+    expect(isStickerCategory("Glass › iPhone")).toBe(true);
+    expect(isStickerCategory("Accessories › Tempered Glass")).toBe(true);
+    expect(isStickerCategory("Phone")).toBe(false);
+    expect(isStickerCategory("Phone › New")).toBe(false);
+    expect(isStickerCategory("Phone › Second")).toBe(false);
+    expect(isStickerCategory("Drinks")).toBe(false);
+    expect(isStickerCategory("")).toBe(false);
   });
 });
