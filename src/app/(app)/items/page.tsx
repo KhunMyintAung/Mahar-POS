@@ -245,7 +245,6 @@ export default function ItemsPage() {
     setBusy(true);
     try {
       const path = categoryPath(form.categoryId, editItem);
-      const secondHand = isSecondHandPhone(path);
       const sticker = !miniMart && isStickerCategory(path);
       // A mini mart does not send the phone fields, so a saved IMEI or model is left as it is.
       const phone = miniMart ? {} : {
@@ -276,8 +275,6 @@ export default function ItemsPage() {
         });
         push("Item updated");
       } else {
-        // A second-hand phone is not a variant. Leave the model off even if one was
-        // typed before the category was switched.
         await api("/api/v1/items", {
           method: "POST",
           body: {
@@ -293,8 +290,8 @@ export default function ItemsPage() {
             unitId: form.unitId || undefined,
             ...(miniMart ? {} : {
               trackSerial: form.trackSerial,
-              model: secondHand ? undefined : form.model || undefined,
-              variant: secondHand || !form.model ? undefined : form.variant || undefined,
+              model: form.model || undefined,
+              variant: form.model ? form.variant || undefined : undefined,
               condition: form.condition.trim() || undefined,
               fitsModel: form.fitsModel.trim() || undefined,
               batteryHealth: form.batteryHealth === "" ? undefined : Math.min(100, Math.max(0, parseInt(form.batteryHealth) || 0)),
@@ -307,7 +304,7 @@ export default function ItemsPage() {
           },
         });
         // A variant made from an item that had no model yet: put that item under it too.
-        if (!secondHand && variantOf && !variantOf.model && form.model) {
+        if (variantOf && !variantOf.model && form.model) {
           await api(`/api/v1/items/${variantOf.id}`, { method: "PATCH", body: { model: form.model } });
         }
         push("Item created");
@@ -534,13 +531,16 @@ export default function ItemsPage() {
       {shownItems.length === 0 ? (
         <Card><Empty message="No items found" /></Card>
       ) : (
-        <Paginated rows={groupByModel(shownItems)} resetKey={[category, q]}>{(pageGroups) => (
+        <Paginated rows={groupByModel(shownItems, { groupSecondHand: true })} resetKey={[category, q]}>{(pageGroups) => (
         <Table headers={["", "Item", "Stock", "Category", "Unit", "Cost", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
           {pageGroups.flatMap((g) => {
             // A model is one line, like any item; its variants open under it on View variants
             // (and while searching, so a match is never hidden).
             const many = g.items.length > 1;
-            const open = !many || openModels.has(g.key) || Boolean(q.trim());
+            // A second-hand group stays open. Collapsing it was the row that hid each IMEI
+            // and showed one mixed price for two different phones.
+            const units = Boolean(g.separateUnits);
+            const open = units || !many || openModels.has(g.key) || Boolean(q.trim());
             const stockAll = g.items.reduce((n, it) => n + it.stockLevels.reduce((a, l) => a + l.quantity, 0), 0);
             const range = (pick: (it: Item) => string) => {
               const v = g.items.map((it) => BigInt(pick(it)));
@@ -562,13 +562,15 @@ export default function ItemsPage() {
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{g.items.every((it) => it.trackStock === false) ? <UnlimitedPill /> : <QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} />}</td>
                 <td className="px-3 py-2.5 text-xs">{catLabel(g.items[0].categoryId, g.items[0].category?.name) ?? "—"}</td>
                 <td className="px-3 py-2.5 text-xs">{g.items[0].unit?.name ?? "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{showCost ? range((it) => it.costPrice) : "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{sellText}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{units ? "—" : showCost ? range((it) => it.costPrice) : "—"}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{units ? "—" : sellText}</td>
                 <td className="px-3 py-2.5" />
                 <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                  <Button size="sm" variant="secondary" onClick={() => setOpenModels((m) => { const n = new Set(m); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })}>
-                    {open ? "Hide variants" : "View variants"}
-                  </Button>
+                  {!units && (
+                    <Button size="sm" variant="secondary" onClick={() => setOpenModels((m) => { const n = new Set(m); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })}>
+                      {open ? "Hide variants" : "View variants"}
+                    </Button>
+                  )}
                 </td>
               </tr>
             )] : []),
@@ -645,10 +647,9 @@ export default function ItemsPage() {
                       setShowNew(true);
                     }}>Edit</Button>
                   )}
-                  {/* A phone shop: colour/GB variants are for new-stock phones, not a second-hand
-                      handset (each of those is its own phone) and not a spare part named after one.
-                      Other shops: only once a model is already started. */}
-                  {!miniMart && hasPerm("item.manage") && !isSecondHandPhone(categoryPath(it.categoryId, it)) && (phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : Boolean(it.model)) && (
+                  {/* A phone shop: colour/GB variants for a handset, new or second-hand. A spare
+                      part named after a phone is not one. Other shops: only once a model is started. */}
+                  {!miniMart && hasPerm("item.manage") && (phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : Boolean(it.model)) && (
                     <Button size="sm" variant="ghost" title="Add a variant of this model (another storage, colour…)" onClick={() => {
                       // A copy of this item, ready for the one thing that differs.
                       setForm({
@@ -735,14 +736,10 @@ export default function ItemsPage() {
             const thirds = level2 ? childrenOf(level2.id) : [];
             const choose = (id: string) => {
               const name = catLabel(id);
-              // A new second-hand phone is one unit. Drop a model typed under another category
-              // so it is not saved as a variant group. Each IMEI phone stays its own row.
-              const dropModel = !editItem && isSecondHandPhone(name);
               setForm({
                 ...form,
                 categoryId: id,
                 ...(editItem || !phoneShop ? {} : { trackSerial: isPhoneCategory(name) }),
-                ...(dropModel ? { model: "", variant: "" } : {}),
               });
             };
             const canAdd = hasPerm("item.manage");
@@ -769,12 +766,10 @@ export default function ItemsPage() {
                   cur = parentId ? fresh.categories.find((c) => c.id === parentId) : undefined;
                 }
                 const name = pathNames.reverse().join(CATEGORY_SEP);
-                const dropModel = !editItem && isSecondHandPhone(name);
                 setForm((f) => ({
                   ...f,
                   categoryId: made.id,
                   ...(editItem || !phoneShop ? {} : { trackSerial: isPhoneCategory(name) }),
-                  ...(dropModel ? { model: "", variant: "" } : {}),
                 }));
                 push(newCat.parentId ? "Sub-category added" : "Category added");
                 setNewCat(null);
@@ -842,9 +837,9 @@ export default function ItemsPage() {
               </>
             );
           })()}
-          {/* Model and variant come after the category: in a phone shop for new-stock phones.
-              A second-hand phone is one unit, so it is not asked which group it belongs to. */}
-          {!miniMart && !isSecondHandPhone(categoryPath(form.categoryId, editItem)) && (form.model || (form.categoryId && (!phoneShop || isPhoneCategory(categoryPath(form.categoryId, editItem))))) && (
+          {/* Model and variant come after the category: in a phone shop for a handset,
+              new or second-hand. The list splits Phone › Second by storage and colour too. */}
+          {!miniMart && (form.model || (form.categoryId && (!phoneShop || isPhoneCategory(categoryPath(form.categoryId, editItem))))) && (
             <>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input

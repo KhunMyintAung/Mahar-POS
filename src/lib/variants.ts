@@ -2,9 +2,13 @@
  *  sets it apart ("128GB · Blue"). New-stock items with the same model are shown together;
  *  each is still an item of its own, with its own price, stock and SKU.
  *
- *  An IMEI-tracked unit, and a second-hand phone (Phone Second, Phone › Second, …), is one
- *  phone. Those stay separate rows — their own IMEI, SKU and price — even when the model
- *  text matches. They were not created as variants of a parent. */
+ *  An IMEI-tracked unit is one phone. On the till and the shop page those stay separate
+ *  rows — their own IMEI, SKU and price — even when the model text matches. Folding two
+ *  physical phones into one summary row hid the IMEI and mixed the prices.
+ *
+ *  Phone › Second is the exception on the Items list only (`groupSecondHand`). Phones that
+ *  share a model are listed under it, split by storage and colour, and each phone stays
+ *  its own row (`separateUnits`) so the IMEI and the price are never folded into one line. */
 
 import { isSecondHandPhone } from "./itemCategoryPresets";
 
@@ -26,6 +30,9 @@ export interface ModelGroup<T> {
   /** The model's name, or the item's own name when it stands alone. */
   model: string;
   items: T[];
+  /** Second-hand phones under one model. The rows stay open: each phone keeps its own
+   *  price and IMEI. There is no collapsed summary that mixes the prices. */
+  separateUnits?: boolean;
 }
 
 const keyOf = (model: string) => model.trim().toLowerCase().replace(/\s+/g, " ");
@@ -37,25 +44,31 @@ function categoryText(item: Variantable): string {
   return [item.parentCategory, typeof c === "string" ? c : ""].map((p) => p?.trim()).filter(Boolean).join(" ");
 }
 
-/** The model a new-stock item shares with its colour/GB siblings, or null when this item
- *  stands alone: no model, an IMEI on every unit, or a second-hand handset. */
-function sharedModel(item: Variantable): string | null {
-  const model = item.model?.trim();
-  if (!model || item.trackSerial || isSecondHandPhone(categoryText(item))) return null;
-  return model;
+/** How this item is grouped. New stock with a model shares `m:`. A second-hand phone shares
+ *  `s:` only when the Items list asks for it, and never with the new-stock group of the
+ *  same model. Anything else — no model, an IMEI on a new phone — stands alone. */
+function groupKey(item: Variantable, groupSecondHand: boolean): { key: string; model: string | null; separateUnits: boolean } {
+  const model = item.model?.trim() || null;
+  const second = isSecondHandPhone(categoryText(item));
+  if (model && second && groupSecondHand) return { key: `s:${keyOf(model)}`, model, separateUnits: true };
+  if (model && !second && !item.trackSerial) return { key: `m:${keyOf(model)}`, model, separateUnits: false };
+  return { key: `i:${item.id}`, model: null, separateUnits: false };
 }
 
 /** Items grouped under their model, in the order the first of each group appears. An item
- *  with no model, an IMEI-tracked unit, and a second-hand phone are each a group of one,
- *  named with the item's own name so two phones of one model do not look like one card. */
-export function groupByModel<T extends Variantable>(items: T[]): ModelGroup<T>[] {
+ *  with no model, and an IMEI-tracked new phone, are each a group of one, named with the
+ *  item's own name so two phones of one model do not look like one card.
+ *
+ *  `groupSecondHand` is the Items list: Phone › Second phones that share a model are one
+ *  group, split by variant, with `separateUnits` set so each phone's row stays visible. */
+export function groupByModel<T extends Variantable>(items: T[], opts?: { groupSecondHand?: boolean }): ModelGroup<T>[] {
+  const groupSecondHand = Boolean(opts?.groupSecondHand);
   const groups = new Map<string, ModelGroup<T>>();
   for (const item of items) {
-    const model = sharedModel(item);
-    const key = model ? `m:${keyOf(model)}` : `i:${item.id}`;
+    const { key, model, separateUnits } = groupKey(item, groupSecondHand);
     const group = groups.get(key);
     if (group) group.items.push(item);
-    else groups.set(key, { key, model: model || item.name, items: [item] });
+    else groups.set(key, { key, model: model || item.name, items: [item], ...(separateUnits ? { separateUnits: true } : {}) });
   }
   for (const g of groups.values()) {
     if (g.items.length > 1) g.items.sort((a, b) => variantLabel(a).localeCompare(variantLabel(b), undefined, { numeric: true }));

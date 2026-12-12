@@ -6,7 +6,7 @@ vi.mock("@/lib/incomeCategories", () => ({ ensureStandardCategories: vi.fn() }))
 vi.mock("@/services/currencyService", () => ({ businessCurrency: vi.fn(async () => "MMK") }));
 vi.mock("@/services/walletService", () => ({ postLedger: vi.fn(), reverseLedgerEntries: vi.fn() }));
 
-import { debtsByPerson, statementLines, type DebtRecord } from "@/components/DebtStatement";
+import { debtTransactions, debtsByPerson, isOutstandingDebt, isSettledDebt, outstandingDebts, peopleStillOwing, settledDebts, statementLines, type DebtRecord } from "@/components/DebtStatement";
 import { recordPurchaseExpense, removePurchaseExpense } from "@/services/incomeExpenseService";
 import { todayBusinessDate } from "@/lib/dates";
 import { reverseLedgerEntries } from "@/services/walletService";
@@ -43,6 +43,22 @@ describe("one person's debt statement", () => {
     expect(people.map((p) => [p.name, p.count, p.owed])).toEqual([
       ["Ma Hla", 1, 8000000n], ["Ko Aung", 2, 4000000n], ["Paid Up", 1, 0n],
     ]);
+    expect(peopleStillOwing(people).map((p) => p.name)).toEqual(["Ma Hla", "Ko Aung"]);
+  });
+
+  it("keeps paid bills out of the main list and shows the dates and amounts still owed", () => {
+    const paid = rec({ id: "paid", txnNo: "CR-9", creditDate: "2026-11-01", originalAmount: "4000000", paidAmount: "4000000", remainingAmount: "0", status: "PAID",
+      payments: [{ id: "p9", amount: "4000000", date: "2026-11-03", notes: "" }] });
+    const open = records[0];
+    expect(isOutstandingDebt(open.status, open.remainingAmount)).toBe(true);
+    expect(isSettledDebt(paid.status, paid.remainingAmount)).toBe(true);
+    expect(outstandingDebts([...records, paid]).map((r) => r.id)).toEqual(["a", "b"]);
+    expect(settledDebts([...records, paid]).map((r) => r.id)).toEqual(["paid"]);
+    expect(debtTransactions(open).map((t) => [t.date, t.kind, t.amount])).toEqual([
+      ["2026-11-02", "took", 5000000n],
+      ["2026-11-10", "paid", 2000000n],
+    ]);
+    expect(statementLines([...records, paid]).owed).toBe(4000000n);
   });
 });
 
