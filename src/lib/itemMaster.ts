@@ -1,3 +1,5 @@
+import { code128DataUrl } from "@/lib/code128";
+import { fmtMoneyPlain } from "@/lib/format";
 import { matchesWords, searchWords, wordForms } from "@/lib/searchWords";
 
 /** One stock-holding item that fits many phones: a short sticker name, the model tags, and
@@ -96,10 +98,36 @@ export function labelCopies(value: string | number | null | undefined): number {
   return Math.min(50, Math.floor(n));
 }
 
-export interface StickerItem { name: string; labelName?: string | null; barcode?: string | null }
+export interface StickerItem {
+  name: string;
+  labelName?: string | null;
+  barcode?: string | null;
+  /** Used as the barcode only when the item has none. Scanning already matches a SKU. */
+  sku?: string | null;
+  /** Selling price in minor units, the same value the item list formats. */
+  sellingPrice?: string | number | bigint | null;
+}
 
-/** One sheet of stickers. Every copy uses the sticker name, then the item name when there is none.
- *  The page is the 80mm roll; each sticker is the chosen height, so the M810 feeds one label at a time. */
+/** The code a scan already finds this item by: its barcode, or its SKU when it has no barcode. */
+export function stickerCode(item: { barcode?: string | null; sku?: string | null }): string {
+  const barcode = item.barcode?.trim() ?? "";
+  if (barcode) return barcode;
+  return item.sku?.trim() ?? "";
+}
+
+/** The selling price as the app prints money. Blank when the item has no price. */
+export function stickerPrice(value: string | number | bigint | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "";
+  try {
+    return fmtMoneyPlain(value);
+  } catch {
+    return "";
+  }
+}
+
+/** One sheet of stickers. Every copy uses the sticker name, then the item name when there is none,
+ *  then a Code 128 barcode and the selling price. The page is the 80mm roll; each sticker is the
+ *  chosen height, so the M810 feeds one label at a time. */
 export function itemLabelsHtml(
   items: readonly StickerItem[],
   options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean },
@@ -109,10 +137,20 @@ export function itemLabelsHtml(
   const text = (value: string) => value.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
   const stickers = items.flatMap((item) => Array.from({ length: copies }, () => item));
   const namePx = size.heightMm <= 30 ? 11 : size.heightMm <= 40 ? 13 : 15;
+  const pricePx = size.heightMm <= 30 ? 12 : 14;
+  const barsMm = size.heightMm <= 30 ? 8 : size.heightMm <= 40 ? 11 : 13;
   const body = stickers.map((item) => {
     const title = stickerName(item);
-    const code = item.barcode?.trim() || "";
-    return `<section class="label"><div class="inner"><h1>${text(title)}</h1>${code ? `<div class="code">${text(code)}</div>` : ""}</div></section>`;
+    const code = stickerCode(item);
+    const price = stickerPrice(item.sellingPrice);
+    const bars = code ? code128DataUrl(code) : null;
+    // Scale the bars to the sticker. A long code gets thinner bars rather than running off the roll.
+    const moduleMm = bars ? Math.min(0.42, (size.widthMm - 4) / bars.modules) : 0;
+    const barsWidth = bars ? Math.round(moduleMm * bars.modules * 10) / 10 : 0;
+    const barsHtml = bars
+      ? `<img class="bars" alt="" src="${bars.url}" style="width:${barsWidth}mm;height:${barsMm}mm"/>`
+      : "";
+    return `<section class="label"><div class="inner"><h1>${text(title)}</h1>${barsHtml}${code ? `<div class="code">${text(code)}</div>` : ""}${price ? `<div class="price">${text(price)}</div>` : ""}</div></section>`;
   }).join("");
   const print = options?.autoPrint === false ? "" : "<script>window.onload=function(){window.print();}</script>";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${text(stickers[0] ? stickerName(stickers[0]) : "Labels")}</title>
@@ -120,9 +158,11 @@ export function itemLabelsHtml(
   @page { size: 80mm ${size.heightMm}mm; margin: 0; }
   body { margin: 0; width: 80mm; font-family: Arial, "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", sans-serif; color: #000; background: #fff; }
   .label { width: 80mm; height: ${size.heightMm}mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; }
-  .inner { width: ${size.widthMm}mm; max-width: 76mm; text-align: center; padding: 1mm; }
-  h1 { font-size: ${namePx}px; line-height: 1.25; margin: 0 0 2px; font-weight: 700; }
-  .code { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.4px; }
+  .inner { width: ${size.widthMm}mm; max-width: 76mm; text-align: center; padding: 0.6mm 1mm; }
+  h1 { font-size: ${namePx}px; line-height: 1.15; margin: 0; font-weight: 700; }
+  .bars { display: block; margin: 0.4mm auto 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .code { font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: 0.3px; line-height: 1.1; }
+  .price { font-size: ${pricePx}px; font-weight: 700; line-height: 1.1; margin-top: 0.3mm; }
 </style></head><body>
 ${body}
 ${print}
