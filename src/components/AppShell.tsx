@@ -11,7 +11,7 @@ import {
   Receipt, Plus, ShoppingCart, Package, Truck, MessageCircle,
   Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
 } from "lucide-react";
-import { api } from "@/lib/client";
+import { ApiClientError, api } from "@/lib/client";
 import { setShopTimeZone } from "@/lib/format";
 import { ToastProvider, cn, useToast } from "./ui";
 import { CLOUD_PRINT_EVENT, setCloudPrintAllowed, type CloudPrintNotice } from "@/lib/cloudPrintSend";
@@ -231,11 +231,16 @@ const NAV: NavItem[] = [
  *  sidebar starts folded there and comes back with the menu button. */
 const FOLDED_SIDEBAR = ["/pos", "/repairs"];
 
+function fetchSession() {
+  return api<Me>("/api/v1/auth/me", { timeoutMs: 15_000 });
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   useShowCurrency(me?.business?.currency ?? "MMK");
   useAccountLanguage(me?.user.id, me?.business?.currency);
-  const [loading, setLoading] = useState(true);
+  const [authAttempt, setAuthAttempt] = useState(0);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   // Sidebar groups opened or closed by hand (by label); otherwise a group is open while
   // one of its pages is the one shown.
@@ -249,26 +254,28 @@ export function AppShell({ children }: { children: ReactNode }) {
   const sidebarHidden = sidebarPref?.path === pathname ? sidebarPref.hidden : FOLDED_SIDEBAR.some((p) => pathname.startsWith(p));
   const router = useRouter();
 
-  const refreshAuth = useCallback(async () => {
-    const next = await api<Me>("/api/v1/auth/me");
+  const setSession = useCallback((next: Me) => {
     setShopTimeZone(next.business?.timezone);
     setMe(next);
   }, []);
+  const refreshAuth = useCallback(async () => {
+    setSession(await fetchSession());
+  }, [setSession]);
 
   // A shop kept on this device only (no account): its engine answers, no one signs in or out.
   const [deviceShop] = useState(() => typeof window !== "undefined" && isDeviceShop());
-  const [deviceError, setDeviceError] = useState("");
-
   useEffect(() => {
-    api<Me>("/api/v1/auth/me")
-      // Before the first screen is drawn, so every time on it is in the shop's own zone.
-      .then((next) => { setShopTimeZone(next.business?.timezone); setMe(next); })
-      .catch((error) => {
-        if (isDeviceShop()) setDeviceError(error instanceof Error ? error.message : String(error));
-        else router.push("/login");
-      })
-      .finally(() => setLoading(false));
-  }, [router]);
+    let active = true;
+    fetchSession().then((next) => {
+      if (active) setSession(next);
+    }).catch((error) => {
+      if (!active) return;
+      if (isDeviceShop()) setAuthError(error instanceof Error ? error.message : String(error));
+      // The API client already redirects an HTTP 401 to sign-in.
+      else if (!(error instanceof ApiClientError && error.status === 401)) setAuthError("Could not check your sign-in status.");
+    });
+    return () => { active = false; };
+  }, [authAttempt, setSession]);
 
   // A device shop brings its kept app up to date when there is internet and a new version.
   useEffect(() => {
@@ -344,17 +351,26 @@ export function AppShell({ children }: { children: ReactNode }) {
     setThirdPartyPrintState(me?.thirdPartyPrint);
   }, [me]);
 
-  if (deviceError) {
+  if (!me && authError !== null) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="font-medium">{"The shop on this device could not open."}</p>
-        <p className="max-w-sm text-sm text-gray-500">{deviceError}</p>
-        <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">{"Try again"}</button>
+        <div role="alert">
+          <p className="font-medium">{deviceShop ? "The shop on this device could not open." : authError}</p>
+          {deviceShop && <p className="max-w-sm text-sm text-gray-500">{authError}</p>}
+        </div>
+        <button type="button" onClick={() => {
+          if (deviceShop) {
+            window.location.reload();
+            return;
+          }
+          setAuthError(null);
+          setAuthAttempt((attempt) => attempt + 1);
+        }} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">{"Try again"}</button>
       </div>
     );
   }
 
-  if (loading || !me) {
+  if (!me) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gold-500" />

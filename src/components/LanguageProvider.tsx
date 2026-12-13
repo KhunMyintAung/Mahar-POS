@@ -1287,6 +1287,7 @@ const MM: Record<string, string> = {
   "Connect to the internet once to set up. After that the shop works without it.": "စတင်ရန် အင်တာနက်ကို တစ်ကြိမ် ချိတ်ပါ။ ထို့နောက် အင်တာနက် မလိုပါ။",
   "Choose a business category": "လုပ်ငန်းအမျိုးအစား ရွေးပါ",
   "The shop on this device could not open.": "ဒီစက်ထဲက ဆိုင်ကို ဖွင့်၍ မရပါ။",
+  "Could not check your sign-in status.": "အကောင့်ဝင်ထားမှုကို စစ်ဆေး၍ မရပါ။",
   "Try again": "ထပ်စမ်းမည်",
   "This shop has no account. Its books are kept in this phone or computer only, and every screen works without the internet.": "ဒီဆိုင်မှာ အကောင့် မရှိပါ။ စာရင်းကို ဒီဖုန်း သို့မဟုတ် ကွန်ပျူတာထဲမှာသာ သိမ်းပြီး စာမျက်နှာအားလုံး အင်တာနက်မပါဘဲ အလုပ်လုပ်သည်။",
   "App kept on this device": "App ကို ဒီစက်ထဲ သိမ်းခဲ့သည့်အချိန်",

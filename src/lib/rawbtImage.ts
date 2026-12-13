@@ -98,7 +98,7 @@ export function monoFromRgba(rgba: Uint8ClampedArray | Uint8Array, width: number
 }
 
 /** The same 1-bit picture as opaque black on white, for the PNG a phone shares. */
-export function monoRgba(mono: Uint8Array, width: number, height: number): Uint8ClampedArray {
+export function monoRgba(mono: Uint8Array, width: number, height: number): Uint8ClampedArray<ArrayBuffer> {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const v = mono[i] ? 0 : 255;

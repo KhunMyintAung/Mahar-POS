@@ -1244,6 +1244,7 @@ export const TH: Record<string, string> = {
   "Connect to the internet once to set up. After that the shop works without it.": "เชื่อมต่ออินเทอร์เน็ตครั้งเดียวเพื่อตั้งค่า หลังจากนั้นร้านทำงานได้โดยไม่ต้องใช้",
   "Choose a business category": "เลือกประเภทธุรกิจ",
   "The shop on this device could not open.": "ร้านบนอุปกรณ์นี้เปิดไม่ได้",
+  "Could not check your sign-in status.": "ตรวจสอบสถานะการเข้าสู่ระบบไม่ได้",
   "Try again": "ลองอีกครั้ง",
   "This shop has no account. Its books are kept in this phone or computer only, and every screen works without the internet.": "ร้านนี้ไม่มีบัญชี บัญชีของร้านเก็บไว้ในโทรศัพท์หรือคอมพิวเตอร์เครื่องนี้เท่านั้น และทุกหน้าใช้ได้โดยไม่ต้องใช้อินเทอร์เน็ต",
   "App kept on this device": "แอปเก็บไว้บนอุปกรณ์นี้",
