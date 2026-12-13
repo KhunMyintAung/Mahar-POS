@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maxPawnPrincipal, pawnDueDate, pawnInterest } from "@/lib/pawnTerms";
+import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, parsePawnSettings, pawnDueDate, pawnInterest, pawnSettingsSchema } from "@/lib/pawnTerms";
 
 describe("pawn terms", () => {
   it.each([
@@ -14,6 +14,18 @@ describe("pawn terms", () => {
   it("never rounds an advance up beyond two-thirds", () => {
     expect(maxPawnPrincipal(300_000_00n)).toBe(200_000_00n);
     expect(maxPawnPrincipal(100n)).toBe(66n);
+  });
+
+  it("starts disabled and validates the early redemption window and rates", () => {
+    expect(parsePawnSettings(undefined)).toEqual({ enabled: false, ...DEFAULT_PAWN_TERMS });
+    expect(pawnSettingsSchema.safeParse({ enabled: true, ...DEFAULT_PAWN_TERMS, termDays: 7 }).success).toBe(false);
+    expect(pawnSettingsSchema.safeParse({ enabled: true, ...DEFAULT_PAWN_TERMS, monthlyRateBps: 499 }).success).toBe(false);
+  });
+
+  it("supports a fixed deadline, custom advance percentage and fractional interest", () => {
+    expect(pawnDueDate("2026-12-13", 25)).toBe("2027-01-07");
+    expect(maxPawnPrincipal(200_000_00n, 6000)).toBe(120_000_00n);
+    expect(pawnInterest(120_000_00n, "2026-12-13", "2026-12-23", { earlyRateBps: 425, monthlyRateBps: 850, earlyDays: 10 })).toBe(5_100_00n);
   });
 
   it.each([

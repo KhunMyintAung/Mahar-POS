@@ -2,6 +2,7 @@ import { z } from "zod";
 import { json, parseBody, withAuth } from "@/lib/api";
 import { addDays, isValidBusinessDate } from "@/lib/dates";
 import { changePawn } from "@/services/pawnService";
+import { requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 
 const reason = z.string().trim().min(1).max(500);
 const action = z.discriminatedUnion("action", [
@@ -14,6 +15,7 @@ const action = z.discriminatedUnion("action", [
 ]);
 
 export const PATCH = withAuth("pawn.manage", async ({ req, user, params }) => {
+  await requireEnabledPawnTerms(user.businessId);
   await changePawn(user, params.id, await parseBody(req, action));
   return json({ updated: true });
 });

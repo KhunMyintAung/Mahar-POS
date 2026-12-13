@@ -36,6 +36,7 @@ const DEVICE_OFF: FeatureKey[] = ["onlineShop", "telegram", "users"];
 import { listQueued, syncQueued } from "@/lib/offlineSales";
 
 interface Me {
+  pawnEnabled?: boolean;
   user: {
     id: string; name: string; username: string; roleName: string;
     permissions: string[]; allBranches: boolean; branchIds: string[];
@@ -208,6 +209,7 @@ const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard.view", section: "Workspace" },
   { href: "/pos", label: "Sales & POS", icon: ShoppingCart, perm: "sale.create", feature: "pos", section: "Workspace", group: "Sales" },
   { href: "/sales", label: "Sale History", short: "History", icon: History, perm: "sale.view", feature: "pos", section: "Workspace", parent: "/pos" },
+  { href: "/pos/pawns", label: "Pawn items", icon: HandCoins, perm: "pawn.manage", feature: "pos", section: "Workspace", parent: "/pos" },
   { href: "/repairs", label: "Repair Jobs", icon: Wrench, perm: "repair.view", feature: "repair", section: "Workspace", subs: REPAIR_SUBS, group: "Repairs" },
   { href: "/items", label: "Items", icon: Package, perm: "item.view", feature: "items", section: "Workspace", group: "Stock" },
   { href: "/purchases", label: "Purchases", icon: Truck, perm: "purchase.view", feature: "purchases", section: "Workspace", parent: "/items" },
@@ -366,6 +368,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabAllowed = (t: NavTab) => (hasPerm(t.perm) && featureEnabled(t.feature)) ||
     Boolean(t.alternativeAccess && hasPerm(t.alternativeAccess.perm) && featureEnabled(t.alternativeAccess.feature));
   const visibleNav = NAV.flatMap((n): NavItem[] => {
+    if (n.href === "/pos/pawns" && (!me.pawnEnabled || deviceShop)) return [];
     if (n.tabs) {
       // A group lands on its first page this user may open, and is hidden if there is none.
       const open = n.tabs.filter(tabAllowed);

@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { json, pagination, parseBody, withAuth } from "@/lib/api";
+import { ApiError, json, pagination, parseBody, withAuth } from "@/lib/api";
 import { branchScope } from "@/lib/auth";
 import { todayBusinessDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { acceptPawn } from "@/services/pawnService";
+import { requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 
 const amount = z.string().trim().regex(/^\d{1,13}(?:\.\d{1,2})?$/);
 const intake = z.object({
@@ -16,9 +17,11 @@ const intake = z.object({
   marketValue: amount,
   principal: amount,
   walletId: z.string().trim().min(1),
+  quotedTerms: z.string().max(6500),
 });
 
 export const GET = withAuth("pawn.manage", async ({ req, user }) => {
+  const terms = await requireEnabledPawnTerms(user.businessId);
   const { page, pageSize, skip, take } = pagination(req);
   const mode = req.nextUrl.searchParams.get("status");
   const q = req.nextUrl.searchParams.get("q")?.trim().slice(0, 120);
@@ -37,10 +40,12 @@ export const GET = withAuth("pawn.manage", async ({ req, user }) => {
       orderBy: { name: "asc" },
     }),
   ]);
-  return json({ rows, wallets, page, pageSize, total, today: todayBusinessDate() });
+  return json({ rows, wallets, page, pageSize, total, today: todayBusinessDate(), terms });
 });
 
 export const POST = withAuth("pawn.manage", async ({ req, user }) => {
   const body = await parseBody(req, intake);
-  return json(await acceptPawn(user, body), { status: 201 });
+  const terms = await requireEnabledPawnTerms(user.businessId);
+  if (body.quotedTerms !== JSON.stringify(terms)) throw new ApiError(409, "Pawn terms changed. Check the updated terms and try again.");
+  return json(await acceptPawn(user, body, terms), { status: 201 });
 });

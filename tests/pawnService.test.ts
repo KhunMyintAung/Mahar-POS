@@ -6,12 +6,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { AuthUser } from "@/lib/auth";
 import { PrismaPGlite } from "@/device/pgliteAdapter";
 import { PrismaClient } from "@/generated/device-prisma";
+import { DEFAULT_PAWN_TERMS, PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
+import { moduleSettingForCategory } from "@/lib/modules";
 
 const test = vi.hoisted(() => ({ client: null as unknown as PrismaClient, today: "2026-12-13" }));
 vi.mock("@/lib/prisma", () => ({ get prisma() { return test.client; } }));
 vi.mock("@/lib/dates", async (original) => ({ ...await original<typeof import("@/lib/dates")>(), todayBusinessDate: () => test.today }));
 
 import { acceptPawn, changePawn } from "@/services/pawnService";
+import { loadPawnSettings, requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 
 const actor: AuthUser = {
   id: "owner", businessId: "pawnbroker", roleName: "Owner", name: "Owner", username: "owner",
@@ -42,6 +45,7 @@ describe("pawn transactions with an isolated in-memory database", () => {
     test.today = "2026-12-13";
     await test.client.walletLedgerEntry.deleteMany();
     await test.client.pawn.deleteMany();
+    await test.client.systemSetting.deleteMany({ where: { businessId: actor.businessId, key: { in: ["modules", PAWN_SETTINGS_KEY] } } });
     await test.client.wallet.update({ where: { id: "cash" }, data: { currentBalance: 500_000_00n } });
   });
 
@@ -108,5 +112,26 @@ describe("pawn transactions with an isolated in-memory database", () => {
     await changePawn(actor, pawn.id, forfeit);
     expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "FORFEITED" });
     expect(await test.client.walletLedgerEntry.count()).toBe(1);
+  });
+
+  it("requires phone shop opt-in and preserves an accepted pawn's terms", async () => {
+    const businessId = actor.businessId;
+    const modules = await test.client.systemSetting.create({ data: { businessId, key: "modules", value: JSON.stringify(moduleSettingForCategory("MINI_MART")) } });
+    const terms = { earlyRateBps: 425, monthlyRateBps: 850, earlyDays: 10, termDays: 25, advanceLimitBps: 6000, termsNote: "Test voucher terms" };
+    const setting = await test.client.systemSetting.create({ data: { businessId, key: PAWN_SETTINGS_KEY, value: JSON.stringify({ enabled: true, ...terms }) } });
+    await expect(loadPawnSettings(businessId)).rejects.toMatchObject({ status: 403 });
+    await test.client.systemSetting.update({ where: { id: modules.id }, data: { value: JSON.stringify(moduleSettingForCategory("MOBILE_SHOP")) } });
+    await test.client.systemSetting.update({ where: { id: setting.id }, data: { value: JSON.stringify({ enabled: false, ...terms }) } });
+    await expect(requireEnabledPawnTerms(businessId)).rejects.toMatchObject({ status: 403 });
+    await test.client.systemSetting.update({ where: { id: setting.id }, data: { value: JSON.stringify({ enabled: true, ...terms }) } });
+    const configured = await requireEnabledPawnTerms(businessId);
+    await expect(acceptPawn(actor, { ...input(), marketValue: "200000", principal: "120000.01" }, configured)).rejects.toMatchObject({ status: 422 });
+    const pawn = await acceptPawn(actor, { ...input(), marketValue: "200000", principal: "120000" }, configured);
+    expect(pawn).toMatchObject({ ...terms, dueDate: "2027-01-07" });
+
+    await test.client.systemSetting.update({ where: { id: setting.id }, data: { value: JSON.stringify({ enabled: true, ...DEFAULT_PAWN_TERMS }) } });
+    test.today = "2026-12-23";
+    await changePawn(actor, pawn.id, { action: "REDEEM", walletId: "cash", quotedInterest: "510000" });
+    expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "REDEEMED", interestPaid: 5_100_00n, earlyRateBps: 425 });
   });
 });
