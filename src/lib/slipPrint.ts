@@ -133,9 +133,13 @@ function baseStyles(): string {
     /* Fixed layout + anywhere-wrap (body): a long run with no spaces, like an email in the
        repair problem, wraps instead of pushing the slip past the paper. */
     table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:4px}table:not(.items) th{width:34%}th,td{padding:3px 2px;border-bottom:1px dashed #999;vertical-align:top}th{text-align:left;font-size:10px}td small{display:block;color:#555;margin-top:2px}
-    /* Fixed columns: a long item name wraps instead of pushing the table past the paper. */
+    /* Fixed columns: a long item name wraps instead of pushing the table past the paper.
+       The quantity heading is one word (အရေအတွက်). At 9% of an 80mm roll, with breaks
+       allowed anywhere, that word stacks one letter under the next. It stays on one line,
+       and the price columns stay one line too. */
     table.items{table-layout:fixed}table.items td,table.items th{overflow-wrap:anywhere;word-break:break-word}
-    table.items .c-qty{width:9%}table.items .c-price,table.items .c-total{width:23%;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+    table.items .c-qty{width:22mm;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+    table.items .c-price,table.items .c-total{width:23%;white-space:nowrap;overflow-wrap:normal;word-break:normal}
     .summary{margin-top:6px}.grand{font-size:15px;font-weight:bold;border-top:2px solid #111;margin-top:3px;padding-top:4px!important}.void{margin:9px 0;padding:6px;border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;letter-spacing:2px}
     .voucher-no{margin:6px 0 2px;padding:5px 0 3px;border-top:1px dashed #777;text-align:center}.voucher-no span{display:block;font-size:10px;color:#444}.voucher-no b{display:block;font-size:26px;letter-spacing:1px;line-height:1.1}
     .summary .paid{display:inline-block;margin-left:6px;padding:0 5px;border:1.5px solid #111;border-radius:3px;color:#111;font-size:11px;font-weight:bold;vertical-align:middle}
