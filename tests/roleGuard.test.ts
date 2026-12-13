@@ -15,7 +15,7 @@ describe("who may give which role", () => {
   it("an Admin cannot give the Owner role, or make a role as strong", () => {
     expect(() => assertCanGrant(admin, role("Owner"))).toThrow(/permissions you do not have/);
     expect(() => assertCanGrant(admin, [...ALL_PERMISSIONS])).toThrow();
-    expect(permissionsBeyond(admin, role("Owner")).sort()).toEqual(["settings.manage", "staff.manage"]);
+    expect(permissionsBeyond(admin, role("Owner")).sort()).toEqual(["pawn.manage", "settings.manage", "staff.manage"]);
   });
 
   it("an Admin can still give the roles below it", () => {

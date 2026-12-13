@@ -1,0 +1,112 @@
+import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthUser } from "@/lib/auth";
+import { PrismaPGlite } from "@/device/pgliteAdapter";
+import { PrismaClient } from "@/generated/device-prisma";
+
+const test = vi.hoisted(() => ({ client: null as unknown as PrismaClient, today: "2026-12-13" }));
+vi.mock("@/lib/prisma", () => ({ get prisma() { return test.client; } }));
+vi.mock("@/lib/dates", async (original) => ({ ...await original<typeof import("@/lib/dates")>(), todayBusinessDate: () => test.today }));
+
+import { acceptPawn, changePawn } from "@/services/pawnService";
+
+const actor: AuthUser = {
+  id: "owner", businessId: "pawnbroker", roleName: "Owner", name: "Owner", username: "owner",
+  permissions: ["pawn.manage"], allBranches: false, branchIds: ["counter"], commissionRate: "0",
+};
+const input = () => ({
+  id: randomUUID(), customerName: "Test customer", itemName: "Test phone", condition: "Display has a scratch",
+  marketValue: "300000", principal: "200000", walletId: "cash",
+});
+
+describe("pawn transactions with an isolated in-memory database", () => {
+  let pg: PGlite;
+
+  beforeAll(async () => {
+    pg = await PGlite.create();
+    const root = join(process.cwd(), "prisma/migrations");
+    for (const entry of readdirSync(root, { withFileTypes: true }).filter((node) => node.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+      await pg.exec(readFileSync(join(root, entry.name, "migration.sql"), "utf8"));
+    }
+    test.client = new PrismaClient({ adapter: new PrismaPGlite(pg) });
+    await test.client.business.create({ data: { id: actor.businessId, name: "Test pawn shop", branches: { create: { id: "counter", name: "Counter", code: "C" } } } });
+    const role = await test.client.role.create({ data: { businessId: actor.businessId, name: "Owner", permissions: '[]' } });
+    await test.client.user.create({ data: { id: actor.id, businessId: actor.businessId, roleId: role.id, name: actor.name, username: actor.username, passwordHash: "test-hash" } });
+    await test.client.wallet.create({ data: { id: "cash", businessId: actor.businessId, branchId: "counter", name: "Cash", code: "CASH", currentBalance: 500_000_00n } });
+  }, 35_000);
+
+  beforeEach(async () => {
+    test.today = "2026-12-13";
+    await test.client.walletLedgerEntry.deleteMany();
+    await test.client.pawn.deleteMany();
+    await test.client.wallet.update({ where: { id: "cash" }, data: { currentBalance: 500_000_00n } });
+  });
+
+  afterAll(async () => {
+    await test.client?.$disconnect();
+    await pg?.close();
+  });
+
+  it("records the inspected item and posts the advance only once on retry", async () => {
+    const form = { ...input(), serial: "abc-001" };
+    const pawn = await acceptPawn(actor, form);
+    await expect(acceptPawn(actor, form)).resolves.toMatchObject({ id: pawn.id });
+    await expect(acceptPawn(actor, { ...form, id: randomUUID() })).rejects.toMatchObject({ status: 409 });
+    expect(pawn).toMatchObject({ condition: form.condition, dueDate: "2027-01-13", serial: "ABC-001", status: "ACTIVE" });
+    expect(await test.client.walletLedgerEntry.findMany()).toMatchObject([{ refType: "PAWN_ADVANCE", direction: "CREDIT", amount: 200_000_00n }]);
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(300_000_00n);
+  });
+
+  it("rejects excessive advances and rolls back an unaffordable payout", async () => {
+    await expect(acceptPawn(actor, { ...input(), principal: "200000.01" })).rejects.toMatchObject({ status: 422 });
+    await test.client.wallet.update({ where: { id: "cash" }, data: { currentBalance: 1n } });
+    await expect(acceptPawn(actor, input())).rejects.toMatchObject({ status: 422 });
+    expect(await test.client.pawn.count()).toBe(0);
+    expect(await test.client.walletLedgerEntry.count()).toBe(0);
+  });
+
+  it("separates the principal and five-percent interest on day 15", async () => {
+    const pawn = await acceptPawn(actor, input());
+    test.today = "2026-12-28";
+    const redeem = { action: "REDEEM", walletId: "cash", quotedInterest: "1000000" } as const;
+    await expect(changePawn(actor, pawn.id, { ...redeem, quotedInterest: "0" })).rejects.toMatchObject({ status: 409 });
+    await changePawn(actor, pawn.id, redeem);
+    await expect(changePawn(actor, pawn.id, redeem)).rejects.toMatchObject({ status: 409 });
+    const ledger = await test.client.walletLedgerEntry.findMany({ orderBy: { refType: "asc" } });
+    expect(ledger.map((row) => [row.refType, row.amount])).toEqual([
+      ["PAWN_ADVANCE", 200_000_00n], ["PAWN_INTEREST", 10_000_00n], ["PAWN_REDEMPTION", 200_000_00n],
+    ]);
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(510_000_00n);
+  });
+
+  it("scopes records to the tenant and branch and lets only the owner extend a deadline", async () => {
+    const pawn = await acceptPawn(actor, input());
+    test.today = "2027-01-14";
+    const extend = { action: "EXTEND", until: "2027-01-20", reason: "Customer grace" } as const;
+    await expect(changePawn({ ...actor, businessId: "another-business", allBranches: true }, pawn.id, extend)).rejects.toMatchObject({ status: 404 });
+    await expect(changePawn({ ...actor, branchIds: [] }, pawn.id, extend)).rejects.toMatchObject({ status: 404 });
+    await expect(changePawn({ ...actor, roleName: "Cashier" }, pawn.id, extend)).rejects.toMatchObject({ status: 403 });
+    const redeem = { action: "REDEEM", walletId: "cash", quotedInterest: "2000000" } as const;
+    await expect(changePawn(actor, pawn.id, redeem)).rejects.toMatchObject({ status: 422 });
+    await changePawn(actor, pawn.id, extend);
+    test.today = "2027-01-20";
+    await changePawn(actor, pawn.id, redeem);
+    expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "REDEEMED", interestPaid: 20_000_00n });
+  });
+
+  it("forfeits only after the deadline and makes no new wallet entry", async () => {
+    const pawn = await acceptPawn(actor, input());
+    const forfeit = { action: "FORFEIT", reason: "Deadline passed" } as const;
+    test.today = "2027-01-13";
+    await expect(changePawn(actor, pawn.id, forfeit)).rejects.toMatchObject({ status: 422 });
+    await expect(changePawn(actor, pawn.id, { action: "EXTEND", until: "2027-01-20", reason: "Grace" })).rejects.toMatchObject({ status: 422 });
+    test.today = "2027-01-14";
+    await expect(changePawn({ ...actor, roleName: "Cashier" }, pawn.id, forfeit)).rejects.toMatchObject({ status: 403 });
+    await changePawn(actor, pawn.id, forfeit);
+    expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "FORFEITED" });
+    expect(await test.client.walletLedgerEntry.count()).toBe(1);
+  });
+});
