@@ -73,17 +73,42 @@ export function escposRaster(pixels: Uint8Array, widthDots: number, heightDots: 
   return Uint8Array.from(parts);
 }
 
-/** Canvas pixels to the 1-bit rows a thermal head prints. Dark ink is black. */
+/** Canvas pixels to the 1-bit rows a thermal head prints.
+ *
+ *  Dark ink is black. A real colour is black too. The Mahar Shwe word-mark is green,
+ *  orange and yellow on a clear ground. After the slip is scaled onto white paper the
+ *  orange sits just above a luminance cutoff and the yellow is far above it, so only
+ *  the green မ reached the paper. Neutral greys are unchanged: a light background
+ *  stays paper, and black text stays ink.
+ */
 export function monoFromRgba(rgba: Uint8ClampedArray | Uint8Array, width: number, height: number): Uint8Array {
   const out = new Uint8Array(width * height);
   for (let i = 0; i < width * height; i++) {
     const o = i * 4;
     const alpha = rgba[o + 3] ?? 255;
     if (alpha < 128) continue;
-    const lum = (rgba[o] ?? 255) * 0.299 + (rgba[o + 1] ?? 255) * 0.587 + (rgba[o + 2] ?? 255) * 0.114;
-    if (lum < 160) out[i] = 1;
+    const r = rgba[o] ?? 255;
+    const g = rgba[o + 1] ?? 255;
+    const b = rgba[o + 2] ?? 255;
+    const lum = r * 0.299 + g * 0.587 + b * 0.114;
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    if (lum < 160 || (chroma >= 40 && lum < 245)) out[i] = 1;
   }
   return out;
+}
+
+/** The same 1-bit picture as opaque black on white, for the PNG a phone shares. */
+export function monoRgba(mono: Uint8Array, width: number, height: number): Uint8ClampedArray {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const v = mono[i] ? 0 : 255;
+    const o = i * 4;
+    data[o] = v;
+    data[o + 1] = v;
+    data[o + 2] = v;
+    data[o + 3] = 255;
+  }
+  return data;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {

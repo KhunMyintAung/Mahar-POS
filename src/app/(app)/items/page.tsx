@@ -1113,7 +1113,13 @@ export default function ItemsPage() {
                   disabled={batch.length === 0}
                   onClick={() => {
                     void printStickers(
-                      batch.map((it) => ({ name: it.name, labelName: it.labelName, barcode: it.barcode })),
+                      batch.map((it) => ({
+                        name: it.name,
+                        labelName: it.labelName,
+                        barcode: it.barcode,
+                        sku: it.sku,
+                        sellingPrice: it.sellingPrice,
+                      })),
                       { sizeId: labelSizeId, copies: labelQty },
                     ).then(() => setLabelJob(null)).catch((e) => push(e instanceof Error ? e.message : "Failed", "error"));
                   }}
@@ -1140,7 +1146,7 @@ export default function ItemsPage() {
                 value={labelQty}
                 onChange={(e) => setLabelQty(e.target.value.replace(/\D/g, "").slice(0, 2))}
               />
-              <p className="text-xs text-gray-500">Copies of each item. The sticker name is printed. The long name is used when there is no sticker name. The roll is 80mm.</p>
+              <p className="text-xs text-gray-500">Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name. The roll is 80mm.</p>
             </div>
           </Modal>
         );

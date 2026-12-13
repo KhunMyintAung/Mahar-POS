@@ -2345,7 +2345,7 @@ const MM: Record<string, string> = {
   "Print by category": "အမျိုးအစားအလိုက် စတစ်ကာ ထုတ်မည်",
   "Label size": "စတစ်ကာ အရွယ်",
   "How many": "ဘယ်နှစ်ခု",
-  "Copies of each item. The sticker name is printed. The long name is used when there is no sticker name. The roll is 80mm.": "တစ်မျိုးလျှင် ထုတ်မည့် အရေအတွက်။ စတစ်ကာအမည် ရှိလျှင် ထိုအမည်ကို ထုတ်သည်။ မရှိလျှင် ပစ္စည်းအမည်ကို ထုတ်သည်။ လိပ်သည် 80mm ဖြစ်သည်။",
+  "Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name. The roll is 80mm.": "တစ်မျိုးလျှင် ထုတ်မည့် အရေအတွက်။ စတစ်ကာအမည်၊ ဘားကုဒ်နှင့် ရောင်းဈေးကို ထုတ်သည်။ စတစ်ကာအမည် မရှိလျှင် ပစ္စည်းအမည်ကို ထုတ်သည်။ လိပ်သည် 80mm ဖြစ်သည်။",
   "Adds another barcode": "နောက်ထပ် ဘားကုဒ် ထပ်ထည့်မည်",
   "Show salaries": "လစာ ပြမည်",
   "Hide salaries": "လစာ ဖုံးမည်",

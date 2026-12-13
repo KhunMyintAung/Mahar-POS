@@ -7,7 +7,7 @@
  *  once it has been laid out) and draws it at the 80mm head: 576 dots across.
  */
 
-import { DOTS_80MM, escposRaster, fitRaster, monoFromRgba } from "@/lib/rawbtImage";
+import { DOTS_80MM, escposRaster, fitRaster, monoFromRgba, monoRgba } from "@/lib/rawbtImage";
 import { canvasFont, scriptRuns, textClusters, type FontChoice } from "@/lib/slipText";
 
 export interface SlipBitmap {
@@ -202,6 +202,9 @@ async function drawLaidOut(target: HTMLElement): Promise<SlipBitmap | null> {
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const mono = monoFromRgba(image.data, canvas.width, canvas.height);
   if (inkCount(mono) < 20) return null;
+  // The shared picture is the same 1-bit page RawBT is sent. A colour PNG would
+  // be thresholded again by the printer app, and the yellow of the logo would go.
+  ctx.putImageData(new ImageData(monoRgba(mono, canvas.width, canvas.height), canvas.width, canvas.height), 0, 0);
   const raster = escposRaster(mono, canvas.width, canvas.height);
   const png = await canvasBlob(canvas);
   return { raster, png, widthDots: canvas.width, heightDots: canvas.height };

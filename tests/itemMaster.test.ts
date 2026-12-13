@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Tx } from "@/lib/prisma";
 import {
-  findItemByCode, itemLabelHtml, itemLabelsHtml, itemMatchesQuery, itemTextSearch, labelCopies, parseBarcodeList, parseTagList, scanDeduction, stickerName,
+  findItemByCode, itemLabelHtml, itemLabelsHtml, itemMatchesQuery, itemTextSearch, labelCopies, parseBarcodeList, parseTagList, scanDeduction, stickerCode, stickerName, stickerPrice,
 } from "@/lib/itemMaster";
 import { addBarcode, assertBarcodeFree, setExtraBarcodes, setModelTags } from "@/services/itemAliasService";
 
@@ -58,9 +58,42 @@ describe("master item search, stickers and barcodes", () => {
     expect(html).toContain("width: 80mm");
     expect(html.match(/<section class="label">/g)).toHaveLength(6);
     expect(html).not.toContain("window.print");
+    expect(html).toContain("data:image/svg+xml;base64,");
+    expect(html).toContain('class="bars"');
     expect(labelCopies("0")).toBe(1);
     expect(labelCopies("12")).toBe(12);
     expect(labelCopies("99")).toBe(50);
+  });
+
+  it("prints the selling price and a barcode, and uses the SKU only when there is no barcode", () => {
+    const html = itemLabelsHtml(
+      [{ name: "Tempered glass full name", labelName: "F19 Glass", barcode: "8851234567890", sku: "GLASS", sellingPrice: "350000" }],
+      { sizeId: "50x30", copies: 1, autoPrint: false },
+    );
+    expect(html).toContain("F19 Glass");
+    expect(html).toContain("8851234567890");
+    expect(html).toContain("3,500");
+    expect(html).toContain('class="bars"');
+    expect(html).toContain('class="price"');
+    expect(html).not.toContain(">GLASS<");
+    expect(stickerPrice("350050")).toBe("3,500.50");
+    expect(stickerPrice("")).toBe("");
+    expect(stickerCode({ barcode: " 885 ", sku: "GLASS" })).toBe("885");
+    expect(stickerCode({ barcode: "", sku: " GLASS " })).toBe("GLASS");
+    expect(stickerCode({ barcode: null, sku: null })).toBe("");
+
+    const skuOnly = itemLabelsHtml(
+      [{ name: "Screw", barcode: null, sku: "SCR-1", sellingPrice: "50000" }],
+      { autoPrint: false },
+    );
+    expect(skuOnly).toContain("SCR-1");
+    expect(skuOnly).toContain('class="bars"');
+    expect(skuOnly).toContain("500");
+
+    const plain = itemLabelsHtml([{ name: "Screw", barcode: "မဟာ", sku: "SCR-1", sellingPrice: "100" }], { autoPrint: false });
+    expect(plain).not.toContain('class="bars"');
+    expect(plain).toContain("မဟာ");
+    expect(plain).not.toContain("SCR-1");
   });
 
   it("takes stock from the same item whichever sticker is scanned", () => {

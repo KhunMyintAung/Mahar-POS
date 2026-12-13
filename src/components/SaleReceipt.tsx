@@ -98,13 +98,14 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
         {data.cashierName && <div className={row}><span className="text-gray-600">{t.cashier}</span><b>{data.cashierName}</b></div>}
       </div>
 
-      <table className="w-full border-collapse">
+      <table className="w-full table-fixed border-collapse">
         <thead>
           <tr className="text-[9px]">
             <th className="py-0.5 text-left font-bold">{t.item}</th>
-            <th className="py-0.5 pl-1 text-center font-bold">{t.qty}</th>
-            <th className="whitespace-nowrap py-0.5 pl-1.5 text-right font-bold">{t.price}</th>
-            <th className="whitespace-nowrap py-0.5 pl-1.5 text-right font-bold">{t.amount}</th>
+            {/* 22mm, and no wrap: အရေအတွက် is one word and used to stack down a 9% column. */}
+            <th className="w-[22mm] whitespace-nowrap py-0.5 text-center font-bold">{t.qty}</th>
+            <th className="w-[23%] whitespace-nowrap py-0.5 pl-1.5 text-right font-bold">{t.price}</th>
+            <th className="w-[24%] whitespace-nowrap py-0.5 pl-1.5 text-right font-bold">{t.amount}</th>
           </tr>
         </thead>
         <tbody>
@@ -121,7 +122,7 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
                 {line.imeis && line.imeis.length > 0 && <small className="block font-mono text-[9px]">IMEI: {line.imeis.join(", ")}</small>}
                 {line.note && <small className="block text-[9px] text-gray-600">{t.note}: {line.note}</small>}
               </td>
-              <td className="py-1 pl-1 text-center tabular-nums">{line.quantity}</td>
+              <td className="whitespace-nowrap py-1 text-center tabular-nums">{line.quantity}</td>
               <td className="whitespace-nowrap py-1 pl-1.5 text-right tabular-nums">{line.unitPrice === 0 ? t.foc : money(line.unitPrice)}</td>
               <td className="whitespace-nowrap py-1 pl-1.5 text-right tabular-nums">{line.unitPrice === 0 ? t.foc : money(line.quantity * line.unitPrice)}</td>
             </tr>
