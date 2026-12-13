@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
-import { Button, Card, Select, Spinner, Table, Empty, useToast } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Select, Spinner, Table, Empty, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
+import { useAuth } from "@/components/AppShell";
 import { loginMethod } from "@/lib/loginMethod";
+import { undoOffer } from "@/lib/auditUndoOffer";
 
 interface Log {
   id: string; action: string; module: string; resourceType?: string; resourceId?: string;
@@ -19,7 +21,10 @@ export default function AuditPage() {
   const [page, setPage] = useState(1);
   const [moduleFilter, setModuleFilter] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [undoId, setUndoId] = useState<string | null>(null);
   const { push } = useToast();
+  const { me } = useAuth();
+  const owner = me?.user.roleName === "Owner";
 
   const load = useCallback(() => {
     const params = new URLSearchParams({ page: String(page) });
@@ -28,15 +33,26 @@ export default function AuditPage() {
   }, [page, moduleFilter, push]);
   useEffect(load, [load]);
 
+  async function runUndo(id: string) {
+    try {
+      const r = await api<{ summary: string }>(`/api/v1/audit-logs/${id}/undo`, { method: "POST", body: { confirm: true } });
+      push(r.summary || "Undone");
+      load();
+    } catch (e) {
+      push(e instanceof Error ? e.message : "Failed", "error");
+    }
+  }
+
   if (!data) return <Spinner />;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const undone = undoneIds(data.logs);
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
       <PageHeader title={<>Audit Logs</>}>
         <Select value={moduleFilter} onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }}>
           <option value="">All modules</option>
-          {["auth", "wallet", "credit", "payable", "income_expense", "customer", "daily_close", "users", "settings"].map((m) => (
+          {["auth", "wallet", "credit", "payable", "income_expense", "customer", "item", "stock", "sale", "purchase", "daily_close", "users", "settings"].map((m) => (
             <option key={m} value={m}>{m}</option>
           ))}
         </Select>
@@ -45,7 +61,7 @@ export default function AuditPage() {
       {data.logs.length === 0 ? (
         <Card><Empty message="No audit entries" /></Card>
       ) : (
-        <Table headers={["Time", "User", "Action", "Module", "Resource", "Reason", ""]}>
+        <Table headers={["Time", "User", "Action", "Module", "Resource", "Reason", owner ? "Undo" : ""]}>
           {data.logs.map((l) => (
             <tr key={l.id}>
               <td className="px-3 py-2 text-xs text-gray-500">{fmtDateTime(l.createdAt)}</td>
@@ -55,11 +71,14 @@ export default function AuditPage() {
               <td className="px-3 py-2 text-xs">{l.resourceType ?? loginMethod(l) ?? ""}</td>
               <td className="px-3 py-2 text-xs text-gray-500">{l.reason ?? ""}</td>
               <td className="px-3 py-2">
-                {(l.before || l.after) && (
-                  <Button size="sm" variant="ghost" onClick={() => setExpanded(expanded === l.id ? null : l.id)}>
-                    {expanded === l.id ? "Hide" : "Details"}
-                  </Button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {(l.before || l.after) && (
+                    <Button size="sm" variant="ghost" onClick={() => setExpanded(expanded === l.id ? null : l.id)}>
+                      {expanded === l.id ? "Hide" : "Details"}
+                    </Button>
+                  )}
+                  {owner && <UndoCell log={l} undone={undone.has(l.id)} onUndo={() => setUndoId(l.id)} />}
+                </div>
                 {expanded === l.id && l.action === "IMPORT" && l.module === "item" && l.after ? (
                   <ImportDetails after={l.after} />
                 ) : expanded === l.id && (
@@ -74,6 +93,16 @@ export default function AuditPage() {
         </Table>
       )}
 
+      <ConfirmDialog
+        open={!!undoId}
+        danger
+        title="Undo this action?"
+        confirmLabel="Undo"
+        message={<p>This puts back the stock, wallet and records that action changed. It is written to the audit log.</p>}
+        onClose={() => setUndoId(null)}
+        onConfirm={() => { if (undoId) void runUndo(undoId); }}
+      />
+
       {pages > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
@@ -83,6 +112,28 @@ export default function AuditPage() {
       )}
     </div>
   );
+}
+
+function undoneIds(logs: Log[]) {
+  const ids = new Set<string>();
+  for (const l of logs) {
+    if (l.action !== "UNDO" || !l.after) continue;
+    try {
+      const parsed = JSON.parse(l.after) as { undoOf?: string };
+      if (parsed.undoOf) ids.add(parsed.undoOf);
+    } catch {
+      // An undo entry that is not JSON simply does not mark another row.
+    }
+  }
+  return ids;
+}
+
+/** Undo for the shop owner. An action that cannot be reversed says so, instead of a button that would fail. */
+function UndoCell({ log, undone, onUndo }: { log: Log; undone: boolean; onUndo: () => void }) {
+  if (undone || log.action === "UNDO") return <span className="text-xs text-gray-500">{undone ? "Undone" : "An undo is kept in the log and is not undone again."}</span>;
+  const offer = undoOffer(log);
+  if (!offer.can) return <span className="max-w-[16rem] text-xs text-gray-500">{offer.why}</span>;
+  return <Button size="sm" variant="secondary" onClick={onUndo}>Undo</Button>;
 }
 
 interface ImportAfter {

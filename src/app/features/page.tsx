@@ -72,7 +72,7 @@ const GROUPS: { title: string; blurb: string; items: { icon: typeof Wallet; labe
       { icon: Wallet, label: "Wallets", text: "Cash, KBZPay, bank — each with its own balance and history." },
       { icon: Send, label: "Transfer", text: "Move money between wallets, with a fee if there is one." },
       { icon: MinusCircle, label: "Withdraw", text: "Take money out and keep the reason with it." },
-      { icon: Receipt, label: "Income & Expense", text: "Daily takings and costs under your own categories." },
+      { icon: Receipt, label: "Other income & expense", text: "Daily takings and costs under your own categories." },
       { icon: HandCoins, label: "Credit & Payable", text: "Who owes you, who you owe, and what has been settled." },
     ],
   },
