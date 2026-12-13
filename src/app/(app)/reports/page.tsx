@@ -155,7 +155,8 @@ export default function ReportsPage() {
   const d = report?.distribution;
   const s = report?.settings;
   const parts = ([["sales", "Sales"], ["service", "Service"], ["topup", "Top-up"]] as const).filter(([k]) => report?.shown?.[k] ?? true);
-  const expenseName: Record<string, string> = { sales: "Cost of goods", service: "Service cost", topup: "Top-up cost" };
+  const summaryParts = parts.filter(([k]) => k !== "topup");
+  const expenseName: Record<string, string> = { sales: "Cost of goods", service: "Service cost" };
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -213,13 +214,13 @@ export default function ReportsPage() {
                 <thead className="bg-gray-50 text-[11px] text-gray-500 dark:bg-gray-900/60 dark:text-gray-400">
                   <tr>
                     <th />
-                    <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-green-700 dark:border-gray-700 dark:text-green-400">Income</th>
-                    <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-red-700 dark:border-gray-700 dark:text-red-400">Expense</th>
+                    <th colSpan={summaryParts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-green-700 dark:border-gray-700 dark:text-green-400">Income</th>
+                    <th colSpan={summaryParts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-red-700 dark:border-gray-700 dark:text-red-400">Expense</th>
                     <th className="border-l border-gray-200 dark:border-gray-700" />
                   </tr>
                   <tr className="border-b border-gray-200 dark:border-gray-800">
-                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([k, l]) => expenseName[k] ?? l), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
-                      <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === parts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-gray-700")}>{h}</th>
+                    {[report.groupBy === "day" ? "Date" : "Month", ...summaryParts.map(([, l]) => l), "Other income", "Total income", ...summaryParts.map(([k, l]) => expenseName[k] ?? l), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
+                      <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === summaryParts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-gray-700")}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -230,7 +231,7 @@ export default function ReportsPage() {
                     return (<>
                   {report.groupBy === "day" && quiet.length > 0 && (
                     <tr>
-                      <td colSpan={parts.length * 2 + 6} className="bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-gray-900/40">
+                      <td colSpan={summaryParts.length * 2 + 6} className="bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-gray-900/40">
                         {`${quiet.length} ${quiet.length === 1 ? "day" : "days"} with no income or expense.`}{" "}
                         <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => setShowQuietDays((v) => !v)}>
                           {showQuietDays ? "Hide them" : "Show them"}
@@ -241,8 +242,8 @@ export default function ReportsPage() {
                   {[...visible, { ...t, period: "Total" }].map((r) => {
                     const total = r.period === "Total";
                     const empty = !total && big(r.inc.total) === 0n && big(r.exp.total) === 0n;
-                    const cells = [...parts.map(([k]) => r.inc[k]), r.inc.other, r.inc.total, ...parts.map(([k]) => r.exp[k]), r.exp.other, r.exp.total];
-                    const half = parts.length + 2;
+                    const cells = [...summaryParts.map(([k]) => r.inc[k]), r.inc.other, r.inc.total, ...summaryParts.map(([k]) => r.exp[k]), r.exp.other, r.exp.total];
+                    const half = summaryParts.length + 2;
                     return (
                       <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-gray-800/60", empty && "text-gray-400")}>
                         <td className="whitespace-nowrap px-1.5 py-1.5">
@@ -250,9 +251,9 @@ export default function ReportsPage() {
                           {report.groupBy === "day" && !total && <DayTag date={r.period} days={report.days} owner={owner} onSet={setOff} />}
                         </td>
                         {cells.map((v, i) => {
-                          const tappable = i === parts.length && (report.otherIncomeBy?.[r.period]?.length ?? 0) > 0;
+                          const tappable = i === summaryParts.length && (report.otherIncomeBy?.[r.period]?.length ?? 0) > 0;
                           // The Service income cell opens the repair payments behind it.
-                          const serviceCell = parts[i]?.[0] === "service" && (report.serviceBy?.[r.period]?.length ?? 0) > 0;
+                          const serviceCell = summaryParts[i]?.[0] === "service" && (report.serviceBy?.[r.period]?.length ?? 0) > 0;
                           const link = "text-blue-600 underline decoration-dotted underline-offset-2";
                           return (
                             <td key={i} className={cn("px-1.5 py-1.5 text-right tabular-nums", (i === 0 || i === half) && "border-l border-gray-100 dark:border-gray-800", (i === half - 1 || i === 2 * half - 1) && "font-semibold")}>
