@@ -10,6 +10,7 @@ import { nextNumber } from "@/lib/sequence";
 import { audit } from "@/lib/audit";
 import { todayBusinessDate, isValidBusinessDate } from "@/lib/dates";
 import { agingBucket } from "@/services/creditService";
+import { purchasesForPayables } from "@/lib/creditPurchases";
 
 export const GET = withAuth("payable.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -39,7 +40,8 @@ export const GET = withAuth("payable.view", async ({ req, user }) => {
       _sum: { remainingAmount: true },
     }),
   ]);
-  const withAging = items.map((p) => ({ ...p, aging: agingBucket(p.dueDate, today) }));
+  const purchases = await purchasesForPayables(items.map((p) => p.id));
+  const withAging = items.map((p) => ({ ...p, aging: agingBucket(p.dueDate, today), purchase: purchases.get(p.id) ?? null }));
   return json({ items: withAging, total, page, pageSize, totalOutstanding: agg._sum.remainingAmount ?? 0n });
 });
 

@@ -51,7 +51,7 @@ export const FEATURE_DEFINITIONS: {
   { key: "transfers", label: "Transfer", group: "Mahar Mini POS" },
   { key: "withdraw", label: "Withdraw", group: "Mahar Mini POS" },
   { key: "credit", label: "Credit & Payable", group: "Mahar Mini POS" },
-  { key: "incomeExpense", label: "Income & Expense", group: "Mahar Mini POS" },
+  { key: "incomeExpense", label: "Other income & expense", group: "Mahar Mini POS" },
   { key: "reports", label: "Reports", group: "General" },
   { key: "customers", label: "Customers", group: "General" },
   { key: "users", label: "Users & Roles", group: "General" },

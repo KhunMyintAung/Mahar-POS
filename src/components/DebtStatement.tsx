@@ -12,6 +12,8 @@ export interface DebtRecord {
   customer?: { id: string; name: string } | null; supplier?: { id?: string; name: string } | null;
   payments?: { id: string; amount: string; date: string; notes?: string | null; createdAt?: string }[];
   sale?: { saleNo: string; items: { name: string; quantity: number }[] } | null;
+  /** The purchase this payable was opened for. Paid-at-purchase is what left the wallet then. */
+  purchase?: { txnNo: string; date: string; total: string; paidAtPurchase: string; items: { name: string; quantity: number }[] } | null;
 }
 
 export interface StatementLine { key: string; date: string; ref: string; what: string; took: bigint; paid: bigint; balance: bigint }
@@ -48,14 +50,10 @@ export function peopleStillOwing<T extends { owed: bigint }>(people: readonly T[
 export interface DebtTxn { date: string; kind: "took" | "paid"; amount: bigint; note: string }
 
 /** The dates and amounts behind one bill: what was taken, then each payment. */
-export function debtTransactions(record: Pick<DebtRecord, "originalAmount" | "creditDate" | "payableDate" | "payments">): DebtTxn[] {
-  const txns: DebtTxn[] = [{
-    date: record.creditDate ?? record.payableDate ?? "",
-    kind: "took",
-    amount: BigInt(record.originalAmount),
-    note: "Took",
-  }];
-  for (const p of record.payments ?? []) {
+export function debtTransactions(record: Pick<DebtRecord, "id" | "originalAmount" | "remainingAmount" | "creditDate" | "payableDate" | "payments" | "purchase" | "sale" | "reference" | "notes" | "txnNo">): DebtTxn[] {
+  const bill = billView(record as DebtRecord);
+  const txns: DebtTxn[] = [{ date: bill.date, kind: "took", amount: bill.took, note: "Took" }];
+  for (const p of bill.payments) {
     txns.push({ date: p.date, kind: "paid", amount: BigInt(p.amount), note: p.notes?.trim() || "Payment" });
   }
   txns.sort((a, b) => a.date === b.date ? (a.kind === "took" ? -1 : 1) - (b.kind === "took" ? -1 : 1) : a.date < b.date ? -1 : 1);
@@ -85,6 +83,55 @@ export function statementLines(records: readonly DebtRecord[]): { lines: Stateme
   return { lines, took, paid, owed };
 }
 
+export interface BillView {
+  date: string;
+  ref: string;
+  what: string;
+  took: bigint;
+  left: bigint;
+  payments: { id: string; date: string; amount: string; notes?: string | null }[];
+}
+
+/** One bill, as the statement shows it. A sale is the bill, not the credit number. A purchase
+ *  is the bill, not the payable number beside it. Money paid when the purchase was made is a
+ *  payment on that date, when the payable was opened only for what was still unpaid. */
+export function billView(r: DebtRecord): BillView {
+  const later = [...(r.payments ?? [])].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const original = BigInt(r.originalAmount);
+  const at = r.purchase ? BigInt(r.purchase.paidAtPurchase) : 0n;
+  const openedForTheUnpaidPart = Boolean(r.purchase && at > 0n && BigInt(r.purchase.total) === original + at);
+  const payments = openedForTheUnpaidPart
+    ? [{ id: `at-${r.id}`, date: r.purchase!.date, amount: r.purchase!.paidAtPurchase, notes: "Paid at purchase" }, ...later]
+    : later;
+  const saleWhat = r.sale ? r.sale.items.map((l) => `${l.name} ×${l.quantity}`).join(", ") : "";
+  const purchaseWhat = r.purchase ? r.purchase.items.map((l) => `${l.name} ×${l.quantity}`).join(", ") : "";
+  const note = r.reference || (r.notes?.startsWith("Auto-created") ? "" : r.notes) || "";
+  return {
+    date: r.purchase?.date ?? r.creditDate ?? r.payableDate ?? "",
+    ref: r.sale?.saleNo ?? r.purchase?.txnNo ?? r.txnNo,
+    what: saleWhat || purchaseWhat || (r.sale || r.purchase ? "" : note),
+    took: openedForTheUnpaidPart ? BigInt(r.purchase!.total) : original,
+    left: BigInt(r.remainingAmount),
+    payments,
+  };
+}
+
+/** The three totals: what was taken or bought, what was paid, and what is still owed.
+ *  Taken and paid follow each bill as billView shows it. Still owed is the amount stored
+ *  on each open bill. Nothing is rewritten. */
+export function statementTotals(records: readonly DebtRecord[]): { took: bigint; paid: bigint; owed: bigint } {
+  let took = 0n;
+  let paid = 0n;
+  for (const r of records) {
+    if (r.status === "CANCELLED") continue;
+    const bill = billView(r);
+    took += bill.took;
+    for (const p of bill.payments) paid += BigInt(p.amount);
+  }
+  const owed = records.filter((r) => OPEN(r.status)).reduce((n, r) => n + BigInt(r.remainingAmount), 0n);
+  return { took, paid, owed };
+}
+
 /** Each person's totals over every day: one row a person, for the "By person" list. */
 export function debtsByPerson(records: readonly DebtRecord[], kind: "receivable" | "payable") {
   const m = new Map<string, { id: string; name: string; count: number; took: bigint; paid: bigint; owed: bigint }>();
@@ -93,35 +140,69 @@ export function debtsByPerson(records: readonly DebtRecord[], kind: "receivable"
     const who = kind === "receivable" ? r.customer : r.supplier;
     if (!who?.id) continue;
     const t = m.get(who.id) ?? { id: who.id, name: who.name, count: 0, took: 0n, paid: 0n, owed: 0n };
+    const bill = billView(r);
     t.count += 1;
-    t.took += BigInt(r.originalAmount);
-    t.paid += BigInt(r.paidAmount);
+    t.took += bill.took;
+    t.paid += bill.payments.reduce((n, p) => n + BigInt(p.amount), 0n);
     if (OPEN(r.status)) t.owed += BigInt(r.remainingAmount);
     m.set(who.id, t);
   }
   return [...m.values()].sort((a, b) => a.owed === b.owed ? a.name.localeCompare(b.name) : b.owed > a.owed ? 1 : -1);
 }
 
+/** The main list: each bill that is still open, and only the amount still owed. A payment
+ *  already made is not in this list. */
+export function stillOwedLines(records: readonly DebtRecord[]) {
+  return records
+    .filter((r) => r.status !== "CANCELLED" && isOutstandingDebt(r.status, r.remainingAmount))
+    .map((r) => {
+      const v = billView(r);
+      return { id: r.id, date: v.date, ref: v.ref, what: v.what, left: v.left };
+    });
+}
+
+/** Payments already made, including on a bill that is still open, plus bills paid off.
+ *  These belong in Details, not beside what is still owed. */
+export function paidDetail(records: readonly DebtRecord[]) {
+  const bills = records.filter((r) => r.status !== "CANCELLED");
+  const settled = bills.filter((r) => isSettledDebt(r.status, r.remainingAmount));
+  const payments = bills.filter((r) => isOutstandingDebt(r.status, r.remainingAmount)).flatMap((r) => {
+    const v = billView(r);
+    return v.payments.map((p) => ({ id: p.id, date: p.date, bill: v.ref, what: v.what, amount: p.amount, notes: p.notes?.trim() || "Payment" }));
+  });
+  return { settled, payments };
+}
+
+function owedRow(r: DebtRecord) {
+  const v = billView(r);
+  return (
+    <tr key={`d-${r.id}`}>
+      <td className="whitespace-nowrap px-2 py-1.5 text-xs">{v.date}</td>
+      <td className="px-2 py-1.5 text-xs">
+        <div className="font-medium">{v.ref}</div>
+        {v.what && <div className="text-gray-500">{v.what}</div>}
+      </td>
+      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtMoney(v.left.toString())}</td>
+    </tr>
+  );
+}
+
 function billRows(r: DebtRecord) {
-  const day = r.creditDate ?? r.payableDate ?? "";
-  const what = r.sale ? r.sale.items.map((l) => `${l.name} ×${l.quantity}`).join(", ") : r.reference || (r.notes?.startsWith("Auto-created") ? "" : r.notes) || "";
-  const ref = r.sale?.saleNo ?? r.txnNo;
-  const left = BigInt(r.remainingAmount);
-  const payments = [...(r.payments ?? [])].sort((a, b) => a.date < b.date ? -1 : 1);
+  const v = billView(r);
   return [
     <tr key={`d-${r.id}`} className="bg-gray-50/80 dark:bg-gray-800/40">
-      <td className="whitespace-nowrap px-2 py-1.5 text-xs">{day}</td>
+      <td className="whitespace-nowrap px-2 py-1.5 text-xs">{v.date}</td>
       <td className="px-2 py-1.5 text-xs">
-        <div className="font-medium">{ref}</div>
-        {what && <div className="text-gray-500">{what}</div>}
+        <div className="font-medium">{v.ref}</div>
+        {v.what && <div className="text-gray-500">{v.what}</div>}
       </td>
-      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums">{fmtMoney(r.originalAmount)}</td>
+      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums">{fmtMoney(v.took.toString())}</td>
       <td className="px-2 py-1.5" />
-      <td className={cn("whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums", left > 0n ? "text-amber-700 dark:text-amber-300" : "text-gray-400")}>
-        {left > 0n ? fmtMoney(r.remainingAmount) : "Paid off"}
+      <td className={cn("whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums", v.left > 0n ? "text-amber-700 dark:text-amber-300" : "text-gray-400")}>
+        {v.left > 0n ? fmtMoney(v.left.toString()) : "Paid off"}
       </td>
     </tr>,
-    ...payments.map((p) => (
+    ...v.payments.map((p) => (
       <tr key={`p-${p.id}`}>
         <td className="whitespace-nowrap px-2 py-1 pl-4 text-xs text-gray-500">{p.date}</td>
         <td className="px-2 py-1 text-xs text-green-700 dark:text-green-300">{p.notes?.trim() || "Payment"}</td>
@@ -141,12 +222,12 @@ export function DebtStatement({ kind, person, onClose }: {
   onClose: () => void;
 }) {
   const [records, setRecords] = useState<DebtRecord[] | null>(null);
-  const [showPaid, setShowPaid] = useState(false);
+  const [showPaidFor, setShowPaidFor] = useState<string | null>(null);
+  const showPaid = !!person && showPaidFor === person.id;
   const { push } = useToast();
   useEffect(() => {
     if (!person) return;
     let live = true;
-    setShowPaid(false);
     const base = kind === "receivable" ? "/api/v1/receivables" : "/api/v1/payables";
     const key = kind === "receivable" ? "customerId" : "supplierId";
     api<{ items: DebtRecord[] }>(`${base}?pageSize=1000&${key}=${encodeURIComponent(person.id)}`)
@@ -155,15 +236,17 @@ export function DebtStatement({ kind, person, onClose }: {
     return () => { live = false; setRecords(null); };
   }, [kind, person, push]);
 
-  const s = records ? statementLines(records) : null;
-  // One block per bill. Payments sit under that bill, so the same voucher number is not a second debt.
-  // Left is the amount stored on the bill, not a new sum.
+  const s = records ? statementTotals(records) : null;
+  // The list is only what is still owed. A payment already made, and a bill already paid,
+  // sit under Details so they are not mixed into that list. The three totals stay the stored amounts.
   const bills = (records ?? [])
     .filter((r) => r.status !== "CANCELLED")
     .slice()
     .sort((a, b) => (a.creditDate ?? a.payableDate ?? "").localeCompare(b.creditDate ?? b.payableDate ?? ""));
   const openBills = bills.filter((r) => isOutstandingDebt(r.status, r.remainingAmount));
   const settledBills = bills.filter((r) => isSettledDebt(r.status, r.remainingAmount));
+  const paid = paidDetail(bills);
+  const hasDetail = paid.payments.length > 0 || settledBills.length > 0;
   return (
     <Modal open={!!person} onClose={onClose} title={person?.name ?? ""} wide>
       {!s || !records ? <Spinner /> : (
@@ -180,12 +263,12 @@ export function DebtStatement({ kind, person, onClose }: {
                   <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">Still open</p>
                   <ul className="mt-1 space-y-1">
                     {openBills.map((r) => {
-                      const what = r.sale ? r.sale.items.map((l) => `${l.name} ×${l.quantity}`).join(", ") : r.reference || "";
+                      const v = billView(r);
                       return (
                         <li key={r.id} className="flex items-baseline justify-between gap-3 text-sm">
                           <span className="min-w-0 truncate">
-                            <span className="font-medium">{r.sale?.saleNo ?? r.txnNo}</span>
-                            {what && <span className="text-gray-600 dark:text-gray-300">{` · ${what}`}</span>}
+                            <span className="font-medium">{v.ref}</span>
+                            {v.what && <span className="text-gray-600 dark:text-gray-300">{` · ${v.what}`}</span>}
                           </span>
                           <b className="shrink-0 tabular-nums text-amber-800 dark:text-amber-200">{fmtMoney(r.remainingAmount)}</b>
                         </li>
@@ -195,26 +278,37 @@ export function DebtStatement({ kind, person, onClose }: {
                 </div>
               )}
               {openBills.length === 0 && <Empty message="Nothing still owed" />}
-              {settledBills.length > 0 && (
-                <button type="button" onClick={() => setShowPaid((v) => !v)} className="text-sm font-medium text-blue-600 hover:underline">
+              {openBills.length > 0 && (
+                <Table headers={["Date", "Bill", "Still owed"]} rightAlign={[2]} dense>
+                  {openBills.map((r) => owedRow(r))}
+                  <tr className="border-t-2 border-gray-300 font-semibold dark:border-gray-600">
+                    <td className="px-2 py-2" colSpan={2}>Total</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.owed.toString())}</td>
+                  </tr>
+                </Table>
+              )}
+              {hasDetail && (
+                <button type="button" onClick={() => { if (person) setShowPaidFor(showPaid ? null : person.id); }} className="text-sm font-medium text-blue-600 hover:underline">
                   {showPaid ? "Hide details" : "Details"}
                 </button>
               )}
-              {showPaid && settledBills.length > 0 && (
+              {showPaid && hasDetail && (
                 <Table headers={["Date", "Bill", "Took", "Paid", "Left"]} rightAlign={[2, 3, 4]} dense>
+                  {paid.payments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500">{p.date}</td>
+                      <td className="px-2 py-1.5 text-xs">
+                        <span className="font-medium">{p.bill}</span>
+                        {p.what && <span className="text-gray-500">{` · ${p.what}`}</span>}
+                        <div className="text-green-700 dark:text-green-300">{p.notes}</div>
+                      </td>
+                      <td className="px-2 py-1.5" />
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums text-green-700 dark:text-green-300">{fmtMoney(p.amount)}</td>
+                      <td className="px-2 py-1.5" />
+                    </tr>
+                  ))}
                   {settledBills.flatMap((r) => billRows(r))}
                 </Table>
-              )}
-              {openBills.length > 0 && (
-              <Table headers={["Date", "Bill", "Took", "Paid", "Left"]} rightAlign={[2, 3, 4]} dense>
-                {openBills.flatMap((r) => billRows(r))}
-                <tr className="border-t-2 border-gray-300 font-semibold dark:border-gray-600">
-                  <td className="px-2 py-2" colSpan={2}>Total</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.took.toString())}</td>
-                  <td className="px-2 py-2 text-right tabular-nums text-green-700 dark:text-green-300">{fmtMoney(s.paid.toString())}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.owed.toString())}</td>
-                </tr>
-              </Table>
               )}
             </>
           )}

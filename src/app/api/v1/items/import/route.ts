@@ -203,7 +203,8 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   // items were new and what a re-import changed (price, cost, stock, category).
   const LIST_MAX = 500;
   const newItems: string[] = [];
-  const changed: { name: string; changes: { field: string; from: string; to: string }[] }[] = [];
+  const newItemIds: { id: string; name: string }[] = [];
+  const changed: { id: string; name: string; changes: { field: string; from: string; to: string }[] }[] = [];
   let unchanged = 0;
   const catName = (id: string | null | undefined) => {
     const c = id ? cats.find((x) => x.id === id) : undefined;
@@ -230,7 +231,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
       const stockBefore = stockNow.get(found.id) ?? 0;
       if (product.quantity !== null && product.quantity !== stockBefore) changes.push({ field: "stock", from: String(stockBefore), to: String(product.quantity) });
       if (changes.length === 0) unchanged += 1;
-      else if (changed.length < LIST_MAX) changed.push({ name: found.name, changes });
+      else if (changed.length < LIST_MAX) changed.push({ id: found.id, name: found.name, changes });
       if (cost !== null) found.costPrice = cost;
       if (price !== null) found.sellingPrice = price;
       if (categoryId) found.categoryId = categoryId;
@@ -313,7 +314,10 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
       await prisma.stockLevel.create({ data: { itemId: item.id, branchId, quantity: 0 } });
     }
     stockNow.set(item.id, product.quantity ?? 0);
-    if (newItems.length < LIST_MAX) newItems.push(item.name);
+    if (newItems.length < LIST_MAX) {
+      newItems.push(item.name);
+      newItemIds.push({ id: item.id, name: item.name });
+    }
     // Kept in the maps so a file that names the same product twice under different codes
     // updates the row it just made rather than making another.
     bySku.set(sku.toLowerCase(), { ...item, barcode: item.barcode });
@@ -325,6 +329,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
     await audit(tx, {
       businessId: user.businessId,
       userId: user.id,
+      branchId,
       action: "IMPORT",
       module: "item",
       resourceType: "Item",
@@ -334,7 +339,9 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         unchanged,
         rejected: rejected.length,
         newItems,
+        newItemIds,
         changed,
+        branchId,
         newCategories: [...notes.values()].filter((n) => n.isNew).map((n) => n.to),
       },
     });
