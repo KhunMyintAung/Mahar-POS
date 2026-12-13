@@ -126,6 +126,11 @@ html[lang="my"] {
   /* A till roll is a continuous strip; margins push the slip onto a second one. */
   @page { margin: 0; }
 
+  /* A coloured PNG word-mark prints as solid black, so orange and yellow are not
+     lost by the printer. A JPEG has a white ground, so it stays greyscale. */
+  .slip-logo { filter: grayscale(1) contrast(1.8); }
+  .slip-logo[src^="data:image/png"] { filter: grayscale(1) brightness(0); }
+
   /* No named page, and no size.
      There was a `@page receipt { size: 58mm auto }` here with `page: receipt` on the slip,
      meant to make the sheet the width of the roll. Chrome drops `size` when the second

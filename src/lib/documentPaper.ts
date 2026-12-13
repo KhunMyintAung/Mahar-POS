@@ -45,7 +45,7 @@ export function a5PrintCss(): string {
     h1,h2,p{text-align:center;margin:2px 0}h1{font-size:16px}h2{font-size:13px}.muted{color:#555}.left{text-align:left}.right{text-align:right}.center{text-align:center}
     .meta{margin:6px 0;padding:4px 0;border-top:1px dashed #777;border-bottom:1px dashed #777}.meta div,.summary div{display:flex;justify-content:space-between;gap:10px;padding:1.5px 0}.meta span,.summary span{color:#444}
     table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:4px}th,td{padding:3px 2px;border-bottom:1px dashed #999;vertical-align:top;overflow-wrap:anywhere}th{text-align:left;font-size:11px}td small{display:block;color:#555;margin-top:2px}
-    table.items .c-qty{width:10%}table.items .c-price,table.items .c-total{width:22%;white-space:nowrap}
+    table.items .c-qty{width:22mm;white-space:nowrap;overflow-wrap:normal;word-break:normal}table.items .c-price,table.items .c-total{width:22%;white-space:nowrap;overflow-wrap:normal;word-break:normal}
     .summary{margin-top:6px}.grand{font-size:14px;font-weight:bold;border-top:2px solid #111;margin-top:3px;padding-top:4px}.footer{margin-top:8px;padding-top:5px;border-top:1px dashed #777;text-align:center}
     tr,.meta,.summary,.footer{break-inside:avoid;page-break-inside:avoid}
     @media print{

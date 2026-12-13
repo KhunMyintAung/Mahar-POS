@@ -68,4 +68,17 @@ describe("RawBT image payload", () => {
     const rgba = new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]);
     expect([...monoFromRgba(rgba, 2, 1)]).toEqual([1, 0]);
   });
+
+  it("keeps the green, orange and yellow of a coloured word-mark, and leaves a light background blank", () => {
+    const px = (r: number, g: number, b: number, a = 255) => [r, g, b, a];
+    const rgba = new Uint8Array([
+      ...px(24, 144, 104), // green မ, dark enough for a luminance cutoff
+      ...px(240, 144, 24), // orange ဟာ, just under that cutoff before scaling
+      ...px(232, 224, 32), // yellow ရွှေ, well above it
+      ...px(247, 170, 80), // orange after it is scaled onto white paper
+      ...px(243, 244, 246), // a light grey background
+      ...px(0, 0, 0, 0),
+    ]);
+    expect([...monoFromRgba(rgba, 6, 1)]).toEqual([1, 1, 1, 1, 0, 0]);
+  });
 });
