@@ -9,6 +9,7 @@ import { jobsPaidBetween, loadRepairFlow } from "@/services/repairProfitService"
 import { businessCurrency } from "@/services/currencyService";
 import { countsRepairJobParts } from "@/lib/repairAccounting";
 import { withDescendants } from "@/lib/categoryTree";
+import { PAWN_INTEREST_LABEL } from "@/lib/pawnTerms";
 
 /** The business report for any period: a day, a month, a year or a range.
  *
@@ -396,6 +397,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
       ? prisma.walletLedgerEntry.findMany({ where: { businessId, id: { in: reversedIds } }, select: { id: true, refType: true } })
       : Promise.resolve([])).then((list) => new Map(list.map((e) => [e.id, e.refType]))),
   ]);
+  const pawnInterestByPeriod = new Map<string, bigint>();
   for (const l of ledger) {
     const date = businessDateOf(l.createdAt);
     const r = at(date);
@@ -412,6 +414,12 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }
     if (mmkWallets.has(l.walletId) && ledgerMovesCash(cashTypeOf(l, reversedType))) {
       if (l.direction === "DEBIT") r.cashIn += l.amount; else r.cashOut += l.amount;
+    }
+    if (mmkWallets.has(l.walletId) && cashTypeOf(l, reversedType) === "PAWN_INTEREST") {
+      const interest = l.direction === "DEBIT" ? l.amount : -l.amount;
+      r.otherIncome += interest;
+      const period = keyOf(date);
+      pawnInterestByPeriod.set(period, (pawnInterestByPeriod.get(period) ?? 0n) + interest);
     }
   }
   const profitBooked = new Set(entries.filter((e) => e.type === "INCOME" && e.billerTxnId).map((e) => e.billerTxnId));
@@ -447,6 +455,10 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }
   };
   for (const r of rows.values()) addOther(keyOf(r.period), "Bill Profit", r.billProfit);
+  for (const [period, interest] of pawnInterestByPeriod) {
+    addOther(period, PAWN_INTEREST_LABEL, interest);
+    incomeCats.set(PAWN_INTEREST_LABEL, (incomeCats.get(PAWN_INTEREST_LABEL) ?? 0n) + interest);
+  }
   for (const e of entries) {
     const r = at(e.date);
     const name = e.categoryName ?? (e.type === "WITHDRAW" ? "Withdrawal" : "—");

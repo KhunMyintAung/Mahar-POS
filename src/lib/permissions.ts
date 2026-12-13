@@ -18,6 +18,7 @@ export const ALL_PERMISSIONS = [
   "stock.view", "stock.adjust",
   "purchase.view", "purchase.create", "purchase.cancel",
   "sale.view", "sale.create", "sale.cancel",
+  "pawn.manage",
   "repair.view", "repair.create", "repair.update",
   "biller.view", "biller.trade", "biller.manage",
 ] as const;
@@ -60,7 +61,7 @@ export const SERVICE_TECH_PERMS: Permission[] = [
 ];
 
 const ADMIN_PERMS: Permission[] = ALL_PERMISSIONS.filter(
-  (p) => p !== "settings.manage" && p !== "staff.manage"
+  (p) => p !== "settings.manage" && p !== "staff.manage" && p !== "pawn.manage"
 ) as Permission[];
 
 export const DEFAULT_ROLES: { name: string; description: string; permissions: Permission[] }[] = [

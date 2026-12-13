@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Camera, CheckCircle2, Minus, Plus, Printer, Search, ShieldCheck, Trash2, ShoppingCart } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
@@ -29,6 +30,7 @@ import { NetModeBar } from "@/components/NetModeBar";
 import { findItemByCode, itemMatchesQuery } from "@/lib/itemMaster";
 import { isCoverCategory, isPhoneCategory } from "@/lib/itemCategoryPresets";
 import { POS_TOPUP_CATEGORY, posTopupCards, type PosTopupCard } from "@/lib/posTopup";
+import { isDeviceShop } from "@/lib/device";
 
 interface Item {
   id: string; name: string; sku: string; barcode?: string;
@@ -763,7 +765,11 @@ export default function PosPage() {
 
   return (
     <div className={cn("mx-auto max-w-7xl", cart.length > 0 && "pb-20 lg:pb-0")}>
-      <PageHeader title={<>Sales &amp; POS</>} />
+      <PageHeader title={<>Sales &amp; POS</>}>
+        {hasPerm("pawn.manage") && !isDeviceShop() && (
+          <Link href="/pos/pawns" className="inline-flex items-center rounded-lg border border-gray-300 font-medium dark:border-gray-700">Pawn items</Link>
+        )}
+      </PageHeader>
       <NetModeBar />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         {/* On a wide screen the items stay in view beside the cart, as tall as it, and the

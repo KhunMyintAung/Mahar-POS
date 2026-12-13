@@ -83,9 +83,9 @@ export async function getAuthUser(): Promise<AuthUser | null> {
   };
 }
 
-/** The owner manages staff even under a role saved before Staff Management existed. */
+/** Grant new owner tools to roles saved before those permissions existed. */
 function withOwnerExtras(roleName: string, perms: string[]): string[] {
-  return roleName === "Owner" && !perms.includes("staff.manage") ? [...perms, "staff.manage"] : perms;
+  return roleName === "Owner" ? [...new Set([...perms, "staff.manage", "pawn.manage"])] : perms;
 }
 
 export function can(user: AuthUser, perm: Permission): boolean {
