@@ -134,6 +134,12 @@ model Pawn {
   date           String
   dueDate        String
   graceUntil     String?
+  earlyRateBps   Int      @default(500)
+  monthlyRateBps Int      @default(1000)
+  earlyDays      Int      @default(15)
+  termDays       Int?
+  advanceLimitBps Int?
+  termsNote      String   @default("")
   status         String   @default("ACTIVE")
   closedDate     String?
   interestPaid   BigInt?

@@ -766,7 +766,7 @@ export default function PosPage() {
   return (
     <div className={cn("mx-auto max-w-7xl", cart.length > 0 && "pb-20 lg:pb-0")}>
       <PageHeader title={<>Sales &amp; POS</>}>
-        {hasPerm("pawn.manage") && !isDeviceShop() && (
+        {me?.pawnEnabled && hasPerm("pawn.manage") && !isDeviceShop() && (
           <Link href="/pos/pawns" className="inline-flex items-center rounded-lg border border-gray-300 font-medium dark:border-gray-700">Pawn items</Link>
         )}
       </PageHeader>

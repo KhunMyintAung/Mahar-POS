@@ -3,7 +3,7 @@ import { audit } from "@/lib/audit";
 import { branchScope, type AuthUser } from "@/lib/auth";
 import { todayBusinessDate } from "@/lib/dates";
 import { toMinor } from "@/lib/money";
-import { maxPawnPrincipal, pawnDueDate, pawnInterest, PAWN_INTEREST_LABEL } from "@/lib/pawnTerms";
+import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, pawnDueDate, pawnInterest, PAWN_INTEREST_LABEL, type PawnTerms } from "@/lib/pawnTerms";
 import { prisma, type Tx } from "@/lib/prisma";
 import { nextNumber } from "@/lib/sequence";
 import { assertDateOpen } from "./closeGuard";
@@ -36,11 +36,11 @@ async function pawnWallet(tx: Tx, user: AuthUser, walletId: string) {
   return { ...wallet, branchId: branch.id };
 }
 
-export async function acceptPawn(user: AuthUser, input: Intake) {
+export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms = DEFAULT_PAWN_TERMS) {
   const marketValue = toMinor(input.marketValue);
   const principal = toMinor(input.principal);
-  if (marketValue <= 0n || principal <= 0n || principal > maxPawnPrincipal(marketValue)) {
-    throw new ApiError(422, "The advance must be positive and at most two-thirds of market value");
+  if (marketValue <= 0n || principal <= 0n || principal > maxPawnPrincipal(marketValue, terms.advanceLimitBps)) {
+    throw new ApiError(422, "Enter a positive advance within the allowed limit");
   }
   const date = todayBusinessDate();
   const details = {
@@ -55,8 +55,8 @@ export async function acceptPawn(user: AuthUser, input: Intake) {
       const pawn = await tx.pawn.create({
         data: {
           id: input.id, businessId: user.businessId, branchId: wallet.branchId, createdById: user.id,
-          txnNo: await nextNumber(tx, user.businessId, "PAWN"), date, dueDate: pawnDueDate(date),
-          currency: wallet.currency, ...details,
+          txnNo: await nextNumber(tx, user.businessId, "PAWN"), date, dueDate: pawnDueDate(date, terms.termDays),
+          currency: wallet.currency, ...details, ...terms,
         },
       });
       await postLedger(tx, {
@@ -110,7 +110,7 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       throw new ApiError(422, "Choose a wallet in the same branch and currency");
     }
     if (wallet) await assertDateOpen(tx, pawn.branchId, date);
-    const interestPaid = wallet ? pawnInterest(pawn.principal, pawn.date, date) : null;
+    const interestPaid = wallet ? pawnInterest(pawn.principal, pawn.date, date, pawn) : null;
     if (input.action === "REDEEM" && interestPaid?.toString() !== input.quotedInterest) {
       throw new ApiError(409, "The interest amount changed. Check the updated total before redeeming.");
     }

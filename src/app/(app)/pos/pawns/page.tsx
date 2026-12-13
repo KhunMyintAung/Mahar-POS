@@ -10,10 +10,10 @@ import { addDays } from "@/lib/dates";
 import { isDeviceShop } from "@/lib/device";
 import { fmtMoneyPlain } from "@/lib/format";
 import { toMinor } from "@/lib/money";
-import { maxPawnPrincipal, pawnInterest, PAWN_EARLY_DAYS, PAWN_EARLY_RATE, PAWN_MONTHLY_RATE } from "@/lib/pawnTerms";
+import { maxPawnPrincipal, pawnDueDate, pawnInterest, type PawnTerms } from "@/lib/pawnTerms";
 import { printElement } from "@/lib/printReceipt";
 
-interface Pawn {
+interface Pawn extends PawnTerms {
   id: string; txnNo: string; customerName: string; customerPhone: string | null;
   itemName: string; serial: string | null; condition: string;
   branchId: string; marketValue: string; principal: string; currency: string;
@@ -22,7 +22,7 @@ interface Pawn {
 }
 
 interface Wallet { id: string; name: string; branchId: string; currency: string }
-interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string }
+interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string; terms: PawnTerms }
 
 const EMPTY_FORM = { customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", principal: "", walletId: "" };
 const STATUS = { ACTIVE: "Pawn held", REDEEMED: "Redeemed", FORFEITED: "Forfeited" } as const;
@@ -32,7 +32,7 @@ const decimal = /^\d{1,13}(?:\.\d{1,2})?$/;
 export default function PawnsPage() {
   const { me, hasPerm } = useAuth();
   const { push } = useToast();
-  const allowed = hasPerm("pawn.manage") && !isDeviceShop();
+  const allowed = Boolean(me?.pawnEnabled) && hasPerm("pawn.manage") && !isDeviceShop();
   const owner = me?.user.roleName === "Owner";
   const [list, setList] = useState<PawnList | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -71,9 +71,9 @@ export default function PawnsPage() {
 
   const wallets = list?.wallets.filter((w) => me?.branches.some((branch) => branch.id === w.branchId)) ?? [];
   const payout = wallets.find((w) => w.id === form.walletId);
-  const maximum = decimal.test(form.marketValue) ? maxPawnPrincipal(toMinor(form.marketValue)) : null;
+  const maximum = decimal.test(form.marketValue) ? maxPawnPrincipal(toMinor(form.marketValue), list?.terms.advanceLimitBps) : null;
   const tooHigh = maximum !== null && decimal.test(form.principal) && toMinor(form.principal) > maximum;
-  const interest = action && list ? pawnInterest(BigInt(action.pawn.principal), action.pawn.date, list.today) : 0n;
+  const interest = action && list ? pawnInterest(BigInt(action.pawn.principal), action.pawn.date, list.today, action.pawn) : 0n;
 
   function edit(field: keyof typeof EMPTY_FORM, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -89,12 +89,12 @@ export default function PawnsPage() {
 
   async function recordIntake(event: FormEvent) {
     event.preventDefault();
-    if (busy || tooHigh) return;
+    if (!list || busy || tooHigh) return;
     intakeId.current ??= crypto.randomUUID();
     setBusy(true);
     setSavingError("");
     try {
-      const saved = await api<Pawn>("/api/v1/pawns", { method: "POST", body: { ...form, id: intakeId.current } });
+      const saved = await api<Pawn>("/api/v1/pawns", { method: "POST", body: { ...form, id: intakeId.current, quotedTerms: JSON.stringify(list.terms) } });
       setForm(EMPTY_FORM);
       intakeId.current = null;
       setIntakeOpen(false);
@@ -106,6 +106,7 @@ export default function PawnsPage() {
       setReload((value) => value + 1);
     } catch (error) {
       setSavingError(error instanceof Error ? error.message : "Could not save the pawn.");
+      if (error instanceof ApiClientError && error.status === 409) setReload((value) => value + 1);
     } finally {
       setBusy(false);
     }
@@ -184,6 +185,11 @@ export default function PawnsPage() {
             <Input label="Principal" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={form.principal} onChange={(e) => edit("principal", e.target.value)} />
           </div>
           {maximum !== null && <p className={tooHigh ? "text-sm text-red-600" : "text-sm text-gray-500"}><span>Maximum advance</span> {fmtMoneyPlain(maximum, payout?.currency)}</p>}
+          {list && <dl className="grid grid-cols-2 gap-1 text-sm text-gray-600 dark:text-gray-400">
+            <dt>Early redemption</dt><dd>{list.terms.earlyRateBps / 100}% · <span>Through day</span> {list.terms.earlyDays}</dd>
+            <dt>Monthly interest</dt><dd>{list.terms.monthlyRateBps / 100}%</dd>
+            <dt>Redemption deadline</dt><dd>{pawnDueDate(list.today, list.terms.termDays)}</dd>
+          </dl>}
           <label className="block text-sm font-medium">
             <span>Condition and faults found</span>
             <textarea required maxLength={1500} rows={3} value={form.condition} onChange={(e) => edit("condition", e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
@@ -239,12 +245,13 @@ export default function PawnsPage() {
             {voucher.graceUntil && <><dt>Extended deadline</dt><dd>{voucher.graceUntil}</dd></>}
             <dt>Market value</dt><dd>{fmtMoneyPlain(voucher.marketValue, voucher.currency)}</dd>
             <dt>Principal</dt><dd className="font-semibold">{fmtMoneyPlain(voucher.principal, voucher.currency)}</dd>
-            <dt>Early redemption</dt><dd>{PAWN_EARLY_RATE}% · <span>Through day</span> {PAWN_EARLY_DAYS}</dd>
-            <dt>Monthly interest</dt><dd>{PAWN_MONTHLY_RATE}%</dd>
+            <dt>Early redemption</dt><dd>{voucher.earlyRateBps / 100}% · <span>Through day</span> {voucher.earlyDays}</dd>
+            <dt>Monthly interest</dt><dd>{voucher.monthlyRateBps / 100}%</dd>
             <dt>Status</dt><dd>{STATUS[voucher.status]} {voucher.closedDate}</dd>
             {voucher.interestPaid !== null && <><dt>Interest paid</dt><dd>{fmtMoneyPlain(voucher.interestPaid, voucher.currency)}</dd></>}
           </dl>
           <p className="mt-2">If overdue, the owner may extend the deadline or forfeit the item. An extension adds no interest.</p>
+          {voucher.termsNote && <p className="mt-2 whitespace-pre-wrap">{voucher.termsNote}</p>}
         </div>}
       </Modal>
     </div>
