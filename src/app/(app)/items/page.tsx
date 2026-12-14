@@ -32,6 +32,7 @@ import { useRefreshOnReturn } from "@/lib/useRefreshOnReturn";
 interface Item {
   id: string; name: string; sku: string; barcode?: string; active: boolean;
   costPrice: string; sellingPrice: string; minStock: number; trackSerial?: boolean;
+  latestPurchasePrice?: string | null;
   /** False: unlimited quantity, no stock is counted. */
   trackStock?: boolean;
   categoryId?: string | null; unitId?: string | null;
@@ -191,7 +192,8 @@ export default function ItemsPage() {
   const canStock = featureEnabled("stock") && hasPerm("stock.view");
   // The server sends 0 for the cost to a cashier or technician; the page shows "—" instead.
   const showCost = hasPerm("report.view") || hasPerm("item.manage");
-  const costText = (minor: string) => (showCost ? fmtMoney(minor) : "—");
+  const itemPurchasePrice = (item: Item) => item.latestPurchasePrice ?? item.costPrice;
+  const purchasePriceText = (item: Item) => (showCost ? fmtMoney(itemPurchasePrice(item)) : "—");
   // The whole path: "Accessory › Earphone", "Phone › Second › iPhone".
   const catLabel = (id: string | null | undefined, fallback?: string) => {
     const names: string[] = [];
@@ -212,16 +214,22 @@ export default function ItemsPage() {
     catLabel(id, item && item.categoryId === id ? [item.category?.parentName, item.category?.name].filter(Boolean).join(CATEGORY_SEP) : undefined) ?? "";
 
   const load = useCallback(() => {
-    const params = new URLSearchParams({ pageSize: "1000" });
+    const params = new URLSearchParams({ pageSize: "1000", latestPurchasePrice: "1" });
     if (q) params.set("q", q);
-    const all = "/api/v1/items?pageSize=1000";
+    const original = "/api/v1/items?pageSize=1000";
+    const all = `${original}&latestPurchasePrice=1`;
     const url = `/api/v1/items?${params}`;
     api<{ items: Item[] }>(url)
       .catch(async (e) => {
         // No internet: the whole kept list, searched on this device.
-        if (getNetMode() === "online" || !isNetworkError(e) || url === all) throw e;
+        if (getNetMode() === "online" || !isNetworkError(e)) throw e;
         const words = q.trim().toLowerCase();
-        const kept = await api<{ items: Item[] }>(all);
+        const kept = url === all
+          ? await api<{ items: Item[] }>(original)
+          : await api<{ items: Item[] }>(all).catch((error) => {
+            if (!isNetworkError(error)) throw error;
+            return api<{ items: Item[] }>(original);
+          });
         return { items: kept.items.filter((it) => itemMatchesQuery(words, it)) };
       })
       .then((d) => {
@@ -532,7 +540,7 @@ export default function ItemsPage() {
         <Card><Empty message="No items found" /></Card>
       ) : (
         <Paginated rows={groupByModel(shownItems, { groupSecondHand: true })} resetKey={[category, q]}>{(pageGroups) => (
-        <Table headers={["", "Item", "Stock", "Category", "Unit", "Cost", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
+        <Table headers={["", "Item", "Stock", "Category", "Unit", "Last purchase price", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
           {pageGroups.flatMap((g) => {
             // A model is one line, like any item; its variants open under it on View variants
             // (and while searching, so a match is never hidden).
@@ -562,7 +570,7 @@ export default function ItemsPage() {
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{g.items.every((it) => it.trackStock === false) ? <UnlimitedPill /> : <QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} />}</td>
                 <td className="px-3 py-2.5 text-xs">{catLabel(g.items[0].categoryId, g.items[0].category?.name) ?? "—"}</td>
                 <td className="px-3 py-2.5 text-xs">{g.items[0].unit?.name ?? "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{units ? "—" : showCost ? range((it) => it.costPrice) : "—"}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{units ? "—" : showCost ? range(itemPurchasePrice) : "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{units ? "—" : sellText}</td>
                 <td className="px-3 py-2.5" />
                 <td className="whitespace-nowrap px-3 py-2.5 text-right">
@@ -611,7 +619,7 @@ export default function ItemsPage() {
                 </td>
                 <td className="px-3 py-2.5 text-xs">{catLabel(it.categoryId, it.category?.name) ?? "—"}</td>
                 <td className="px-3 py-2.5 text-xs">{it.unit?.name ?? "—"}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{costText(it.costPrice)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{purchasePriceText(it)}</td>
                 <td className="px-3 py-2.5 text-right font-medium tabular-nums">{fmtMoney(it.sellingPrice)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-xs text-gray-500">{it.sku}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right">
@@ -679,7 +687,7 @@ export default function ItemsPage() {
                     <span>{`SKU ${it.sku}`}</span>
                     {it.barcode && <span>{`Barcode ${it.barcode}`}</span>}
                     <span>{`Category ${catLabel(it.categoryId, it.category?.name) ?? "—"}`}</span>
-                    <span>{`Cost ${costText(it.costPrice)} · Price ${fmtMoney(it.sellingPrice)}`}</span>
+                    <span><span>Last purchase price</span> {purchasePriceText(it)} · <span>Price</span> {fmtMoney(it.sellingPrice)}</span>
                     {it.trackStock !== false && <span>{`Min stock ${it.minStock}`}</span>}
                     {it.expiresAt && <span>{`Expires ${it.expiresAt.slice(0, 10)}`}</span>}
                     {it.stockLevels.length > 1 && it.stockLevels.map((l) => (

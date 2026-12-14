@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withAuth, json, parseBody, ApiError, pagination } from "@/lib/api";
+import { branchScope } from "@/lib/auth";
 import { canSeeCost } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
@@ -17,6 +18,8 @@ import { assertBarcodeFree, setExtraBarcodes, setModelTags, withAliases } from "
 export const GET = withAuth("item.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
   const { skip, take, page, pageSize } = pagination(req, 100);
+  const seeCost = canSeeCost(user.permissions);
+  const showLatest = seeCost && sp.get("latestPurchasePrice") === "1";
   const where = {
     businessId: user.businessId,
     deletedAt: null,
@@ -35,6 +38,12 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
         stockLevels: true,
         barcodes: { select: { code: true }, orderBy: { code: "asc" as const } },
         modelTags: { select: { name: true }, orderBy: { name: "asc" as const } },
+        purchaseLines: showLatest ? {
+          where: { purchase: { businessId: user.businessId, status: "COMPLETED", deletedAt: null, ...branchScope(user) } },
+          orderBy: [{ purchase: { date: "desc" } }, { purchase: { createdAt: "desc" } }, { id: "desc" }],
+          select: { unitCost: true },
+          take: 1,
+        } : false,
       },
       // Newest first: what was just added is what the shop is looking for.
       orderBy: [{ createdAt: "desc" }, { name: "asc" }],
@@ -53,8 +62,11 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     ? { ...it, category: { ...it.category, parentName: ancestorPath(it.category.parentId, catById) } }
     : it));
   // A cashier or technician gets 0 for the cost price: the page shows "—" for them.
-  const aliased = withParent.map((it) => withAliases(it));
-  const shown = canSeeCost(user.permissions) ? aliased : aliased.map((it) => ({ ...it, costPrice: 0n }));
+  const shown = withParent.map(({ purchaseLines, ...rest }) => {
+    const item = withAliases(rest);
+    if (!seeCost) return { ...item, costPrice: 0n };
+    return showLatest ? { ...item, latestPurchasePrice: purchaseLines?.[0]?.unitCost ?? null } : item;
+  });
   return json({ items: shown, total, page, pageSize });
 });
 

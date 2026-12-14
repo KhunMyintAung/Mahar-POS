@@ -139,7 +139,7 @@ export async function loadItemHistory(
     }));
 
   const priceHistory = [...lines]
-    .sort((a, b) => b.purchase.date.localeCompare(a.purchase.date) || b.purchase.createdAt.getTime() - a.purchase.createdAt.getTime())
+    .sort((a, b) => b.purchase.date.localeCompare(a.purchase.date) || b.purchase.createdAt.getTime() - a.purchase.createdAt.getTime() || b.id.localeCompare(a.id))
     .map((l) => toPriceRow({
       id: l.id,
       date: l.purchase.date,

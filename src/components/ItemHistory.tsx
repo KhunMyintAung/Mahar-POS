@@ -38,6 +38,7 @@ export function ItemHistory({ data, showCost, initialTab = "ledger" }: {
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>(initialTab);
   const item = data.item;
+  const lastPurchasePrice = data.priceHistory.find((row) => !row.cancelled)?.unitCost ?? item.costPrice;
   const branches = [...new Set(data.ledger.map((row) => row.branchName).filter((name): name is string => Boolean(name)))];
   const showBranch = branches.length > 1;
 
@@ -55,7 +56,7 @@ export function ItemHistory({ data, showCost, initialTab = "ledger" }: {
           <span>Stock</span>{" "}
           <b className="tabular-nums text-gray-800 dark:text-gray-200">{item.trackStock ? item.totalQty.toLocaleString("en-US") : "Unlimited"}</b>
         </span>
-        {showCost && <span><span>Cost price</span> {fmtMoney(item.costPrice)}</span>}
+        {showCost && <span><span>Last purchase price</span> {fmtMoney(lastPurchasePrice)}</span>}
         <span><span>Selling price</span> {fmtMoney(item.sellingPrice)}</span>
       </p>
 

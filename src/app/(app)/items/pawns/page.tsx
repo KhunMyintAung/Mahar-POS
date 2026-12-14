@@ -11,7 +11,7 @@ import { ApiClientError, api } from "@/lib/client";
 import { businessDateOf } from "@/lib/dates";
 import { isDeviceShop } from "@/lib/device";
 import { fmtMoneyPlain } from "@/lib/format";
-import { toMinor } from "@/lib/money";
+import { minorToDecimalString, toMinor } from "@/lib/money";
 import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
 import { printElement } from "@/lib/printReceipt";
 
@@ -80,8 +80,9 @@ export default function PawnsPage() {
   const nextInterest = selected && renewal ? pawnMonthlyInterest(renewedBalance, selected.monthlyRateBps) : 0n;
   const nextCredit = splitPawnInterestPayment(advanceCredit, nextInterest);
   const collectingInterest = selected && action?.kind === "PAY_INTEREST" ? selected : null;
+  const interestDue = collectingInterest ? pawnInterestDue(collectingInterest) : 0n;
   const received = decimal.test(paymentAmount) ? toMinor(paymentAmount) : 0n;
-  const payment = collectingInterest && received > 0n ? splitPawnInterestPayment(received, pawnInterestDue(collectingInterest)) : null;
+  const payment = collectingInterest && received > 0n ? splitPawnInterestPayment(received, interestDue) : null;
   const chooseWallet = action?.kind === "REDEEM" || Boolean(collectingInterest)
     || (action?.kind === "FORFEIT" && advanceCredit > 0n) || Boolean(renewal && payInterest && renewal.interest > 0n);
   const eligibleWallets = selected
@@ -188,7 +189,7 @@ export default function PawnsPage() {
       {!list && !loadError && <Spinner />}
       {list && !wallets.length && <p className="text-sm text-gray-500">An active branch wallet is required to accept a pawn.</p>}
       {list && (list.rows.length ? (
-        <Table grid dense headers={["Pawn number", "Customer", "Item", "Remaining principal", "Interest due", "Redemption deadline", "Status", ""]} rightAlign={[3, 4]}>
+        <Table grid dense headers={["Pawn number", "Customer", "Item", "Intake date", "Remaining principal", "Interest due", "Redemption deadline", "Status", ""]} rightAlign={[4, 5]}>
           {list.rows.map((pawn) => {
             const deadline = pawn.graceUntil ?? pawn.dueDate;
             const overdue = pawn.status === "ACTIVE" && list.today > deadline;
@@ -197,6 +198,7 @@ export default function PawnsPage() {
               <td title={pawn.txnNo} className="font-medium">{pawn.txnNo}</td>
               <td title={pawn.customerName}><span className="block max-w-[9rem] truncate">{pawn.customerName}</span></td>
               <td title={pawn.itemName}><span className="block max-w-[13rem] truncate">{pawn.itemName}</span></td>
+              <td className="tabular-nums">{pawn.date}</td>
               <td className="text-right tabular-nums">{fmtMoneyPlain(pawn.status === "ACTIVE" ? pawnBalance(pawn) : 0n, pawn.currency)}</td>
               <td className="text-right tabular-nums">{pawn.status === "ACTIVE" ? fmtMoneyPlain(pawnInterestDue(pawn), pawn.currency) : "—"}</td><td>{deadline}</td>
               <td>{overdue ? "Overdue" : due ? "Due today" : STATUS[pawn.status]}</td>
@@ -258,13 +260,19 @@ export default function PawnsPage() {
           {collectingInterest && <>
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <dt>Redemption deadline</dt><dd>{deadline}</dd>
-              <dt>Interest due</dt><dd>{fmtMoneyPlain(pawnInterestDue(collectingInterest), collectingInterest.currency)}</dd>
+              <dt>Interest due</dt><dd>{fmtMoneyPlain(interestDue, collectingInterest.currency)}</dd>
               {advanceCredit > 0n && <><dt>Prepaid interest</dt><dd>{fmtMoneyPlain(advanceCredit, collectingInterest.currency)}</dd></>}
             </dl>
-            <Input label="Payment amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} />
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-36 flex-1">
+                <Input label="Payment amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} />
+              </div>
+              <Button variant="secondary" disabled={busy || interestDue === 0n} onClick={() => setPaymentAmount(minorToDecimalString(interestDue))}>Full interest</Button>
+              <Button variant="secondary" disabled={busy || interestDue === 0n} onClick={() => setPaymentAmount(minorToDecimalString((interestDue + 1n) / 2n))}>Half interest</Button>
+            </div>
             {payment && <dl className="grid grid-cols-2 gap-2 text-sm">
               <dt>Applied to interest</dt><dd>{fmtMoneyPlain(payment.applied, collectingInterest.currency)}</dd>
-              <dt>Remaining interest</dt><dd>{fmtMoneyPlain(pawnInterestDue(collectingInterest) - payment.applied, collectingInterest.currency)}</dd>
+              <dt>Remaining interest</dt><dd>{fmtMoneyPlain(interestDue - payment.applied, collectingInterest.currency)}</dd>
               {payment.credit > 0n && <><dt>Prepaid interest after payment</dt><dd>{fmtMoneyPlain(advanceCredit + payment.credit, collectingInterest.currency)}</dd></>}
             </dl>}
           </>}
