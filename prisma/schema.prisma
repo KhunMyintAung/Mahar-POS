@@ -144,14 +144,29 @@ model Pawn {
   closedDate     String?
   interestPaid   BigInt?
   capitalizedInterest BigInt @default(0)
+  periodInterestPaid BigInt @default(0)
+  interestCredit BigInt @default(0)
+  version        Int      @default(0)
   renewedFrom    String?
   receiveWalletId String?
   createdById    String
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  interestCreditApplications PawnInterestCreditApplication[]
 
   @@unique([businessId, txnNo])
   @@index([businessId, branchId, status, createdAt])
+}
+
+// Interest paid from an existing credit has no new wallet movement.
+model PawnInterestCreditApplication {
+  id       String @id @default(uuid())
+  pawnId   String
+  pawn     Pawn   @relation(fields: [pawnId], references: [id])
+  date     String
+  amount   BigInt
+
+  @@index([date, pawnId])
 }
 
 model Role {

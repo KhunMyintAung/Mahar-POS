@@ -2,7 +2,7 @@ import type { Ref } from "react";
 import { code128DataUrl } from "@/lib/code128";
 import { fmtMoneyPlain } from "@/lib/format";
 import { percentOf } from "@/lib/money";
-import { pawnBalance, pawnMonthlyInterest, type PawnTerms } from "@/lib/pawnTerms";
+import { pawnBalance, pawnInterestDue, pawnMonthlyInterest, type PawnTerms } from "@/lib/pawnTerms";
 
 export interface Pawn extends PawnTerms {
   id: string; txnNo: string; customerName: string; customerPhone: string | null;
@@ -11,15 +11,20 @@ export interface Pawn extends PawnTerms {
   date: string; dueDate: string; graceUntil: string | null;
   status: "ACTIVE" | "REDEEMED" | "FORFEITED"; closedDate: string | null; interestPaid: string | null;
   capitalizedInterest?: string; renewedFrom?: string | null;
+  periodInterestPaid?: string; interestCredit?: string; version?: number;
+  updatedAt?: string;
 }
 
 export const PAWN_STATUS_LABELS = { ACTIVE: "Pawn held", REDEEMED: "Redeemed", FORFEITED: "Forfeited" } as const;
 
-export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }: {
+export type PawnPaymentReceipt = { amount: bigint; applied: bigint; credit: bigint; date: string };
+
+export function PawnVoucher({ pawn, shopName, shopPhone, branch, payment, printableRef }: {
   pawn: Pawn;
   shopName?: string;
   shopPhone?: string | null;
   branch?: string;
+  payment?: PawnPaymentReceipt;
   printableRef: Ref<HTMLDivElement>;
 }) {
   const money = (minor: string | bigint) => fmtMoneyPlain(minor, pawn.currency);
@@ -51,6 +56,13 @@ export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }:
         <dt>Status</dt><dd><span>{PAWN_STATUS_LABELS[pawn.status]}</span>{pawn.closedDate && <><br />{pawn.closedDate}</>}</dd>
       </dl>
 
+      {payment && <dl className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-1 border-b border-dashed border-gray-500 pb-2 [&_dd]:text-right">
+        <dt>Payment date</dt><dd>{payment.date}</dd>
+        <dt className="font-bold">Payment amount</dt><dd className="font-bold">{money(payment.amount)}</dd>
+        <dt>Applied to interest</dt><dd>{money(payment.applied)}</dd>
+        {payment.credit > 0n && <><dt>Added to prepaid interest</dt><dd>{money(payment.credit)}</dd></>}
+      </dl>}
+
       <div className="space-y-1">
         <p className="font-bold"><span>Item</span> · {pawn.itemName}</p>
         {pawn.serial && <p><span>IMEI or serial number</span> · {pawn.serial}</p>}
@@ -72,6 +84,12 @@ export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }:
           <dt><span>Monthly interest</span> ({monthlyRate}%)</dt><dd>{money(monthlyInterest)}</dd>
         </>}
         <dt>Interest paid</dt><dd>{money(pawn.interestPaid ?? 0n)}</dd>
+        {pawn.status === "ACTIVE" && BigInt(pawn.periodInterestPaid ?? 0) > 0n && <>
+          <dt>Remaining interest</dt><dd>{money(pawnInterestDue(pawn))}</dd>
+        </>}
+        {pawn.status === "ACTIVE" && BigInt(pawn.interestCredit ?? 0) > 0n && <>
+          <dt>Prepaid interest</dt><dd>{money(pawn.interestCredit ?? 0n)}</dd>
+        </>}
         <dt className="font-bold">Remaining principal</dt><dd className="font-bold">{money(pawn.status === "ACTIVE" ? balance : 0n)}</dd>
       </dl>
 

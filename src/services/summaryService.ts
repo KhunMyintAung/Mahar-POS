@@ -138,7 +138,7 @@ export async function computeDayIncome(
   const main = await businessCurrency(businessId, tx);
   const repairSetting = await tx.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } });
   const recordOnly = repairFlowFromStored(repairSetting?.value).money === "record";
-  const [repairIn, repairOut, topup, sales, incomeByCategory, keyed, pawnInterest] = await Promise.all([
+  const [repairIn, repairOut, topup, sales, incomeByCategory, keyed, pawnInterest, pawnCredit] = await Promise.all([
     tx.walletLedgerEntry.aggregate({
       where: { businessId, direction: "DEBIT", createdAt: range, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, wallet: { currency: main }, ...branch },
       _sum: { amount: true },
@@ -172,9 +172,12 @@ export async function computeDayIncome(
     // Entries carry the category's name; the standard ones are told apart by their key, so
     // a renamed "Daily Sale Income" still counts with sales.
     tx.category.findMany({ where: { businessId, type: "INCOME", systemKey: { not: null } }, select: { name: true, systemKey: true } }),
-    tx.walletLedgerEntry.aggregate({
-      where: { businessId, direction: "DEBIT", createdAt: range, refType: "PAWN_INTEREST", wallet: { currency: main }, ...branch },
+    tx.walletLedgerEntry.groupBy({
+      by: ["direction"], where: { businessId, createdAt: range, refType: "PAWN_INTEREST", wallet: { currency: main }, ...branch },
       _sum: { amount: true },
+    }),
+    tx.pawnInterestCreditApplication.aggregate({
+      where: { date, pawn: { businessId, currency: main, ...branch } }, _sum: { amount: true },
     }),
   ]);
   const keyOf = new Map(keyed.map((c) => [c.name.toLowerCase(), c.systemKey]));
@@ -184,7 +187,10 @@ export async function computeDayIncome(
   // not reduce that income a second time; their wallet cash history remains unchanged.
   const repair = recordOnly ? 0n : (repairIn._sum.amount ?? 0n) - (repairOut._sum.amount ?? 0n);
   const topupSales = topup._sum.cashAmount ?? 0n;
-  const pawnIncome = pawnInterest._sum.amount ?? 0n;
+  const pawnIncome = pawnInterest.reduce(
+    (total, row) => total + (row.direction === "DEBIT" ? 1n : -1n) * (row._sum.amount ?? 0n),
+    pawnCredit._sum.amount ?? 0n,
+  );
   const out = {
     sales: sales + byBucket.sales,
     service: repair + byBucket.service,
