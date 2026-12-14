@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { ApiError, withAuth } from "@/lib/api";
 import { branchScope } from "@/lib/auth";
+import { minorToDecimalString } from "@/lib/money";
+import { pawnBalance } from "@/lib/pawnTerms";
 import { prisma } from "@/lib/prisma";
 import { buildXlsx } from "@/lib/xlsx";
 import { requireEnabledPawnTerms } from "@/services/pawnSettingsService";
+
+// Excel keeps 15 significant digits. Preserve exceptionally large balances as text.
+function excelMoney(amount: bigint) {
+  return amount < 1_000_000_000_000_000n ? Number(amount) / 100 : minorToDecimalString(amount);
+}
 
 export const GET = withAuth("pawn.manage", async ({ req, user }) => {
   await requireEnabledPawnTerms(user.businessId);
@@ -21,15 +28,15 @@ export const GET = withAuth("pawn.manage", async ({ req, user }) => {
     rows: [
       ["Pawn number", "Branch", "Customer", "Customer phone", "Item", "IMEI or serial number",
         "Condition and faults found", "Date", "Redemption deadline", "Extended deadline", "Status",
-        "Closed date", "Currency", "Market value", "Principal", "Interest paid", "Remaining principal",
+        "Closed date", "Currency", "Market value", "Principal", "Interest paid", "Interest added to balance", "Remaining principal",
         "Early redemption (%)", "Early redemption days", "Monthly interest (%)", "Term days",
         "Maximum advance (%)", "Pawn terms"],
       ...pawns.map((pawn) => [
         pawn.txnNo, pawn.branch.name, pawn.customerName, pawn.customerPhone, pawn.itemName, pawn.serial,
         pawn.condition, pawn.date, pawn.dueDate, pawn.graceUntil, pawn.status, pawn.closedDate, pawn.currency,
-        Number(pawn.marketValue) / 100, Number(pawn.principal) / 100,
-        pawn.interestPaid === null ? null : Number(pawn.interestPaid) / 100,
-        pawn.status === "ACTIVE" ? Number(pawn.principal) / 100 : 0,
+        excelMoney(pawn.marketValue), excelMoney(pawn.principal),
+        pawn.interestPaid === null ? null : excelMoney(pawn.interestPaid), excelMoney(pawn.capitalizedInterest),
+        pawn.status === "ACTIVE" ? excelMoney(pawnBalance(pawn)) : 0,
         pawn.earlyRateBps / 100, pawn.earlyDays, pawn.monthlyRateBps / 100, pawn.termDays,
         pawn.advanceLimitBps === null ? null : pawn.advanceLimitBps / 100, pawn.termsNote,
       ]),

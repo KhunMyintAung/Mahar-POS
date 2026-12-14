@@ -1,0 +1,281 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
+import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn } from "@/components/PawnVoucher";
+import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, useToast } from "@/components/ui";
+import { ApiClientError, api } from "@/lib/client";
+import { isDeviceShop } from "@/lib/device";
+import { fmtMoneyPlain } from "@/lib/format";
+import { toMinor } from "@/lib/money";
+import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnMonthlyInterest, pawnRedemption, type PawnTerms } from "@/lib/pawnTerms";
+import { printElement } from "@/lib/printReceipt";
+
+interface Wallet { id: string; name: string; branchId: string; currency: string }
+interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string; terms: PawnTerms }
+
+const EMPTY_FORM = { customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", principal: "", walletId: "" };
+const ACTION_TITLE = { REDEEM: "Redeem pawn", RENEW: "Extend deadline", FORFEIT: "Forfeit pawn" } as const;
+const decimal = /^\d{1,13}(?:\.\d{1,2})?$/;
+
+export default function PawnsPage() {
+  const { me, hasPerm } = useAuth();
+  const { push } = useToast();
+  const allowed = Boolean(me?.pawnEnabled) && hasPerm("pawn.manage") && !isDeviceShop();
+  const owner = me?.user.roleName === "Owner";
+  const [list, setList] = useState<PawnList | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState("ACTIVE");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [savingError, setSavingError] = useState("");
+  const [intakeOpen, setIntakeOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [voucher, setVoucher] = useState<Pawn | null>(null);
+  const [action, setAction] = useState<{ pawn: Pawn; kind: keyof typeof ACTION_TITLE } | null>(null);
+  const [receiveWallet, setReceiveWallet] = useState("");
+  const [payInterest, setPayInterest] = useState(true);
+  const [reason, setReason] = useState("");
+  const intakeId = useRef<string | null>(null);
+  const printable = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    const params = new URLSearchParams({ page: String(page), status: filter, q: query });
+    api<PawnList>(`/api/v1/pawns?${params}`).then((data) => {
+      if (!active) return;
+      setList(data);
+      setLoadError("");
+    }).catch((error: Error) => {
+      if (active) setLoadError(error.message);
+    });
+    return () => { active = false; };
+  }, [allowed, filter, page, query, reload]);
+
+  if (!allowed) return <Empty message="Pawn items require permission and a server-connected shop." />;
+
+  const wallets = list?.wallets.filter((w) => me?.branches.some((branch) => branch.id === w.branchId)) ?? [];
+  const payout = wallets.find((w) => w.id === form.walletId);
+  const maximum = decimal.test(form.marketValue) ? maxPawnPrincipal(toMinor(form.marketValue), list?.terms.advanceLimitBps) : null;
+  const tooHigh = maximum !== null && decimal.test(form.principal) && toMinor(form.principal) > maximum;
+  const selected = action?.pawn;
+  const deadline = selected ? selected.graceUntil ?? selected.dueDate : "";
+  const redemption = selected && list ? pawnRedemption(selected, list.today) : null;
+  const renewal = selected && action?.kind === "RENEW"
+    ? { deadline: pawnDueDate(deadline), interest: pawnMonthlyInterest(pawnBalance(selected), selected.monthlyRateBps) }
+    : null;
+  const renewedBalance = renewal && selected
+    ? pawnBalance(selected) + (payInterest ? 0n : renewal.interest)
+    : 0n;
+  const chooseWallet = action?.kind === "REDEEM" || Boolean(renewal && payInterest && renewal.interest > 0n);
+  const eligibleWallets = selected
+    ? wallets.filter((wallet) => wallet.branchId === selected.branchId && wallet.currency === selected.currency)
+    : [];
+
+  function edit(field: keyof typeof EMPTY_FORM, value: string) {
+    setForm((previous) => ({ ...previous, [field]: value }));
+  }
+
+  function openAction(pawn: Pawn, kind: keyof typeof ACTION_TITLE) {
+    setSavingError("");
+    setReceiveWallet("");
+    setReason("");
+    setPayInterest(true);
+    setAction({ pawn, kind });
+  }
+
+  async function recordIntake(event: FormEvent) {
+    event.preventDefault();
+    if (!list || busy || tooHigh) return;
+    intakeId.current ??= crypto.randomUUID();
+    setBusy(true);
+    setSavingError("");
+    try {
+      const saved = await api<Pawn>("/api/v1/pawns", { method: "POST", body: { ...form, id: intakeId.current, quotedTerms: JSON.stringify(list.terms) } });
+      setForm(EMPTY_FORM);
+      intakeId.current = null;
+      setIntakeOpen(false);
+      setVoucher(saved);
+      setPage(1);
+      setFilter("ACTIVE");
+      setSearch("");
+      setQuery("");
+      setReload((value) => value + 1);
+    } catch (error) {
+      setSavingError(error instanceof Error ? error.message : "Could not save the pawn.");
+      if (error instanceof ApiClientError && error.status === 409) setReload((value) => value + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitAction(event: FormEvent) {
+    event.preventDefault();
+    if (!action || busy) return;
+    setBusy(true);
+    setSavingError("");
+    try {
+      const body = renewal ? {
+        action: payInterest ? "RENEW_PAID" : "RENEW_UNPAID",
+        walletId: chooseWallet ? receiveWallet : undefined,
+        quotedDeadline: deadline,
+        quotedInterest: renewal.interest.toString(),
+      } : {
+        action: action.kind,
+        walletId: receiveWallet,
+        reason,
+        quotedDeadline: deadline,
+        quotedInterest: redemption?.interestToCollect.toString(),
+      };
+      const { pawn } = await api<{ pawn: Pawn }>(`/api/v1/pawns/${action.pawn.id}`, {
+        method: "PATCH",
+        body,
+      });
+      if (action.kind !== "FORFEIT") setVoucher(pawn);
+      setAction(null);
+      setReload((value) => value + 1);
+    } catch (error) {
+      setSavingError(error instanceof Error ? error.message : "Could not save the pawn.");
+      if (error instanceof ApiClientError && error.status === 409) setReload((value) => value + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Pawn items" lead={
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search); }}>
+          <Input placeholder="Search pawn number, customer, or item" aria-label="Search pawn items" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <Button type="submit" variant="secondary">Search</Button>
+          <Select aria-label="Status" value={filter} onChange={(event) => { setPage(1); setFilter(event.target.value); }}>
+            <option value="ACTIVE">{STATUS.ACTIVE}</option><option value="REDEEMED">{STATUS.REDEEMED}</option>
+            <option value="FORFEITED">{STATUS.FORFEITED}</option><option value="all">All</option>
+          </Select>
+        </form>
+      }>
+        <a href="/api/v1/pawns/export" download className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Export all pawns to Excel</a>
+        <Button disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
+      </PageHeader>
+      {loadError && <Card><p role="alert" className="mb-2 text-red-600">{loadError}</p><Button variant="secondary" onClick={() => setReload((value) => value + 1)}>Try again</Button></Card>}
+      {!list && !loadError && <Spinner />}
+      {list && !wallets.length && <p className="text-sm text-gray-500">An active branch wallet is required to accept a pawn.</p>}
+      {list && (list.rows.length ? (
+        <Table headers={["Pawn number", "Customer", "Item", "Remaining principal", "Redemption deadline", "Status", "Actions"]} rightAlign={[3]}>
+          {list.rows.map((pawn) => {
+            const deadline = pawn.graceUntil ?? pawn.dueDate;
+            const overdue = pawn.status === "ACTIVE" && list.today > deadline;
+            const due = pawn.status === "ACTIVE" && list.today === deadline;
+            return <tr key={pawn.id}>
+              <td>{pawn.txnNo}</td><td>{pawn.customerName}</td><td>{pawn.itemName}</td>
+              <td className="text-right tabular-nums">{fmtMoneyPlain(pawn.status === "ACTIVE" ? pawnBalance(pawn) : 0n, pawn.currency)}</td><td>{deadline}</td>
+              <td>{overdue ? "Overdue" : due ? "Due today" : STATUS[pawn.status]}</td>
+              <td><div className="flex flex-wrap gap-1">
+                <Button size="sm" variant="secondary" onClick={() => setVoucher(pawn)}>Voucher</Button>
+                {pawn.status === "ACTIVE" && !overdue && <Button size="sm" variant="secondary" onClick={() => openAction(pawn, "REDEEM")}>Redeem pawn</Button>}
+                {owner && pawn.status === "ACTIVE" && <Button size="sm" variant="secondary" disabled={!due && !overdue} title={!due && !overdue ? "You can renew on or after the redemption deadline" : undefined} onClick={() => openAction(pawn, "RENEW")}>Extend deadline</Button>}
+                {overdue && owner && <Button size="sm" variant="danger" onClick={() => openAction(pawn, "FORFEIT")}>Forfeit pawn</Button>}
+              </div></td>
+            </tr>;
+          })}
+        </Table>
+      ) : <Empty message="No pawns found." />)}
+      {list && (page > 1 || list.total > list.pageSize) && <div className="flex justify-end gap-2">
+        <Button variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
+        <Button variant="secondary" disabled={page * list.pageSize >= list.total} onClick={() => setPage(page + 1)}>Next</Button>
+      </div>}
+
+      <Modal open={intakeOpen} onClose={() => { if (!busy) setIntakeOpen(false); }} title="Accept pawn" wide>
+        <form className="space-y-3" onSubmit={recordIntake}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Customer name" required maxLength={120} value={form.customerName} onChange={(e) => edit("customerName", e.target.value)} />
+            <Input label="Customer phone" type="tel" maxLength={40} value={form.customerPhone} onChange={(e) => edit("customerPhone", e.target.value)} />
+            <Input label="Item description" required maxLength={140} value={form.itemName} onChange={(e) => edit("itemName", e.target.value)} />
+            <Input label="IMEI or serial number" maxLength={80} value={form.serial} onChange={(e) => edit("serial", e.target.value)} />
+            <Input label="Market value" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={form.marketValue} onChange={(e) => edit("marketValue", e.target.value)} />
+            <Input label="Principal" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={form.principal} onChange={(e) => edit("principal", e.target.value)} />
+          </div>
+          {maximum !== null && <p className={tooHigh ? "text-sm text-red-600" : "text-sm text-gray-500"}><span>Maximum advance</span> {fmtMoneyPlain(maximum, payout?.currency)}</p>}
+          {list && <dl className="grid grid-cols-2 gap-1 text-sm text-gray-600 dark:text-gray-400">
+            <dt>Early redemption</dt><dd>{list.terms.earlyRateBps / 100}% · <span>Through day</span> {list.terms.earlyDays}</dd>
+            <dt>Monthly interest</dt><dd>{list.terms.monthlyRateBps / 100}%</dd>
+            <dt>Redemption deadline</dt><dd>{pawnDueDate(list.today, list.terms.termDays)}</dd>
+          </dl>}
+          <label className="block text-sm font-medium">
+            <span>Condition and faults found</span>
+            <textarea required maxLength={1500} rows={3} value={form.condition} onChange={(e) => edit("condition", e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+          </label>
+          <Select label="Payout wallet" required value={form.walletId} onChange={(e) => edit("walletId", e.target.value)}>
+            <option value="">Choose wallet</option>
+            {wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {wallet.currency} · {me?.branches.find((branch) => branch.id === wallet.branchId)?.name}</option>)}
+          </Select>
+          {savingError && <p role="alert" className="text-sm text-red-600">{savingError}</p>}
+          <div className="flex justify-end"><Button type="submit" disabled={busy || tooHigh}>Accept pawn</Button></div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(action)} onClose={() => { if (!busy) setAction(null); }} title={action ? ACTION_TITLE[action.kind] : ""}>
+        {action && <form className="space-y-3" onSubmit={submitAction}>
+          <p className="font-medium">{action.pawn.txnNo} · {action.pawn.itemName}</p>
+          {action.kind === "REDEEM" && redemption && (
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <dt>Remaining principal</dt><dd>{fmtMoneyPlain(redemption.balance, action.pawn.currency)}</dd>
+              <dt>Interest</dt><dd>{fmtMoneyPlain(redemption.currentInterest, action.pawn.currency)}</dd>
+              <dt>Total to collect</dt><dd className="font-semibold">{fmtMoneyPlain(redemption.balance + redemption.currentInterest, action.pawn.currency)}</dd>
+            </dl>
+          )}
+          {renewal && <>
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <dt>Redemption deadline</dt><dd>{deadline}</dd>
+              <dt>New redemption deadline</dt><dd className="font-semibold">{renewal.deadline}</dd>
+              <dt>Interest due</dt><dd>{fmtMoneyPlain(renewal.interest, action.pawn.currency)}</dd>
+            </dl>
+            {renewal.interest > 0n && <fieldset className="space-y-2 rounded-lg border border-gray-300 p-3 text-sm dark:border-gray-700">
+              <legend className="px-1 font-medium">Interest payment</legend>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="renewal-payment" checked={payInterest} onChange={() => setPayInterest(true)} />
+                <span>Collect interest now</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="renewal-payment" checked={!payInterest} onChange={() => setPayInterest(false)} />
+                <span>Add unpaid interest to the balance</span>
+              </label>
+            </fieldset>}
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <dt>Collect today</dt><dd>{fmtMoneyPlain(payInterest ? renewal.interest : 0n, action.pawn.currency)}</dd>
+              <dt>Balance after renewal</dt><dd>{fmtMoneyPlain(renewedBalance, action.pawn.currency)}</dd>
+              <dt>Interest for next month</dt><dd>{fmtMoneyPlain(pawnMonthlyInterest(renewedBalance, action.pawn.monthlyRateBps), action.pawn.currency)}</dd>
+            </dl>
+          </>}
+          {chooseWallet && (
+            <Select label="Receiving wallet" required value={receiveWallet} onChange={(e) => setReceiveWallet(e.target.value)}>
+              <option value="">Choose wallet</option>
+              {eligibleWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {wallet.currency}</option>)}
+            </Select>
+          )}
+          {action.kind === "FORFEIT" && <>
+            <p className="text-sm">Mark this overdue item as forfeited. This closes the pawn.</p>
+            <Input label="Reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </>}
+          {savingError && <p role="alert" className="text-sm text-red-600">{savingError}</p>}
+          <div className="flex justify-end"><Button type="submit" disabled={busy} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
+        </form>}
+      </Modal>
+
+      <Modal open={Boolean(voucher)} onClose={() => setVoucher(null)} title="Pawn voucher" footer={
+        <Button onClick={() => {
+          if (printable.current) void printElement(printable.current).catch((error: Error) => push(error.message, "error"));
+        }}>Print voucher</Button>
+      }>
+        {voucher && <PawnVoucher pawn={voucher} shopName={me?.business?.name} shopPhone={me?.business?.phone}
+            branch={me?.branches.find((branch) => branch.id === voucher.branchId)?.name}
+            printableRef={printable} />}
+      </Modal>
+    </div>
+  );
+}

@@ -89,16 +89,54 @@ describe("pawn transactions with an isolated in-memory database", () => {
   it("scopes records to the tenant and branch and lets only the owner extend a deadline", async () => {
     const pawn = await acceptPawn(actor, input());
     test.today = "2027-01-14";
-    const extend = { action: "EXTEND", until: "2027-01-20", reason: "Customer grace" } as const;
+    const extend = { action: "RENEW_PAID", quotedDeadline: "2027-01-13", quotedInterest: "2000000", walletId: "cash" } as const;
     await expect(changePawn({ ...actor, businessId: "another-business", allBranches: true }, pawn.id, extend)).rejects.toMatchObject({ status: 404 });
     await expect(changePawn({ ...actor, branchIds: [] }, pawn.id, extend)).rejects.toMatchObject({ status: 404 });
     await expect(changePawn({ ...actor, roleName: "Cashier" }, pawn.id, extend)).rejects.toMatchObject({ status: 403 });
     const redeem = { action: "REDEEM", walletId: "cash", quotedInterest: "2000000" } as const;
     await expect(changePawn(actor, pawn.id, redeem)).rejects.toMatchObject({ status: 422 });
-    await changePawn(actor, pawn.id, extend);
-    test.today = "2027-01-20";
+    await expect(changePawn(actor, pawn.id, { ...extend, quotedInterest: "1000000" })).rejects.toMatchObject({ status: 409 });
+    await expect(changePawn(actor, pawn.id, extend)).resolves.toMatchObject({
+      status: "ACTIVE", graceUntil: "2027-02-13", interestPaid: 20_000_00n, capitalizedInterest: 0n,
+    });
+    await expect(changePawn(actor, pawn.id, extend)).rejects.toMatchObject({ status: 409 });
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(320_000_00n);
     await changePawn(actor, pawn.id, redeem);
-    expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "REDEEMED", interestPaid: 20_000_00n });
+    expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "REDEEMED", interestPaid: 40_000_00n });
+  });
+
+  it("only compounds unpaid interest at renewal and records it as income when collected", async () => {
+    const pawn = await acceptPawn(actor, input());
+    const renew = { action: "RENEW_UNPAID", quotedDeadline: "2027-01-13", quotedInterest: "2000000" } as const;
+    test.today = "2027-01-12";
+    await expect(changePawn(actor, pawn.id, renew)).rejects.toMatchObject({ status: 422 });
+    test.today = "2027-01-13";
+    await expect(changePawn(actor, pawn.id, renew)).resolves.toMatchObject({
+      graceUntil: "2027-02-13", capitalizedInterest: 20_000_00n, interestPaid: null,
+    });
+    test.today = "2027-02-13";
+    await expect(changePawn(actor, pawn.id, { ...renew, quotedDeadline: "2027-02-13", quotedInterest: "2200000" })).resolves.toMatchObject({
+      graceUntil: "2027-03-13", capitalizedInterest: 42_000_00n, interestPaid: null,
+    });
+    expect(await test.client.walletLedgerEntry.count()).toBe(1);
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(300_000_00n);
+    test.today = "2027-02-14";
+    await changePawn(actor, pawn.id, { action: "REDEEM", walletId: "cash", quotedInterest: "6620000" });
+    const ledger = await test.client.walletLedgerEntry.findMany({ orderBy: { refType: "asc" } });
+    expect(ledger.map((entry) => [entry.refType, entry.amount])).toEqual([
+      ["PAWN_ADVANCE", 200_000_00n], ["PAWN_INTEREST", 66_200_00n], ["PAWN_REDEMPTION", 200_000_00n],
+    ]);
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(566_200_00n);
+  });
+
+  it("takes only the original principal when redeeming on the same due day as a paid renewal", async () => {
+    const pawn = await acceptPawn(actor, input());
+    test.today = "2027-01-13";
+    await changePawn(actor, pawn.id, { action: "RENEW_PAID", quotedDeadline: "2027-01-13", quotedInterest: "2000000", walletId: "cash" });
+    await expect(changePawn(actor, pawn.id, { action: "REDEEM", walletId: "cash", quotedInterest: "0" })).resolves.toMatchObject({
+      status: "REDEEMED", interestPaid: 20_000_00n,
+    });
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(520_000_00n);
   });
 
   it("forfeits only after the deadline and makes no new wallet entry", async () => {
@@ -106,7 +144,6 @@ describe("pawn transactions with an isolated in-memory database", () => {
     const forfeit = { action: "FORFEIT", reason: "Deadline passed" } as const;
     test.today = "2027-01-13";
     await expect(changePawn(actor, pawn.id, forfeit)).rejects.toMatchObject({ status: 422 });
-    await expect(changePawn(actor, pawn.id, { action: "EXTEND", until: "2027-01-20", reason: "Grace" })).rejects.toMatchObject({ status: 422 });
     test.today = "2027-01-14";
     await expect(changePawn({ ...actor, roleName: "Cashier" }, pawn.id, forfeit)).rejects.toMatchObject({ status: 403 });
     await changePawn(actor, pawn.id, forfeit);

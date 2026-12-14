@@ -5,17 +5,18 @@ import { changePawn } from "@/services/pawnService";
 import { requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 
 const reason = z.string().trim().min(1).max(500);
+const walletId = z.string().trim().min(1);
+const quotedDeadline = z.string().refine((date) => isValidBusinessDate(date) && addDays(date, 0) === date, "Enter a valid date");
+const quotedInterest = z.string().regex(/^\d{1,19}$/);
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("REDEEM"), walletId: z.string().trim().min(1), quotedInterest: z.string().regex(/^\d{1,15}$/) }),
-  z.object({
-    action: z.literal("EXTEND"), reason,
-    until: z.string().refine((date) => isValidBusinessDate(date) && addDays(date, 0) === date, "Enter a valid date"),
-  }),
+  z.object({ action: z.literal("REDEEM"), walletId, quotedInterest, quotedDeadline: quotedDeadline.optional() }),
+  z.object({ action: z.literal("RENEW_PAID"), walletId: walletId.optional(), quotedInterest, quotedDeadline }),
+  z.object({ action: z.literal("RENEW_UNPAID"), quotedInterest, quotedDeadline }),
   z.object({ action: z.literal("FORFEIT"), reason }),
 ]);
 
 export const PATCH = withAuth("pawn.manage", async ({ req, user, params }) => {
   await requireEnabledPawnTerms(user.businessId);
-  await changePawn(user, params.id, await parseBody(req, action));
-  return json({ updated: true });
+  const pawn = await changePawn(user, params.id, await parseBody(req, action));
+  return json({ updated: true, pawn });
 });

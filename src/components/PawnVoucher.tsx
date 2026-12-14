@@ -2,7 +2,7 @@ import type { Ref } from "react";
 import { code128DataUrl } from "@/lib/code128";
 import { fmtMoneyPlain } from "@/lib/format";
 import { percentOf } from "@/lib/money";
-import type { PawnTerms } from "@/lib/pawnTerms";
+import { pawnBalance, pawnMonthlyInterest, type PawnTerms } from "@/lib/pawnTerms";
 
 export interface Pawn extends PawnTerms {
   id: string; txnNo: string; customerName: string; customerPhone: string | null;
@@ -10,24 +10,25 @@ export interface Pawn extends PawnTerms {
   branchId: string; marketValue: string; principal: string; currency: string;
   date: string; dueDate: string; graceUntil: string | null;
   status: "ACTIVE" | "REDEEMED" | "FORFEITED"; closedDate: string | null; interestPaid: string | null;
+  capitalizedInterest?: string; renewedFrom?: string | null;
 }
 
 export const PAWN_STATUS_LABELS = { ACTIVE: "Pawn held", REDEEMED: "Redeemed", FORFEITED: "Forfeited" } as const;
 
-export function PawnVoucher({ pawn, shopName, shopPhone, branch, showMarketValue, printableRef }: {
+export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }: {
   pawn: Pawn;
   shopName?: string;
   shopPhone?: string | null;
   branch?: string;
-  showMarketValue: boolean;
   printableRef: Ref<HTMLDivElement>;
 }) {
   const money = (minor: string | bigint) => fmtMoneyPlain(minor, pawn.currency);
   const principal = BigInt(pawn.principal);
+  const balance = pawnBalance(pawn);
   const earlyRate = pawn.earlyRateBps / 100;
   const monthlyRate = pawn.monthlyRateBps / 100;
   const earlyInterest = percentOf(principal, String(earlyRate));
-  const monthlyInterest = percentOf(principal, String(monthlyRate));
+  const monthlyInterest = pawnMonthlyInterest(balance, pawn.monthlyRateBps);
   // Keep bars wide enough for a thermal scanner. Long serials still appear as text.
   const barcode = pawn.serial && code128DataUrl(pawn.serial);
 
@@ -64,17 +65,19 @@ export function PawnVoucher({ pawn, shopName, shopPhone, branch, showMarketValue
       </div>
 
       <dl className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-1 border-y border-dashed border-gray-500 py-2 [&_dd]:text-right">
-        {showMarketValue && <><dt>Market value</dt><dd>{money(pawn.marketValue)}</dd></>}
         <dt className="font-bold">Principal</dt><dd className="font-bold">{money(pawn.principal)}</dd>
-        <dt><span>Early redemption</span> ({earlyRate}%)<br /><span>Through day</span> {pawn.earlyDays}</dt><dd>{money(earlyInterest)}</dd>
-        <dt><span>Monthly interest</span> ({monthlyRate}%)</dt><dd>{money(monthlyInterest)}</dd>
+        {pawn.status === "ACTIVE" && <>
+          {!pawn.renewedFrom && <><dt><span>Early redemption</span> ({earlyRate}%)<br /><span>Through day</span> {pawn.earlyDays}</dt><dd>{money(earlyInterest)}</dd></>}
+          {balance > principal && <><dt>Interest added to balance</dt><dd>{money(balance - principal)}</dd></>}
+          <dt><span>Monthly interest</span> ({monthlyRate}%)</dt><dd>{money(monthlyInterest)}</dd>
+        </>}
         <dt>Interest paid</dt><dd>{money(pawn.interestPaid ?? 0n)}</dd>
-        <dt className="font-bold">Remaining principal</dt><dd className="font-bold">{money(pawn.status === "ACTIVE" ? principal : 0n)}</dd>
+        <dt className="font-bold">Remaining principal</dt><dd className="font-bold">{money(pawn.status === "ACTIVE" ? balance : 0n)}</dd>
       </dl>
 
       <div className="space-y-1">
         <p className="font-bold">Pawn terms</p>
-        <p>If overdue, the owner may extend the deadline or forfeit the item. An extension adds no interest.</p>
+        <p>The owner can renew the pawn at the deadline. Unpaid interest is added to the balance when the pawn is renewed. Interest for the next month is calculated on that balance.</p>
         {pawn.termsNote && <p className="whitespace-pre-wrap">{pawn.termsNote}</p>}
       </div>
       <div className="grid break-inside-avoid grid-cols-2 gap-3 pt-8 text-center">
