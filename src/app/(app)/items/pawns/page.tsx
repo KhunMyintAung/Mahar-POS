@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { useAuth } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn, type PawnPaymentReceipt } from "@/components/PawnVoucher";
@@ -163,42 +164,56 @@ export default function PawnsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Pawn items" lead={
-        <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search); }}>
-          <Input placeholder="Search pawn number, customer, or item" aria-label="Search pawn items" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <Button type="submit" variant="secondary">Search</Button>
-          <Select aria-label="Status" value={filter} onChange={(event) => { setPage(1); setFilter(event.target.value); }}>
+    <div className="space-y-3">
+      <PageHeader title="Pawn items" />
+      <div className="flex flex-wrap items-center justify-between gap-2 xl:flex-nowrap">
+        <form className="flex min-w-0 flex-[1_1_23rem] items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search); }}>
+          <div className="min-w-0 flex-1">
+            <Input className="min-h-9! px-2.5 py-1 text-sm" placeholder="Search pawn items" aria-label="Search pawn items" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
+          <Button type="submit" variant="secondary" size="sm" aria-label="Search" title="Search"><Search size={16} /></Button>
+          <Select className="min-h-9! w-28 px-2 py-1 text-sm sm:w-36" aria-label="Status" value={filter} onChange={(event) => { setPage(1); setFilter(event.target.value); }}>
             <option value="ACTIVE">{STATUS.ACTIVE}</option><option value="REDEEMED">{STATUS.REDEEMED}</option>
             <option value="FORFEITED">{STATUS.FORFEITED}</option><option value="all">All</option>
           </Select>
         </form>
-      }>
-        {(owner || hasPerm("report.view")) && <Link href="/items/pawns/report" className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn report</Link>}
-        <a href="/api/v1/pawns/export" download className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Export all pawns to Excel</a>
-        <Button disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
-      </PageHeader>
+        <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap xl:flex-nowrap [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center [&_a]:rounded-lg [&_a]:border [&_a]:border-gray-300 [&_a]:px-2.5 [&_a]:text-xs [&_a]:font-medium [&_a:hover]:bg-gray-50 dark:[&_a]:border-gray-700 dark:[&_a:hover]:bg-gray-800">
+          {(owner || hasPerm("report.view")) && <Link href="/items/pawns/report">Pawn report</Link>}
+          {owner && <Link href="/items/pawns/import">Import CSV</Link>}
+          <a href="/api/v1/pawns/export" download>Export Excel</a>
+          <Button size="sm" disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
+        </div>
+      </div>
       {loadError && <Card><p role="alert" className="mb-2 text-red-600">{loadError}</p><Button variant="secondary" onClick={() => setReload((value) => value + 1)}>Try again</Button></Card>}
       {!list && !loadError && <Spinner />}
       {list && !wallets.length && <p className="text-sm text-gray-500">An active branch wallet is required to accept a pawn.</p>}
       {list && (list.rows.length ? (
-        <Table headers={["Pawn number", "Customer", "Item", "Remaining principal", "Interest due", "Redemption deadline", "Status", "Actions"]} rightAlign={[3, 4]}>
+        <Table grid dense headers={["Pawn number", "Customer", "Item", "Remaining principal", "Interest due", "Redemption deadline", "Status", ""]} rightAlign={[3, 4]}>
           {list.rows.map((pawn) => {
             const deadline = pawn.graceUntil ?? pawn.dueDate;
             const overdue = pawn.status === "ACTIVE" && list.today > deadline;
             const due = pawn.status === "ACTIVE" && list.today === deadline;
-            return <tr key={pawn.id}>
-              <td>{pawn.txnNo}</td><td>{pawn.customerName}</td><td>{pawn.itemName}</td>
+            return <tr key={pawn.id} className="[&_td]:px-2 [&_td]:py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/65">
+              <td title={pawn.txnNo} className="font-medium">{pawn.txnNo}</td>
+              <td title={pawn.customerName}><span className="block max-w-[9rem] truncate">{pawn.customerName}</span></td>
+              <td title={pawn.itemName}><span className="block max-w-[13rem] truncate">{pawn.itemName}</span></td>
               <td className="text-right tabular-nums">{fmtMoneyPlain(pawn.status === "ACTIVE" ? pawnBalance(pawn) : 0n, pawn.currency)}</td>
               <td className="text-right tabular-nums">{pawn.status === "ACTIVE" ? fmtMoneyPlain(pawnInterestDue(pawn), pawn.currency) : "—"}</td><td>{deadline}</td>
               <td>{overdue ? "Overdue" : due ? "Due today" : STATUS[pawn.status]}</td>
-              <td><div className="flex flex-wrap gap-1">
-                <Button size="sm" variant="secondary" onClick={() => setVoucher({ pawn })}>Voucher</Button>
-                {pawn.status === "ACTIVE" && <Button size="sm" variant="secondary" onClick={() => openAction(pawn, "PAY_INTEREST")}>Collect interest</Button>}
-                {pawn.status === "ACTIVE" && !overdue && <Button size="sm" variant="secondary" onClick={() => openAction(pawn, "REDEEM")}>Redeem pawn</Button>}
-                {owner && pawn.status === "ACTIVE" && <Button size="sm" variant="secondary" disabled={!due && !overdue} title={!due && !overdue ? "You can renew on or after the redemption deadline" : undefined} onClick={() => openAction(pawn, "RENEW")}>Extend deadline</Button>}
-                {overdue && owner && <Button size="sm" variant="danger" onClick={() => openAction(pawn, "FORFEIT")}>Forfeit pawn</Button>}
-              </div></td>
+              <td>
+                <Select className="min-h-7! w-28 px-1.5 py-0 text-[11px] sm:text-[11px]" aria-label="Actions" value="" onChange={(event) => {
+                  const kind = event.target.value;
+                  if (kind === "VOUCHER") setVoucher({ pawn });
+                  else if (Object.hasOwn(ACTION_TITLE, kind)) openAction(pawn, kind as keyof typeof ACTION_TITLE);
+                }}>
+                  <option value="" disabled>Actions</option>
+                  <option value="VOUCHER">Voucher</option>
+                  {pawn.status === "ACTIVE" && <option value="PAY_INTEREST">Collect interest</option>}
+                  {pawn.status === "ACTIVE" && !overdue && <option value="REDEEM">Redeem pawn</option>}
+                  {owner && pawn.status === "ACTIVE" && <option value="RENEW" disabled={!due && !overdue}>Extend deadline</option>}
+                  {overdue && owner && <option value="FORFEIT">Forfeit pawn</option>}
+                </Select>
+              </td>
             </tr>;
           })}
         </Table>

@@ -1,5 +1,34 @@
 import type { Cell, Sheet } from "./xlsx";
 
+/** Read CSV records, including quoted commas, line breaks and doubled quotes. */
+export function parseCsv(text: string, strict = false): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  let closedQuote = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') { quoted = false; closedQuote = true; }
+      else field += c;
+    } else if (c === ",") {
+      row.push(field); field = ""; closedQuote = false;
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); rows.push(row); row = []; field = ""; closedQuote = false;
+    } else {
+      if (strict && (closedQuote || (c === '"' && field))) throw new Error("Invalid CSV quoting");
+      if (c === '"') quoted = true;
+      else field += c;
+    }
+  }
+  if (strict && quoted) throw new Error("Invalid CSV quoting");
+  if (field || row.length || (strict && closedQuote)) { row.push(field); rows.push(row); }
+  return rows;
+}
+
 /** A cell as CSV: quoted when it holds a comma, quote or line break, quotes doubled. */
 function csvCell(v: Cell): string {
   if (v === null || v === undefined) return "";

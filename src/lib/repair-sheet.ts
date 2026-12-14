@@ -4,6 +4,8 @@
  *  The tab list is read from the workbook each time, so a shop added as a new tab gets its
  *  page without a deploy, and an open page reads its tab again every second. */
 
+import { parseCsv } from "./csv";
+
 const SHEET_BASE =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vSSUU9FmNjc0BBT7xznOdFM7855qtbgDbMJMZjADhhQVIPg5OgkE5LROllfMb_KzP5YH7CTXQ81s1cP";
 
@@ -37,29 +39,6 @@ export type RepairSheet = {
 
 export const shopSlug = (name: string) =>
   name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
-
-/** RFC 4180 CSV: quoted fields may hold commas, newlines and doubled quotes. */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") { row.push(field); field = ""; }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field); rows.push(row); row = []; field = "";
-    } else field += c;
-  }
-  if (field || row.length) { row.push(field); rows.push(row); }
-  return rows;
-}
 
 /** A shop tab has the total on its first line and the headers ("Phone Model", …) on the
  *  second. A customer bringing several phones fills date and name on the first line only,

@@ -130,7 +130,7 @@ model Pawn {
   marketValue    BigInt
   principal      BigInt
   currency       String
-  payoutWalletId String
+  payoutWalletId String?
   date           String
   dueDate        String
   graceUntil     String?
