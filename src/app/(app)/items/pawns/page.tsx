@@ -20,13 +20,13 @@ import { printElement } from "@/lib/printReceipt";
 interface Wallet { id: string; name: string; branchId: string; currency: string }
 interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string; terms: PawnTerms }
 
-const EMPTY_FORM = { customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", principal: "", walletId: "" };
+const EMPTY_FORM = { customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", principal: "", dueDate: "", walletId: "" };
 const ACTION_TITLE = { PAY_INTEREST: "Collect interest", REDEEM: "Redeem pawn", RENEW: "Extend deadline", FORFEIT: "Forfeit pawn" } as const;
 const decimal = /^\d{1,13}(?:\.\d{1,2})?$/;
 
 export default function PawnsPage() {
   const router = useRouter();
-  const { me, hasPerm } = useAuth();
+  const { me, hasPerm, featureEnabled } = useAuth();
   const { push } = useToast();
   const allowed = Boolean(me?.pawnEnabled) && hasPerm("pawn.manage") && !isDeviceShop();
   const owner = me?.user.roleName === "Owner";
@@ -113,7 +113,9 @@ export default function PawnsPage() {
     setBusy(true);
     setSavingError("");
     try {
-      const saved = await api<Pawn>("/api/v1/pawns", { method: "POST", body: { ...form, id: intakeId.current, quotedTerms: JSON.stringify(list.terms) } });
+      const saved = await api<Pawn>("/api/v1/pawns", {
+        method: "POST", body: { ...form, dueDate: form.dueDate || undefined, id: intakeId.current, quotedTerms: JSON.stringify(list.terms) },
+      });
       setForm(EMPTY_FORM);
       intakeId.current = null;
       setIntakeOpen(false);
@@ -184,7 +186,7 @@ export default function PawnsPage() {
           </Select>
         </form>
         <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap xl:flex-nowrap [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center [&_a]:rounded-lg [&_a]:border [&_a]:border-gray-300 [&_a]:px-2.5 [&_a]:text-xs [&_a]:font-medium [&_a:hover]:bg-gray-50 dark:[&_a]:border-gray-700 dark:[&_a:hover]:bg-gray-800">
-          {(owner || hasPerm("report.view")) && <Link href="/items/pawns/report">Pawn report</Link>}
+          {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report">Pawn report</Link>}
           {owner && <Link href="/items/pawns/import">Import CSV</Link>}
           <a href="/api/v1/pawns/export" download>Export Excel</a>
           <Button size="sm" disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
@@ -241,12 +243,13 @@ export default function PawnsPage() {
             <Input label="IMEI or serial number" maxLength={80} value={form.serial} onChange={(e) => edit("serial", e.target.value)} />
             <Input label="Market value" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={form.marketValue} onChange={(e) => edit("marketValue", e.target.value)} />
             <Input label="Principal" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={form.principal} onChange={(e) => edit("principal", e.target.value)} />
+            {list && <Input type="date" label="Redemption deadline" required min={list.today}
+              value={form.dueDate || pawnDueDate(list.today, list.terms.termDays)} onChange={(e) => edit("dueDate", e.target.value)} />}
           </div>
           {maximum !== null && <p className={tooHigh ? "text-sm text-red-600" : "text-sm text-gray-500"}><span>Maximum advance</span> {fmtMoneyPlain(maximum, payout?.currency)}</p>}
           {list && <dl className="grid grid-cols-2 gap-1 text-sm text-gray-600 dark:text-gray-400">
             <dt>Early redemption</dt><dd>{list.terms.earlyRateBps / 100}% · <span>Through day</span> {list.terms.earlyDays}</dd>
             <dt>Monthly interest</dt><dd>{list.terms.monthlyRateBps / 100}%</dd>
-            <dt>Redemption deadline</dt><dd>{pawnDueDate(list.today, list.terms.termDays)}</dd>
           </dl>}
           <label className="block text-sm font-medium">
             <span>Condition and faults found</span>

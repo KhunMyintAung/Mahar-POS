@@ -69,7 +69,7 @@ export function warrantyTermsFor(settings: WarrantySettings, condition: string |
 
 export type PhoneCondition = "NEW" | "SECOND";
 
-const SECOND_WORDS = ["second", "secount", "2nd", "used", "refurb", "အဟောင်း", "တစ်ပတ်ရစ်"];
+const SECOND_WORDS = ["second", "secound", "secount", "2nd", "used", "refurb", "အဟောင်း", "တစ်ပတ်ရစ်"];
 const NEW_WORDS = ["new", "brand new", "အသစ်"];
 
 /** New or second-hand, for a phone; null for anything that is not a phone. Second-hand is

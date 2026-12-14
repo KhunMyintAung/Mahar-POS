@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { withAuth } from "@/lib/api";
+import { withReportAccess } from "@/lib/reportAccess";
 import { buildXlsx } from "@/lib/xlsx";
 import { reportSheets, resolvePeriod } from "@/lib/reportSheets";
 import { buildReport } from "@/services/reportService";
 
 /** The report as an Excel workbook: Grand Report, daily (or monthly) summary and stock. */
-export const GET = withAuth("report.export", async ({ req, user }) => {
+export const GET = withReportAccess("report.export", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
   const p = resolvePeriod(sp.get("period"), sp.get("date"), sp.get("from"), sp.get("to"));
   const branchId = sp.get("branchId");

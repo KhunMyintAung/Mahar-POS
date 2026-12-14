@@ -24,9 +24,10 @@ function MoneyLines({ lines, currency }: { lines: [string, string][]; currency: 
 }
 
 export default function PawnReportPage() {
-  const { me, hasPerm, branches } = useAuth();
+  const { me, hasPerm, branches, featureEnabled } = useAuth();
+  const reportsAvailable = featureEnabled("reports");
   const allowed = Boolean(me?.pawnEnabled) && hasPerm("pawn.manage")
-    && (me?.user.roleName === "Owner" || hasPerm("report.view")) && !isDeviceShop();
+    && (me?.user.roleName === "Owner" || hasPerm("report.view")) && reportsAvailable && !isDeviceShop();
   const [month, setMonth] = useState("");
   const [branchId, setBranchId] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -47,7 +48,7 @@ export default function PawnReportPage() {
     return () => { active = false; };
   }, [allowed, branchId, key, month]);
 
-  if (!allowed) return <Empty message="You do not have permission to view pawn reports" />;
+  if (!allowed) return <Empty message={me?.plan?.plan === "FREE" ? "Reports require Pro" : "You do not have permission to view pawn reports"} />;
 
   const current = result?.key === key ? result : undefined;
   const report = current?.report;

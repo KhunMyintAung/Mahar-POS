@@ -6,7 +6,7 @@ import { PRO_PRICE_MMK } from "@/lib/plan";
 import { cn } from "@/components/ui";
 
 /** What Pro adds over Free, in a few words for the banner. */
-const PRO_LINE = "Reports, online shop, Telegram bot, billers, more than one branch and more";
+const PRO_LINE = "Detailed reports and exports";
 
 /** A gentle reminder at the top of the app: on Free, invite an upgrade; while the Pro trial is
  *  near its end, remind the shop to keep it. Says nothing when there is plenty of Pro left. */

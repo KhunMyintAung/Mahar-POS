@@ -15,7 +15,7 @@ import type { PawnImportPreview } from "@/services/pawnImportService";
 const linkStyle = "inline-flex min-h-9 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800";
 
 export default function PawnImportPage() {
-  const { me, hasPerm, branches, defaultBranchId } = useAuth();
+  const { me, hasPerm, branches, defaultBranchId, featureEnabled } = useAuth();
   const [branchId, setBranchId] = useState("");
   const [selectedCurrency, setCurrency] = useState<Currency>();
   const [file, setFile] = useState<File>();
@@ -82,7 +82,7 @@ export default function PawnImportPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <PageHeader title="Import pawn balances">
         <Link href="/items/pawns" className={linkStyle}>Pawn items</Link>
-        <Link href="/items/pawns/report" className={linkStyle}>Pawn report</Link>
+        {featureEnabled("reports") && <Link href="/items/pawns/report" className={linkStyle}>Pawn report</Link>}
       </PageHeader>
       <Card>
         <div className="mb-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">

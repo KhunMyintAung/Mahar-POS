@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { withAuth, json, parseBody, ApiError } from "@/lib/api";
+import { json, parseBody, ApiError } from "@/lib/api";
+import { withReportAccess } from "@/lib/reportAccess";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { TIME_PATTERN } from "@/lib/telegramReports";
@@ -7,7 +8,7 @@ import { SCRIPT_URL, appsScript, backupNow, loadGsheet, saveGsheet } from "@/lib
 
 // Google Sheet sync. Owner only: the script URL and its key never reach anyone else.
 
-export const GET = withAuth("settings.manage", async ({ user }) => {
+export const GET = withReportAccess("settings.manage", async ({ user }) => {
   const cfg = await loadGsheet(user.businessId);
   return json({ url: cfg.url, auto: cfg.auto, interval: cfg.interval, time: cfg.time, lastSent: cfg.lastSent, lastResult: cfg.lastResult, script: appsScript(cfg.secret) });
 });
@@ -19,7 +20,7 @@ const putSchema = z.object({
   time: z.string().regex(TIME_PATTERN, "Time must be HH:MM, e.g. 22:00"),
 });
 
-export const PUT = withAuth("settings.manage", async ({ req, user }) => {
+export const PUT = withReportAccess("settings.manage", async ({ req, user }) => {
   const body = await parseBody(req, putSchema);
   const cfg = await loadGsheet(user.businessId);
   const next = { ...cfg, url: body.url || null, auto: body.auto && Boolean(body.url), interval: body.interval, time: body.time };
@@ -39,7 +40,7 @@ const postSchema = z.object({
 });
 
 /** Back up now: the period on screen, or this month and year. */
-export const POST = withAuth("settings.manage", async ({ req, user }) => {
+export const POST = withReportAccess("settings.manage", async ({ req, user }) => {
   const body = await parseBody(req, postSchema);
   const cfg = await loadGsheet(user.businessId);
   try {

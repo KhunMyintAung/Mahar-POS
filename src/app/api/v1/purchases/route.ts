@@ -2,7 +2,11 @@ import { z } from "zod";
 import { withAuth, json, parseBody, pagination, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { EXPIRY_FORMAT_ERROR, EXPIRY_PATTERN, expiryDate } from "@/lib/expiry";
-import { branchScope } from "@/lib/auth";
+import { branchScope, can } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { categoryLabel } from "@/lib/categoryTree";
+import { addItemCategoryPresets, isSecondHandPhone } from "@/lib/itemCategoryPresets";
+import { generateSku } from "@/lib/sku";
 import { assertBranchAccess } from "@/lib/tenant";
 import { toMinor } from "@/lib/money";
 import { createPurchase } from "@/services/posService";
@@ -72,7 +76,13 @@ const schema = z.object({
   branchId: z.string().min(1),
   supplierId: z.string().optional(),
   date: z.string().refine(isValidBusinessDate).default(todayBusinessDate),
-  lines: z.array(lineSchema).min(1),
+  lines: z.array(lineSchema),
+  newTradeInPhone: z.object({
+    name: z.string().trim().min(1).max(140),
+    sellingPrice: z.string().min(1),
+    unitPrice: z.string().min(1),
+    imei: z.string().trim().min(1).max(40),
+  }).optional(),
   discount: z.string().default("0"),
   paidAmount: z.string().default("0"),
   walletId: z.string().optional(),
@@ -85,13 +95,14 @@ const schema = z.object({
   tradeIn: z.boolean().optional(),
   /** Who sold it, for a trade-in: found by phone (or name) among contacts, or added. */
   seller: z.object({ name: z.string().trim().min(1).max(120), phone: z.string().trim().max(40).optional() }).optional(),
-});
+}).refine((body) => body.newTradeInPhone ? body.tradeIn && !body.lines.length : body.lines.length > 0, "Choose the phone model");
 
 export const POST = withAuth("purchase.create", async ({ req, user }) => {
   const body = await parseBody(req, schema);
   await assertBranchAccess(user, body.branchId);
 
   if (body.tradeIn && !body.supplierId && !body.seller) throw new ApiError(422, "Enter the seller's name");
+  if (body.newTradeInPhone && !can(user, "item.manage")) throw new ApiError(403, "You do not have permission to create items");
 
   const purchase = await prisma.$transaction(async (tx) => {
     let supplierId = body.supplierId;
@@ -106,6 +117,49 @@ export const POST = withAuth("purchase.create", async ({ req, user }) => {
         select: { id: true },
       })).id;
     }
+    let lines = body.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity, unitPrice: toMinor(l.unitPrice), imeis: l.imeis }));
+    if (body.tradeIn) {
+      const businessId = user.businessId;
+      const categories = () => tx.itemCategory.findMany({
+        where: { businessId }, select: { id: true, parentId: true, name: true, active: true },
+      });
+      let categoryRows = await categories();
+      let byId = new Map(categoryRows.map((row) => [row.id, row]));
+      const usedCategory = (id: string | null) => Boolean(id && byId.get(id)?.active && isSecondHandPhone(categoryLabel(id, byId)));
+      if (body.newTradeInPhone) {
+        const phone = body.newTradeInPhone;
+        let category = categoryRows.find((row) => row.name.toLowerCase() === "second" && usedCategory(row.id))
+          ?? categoryRows.find((row) => usedCategory(row.id));
+        if (!category) {
+          await addItemCategoryPresets(tx, businessId, ["Phone"]);
+          categoryRows = await categories();
+          byId = new Map(categoryRows.map((row) => [row.id, row]));
+          category = categoryRows.find((row) => row.name.toLowerCase() === "second" && usedCategory(row.id));
+        }
+        if (!category) throw new ApiError(422, "Choose an item in the second-hand phone category");
+        const sku = await generateSku(phone.name, async (sku) => Boolean(await tx.item.findUnique({
+          where: { businessId_sku: { businessId, sku } }, select: { id: true },
+        })));
+        const item = await tx.item.create({
+          data: {
+            businessId, name: phone.name, sku, categoryId: category.id, trackSerial: true,
+            sellingPrice: toMinor(phone.sellingPrice), condition: "Second-hand",
+          },
+          select: { id: true },
+        });
+        await audit(tx, { businessId, userId: user.id, action: "CREATE", module: "item", resourceType: "Item", resourceId: item.id, after: { name: phone.name, sku } });
+        lines = [{ itemId: item.id, quantity: 1, unitPrice: toMinor(phone.unitPrice), imeis: [phone.imei] }];
+      } else {
+        const ids = [...new Set(lines.map((line) => line.itemId))];
+        const items = await tx.item.findMany({
+          where: { businessId, id: { in: ids }, deletedAt: null, active: true, trackSerial: true },
+          select: { categoryId: true },
+        });
+        if (items.length !== ids.length || items.some((item) => !usedCategory(item.categoryId))) {
+          throw new ApiError(422, "Choose an item in the second-hand phone category");
+        }
+      }
+    }
     const created = await createPurchase(tx, {
       businessId: user.businessId,
       branchId: body.branchId,
@@ -113,7 +167,7 @@ export const POST = withAuth("purchase.create", async ({ req, user }) => {
       date: body.date,
       supplierId,
       tradeIn: body.tradeIn,
-      lines: body.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity, unitPrice: toMinor(l.unitPrice), imeis: l.imeis })),
+      lines,
       discount: toMinor(body.discount),
       paidAmount: toMinor(body.paidAmount),
       walletId: body.walletId,
