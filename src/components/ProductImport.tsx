@@ -32,7 +32,7 @@ interface Preview {
 }
 
 /** Import products from a CSV, showing what will happen before anything is written. */
-export function ProductImport({ onDone }: { onDone: () => void }) {
+export function ProductImport({ onDone, compact }: { onDone: () => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [csv, setCsv] = useState("");
   const [fileName, setFileName] = useState("");
@@ -96,7 +96,7 @@ export function ProductImport({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
+      <Button size={compact ? "sm" : undefined} variant="secondary" onClick={() => setOpen(true)}>
         <Upload size={16} className="mr-1 inline" />Import CSV
       </Button>
 

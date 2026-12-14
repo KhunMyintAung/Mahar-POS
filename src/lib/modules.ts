@@ -217,11 +217,8 @@ export function isPhoneShop(access: { category: string; features: FeatureVisibil
   return access.category === "CUSTOM" && access.features.repair;
 }
 
-/** Features a shop only gets on Pro (freemium). On Free they are hidden; the core — selling,
- *  stock, purchases, repairs, customers, basic money — stays on. See src/lib/plan.ts. */
-export const PRO_FEATURES: FeatureKey[] = [
-  "reports", "onlineShop", "biller", "staff", "audit", "telegram", "transfers", "withdraw", "credit",
-];
+/** Detailed Reports require Pro. Other features follow the shop's menu switches. */
+export const PRO_FEATURES: FeatureKey[] = ["reports"];
 
 /** Turns the Pro-only features off when the shop is not Pro, leaving its other features as the
  *  shop set them. */

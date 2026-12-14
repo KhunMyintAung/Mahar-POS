@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gateProFeatures, PRO_FEATURES, FEATURE_KEYS, type FeatureVisibility } from "@/lib/modules";
+import { gateProFeatures, FEATURE_KEYS, type FeatureVisibility } from "@/lib/modules";
 
 const allOn = Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])) as FeatureVisibility;
 
@@ -8,13 +8,9 @@ describe("gateProFeatures", () => {
     expect(gateProFeatures(allOn, true)).toEqual(allOn);
   });
 
-  it("turns the Pro-only features off for a Free shop, keeps the core on", () => {
-    const g = gateProFeatures(allOn, false);
-    for (const k of PRO_FEATURES) expect(g[k], k).toBe(false);
-    // Core stays on.
-    for (const k of ["pos", "items", "stock", "purchases", "repair", "customers", "wallets"] as const) {
-      expect(g[k], k).toBe(true);
-    }
+  it("turns off only Reports for a Free shop", () => {
+    expect(gateProFeatures(allOn, false)).toEqual({ ...allOn, reports: false });
+    expect(gateProFeatures({ ...allOn, repair: false }, false)).toEqual({ ...allOn, reports: false, repair: false });
   });
 
   it("does not turn a Pro feature back on if the shop had it off", () => {

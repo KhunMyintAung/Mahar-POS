@@ -9,11 +9,12 @@ import { normalizeImei } from "@/lib/imeiInput";
 import { BODY_CONDITIONS, QC_GRADES, QC_GRADE_TEXT, type QcGrade } from "@/lib/tradeInQc";
 import { matchesWords } from "@/lib/searchWords";
 import { useCurrency } from "@/components/AppShell";
+import { isSecondHandPhone } from "@/lib/itemCategoryPresets";
 
 /** Second-hand phones bought from customers: buy (into QC), check, then route each one to the
  *  shelf or to the shop's own repair bench. Repair costs go onto the phone's own cost. */
 
-export interface TradeInItem { id: string; name: string; sku: string; costPrice: string; sellingPrice?: string; trackSerial?: boolean; model?: string | null }
+export interface TradeInItem { id: string; name: string; sku: string; costPrice: string; sellingPrice?: string; trackSerial?: boolean; model?: string | null; category?: { name: string; parentName?: string | null } | null }
 interface Wallet { id: string; name: string; currency: string; currentBalance: string }
 interface Phone {
   id: string; imei: string; status: "QC" | "IN_REPAIR" | "IN_STOCK" | "SOLD" | "REMOVED"; itemName: string; model?: string | null;
@@ -389,9 +390,9 @@ function TotalLine({ label, value, bold }: { label: string; value: bigint; bold?
 }
 
 /** Buying a second-hand phone from a customer. */
-export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branchId, onItemAdded }: {
+export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branchId, canMakeItems }: {
   open: boolean; onClose: () => void; onSaved: (saved: { id: string; txnNo: string; paid: string }) => void;
-  items: TradeInItem[]; wallets: Wallet[]; branchId: string; onItemAdded: (it: TradeInItem) => void;
+  items: TradeInItem[]; wallets: Wallet[]; branchId: string; canMakeItems: boolean;
 }) {
   const cur = useCurrency();
   const [sellerName, setSellerName] = useState("");
@@ -412,7 +413,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
     if (open) { setSellerName(""); setSellerPhone(""); setQuery(""); setItemId(""); setNewName(""); setNewSell(""); setImei(""); setPrice(""); setWalletId(""); setOnCredit(false); }
   }
 
-  const phones = useMemo(() => items.filter((it) => it.trackSerial), [items]);
+  const phones = useMemo(() => items.filter((it) => it.trackSerial && isSecondHandPhone([it.category?.parentName, it.category?.name].filter(Boolean).join(" "))), [items]);
   const picked = phones.find((it) => it.id === itemId);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -434,22 +435,16 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
   async function save() {
     setBusy(true);
     try {
-      let id = picked?.id;
-      if (!id) {
-        const created = await api<TradeInItem>("/api/v1/items", {
-          method: "POST",
-          body: { name: newName.trim(), trackSerial: true, sellingPrice: String(num(newSell)), costPrice: "0", condition: "Second-hand" },
-        });
-        onItemAdded({ ...created, trackSerial: true });
-        id = created.id;
-      }
       const amount = String(num(price));
       const saved = await api<{ id: string; txnNo: string }>("/api/v1/purchases", {
         method: "POST",
         body: {
           branchId, tradeIn: true,
           seller: { name: sellerName.trim(), phone: sellerPhone.trim() || undefined },
-          lines: [{ itemId: id, quantity: 1, unitPrice: amount, imeis: [imeiClean] }],
+          lines: picked ? [{ itemId: picked.id, quantity: 1, unitPrice: amount, imeis: [imeiClean] }] : [],
+          newTradeInPhone: picked ? undefined : {
+            name: newName.trim(), sellingPrice: String(num(newSell)), unitPrice: amount, imei: imeiClean,
+          },
           paidAmount: onCredit ? "0" : amount,
           walletId: onCredit ? undefined : wallet,
           line: "SALE",
@@ -495,7 +490,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
                   ))}
                 </div>
               )}
-              {query.trim() && (
+              {query.trim() && canMakeItems && (
                 <button type="button" onClick={() => setNewName(query.trim())} className={cn("mt-1 w-full rounded-lg border border-dashed px-3 py-2 text-left text-sm", newName ? "border-blue-500 text-blue-700 dark:text-blue-300" : "border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300")}>
                   <span>Add as a new phone: </span><b>{query.trim()}</b>
                 </button>

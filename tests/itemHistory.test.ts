@@ -163,6 +163,7 @@ describe("Item Detail", () => {
     const db = historyDb();
     const data = clientData(await loadItemHistory(db as unknown as Tx, { businessId: "b", itemId: "i1", seeCost: true }));
     const ledger = renderToStaticMarkup(createElement(ItemHistory, { data, showCost: true }));
+    expect(ledger).toContain("<span>Last purchase price</span> 0");
     expect(ledger).toContain("Stock Movement History");
     expect(ledger).toContain("Price History");
     expect(ledger).toContain("+10");

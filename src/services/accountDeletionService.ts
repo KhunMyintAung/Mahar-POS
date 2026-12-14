@@ -48,6 +48,7 @@ export async function purgeBusiness(tx: Tx, businessId: string) {
   await run("incomeExpense", () => tx.incomeExpense.deleteMany({ where: { businessId } }));
   await run("receivable", () => tx.receivable.deleteMany({ where: { businessId } }));
   await run("payable", () => tx.payable.deleteMany({ where: { businessId } }));
+  await run("pawn", () => tx.pawn.deleteMany({ where: { businessId } }));
 
   // 4. Wallet history, then the wallets themselves.
   await run("walletLedgerEntry", () => tx.walletLedgerEntry.deleteMany({ where: { businessId } }));

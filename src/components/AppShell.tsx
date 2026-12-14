@@ -36,6 +36,7 @@ const DEVICE_OFF: FeatureKey[] = ["onlineShop", "telegram", "users"];
 import { listQueued, syncQueued } from "@/lib/offlineSales";
 
 interface Me {
+  pawnEnabled?: boolean;
   user: {
     id: string; name: string; username: string; roleName: string;
     permissions: string[]; allBranches: boolean; branchIds: string[];
@@ -210,6 +211,7 @@ const NAV: NavItem[] = [
   { href: "/sales", label: "Sale History", short: "History", icon: History, perm: "sale.view", feature: "pos", section: "Workspace", parent: "/pos" },
   { href: "/repairs", label: "Repair Jobs", icon: Wrench, perm: "repair.view", feature: "repair", section: "Workspace", subs: REPAIR_SUBS, group: "Repairs" },
   { href: "/items", label: "Items", icon: Package, perm: "item.view", feature: "items", section: "Workspace", group: "Stock" },
+  { href: "/items/pawns", label: "Pawn items", icon: HandCoins, perm: "pawn.manage", feature: "items", section: "Workspace", parent: "/items" },
   { href: "/purchases", label: "Purchases", icon: Truck, perm: "purchase.view", feature: "purchases", section: "Workspace", parent: "/items" },
   { href: "/customers", label: "Customers", icon: Users, perm: "customer.view", feature: "customers", section: "Workspace", group: "Customers" },
   { href: "/credit", label: "Credit & Payable", icon: HandCoins, perm: "credit.view", feature: "credit", section: "Workspace", parent: "/customers" },
@@ -366,6 +368,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabAllowed = (t: NavTab) => (hasPerm(t.perm) && featureEnabled(t.feature)) ||
     Boolean(t.alternativeAccess && hasPerm(t.alternativeAccess.perm) && featureEnabled(t.alternativeAccess.feature));
   const visibleNav = NAV.flatMap((n): NavItem[] => {
+    if (n.href === "/items/pawns" && (!me.pawnEnabled || deviceShop || !hasPerm("item.view"))) return [];
     if (n.tabs) {
       // A group lands on its first page this user may open, and is hidden if there is none.
       const open = n.tabs.filter(tabAllowed);
@@ -377,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     (n.tabs ?? [n]).some((t) => navPathActive(t, pathname));
   // The tab bar for the group the current page belongs to, when it has more than one page.
   const groupTabs = visibleNav.find((n) => n.tabs && isActive(n))?.tabs;
-  const mobileNav = visibleNav.slice(0, 4);
+  const mobileNav = visibleNav.filter((item) => item.href !== "/items/pawns").slice(0, 4);
   // The menu name of the page, for the top bar until (or unless) the page names itself.
   // The page a user starts on: the Dashboard, or for someone without it (a technician) the
   // first page they may open. The language, sound and theme switches sit in its top bar.

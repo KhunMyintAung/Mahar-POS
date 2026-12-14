@@ -76,7 +76,7 @@ export async function addItemCategoryPresets(tx: Tx, businessId: string, names: 
 /** A second-hand handset category (Phone Second, Phone › Second, Used phone, ဖုန်းအဟောင်း…):
  *  its items carry a condition and battery health. */
 export function isSecondHandPhone(name: string | null | undefined): boolean {
-  return isPhoneCategory(name) && /(second|used|2nd|ဟောင်း|တစ်ပတ်ရစ်)/i.test(name ?? "");
+  return isPhoneCategory(name) && /(second|secound|secount|used|2nd|ဟောင်း|တစ်ပတ်ရစ်)/i.test(name ?? "");
 }
 
 /** Ready-made conditions to pick from; anything else can be typed. */

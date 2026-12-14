@@ -30,6 +30,7 @@ import {
 } from "@/lib/modules";
 import { PageHeader } from "@/components/PageHeader";
 import { ProUpgradeCard } from "@/components/ProUpgradeCard";
+import { PawnSettingsCard } from "@/components/PawnSettingsCard";
 interface SettingsData {
   business: { id: string; name: string; logoUrl?: string | null; phone?: string; address?: string; telegram?: string; website?: string; websiteLabel?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null; currency: string; timezone: string };
   settings: Record<string, Record<string, unknown>>;
@@ -320,7 +321,7 @@ export default function SettingsPage() {
 
       {current === "sheets" && <GsheetSyncCard />}
 
-      {current === "menu" && (
+      {current === "menu" && <>
       <Card>
         <CardTitle icon={LayoutList} title="Sidebar functions" />
         {FEATURE_GROUPS.map((group) => (
@@ -353,7 +354,8 @@ export default function SettingsPage() {
           Save sidebar functions
         </Button>
       </Card>
-      )}
+      {phoneShop && !deviceShop && me?.user.roleName === "Owner" && <PawnSettingsCard />}
+      </>}
 
       {current === "account" && <>
       {/* Online only / Sync later / Offline for this device's till; a shop kept on this device
