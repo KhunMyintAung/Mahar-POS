@@ -1087,6 +1087,7 @@
     "အတိုးပေးချေမှု (Interest payment)",
     "အတိုးလက်ခံမည် (Collect interest)",
     "အတိုးအတွက် ဖြတ်ငွေ (Applied to interest)",
+    "အပေါင်ငွေစာရင်း (Pawn report)",
     "အပေါင်စည်းကမ်းချက်များ (Pawn terms)",
     "အပေါင်စာရင်းအားလုံး Excel ထုတ်မည် (Export all pawns to Excel)",
     "အပေါင်ဆုံးပြီး (Forfeited)",
@@ -1107,6 +1108,37 @@
     "အများဆုံး ထုတ်ပေးနိုင်ငွေ (Maximum advance)",
     "အရင်းငွေ (Principal)",
     "အားလုံး (All)"
+   ]
+  },
+  {
+   "path": "/items/pawns/report",
+   "labels": [
+    "ကျန်အတိုး (Remaining interest)",
+    "ကျန်အရင်းငွေ (Remaining principal)",
+    "ဆိုင်ခွဲ (Branch)",
+    "ဆိုင်ခွဲအားလုံး (All branches)",
+    "ထပ်စမ်းမည် (Try again)",
+    "ပစ္စည်းတန်ဖိုးကို အပေါင်လက်ခံစဉ် မှတ်ထားသည့် ပေါက်ဈေးဖြင့် စုထားပါသည်။ ရရန်ငွေတွင် ကျန်အရင်းနှင့် သတ်မှတ်အတိုးကျန် ပါဝင်သည်။ (Collateral uses the market value recorded at intake. Receivable uses the remaining principal and scheduled interest.)",
+    "ပြန်ရ အရင်းငွေ (Pawn principal collected)",
+    "ပြန်အမ်းသည့် အတိုးငွေ (Interest refunds paid)",
+    "ရရန်ငွေ စုစုပေါင်း (Total receivable)",
+    "လ (Month)",
+    "လ (month)",
+    "လက်ကျန် ကြိုပေးအတိုး (Prepaid interest held)",
+    "လက်ခံရ ကြိုပေးအတိုး (Prepaid interest collected)",
+    "လက်ခံရ အတိုးငွေ (Pawn interest collected)",
+    "လက်ရှိ အပေါင်စာရင်း (Current pawn balances)",
+    "လက်ဝယ်ရှိ အပေါင် (Active pawns)",
+    "လစဉ် အပေါင်ငွေဝင်ထွက် (Monthly pawn activity)",
+    "သက်တမ်းကျော်နေသည် (Overdue)",
+    "အတိုးထဲ ဖြတ်သုံးသော ကြိုငွေ (Prepaid interest applied)",
+    "အပေါင် ထုတ်ပေးငွေ စုစုပေါင်း (Pawn advances paid out)",
+    "အပေါင်ငွေ အသားတင်ဝင်ထွက် (Net pawn cash movement)",
+    "အပေါင်ငွေစာရင်း (Pawn report)",
+    "အပေါင်ငွေစာရင်း ကြည့်ခွင့်မရှိပါ။ (You do not have permission to view pawn reports)",
+    "အပေါင်ပစ္စည်း (Pawn items)",
+    "အပေါင်ပစ္စည်းတန်ဖိုး စုစုပေါင်း (Pawn collateral value)",
+    "အသားတင် အပေါင်အတိုးဝင်ငွေ (Net pawn interest income)"
    ]
   },
   {
