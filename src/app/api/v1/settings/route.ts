@@ -8,11 +8,12 @@ import { GSHEET_KEY } from "@/lib/gsheetBackup";
 import { ONLINE_SHOP_COVER_KEY } from "@/lib/onlineShop";
 import { VPN_PAYMENT_KEY } from "@/lib/vpnShop";
 import { parseSettingValue, settingsRecord } from "@/lib/settingJson";
+import { PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
 
 // Keys with secrets in them, read and written only by their own owner-only routes; and the
 // shop cover photo, too big to send with every settings read, which has its own route.
 // VPN's payment details belong to the bot's VPN menu (vpnShop.ts), not the Settings page.
-const PRIVATE_KEYS = [TELEGRAM_REPORTS_KEY, GSHEET_KEY, ONLINE_SHOP_COVER_KEY, VPN_PAYMENT_KEY];
+const PRIVATE_KEYS = [TELEGRAM_REPORTS_KEY, GSHEET_KEY, ONLINE_SHOP_COVER_KEY, VPN_PAYMENT_KEY, PAWN_SETTINGS_KEY];
 
 // Settings are namespaced JSON documents per business: about, business_profile, modules…
 

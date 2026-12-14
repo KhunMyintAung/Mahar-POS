@@ -1,6 +1,7 @@
 import { withAuth, json } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { gateProFeatures, parseModuleAccess } from "@/lib/modules";
+import { gateProFeatures, isPhoneShop, parseModuleAccess } from "@/lib/modules";
+import { parsePawnSettings, PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
 import { planOf, proDaysLeft, tierOf, PRO_PRICE_MMK, TIER_PRICE_MMK, TERM_SAVING_MMK, TIER_PRICE_THB, TERM_SAVING_THB } from "@/lib/plan";
 import { proPayInfo } from "@/lib/proPay";
 import { appEdition, EDITION_COOKIE } from "@/lib/edition";
@@ -10,7 +11,7 @@ import { DEFAULT_THIRD_PARTY_PRINT, parseThirdPartyPrint, THIRD_PARTY_PRINT_KEY 
 export const GET = withAuth(null, async ({ req, user }) => {
   // The shop's own details, so a printed slip can carry them. Anyone signed in already
   // belongs to this business, so there is nothing here they may not see.
-  const [business, branches, moduleSetting, printSetting] = await Promise.all([
+  const [business, branches, moduleSetting, printSetting, pawnSetting] = await Promise.all([
     prisma.business.findUnique({
       where: { id: user.businessId },
       select: { name: true, phone: true, address: true, city: true, currency: true, timezone: true, logoUrl: true, proUntil: true, proTier: true },
@@ -29,6 +30,10 @@ export const GET = withAuth(null, async ({ req, user }) => {
     }),
     prisma.systemSetting.findUnique({
       where: { businessId_key: { businessId: user.businessId, key: THIRD_PARTY_PRINT_KEY } },
+      select: { value: true },
+    }),
+    prisma.systemSetting.findUnique({
+      where: { businessId_key: { businessId: user.businessId, key: PAWN_SETTINGS_KEY } },
       select: { value: true },
     }),
   ]);
@@ -71,6 +76,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
   // Whether this shop may send phone slips to its counter printer (CLOUD_PRINT_BUSINESS_IDS).
   return json({
     user, business, branches, modules, plan,
+    pawnEnabled: isPhoneShop(modules) && parsePawnSettings(pawnSetting?.value).enabled,
     edition: appEdition(req.cookies.get(EDITION_COOKIE)?.value),
     cloudPrint: cloudPrintEnabled(user.businessId),
     thirdPartyPrint,

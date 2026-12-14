@@ -54,7 +54,7 @@ const createActions = [];
 // --- Screens --------------------------------------------------------------------------
 // Shared pieces every screen has; their words would only repeat on every screen.
 // Old addresses kept only to redirect, and pages left out of the menu: not where to send anyone.
-const HIDDEN = new Set(["/daily-close", "/stock", "/suppliers", "/transfers", "/withdraw"]);
+const HIDDEN = new Set(["/daily-close", "/pos/pawns", "/stock", "/suppliers", "/transfers", "/withdraw"]);
 const SKIP = new Set(["AppShell", "LanguageProvider", "ui", "AuthProvider", "Toast", "Icons"]);
 
 function resolveImport(spec, from) {

@@ -3,6 +3,7 @@ import { dateRangeUtc } from "@/lib/dates";
 import { bucketForKey } from "@/lib/incomeCategories";
 import { businessCurrency } from "@/services/currencyService";
 import { repairFlowFromStored, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
+import { PAWN_INTEREST_LABEL } from "@/lib/pawnTerms";
 
 // Computes the daily business summary used by both the dashboard and daily close.
 
@@ -137,7 +138,7 @@ export async function computeDayIncome(
   const main = await businessCurrency(businessId, tx);
   const repairSetting = await tx.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } });
   const recordOnly = repairFlowFromStored(repairSetting?.value).money === "record";
-  const [repairIn, repairOut, topup, sales, incomeByCategory, keyed] = await Promise.all([
+  const [repairIn, repairOut, topup, sales, incomeByCategory, keyed, pawnInterest, pawnCredit] = await Promise.all([
     tx.walletLedgerEntry.aggregate({
       where: { businessId, direction: "DEBIT", createdAt: range, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, wallet: { currency: main }, ...branch },
       _sum: { amount: true },
@@ -171,6 +172,13 @@ export async function computeDayIncome(
     // Entries carry the category's name; the standard ones are told apart by their key, so
     // a renamed "Daily Sale Income" still counts with sales.
     tx.category.findMany({ where: { businessId, type: "INCOME", systemKey: { not: null } }, select: { name: true, systemKey: true } }),
+    tx.walletLedgerEntry.groupBy({
+      by: ["direction"], where: { businessId, createdAt: range, refType: "PAWN_INTEREST", wallet: { currency: main }, ...branch },
+      _sum: { amount: true },
+    }),
+    tx.pawnInterestCreditApplication.aggregate({
+      where: { date, pawn: { businessId, currency: main, ...branch } }, _sum: { amount: true },
+    }),
   ]);
   const keyOf = new Map(keyed.map((c) => [c.name.toLowerCase(), c.systemKey]));
   const byBucket = { sales: 0n, service: 0n, topup: 0n, other: 0n };
@@ -179,11 +187,15 @@ export async function computeDayIncome(
   // not reduce that income a second time; their wallet cash history remains unchanged.
   const repair = recordOnly ? 0n : (repairIn._sum.amount ?? 0n) - (repairOut._sum.amount ?? 0n);
   const topupSales = topup._sum.cashAmount ?? 0n;
+  const pawnIncome = pawnInterest.reduce(
+    (total, row) => total + (row.direction === "DEBIT" ? 1n : -1n) * (row._sum.amount ?? 0n),
+    pawnCredit._sum.amount ?? 0n,
+  );
   const out = {
     sales: sales + byBucket.sales,
     service: repair + byBucket.service,
     topup: topupSales + byBucket.topup,
-    other: byBucket.other,
+    other: byBucket.other + pawnIncome,
   };
   // Repair money and Daily Service income are one line, as the report adds them up.
   const isService = (name: string | null) => bucketForKey(keyOf.get((name ?? "").toLowerCase())) === "service";
@@ -191,6 +203,7 @@ export async function computeDayIncome(
     { label: "POS sales", amount: sales },
     { label: "Service / repair", amount: out.service },
     { label: "Top-up & Bill sales", amount: topupSales },
+    { label: PAWN_INTEREST_LABEL, amount: pawnIncome },
     ...incomeByCategory.filter((row) => !isService(row.categoryName)).map((row) => ({ label: row.categoryName ?? "Other income", amount: row._sum.amount ?? 0n })),
   ].filter((l) => l.amount !== 0n);
   // serviceIncome: what was put in as Daily Service income (Other income), on its own.

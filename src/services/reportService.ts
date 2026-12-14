@@ -9,6 +9,7 @@ import { jobsPaidBetween, loadRepairFlow } from "@/services/repairProfitService"
 import { businessCurrency } from "@/services/currencyService";
 import { countsRepairJobParts } from "@/lib/repairAccounting";
 import { withDescendants } from "@/lib/categoryTree";
+import { PAWN_INTEREST_LABEL } from "@/lib/pawnTerms";
 
 /** The business report for any period: a day, a month, a year or a range.
  *
@@ -344,7 +345,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
   const phoneShop = isPhoneShop(access);
   const salarySet = new Set(settings.salaryCategories.map((c) => c.toLowerCase()));
 
-  const [sales, saleLines, ledger, billerSales, entries, keyedCats, jobsIn, jobsDone, jobsDelivered, jobsCancelled, wallets, purchases] = await Promise.all([
+  const [sales, saleLines, ledger, billerSales, entries, keyedCats, jobsIn, jobsDone, jobsDelivered, jobsCancelled, wallets, purchases, pawnCredit] = await Promise.all([
     prisma.sale.findMany({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, select: { date: true, total: true, totalCost: true } }),
     prisma.saleLine.findMany({
       where: { sale: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch } },
@@ -369,6 +370,9 @@ export async function buildReport(businessId: string, from: string, to: string, 
     prisma.repairJob.count({ where: { businessId, deletedAt: null, status: "CANCELLED", updatedAt: range } }),
     prisma.wallet.findMany({ where: { businessId, deletedAt: null, ...(branchIds ? { branchId: { in: branchIds } } : {}) }, select: { id: true, name: true, currency: true, currentBalance: true }, orderBy: { name: "asc" } }),
     prisma.purchase.aggregate({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, _sum: { total: true }, _count: true }),
+    prisma.pawnInterestCreditApplication.groupBy({
+      by: ["date"], where: { date: { gte: from, lte: to }, pawn: { businessId, currency: main, ...branch } }, _sum: { amount: true },
+    }),
   ]);
 
   // Worked out day by day, then added up into months: each day's cost is counted the same way
@@ -396,6 +400,13 @@ export async function buildReport(businessId: string, from: string, to: string, 
       ? prisma.walletLedgerEntry.findMany({ where: { businessId, id: { in: reversedIds } }, select: { id: true, refType: true } })
       : Promise.resolve([])).then((list) => new Map(list.map((e) => [e.id, e.refType]))),
   ]);
+  const pawnInterestByPeriod = new Map<string, bigint>();
+  function addPawnInterest(date: string, amount: bigint) {
+    at(date).otherIncome += amount;
+    const period = keyOf(date);
+    pawnInterestByPeriod.set(period, (pawnInterestByPeriod.get(period) ?? 0n) + amount);
+  }
+  for (const credit of pawnCredit) addPawnInterest(credit.date, credit._sum.amount ?? 0n);
   for (const l of ledger) {
     const date = businessDateOf(l.createdAt);
     const r = at(date);
@@ -412,6 +423,9 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }
     if (mmkWallets.has(l.walletId) && ledgerMovesCash(cashTypeOf(l, reversedType))) {
       if (l.direction === "DEBIT") r.cashIn += l.amount; else r.cashOut += l.amount;
+    }
+    if (mmkWallets.has(l.walletId) && cashTypeOf(l, reversedType) === "PAWN_INTEREST") {
+      addPawnInterest(date, l.direction === "DEBIT" ? l.amount : -l.amount);
     }
   }
   const profitBooked = new Set(entries.filter((e) => e.type === "INCOME" && e.billerTxnId).map((e) => e.billerTxnId));
@@ -447,6 +461,10 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }
   };
   for (const r of rows.values()) addOther(keyOf(r.period), "Bill Profit", r.billProfit);
+  for (const [period, interest] of pawnInterestByPeriod) {
+    addOther(period, PAWN_INTEREST_LABEL, interest);
+    incomeCats.set(PAWN_INTEREST_LABEL, (incomeCats.get(PAWN_INTEREST_LABEL) ?? 0n) + interest);
+  }
   for (const e of entries) {
     const r = at(e.date);
     const name = e.categoryName ?? (e.type === "WITHDRAW" ? "Withdrawal" : "—");

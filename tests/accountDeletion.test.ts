@@ -24,6 +24,7 @@ function fakeTx(order: string[]) {
     purchase: del("purchase"),
     receivable: del("receivable"),
     payable: del("payable"),
+    pawn: del("pawn"),
     saleLine: del("saleLine"),
     purchaseLine: del("purchaseLine"),
     stockTransferLine: del("stockTransferLine"),
@@ -96,6 +97,7 @@ describe("purgeBusiness", () => {
     before("contact", "user");
     before("user", "role");
     before("user", "branch");
+    before("pawn", "branch");
     before("branch", "business");
   });
 

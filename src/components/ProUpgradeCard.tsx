@@ -12,15 +12,7 @@ import { PRO_MONTH_OPTIONS, proTotalMMK, proTotalTHB, type ProTier } from "@/lib
 import { promptPayWithAmount } from "@/lib/promptpay";
 
 /** What Pro adds over Free. */
-const PRO_FEATURES = [
-  "Reports (profit and the detailed ones)",
-  "More than one branch, with stock transfer",
-  "Online shop and the Telegram customer bot / AI",
-  "Top-up billers",
-  "Full money tools — transfer, cash-out, credit",
-  "Staff management, audit log",
-  "Offline mode and pop-up notifications",
-];
+const PRO_FEATURES = ["Detailed reports and exports"];
 
 /** What Fully Access adds on top of Pro. */
 const FULL_EXTRAS = ["Unlimited data and photo input", "Quick support"];
@@ -75,7 +67,7 @@ export function ProUpgradeCard() {
         : "bg-gray-50 text-gray-700 dark:bg-gray-800/60 dark:text-gray-200")}>
         {isPro
           ? `You are on ${LEVEL[plan.tier]} — ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left.`
-          : "You are on Free. Upgrade to Pro to switch the features below back on."}
+          : "You are on Free. Upgrade to Pro for detailed reports."}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

@@ -1,0 +1,1 @@
+ALTER TABLE "Pawn" ALTER COLUMN "payoutWalletId" DROP NOT NULL;

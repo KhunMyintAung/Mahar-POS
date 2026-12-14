@@ -1,5 +1,4 @@
-// Mahar POS is freemium: a shop runs the core for free, and pays for Pro (reports, more than
-// one branch, the online shop and bot, billers, full money tools, staff, offline and push).
+// Mahar POS includes the shop's daily tools in Free. Pro adds detailed Reports.
 // A shop is Pro while `Business.proUntil` is in the future — a paid period or the free trial.
 
 export type Plan = "FREE" | "PRO";

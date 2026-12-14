@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
     repairJob: { create: vi.fn(), update: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     wallet: { findMany: vi.fn() },
     walletLedgerEntry: { aggregate: vi.fn(), findMany: vi.fn(), groupBy: vi.fn() },
+    pawnInterestCreditApplication: { aggregate: vi.fn(), groupBy: vi.fn() },
     sale: { aggregate: vi.fn(), findMany: vi.fn() },
     saleLine: { findMany: vi.fn() },
     billerTxn: { aggregate: vi.fn(), findMany: vi.fn() },
@@ -102,6 +103,8 @@ beforeEach(() => {
   db.walletLedgerEntry.findMany.mockResolvedValue([]);
   db.walletLedgerEntry.groupBy.mockResolvedValue([]);
   db.walletLedgerEntry.aggregate.mockResolvedValue({ _sum: { amount: 0n } });
+  db.pawnInterestCreditApplication.aggregate.mockResolvedValue({ _sum: { amount: 0n } });
+  db.pawnInterestCreditApplication.groupBy.mockResolvedValue([]);
   db.sale.findMany.mockResolvedValue([]);
   db.sale.aggregate.mockResolvedValue({ _sum: { total: 0n } });
   db.saleLine.findMany.mockResolvedValue([]);
@@ -387,7 +390,7 @@ describe("main financial accounting and real history", () => {
     const dayAt = new Date("2026-11-29T10:30:00Z");
     const ledger = [ledgerEntry("DEBIT", 100_000_00n), ledgerEntry("DEBIT", 80_000_00n), ledgerEntry("CREDIT", 100_000_00n), ledgerEntry("CREDIT", 15_000_00n), ledgerEntry("CREDIT", 80_000_00n), ledgerEntry("DEBIT", 319_000_00n, "INCOME")].map((l) => ({ ...l, createdAt: dayAt }));
     db.walletLedgerEntry.findMany.mockResolvedValue(ledger);
-    db.walletLedgerEntry.aggregate.mockImplementation(async ({ where }) => ({ _sum: { amount: where.direction === "DEBIT" ? 180_000_00n : 195_000_00n } }));
+    db.walletLedgerEntry.aggregate.mockImplementation(async ({ where }) => ({ _sum: { amount: where.refType === "PAWN_INTEREST" ? 0n : where.direction === "DEBIT" ? 180_000_00n : 195_000_00n } }));
     db.incomeExpense.groupBy.mockResolvedValue([{ categoryName: "Daily Service Income", _sum: { amount: 319_000_00n } }]);
     db.incomeExpense.findMany.mockResolvedValue([{ ...entry("INCOME", 319_000_00n), date: reportDate }]);
     const expected = money === "record" ? 319_000_00n : 304_000_00n;
@@ -404,7 +407,7 @@ describe("main financial accounting and real history", () => {
   it.each(["record", "job"] as const)("dashboard financial service agrees with daily income in %s mode", async (money) => {
     db.systemSetting.findUnique.mockImplementation(async ({ where }) => ({ value: JSON.stringify(where.businessId_key.key === "modules" ? { miniMartEnabled: false } : { money, parts: "stock" }) }));
     mocks.getAuthUser.mockResolvedValue({ id: "user-1", businessId: base.businessId, allBranches: true, permissions: ["dashboard.view", "report.view"] });
-    db.walletLedgerEntry.aggregate.mockImplementation(async ({ where }) => ({ _sum: { amount: where.direction === "DEBIT" ? 180_000_00n : 195_000_00n } }));
+    db.walletLedgerEntry.aggregate.mockImplementation(async ({ where }) => ({ _sum: { amount: where.refType === "PAWN_INTEREST" ? 0n : where.direction === "DEBIT" ? 180_000_00n : 195_000_00n } }));
     db.incomeExpense.groupBy.mockImplementation(async ({ where }) => [{ categoryName: where.type === "INCOME" ? "Daily Service Income" : "Daily Service Expense", _sum: { amount: where.type === "INCOME" ? 319_000_00n : 20_000_00n } }]);
     const response = await dashboardGet(new NextRequest("http://localhost/api/v1/dashboard/summary?date=2026-11-29"), { params: Promise.resolve({}) });
     expect(response.status).toBe(200);
@@ -415,6 +418,40 @@ describe("main financial accounting and real history", () => {
     expect(data.service.expense).toBe("2000000");
     expect(data.service.profit).toBe((expected - 20_000_00n).toString());
     expect(mocks.postLedger).not.toHaveBeenCalled();
+  });
+
+  it("counts pawn principal in cash movement and only pawn interest in other income", async () => {
+    const reportDate = "2026-11-29";
+    const createdAt = new Date("2026-11-29T10:30:00Z");
+    db.walletLedgerEntry.findMany.mockResolvedValue([
+      { ...ledgerEntry("CREDIT", 200_000_00n, "PAWN_ADVANCE"), createdAt },
+      { ...ledgerEntry("DEBIT", 200_000_00n, "PAWN_REDEMPTION"), createdAt },
+      { ...ledgerEntry("DEBIT", 10_000_00n, "PAWN_INTEREST"), createdAt },
+    ]);
+    db.walletLedgerEntry.groupBy.mockResolvedValue([{ direction: "DEBIT", _sum: { amount: 10_000_00n } }]);
+
+    const [daily, report] = await Promise.all([computeDayIncome(db as never, base.businessId, reportDate), buildReport(base.businessId, reportDate, reportDate)]);
+    expect(daily.other).toBe(10_000_00n);
+    expect(report.totals).toMatchObject({ otherIncome: 10_000_00n, cashIn: 210_000_00n, cashOut: 200_000_00n });
+    expect(report.otherIncomeBy.Total).toContainEqual({ label: "Pawn interest", amount: 10_000_00n });
+  });
+
+  it("counts advance interest as cash and recognizes only interest used or refunded", async () => {
+    db.walletLedgerEntry.findMany.mockResolvedValue([
+      ledgerEntry("DEBIT", 25_000_00n, "PAWN_INTEREST_CREDIT"),
+      ledgerEntry("CREDIT", 5_000_00n, "PAWN_INTEREST_CREDIT"),
+      ledgerEntry("DEBIT", 8_000_00n, "PAWN_INTEREST"),
+      ledgerEntry("CREDIT", 3_000_00n, "PAWN_INTEREST"),
+    ]);
+    db.walletLedgerEntry.groupBy.mockResolvedValue([
+      { direction: "DEBIT", _sum: { amount: 8_000_00n } },
+      { direction: "CREDIT", _sum: { amount: 3_000_00n } },
+    ]);
+    db.pawnInterestCreditApplication.groupBy.mockResolvedValue([{ date, _sum: { amount: 20_000_00n } }]);
+    db.pawnInterestCreditApplication.aggregate.mockResolvedValue({ _sum: { amount: 20_000_00n } });
+    const [daily, report] = await Promise.all([computeDayIncome(db as never, base.businessId, date), buildReport(base.businessId, date, date)]);
+    expect(daily.other).toBe(25_000_00n);
+    expect(report.totals).toMatchObject({ otherIncome: 25_000_00n, cashIn: 33_000_00n, cashOut: 8_000_00n });
   });
 });
 

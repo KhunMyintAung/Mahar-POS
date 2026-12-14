@@ -55,6 +55,7 @@ model Business {
   roles    Role[]
   settings SystemSetting[]
   proPayments ProPayment[]
+  pawns Pawn[]
 }
 
 /// A shop's request to pay for Pro: it picks a length, pays the operator (KBZ Pay), and uploads
@@ -108,8 +109,64 @@ model Branch {
   updatedAt  DateTime @updatedAt
 
   userBranches UserBranch[]
+  pawns Pawn[]
 
   @@unique([businessId, code])
+}
+
+// Collateral stays outside sellable inventory for the life of this record.
+model Pawn {
+  id             String   @id @default(uuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id])
+  branchId       String
+  branch         Branch   @relation(fields: [branchId], references: [id])
+  txnNo          String
+  customerName   String
+  customerPhone  String?
+  itemName       String
+  serial         String?
+  condition      String
+  marketValue    BigInt
+  principal      BigInt
+  currency       String
+  payoutWalletId String?
+  date           String
+  dueDate        String
+  graceUntil     String?
+  earlyRateBps   Int      @default(500)
+  monthlyRateBps Int      @default(1000)
+  earlyDays      Int      @default(15)
+  termDays       Int?
+  advanceLimitBps Int?
+  termsNote      String   @default("")
+  status         String   @default("ACTIVE")
+  closedDate     String?
+  interestPaid   BigInt?
+  capitalizedInterest BigInt @default(0)
+  periodInterestPaid BigInt @default(0)
+  interestCredit BigInt @default(0)
+  version        Int      @default(0)
+  renewedFrom    String?
+  receiveWalletId String?
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  interestCreditApplications PawnInterestCreditApplication[]
+
+  @@unique([businessId, txnNo])
+  @@index([businessId, branchId, status, createdAt])
+}
+
+// Interest paid from an existing credit has no new wallet movement.
+model PawnInterestCreditApplication {
+  id       String @id @default(uuid())
+  pawnId   String
+  pawn     Pawn   @relation(fields: [pawnId], references: [id])
+  date     String
+  amount   BigInt
+
+  @@index([date, pawnId])
 }
 
 model Role {
