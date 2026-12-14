@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useAuth } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn, type PawnPaymentReceipt } from "@/components/PawnVoucher";
@@ -173,6 +174,7 @@ export default function PawnsPage() {
           </Select>
         </form>
       }>
+        {(owner || hasPerm("report.view")) && <Link href="/items/pawns/report" className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn report</Link>}
         <a href="/api/v1/pawns/export" download className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Export all pawns to Excel</a>
         <Button disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
       </PageHeader>

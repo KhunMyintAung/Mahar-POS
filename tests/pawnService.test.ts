@@ -14,6 +14,7 @@ vi.mock("@/lib/prisma", () => ({ get prisma() { return test.client; } }));
 vi.mock("@/lib/dates", async (original) => ({ ...await original<typeof import("@/lib/dates")>(), todayBusinessDate: () => test.today }));
 
 import { acceptPawn, changePawn } from "@/services/pawnService";
+import { buildPawnReport } from "@/services/pawnReportService";
 import { loadPawnSettings, requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 
 const actor: AuthUser = {
@@ -196,6 +197,46 @@ describe("pawn transactions with an isolated in-memory database", () => {
       status: "FORFEITED", interestPaid: 20_000_00n, interestCredit: 0n,
     });
     expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(320_000_00n);
+  });
+
+  it("reports current collateral separately from monthly pawn cash and counts prepaid interest when applied", async () => {
+    const held = await acceptPawn(actor, input());
+    const redeemed = await acceptPawn(actor, input());
+    await changePawn(actor, held.id, { action: "PAY_INTEREST", walletId: "cash", amount: "25000", quotedVersion: 0 });
+    test.today = "2026-12-14";
+    await changePawn(actor, redeemed.id, { action: "REDEEM", walletId: "cash", quotedInterest: "1000000" });
+    await test.client.walletLedgerEntry.updateMany({ data: { createdAt: new Date("2026-12-14T04:00:00Z") } });
+
+    test.today = "2027-01-13";
+    await changePawn(actor, held.id, { action: "RENEW_PAID", quotedDeadline: "2027-01-13", quotedInterest: "0", quotedVersion: 1 });
+    const december = await buildPawnReport(actor, "2026-12");
+    const january = await buildPawnReport(actor, "2027-01", "counter");
+    expect(december.currencies).toMatchObject([{
+      currency: "MMK", activeCount: 1, overdueCount: 0, marketValue: 300_000_00n,
+      principalDue: 200_000_00n, interestDue: 15_000_00n, receivable: 215_000_00n, prepaidHeld: 0n,
+      advanced: 400_000_00n, principalRepaid: 200_000_00n, interestCollected: 30_000_00n,
+      prepaidCollected: 5_000_00n, prepaidApplied: 0n, interestIncome: 30_000_00n, cashNet: -165_000_00n,
+    }]);
+    expect(january.currencies).toMatchObject([{
+      activeCount: 1, receivable: 215_000_00n, advanced: 0n, interestCollected: 0n,
+      prepaidCollected: 0n, prepaidApplied: 5_000_00n, interestIncome: 5_000_00n, cashNet: 0n,
+    }]);
+  });
+
+  it("scopes pawn reports by branch and keeps currencies separate", async () => {
+    await test.client.branch.create({ data: { id: "other-counter", businessId: actor.businessId, name: "Other counter", code: "OC" } });
+    await test.client.wallet.create({
+      data: { id: "other-cash", businessId: actor.businessId, branchId: "other-counter", name: "THB cash", code: "THB", currency: "THB", currentBalance: 500_000_00n },
+    });
+    const owner = { ...actor, allBranches: true };
+    await acceptPawn(actor, input());
+    await acceptPawn(owner, { ...input(), walletId: "other-cash" });
+    await expect(buildPawnReport(actor, "2026-12", "other-counter")).rejects.toMatchObject({ status: 403 });
+    await expect(buildPawnReport({ ...actor, roleName: "Cashier" }, "2026-12")).rejects.toMatchObject({ status: 403 });
+    expect((await buildPawnReport(actor, "2026-12")).currencies).toMatchObject([{ currency: "MMK", activeCount: 1 }]);
+    expect((await buildPawnReport(owner, "2026-12")).currencies).toMatchObject([
+      { currency: "MMK", activeCount: 1 }, { currency: "THB", activeCount: 1 },
+    ]);
   });
 
   it("requires phone shop opt-in and preserves an accepted pawn's terms", async () => {
