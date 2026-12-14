@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
+import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn } from "@/components/PawnVoucher";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, useToast } from "@/components/ui";
 import { ApiClientError, api } from "@/lib/client";
 import { addDays } from "@/lib/dates";
@@ -13,19 +14,10 @@ import { toMinor } from "@/lib/money";
 import { maxPawnPrincipal, pawnDueDate, pawnInterest, type PawnTerms } from "@/lib/pawnTerms";
 import { printElement } from "@/lib/printReceipt";
 
-interface Pawn extends PawnTerms {
-  id: string; txnNo: string; customerName: string; customerPhone: string | null;
-  itemName: string; serial: string | null; condition: string;
-  branchId: string; marketValue: string; principal: string; currency: string;
-  date: string; dueDate: string; graceUntil: string | null;
-  status: "ACTIVE" | "REDEEMED" | "FORFEITED"; closedDate: string | null; interestPaid: string | null;
-}
-
 interface Wallet { id: string; name: string; branchId: string; currency: string }
 interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string; terms: PawnTerms }
 
 const EMPTY_FORM = { customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", principal: "", walletId: "" };
-const STATUS = { ACTIVE: "Pawn held", REDEEMED: "Redeemed", FORFEITED: "Forfeited" } as const;
 const ACTION_TITLE = { REDEEM: "Redeem pawn", EXTEND: "Extend deadline", FORFEIT: "Forfeit pawn" } as const;
 const decimal = /^\d{1,13}(?:\.\d{1,2})?$/;
 
@@ -46,6 +38,7 @@ export default function PawnsPage() {
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [voucher, setVoucher] = useState<Pawn | null>(null);
+  const [showMarketValue, setShowMarketValue] = useState(true);
   const [action, setAction] = useState<{ pawn: Pawn; kind: keyof typeof ACTION_TITLE } | null>(null);
   const [receiveWallet, setReceiveWallet] = useState("");
   const [until, setUntil] = useState("");
@@ -145,6 +138,7 @@ export default function PawnsPage() {
         </form>
       }>
         <Link href="/pos" className="inline-flex items-center rounded-lg border border-gray-300 font-medium dark:border-gray-700">Sales &amp; POS</Link>
+        <a href="/api/v1/pawns/export" download className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Export all pawns to Excel</a>
         <Button disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
       </PageHeader>
       {loadError && <Card><p role="alert" className="mb-2 text-red-600">{loadError}</p><Button variant="secondary" onClick={() => setReload((value) => value + 1)}>Try again</Button></Card>}
@@ -161,6 +155,7 @@ export default function PawnsPage() {
               <td>{overdue ? "Overdue" : STATUS[pawn.status]}</td>
               <td><div className="flex flex-wrap gap-1">
                 <Button size="sm" variant="secondary" onClick={() => setVoucher(pawn)}>Voucher</Button>
+                <a href={`/api/v1/pawns/export?id=${encodeURIComponent(pawn.id)}`} download className="inline-flex min-h-9 items-center rounded-lg border border-gray-300 px-2.5 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Download Excel</a>
                 {pawn.status === "ACTIVE" && !overdue && <Button size="sm" variant="secondary" onClick={() => openAction(pawn, "REDEEM")}>Redeem pawn</Button>}
                 {overdue && owner && <Button size="sm" variant="secondary" onClick={() => openAction(pawn, "EXTEND")}>Extend deadline</Button>}
                 {overdue && owner && <Button size="sm" variant="danger" onClick={() => openAction(pawn, "FORFEIT")}>Forfeit pawn</Button>}
@@ -232,27 +227,15 @@ export default function PawnsPage() {
           if (printable.current) void printElement(printable.current).catch((error: Error) => push(error.message, "error"));
         }}>Print voucher</Button>
       }>
-        {voucher && <div ref={printable} className="mx-auto w-full max-w-[72mm] bg-white p-2 text-xs leading-relaxed text-black">
-          <p className="text-center font-bold">{me?.business?.name}</p>
-          <p className="text-center font-semibold">Pawn voucher</p>
-          <p className="mb-2 text-center">{voucher.txnNo}</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 break-words border-y border-dashed border-gray-400 py-2">
-            <dt>Customer</dt><dd>{voucher.customerName}{voucher.customerPhone && <><br />{voucher.customerPhone}</>}</dd>
-            <dt>Item</dt><dd>{voucher.itemName}{voucher.serial && <><br />{voucher.serial}</>}</dd>
-            <dt>Condition and faults found</dt><dd className="whitespace-pre-wrap">{voucher.condition}</dd>
-            <dt>Date</dt><dd>{voucher.date}</dd>
-            <dt>Redemption deadline</dt><dd>{voucher.dueDate}</dd>
-            {voucher.graceUntil && <><dt>Extended deadline</dt><dd>{voucher.graceUntil}</dd></>}
-            <dt>Market value</dt><dd>{fmtMoneyPlain(voucher.marketValue, voucher.currency)}</dd>
-            <dt>Principal</dt><dd className="font-semibold">{fmtMoneyPlain(voucher.principal, voucher.currency)}</dd>
-            <dt>Early redemption</dt><dd>{voucher.earlyRateBps / 100}% · <span>Through day</span> {voucher.earlyDays}</dd>
-            <dt>Monthly interest</dt><dd>{voucher.monthlyRateBps / 100}%</dd>
-            <dt>Status</dt><dd>{STATUS[voucher.status]} {voucher.closedDate}</dd>
-            {voucher.interestPaid !== null && <><dt>Interest paid</dt><dd>{fmtMoneyPlain(voucher.interestPaid, voucher.currency)}</dd></>}
-          </dl>
-          <p className="mt-2">If overdue, the owner may extend the deadline or forfeit the item. An extension adds no interest.</p>
-          {voucher.termsNote && <p className="mt-2 whitespace-pre-wrap">{voucher.termsNote}</p>}
-        </div>}
+        {voucher && <>
+          <label className="mb-3 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={showMarketValue} onChange={(event) => setShowMarketValue(event.target.checked)} />
+            <span>Show market value on voucher</span>
+          </label>
+          <PawnVoucher pawn={voucher} shopName={me?.business?.name} shopPhone={me?.business?.phone}
+            branch={me?.branches.find((branch) => branch.id === voucher.branchId)?.name}
+            showMarketValue={showMarketValue} printableRef={printable} />
+        </>}
       </Modal>
     </div>
   );

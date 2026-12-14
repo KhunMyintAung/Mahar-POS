@@ -10,6 +10,8 @@ export interface Sheet {
   rows: Cell[][];
   /** Rows (0-based) to show in bold besides the header, such as a totals row. */
   boldRows?: number[];
+  /** Display numeric cells to two decimal places. */
+  decimalNumbers?: boolean;
 }
 
 const esc = (s: string) =>
@@ -37,12 +39,13 @@ function sheetNames(sheets: Sheet[]): string[] {
 
 function sheetXml(sheet: Sheet): string {
   const bold = new Set([0, ...(sheet.boldRows ?? [])]);
+  const numberStyle = sheet.decimalNumbers ? 3 : 2;
   const widths: number[] = [];
   const rows = sheet.rows.map((row, r) => {
     const cells = row.map((v, c) => {
       if (v === null || v === undefined || v === "") return "";
       const ref = `${colName(c)}${r + 1}`;
-      const style = bold.has(r) ? ` s="1"` : typeof v === "number" ? ` s="2"` : "";
+      const style = bold.has(r) ? ` s="1"` : typeof v === "number" ? ` s="${numberStyle}"` : "";
       const len = typeof v === "number" ? v.toLocaleString("en-US").length : Math.max(...String(v).split("\n").map((l) => l.length));
       widths[c] = Math.max(widths[c] ?? 6, Math.min(len + 2, 60));
       if (typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}"${style}><v>${v}</v></c>`;
@@ -58,7 +61,7 @@ function sheetXml(sheet: Sheet): string {
 }
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" numFmtId="164" applyFont="1" applyNumberFormat="1"/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" numFmtId="164" applyFont="1" applyNumberFormat="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
 /** Zip (deflate) of the given files, as Excel expects. */
 function zip(files: { name: string; data: Buffer }[]): Buffer {
