@@ -8,6 +8,7 @@ import { prisma, type Tx } from "@/lib/prisma";
 import { nextNumber } from "@/lib/sequence";
 import { assertDateOpen } from "./closeGuard";
 import { postLedger } from "./walletService";
+import { toPawnTransaction } from "./pawnTransactionService";
 
 interface Intake {
   id: string;
@@ -32,7 +33,7 @@ export type PawnAction = ({ action: "REDEEM"; walletId: string; quotedInterest: 
 async function pawnWallet(tx: Tx, user: AuthUser, walletId: string, pawn?: { branchId: string; currency: string }) {
   const wallet = await tx.wallet.findFirst({
     where: { id: walletId, businessId: user.businessId, active: true, deletedAt: null, ...branchScope(user) },
-    select: { id: true, branchId: true, currency: true },
+    select: { id: true, branchId: true, currency: true, name: true },
   });
   if (!wallet?.branchId) throw new ApiError(422, "Choose an active wallet in a branch you can access");
   if (pawn && (wallet.branchId !== pawn.branchId || wallet.currency !== pawn.currency)) {
@@ -104,6 +105,11 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
     const auditContext = { businessId: user.businessId, userId: user.id, branchId: pawn.branchId, action: input.action, module: "pawn", resourceType: "Pawn", resourceId: id };
     const interestDescription = `${PAWN_INTEREST_LABEL} · ${pawn.txnNo}`;
     const creditDescription = `Prepaid interest · ${pawn.txnNo}`;
+    async function saveTransaction(after: unknown, before?: unknown, reason?: string) {
+      const entry = await audit(tx, { ...auditContext, before, after, reason });
+      const updated = await tx.pawn.findUniqueOrThrow({ where: { id } });
+      return { ...updated, transaction: toPawnTransaction(entry) };
+    }
 
     if (input.action === "PAY_INTEREST") {
       const amount = toMinor(input.amount);
@@ -125,8 +131,10 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       if (credit > 0n) await postLedger(tx, {
         ...ledger, walletId: wallet.id, amount: credit, refType: "PAWN_INTEREST_CREDIT", description: creditDescription,
       });
-      await audit(tx, { ...auditContext, after: { amount, applied, credit, walletId: wallet.id, due: effectiveDue } });
-      return tx.pawn.findUniqueOrThrow({ where: { id } });
+      return saveTransaction({
+        amount, applied, credit, walletId: wallet.id, walletName: wallet.name, due: effectiveDue,
+        remainingInterest: pawnInterestDue(pawn) - applied, interestCredit: pawn.interestCredit + credit,
+      });
     }
 
     if (input.action === "RENEW_PAID" || input.action === "RENEW_UNPAID") {
@@ -158,12 +166,10 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
         description: interestDescription,
       });
       if (applied > 0n) await tx.pawnInterestCreditApplication.create({ data: { pawnId: id, amount: applied, date } });
-      await audit(tx, {
-        ...auditContext,
-        before: { effectiveDue, capitalizedInterest: pawn.capitalizedInterest, interestPaid: pawn.interestPaid },
-        after: { effectiveDue: graceUntil, capitalizedInterest, interestPaid, walletId: wallet?.id, interest, creditApplied: applied, interestCredit: credit },
-      });
-      return tx.pawn.findUniqueOrThrow({ where: { id } });
+      return saveTransaction({
+        effectiveDue: graceUntil, capitalizedInterest, interestPaid, walletId: wallet?.id, walletName: wallet?.name,
+        interest, creditApplied: applied, interestCredit: credit, remainingInterest: newDue - applied,
+      }, { effectiveDue, capitalizedInterest: pawn.capitalizedInterest, interestPaid: pawn.interestPaid });
     }
 
     if (input.action === "FORFEIT" && date <= effectiveDue) throw new ApiError(422, "The redemption deadline has not passed");
@@ -195,11 +201,10 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       if (refundInterest > 0n) await postLedger(tx, { ...base, direction: "CREDIT", amount: refundInterest, refType: "PAWN_INTEREST", description: interestDescription });
       if (refundCredit > 0n) await postLedger(tx, { ...base, direction: "CREDIT", amount: refundCredit, refType: "PAWN_INTEREST_CREDIT", description: creditDescription });
     }
-    await audit(tx, {
-      ...auditContext,
-      ...(input.action === "FORFEIT" ? { reason: input.reason } : {}),
-      after: { status, closedDate: date, interestPaid, refundInterest, refundCredit },
-    });
-    return tx.pawn.findUniqueOrThrow({ where: { id } });
+    return saveTransaction({
+      status, closedDate: date, interestPaid, refundInterest, refundCredit,
+      principalReceived: redeem ? pawn.principal : 0n, interestReceived: interestToCollect,
+      walletId: wallet?.id, walletName: wallet?.name,
+    }, undefined, input.action === "FORFEIT" ? input.reason : undefined);
   });
 }

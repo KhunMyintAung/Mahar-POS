@@ -22,7 +22,7 @@ export async function audit(
     userAgent?: string;
   }
 ) {
-  await db.auditLog.create({
+  return db.auditLog.create({
     data: {
       businessId: entry.businessId,
       userId: entry.userId,
