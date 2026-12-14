@@ -63,6 +63,7 @@ export default function PawnReportPage() {
           </Select>
         )}
       </>}>
+        {me?.user.roleName === "Owner" && <Link href="/items/pawns/import" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Import CSV</Link>}
         <Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn items</Link>
       </PageHeader>
 

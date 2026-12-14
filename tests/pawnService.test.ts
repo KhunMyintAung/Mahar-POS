@@ -8,6 +8,7 @@ import { PrismaPGlite } from "@/device/pgliteAdapter";
 import { PrismaClient } from "@/generated/device-prisma";
 import { DEFAULT_PAWN_TERMS, PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
 import { moduleSettingForCategory } from "@/lib/modules";
+import { pawnImportTemplate } from "@/lib/pawnImport";
 
 const test = vi.hoisted(() => ({ client: null as unknown as PrismaClient, today: "2026-12-13" }));
 vi.mock("@/lib/prisma", () => ({ get prisma() { return test.client; } }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/dates", async (original) => ({ ...await original<typeof import("@
 
 import { acceptPawn, changePawn } from "@/services/pawnService";
 import { buildPawnReport } from "@/services/pawnReportService";
+import { importPawnOpenings } from "@/services/pawnImportService";
 import { loadPawnSettings, requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 
 const actor: AuthUser = {
@@ -237,6 +239,40 @@ describe("pawn transactions with an isolated in-memory database", () => {
     expect((await buildPawnReport(owner, "2026-12")).currencies).toMatchObject([
       { currency: "MMK", activeCount: 1 }, { currency: "THB", activeCount: 1 },
     ]);
+  });
+
+  it("imports opening balances once without posting cash or changing the month's interest income", async () => {
+    const csv = "reference,customer_name,item,intake_date,due_date,market_value,principal,interest_paid_this_term\r\n"
+      + 'old-1,Customer,"Phone, blue",14/11/2026,2026-12-13,"180,000",120000,4000\r\n';
+    const input = { csv, branchId: "counter", currency: "MMK" } as const;
+    const preview = await importPawnOpenings(actor, input, DEFAULT_PAWN_TERMS);
+    expect(preview).toMatchObject({ ready: 1, imported: 0, errors: [], rows: [{ txnNo: "IMP-OLD-1", principal: 120_000_00n }] });
+    expect(await test.client.pawn.count()).toBe(0);
+    await expect(importPawnOpenings(actor, { ...input, csv: csv.replace("120000", "121000"), previewKey: preview.key }, DEFAULT_PAWN_TERMS))
+      .rejects.toMatchObject({ status: 409 });
+    const verified = { ...input, previewKey: preview.key };
+    await expect(importPawnOpenings(actor, verified, DEFAULT_PAWN_TERMS)).resolves.toMatchObject({ imported: 1, skipped: 0 });
+    await expect(importPawnOpenings(actor, verified, DEFAULT_PAWN_TERMS)).resolves.toMatchObject({ imported: 0, skipped: 1 });
+    expect(await test.client.pawn.findMany()).toMatchObject([{ txnNo: "IMP-OLD-1", payoutWalletId: null, periodInterestPaid: 4_000_00n, interestPaid: 4_000_00n }]);
+    expect(await test.client.walletLedgerEntry.count()).toBe(0);
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(500_000_00n);
+    expect((await buildPawnReport(actor, "2026-12")).currencies).toMatchObject([{
+      marketValue: 180_000_00n, receivable: 128_000_00n, interestCollected: 0n, interestIncome: 0n, advanced: 0n,
+    }]);
+  });
+
+  it("blocks the sample row, malformed dates and access by non-owners", async () => {
+    const base = { branchId: "counter", currency: "MMK" } as const;
+    await expect(importPawnOpenings({ ...actor, roleName: "Cashier" }, { ...base, csv: pawnImportTemplate() }, DEFAULT_PAWN_TERMS))
+      .rejects.toMatchObject({ status: 403 });
+    const sample = await importPawnOpenings(actor, { ...base, csv: pawnImportTemplate() }, DEFAULT_PAWN_TERMS);
+    expect(sample).toMatchObject({ ready: 0, errors: [{ row: 2, field: "reference" }] });
+    const csv = "reference,customer_name,item,intake_date,due_date,market_value,principal\nold-1,Customer,Phone,12/12/06,2026-12-13,180000,120000";
+    const invalid = await importPawnOpenings(actor, { ...base, csv }, DEFAULT_PAWN_TERMS);
+    expect(invalid).toMatchObject({ ready: 0, errors: [{ row: 2, field: "intake_date" }] });
+    await expect(importPawnOpenings(actor, { ...base, csv, previewKey: invalid.key }, DEFAULT_PAWN_TERMS))
+      .rejects.toMatchObject({ status: 422 });
+    expect(await test.client.pawn.count()).toBe(0);
   });
 
   it("requires phone shop opt-in and preserves an accepted pawn's terms", async () => {
