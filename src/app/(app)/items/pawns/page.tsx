@@ -2,17 +2,19 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { useAuth } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
-import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn, type PawnPaymentReceipt } from "@/components/PawnVoucher";
+import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn } from "@/components/PawnVoucher";
+import { PawnPaymentSlipDialog } from "@/components/PawnPaymentSlip";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, useToast } from "@/components/ui";
 import { ApiClientError, api } from "@/lib/client";
-import { businessDateOf } from "@/lib/dates";
 import { isDeviceShop } from "@/lib/device";
 import { fmtMoneyPlain } from "@/lib/format";
 import { minorToDecimalString, toMinor } from "@/lib/money";
 import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
+import type { PawnTransaction } from "@/lib/pawnTransactions";
 import { printElement } from "@/lib/printReceipt";
 
 interface Wallet { id: string; name: string; branchId: string; currency: string }
@@ -23,6 +25,7 @@ const ACTION_TITLE = { PAY_INTEREST: "Collect interest", REDEEM: "Redeem pawn", 
 const decimal = /^\d{1,13}(?:\.\d{1,2})?$/;
 
 export default function PawnsPage() {
+  const router = useRouter();
   const { me, hasPerm } = useAuth();
   const { push } = useToast();
   const allowed = Boolean(me?.pawnEnabled) && hasPerm("pawn.manage") && !isDeviceShop();
@@ -38,7 +41,8 @@ export default function PawnsPage() {
   const [savingError, setSavingError] = useState("");
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [voucher, setVoucher] = useState<{ pawn: Pawn; payment?: PawnPaymentReceipt } | null>(null);
+  const [voucher, setVoucher] = useState<Pawn | null>(null);
+  const [slip, setSlip] = useState<{ pawn: Pawn; transaction: PawnTransaction } | null>(null);
   const [action, setAction] = useState<{ pawn: Pawn; kind: keyof typeof ACTION_TITLE } | null>(null);
   const [receiveWallet, setReceiveWallet] = useState("");
   const [payInterest, setPayInterest] = useState(true);
@@ -113,7 +117,7 @@ export default function PawnsPage() {
       setForm(EMPTY_FORM);
       intakeId.current = null;
       setIntakeOpen(false);
-      setVoucher({ pawn: saved });
+      setVoucher(saved);
       setPage(1);
       setFilter("ACTIVE");
       setSearch("");
@@ -142,14 +146,15 @@ export default function PawnsPage() {
         reason,
         amount: paymentAmount,
       };
-      const { pawn } = await api<{ pawn: Pawn }>(`/api/v1/pawns/${action.pawn.id}`, {
+      const { pawn, transaction } = await api<{ pawn: Pawn; transaction: PawnTransaction }>(`/api/v1/pawns/${action.pawn.id}`, {
         method: "PATCH",
         body,
       });
-      if (action.kind !== "FORFEIT") setVoucher({
-        pawn,
-        payment: payment && list ? { ...payment, amount: received, date: pawn.updatedAt ? businessDateOf(new Date(pawn.updatedAt)) : list.today } : undefined,
-      });
+      if (transaction && (action.kind === "PAY_INTEREST" || (action.kind === "RENEW" && BigInt(transaction.received) > 0n))) {
+        setSlip({ pawn, transaction });
+      } else if (action.kind !== "FORFEIT") {
+        setVoucher(pawn);
+      }
       setAction(null);
       setReload((value) => value + 1);
     } catch (error) {
@@ -205,11 +210,13 @@ export default function PawnsPage() {
               <td>
                 <Select className="min-h-7! w-28 px-1.5 py-0 text-[11px] sm:text-[11px]" aria-label="Actions" value="" onChange={(event) => {
                   const kind = event.target.value;
-                  if (kind === "VOUCHER") setVoucher({ pawn });
+                  if (kind === "VOUCHER") setVoucher(pawn);
+                  else if (kind === "TRANSACTIONS") router.push(`/items/pawns/${encodeURIComponent(pawn.id)}/transactions`);
                   else if (Object.hasOwn(ACTION_TITLE, kind)) openAction(pawn, kind as keyof typeof ACTION_TITLE);
                 }}>
                   <option value="" disabled>Actions</option>
                   <option value="VOUCHER">Voucher</option>
+                  <option value="TRANSACTIONS">Transaction history</option>
                   {pawn.status === "ACTIVE" && <option value="PAY_INTEREST">Collect interest</option>}
                   {pawn.status === "ACTIVE" && !overdue && <option value="REDEEM">Redeem pawn</option>}
                   {owner && pawn.status === "ACTIVE" && <option value="RENEW" disabled={!due && !overdue}>Extend deadline</option>}
@@ -332,10 +339,13 @@ export default function PawnsPage() {
           if (printable.current) void printElement(printable.current).catch((error: Error) => push(error.message, "error"));
         }}>Print voucher</Button>
       }>
-        {voucher && <PawnVoucher pawn={voucher.pawn} payment={voucher.payment} shopName={me?.business?.name} shopPhone={me?.business?.phone}
-            branch={me?.branches.find((branch) => branch.id === voucher.pawn.branchId)?.name}
+        {voucher && <PawnVoucher pawn={voucher} shopName={me?.business?.name} shopPhone={me?.business?.phone}
+            branch={me?.branches.find((branch) => branch.id === voucher.branchId)?.name}
             printableRef={printable} />}
       </Modal>
+      {slip && <PawnPaymentSlipDialog pawn={slip.pawn} transaction={slip.transaction}
+        branchName={me?.branches.find((branch) => branch.id === slip.pawn.branchId)?.name}
+        historyHref={`/items/pawns/${encodeURIComponent(slip.pawn.id)}/transactions`} onClose={() => setSlip(null)} />}
     </div>
   );
 }

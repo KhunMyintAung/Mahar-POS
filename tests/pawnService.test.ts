@@ -18,6 +18,7 @@ import { acceptPawn, changePawn } from "@/services/pawnService";
 import { buildPawnReport } from "@/services/pawnReportService";
 import { importPawnOpenings } from "@/services/pawnImportService";
 import { loadPawnSettings, requireEnabledPawnTerms } from "@/services/pawnSettingsService";
+import { listPawnTransactions } from "@/services/pawnTransactionService";
 
 const actor: AuthUser = {
   id: "owner", businessId: "pawnbroker", roleName: "Owner", name: "Owner", username: "owner",
@@ -199,6 +200,45 @@ describe("pawn transactions with an isolated in-memory database", () => {
       status: "FORFEITED", interestPaid: 20_000_00n, interestCredit: 0n,
     });
     expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(320_000_00n);
+  });
+
+  it("reprints each saved payment with the original allocation, wallet and balance", async () => {
+    const pawn = await acceptPawn(actor, input());
+    const first = await changePawn(actor, pawn.id, {
+      action: "PAY_INTEREST", walletId: "cash", amount: "8000", quotedVersion: 0,
+    });
+    const second = await changePawn(actor, pawn.id, {
+      action: "PAY_INTEREST", walletId: "cash", amount: "15000", quotedVersion: 1,
+    });
+    expect(first.transaction).toMatchObject({ received: "800000", interest: "800000", prepaid: "0", remainingInterest: "1200000" });
+    expect(second.transaction).toMatchObject({ received: "1500000", interest: "1200000", prepaid: "300000", prepaidBalance: "300000", remainingInterest: "0" });
+    await test.client.wallet.update({ where: { id: "cash" }, data: { name: "Cash today" } });
+    const history = await listPawnTransactions(actor, pawn.id, 1, 25);
+    expect(history.total).toBe(2);
+    expect(history.rows).toEqual(expect.arrayContaining([
+      { ...first.transaction, walletName: "Cash" },
+      { ...second.transaction, walletName: "Cash" },
+    ]));
+    await expect(listPawnTransactions({ ...actor, branchIds: [] }, pawn.id, 1, 25)).rejects.toMatchObject({ status: 404 });
+    await test.client.wallet.update({ where: { id: "cash" }, data: { name: "Cash" } });
+  });
+
+  it("reconstructs older interest receipts and redemption details from saved data", async () => {
+    const pawn = await acceptPawn(actor, input());
+    const payment = await changePawn(actor, pawn.id, { action: "PAY_INTEREST", walletId: "cash", amount: "8000", quotedVersion: 0 });
+    test.today = "2026-12-28";
+    const redeemed = await changePawn(actor, pawn.id, { action: "REDEEM", walletId: "cash", quotedInterest: "200000" });
+    await test.client.auditLog.update({ where: { id: payment.transaction.id }, data: {
+      after: JSON.stringify({ amount: "800000", applied: "800000", credit: "0", walletId: "cash", due: "2027-01-13" }),
+    } });
+    await test.client.auditLog.update({ where: { id: redeemed.transaction.id }, data: {
+      after: JSON.stringify({ status: "REDEEMED", interestPaid: "1000000", refundInterest: "0", refundCredit: "0" }),
+    } });
+    const history = await listPawnTransactions(actor, pawn.id, 1, 25);
+    expect(history.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: payment.transaction.id, received: "800000", remainingInterest: null, walletName: "Cash" }),
+      expect.objectContaining({ id: redeemed.transaction.id, received: "20200000", principal: "20000000", interest: "200000", walletName: "Cash" }),
+    ]));
   });
 
   it("reports current collateral separately from monthly pawn cash and counts prepaid interest when applied", async () => {

@@ -12,19 +12,15 @@ export interface Pawn extends PawnTerms {
   status: "ACTIVE" | "REDEEMED" | "FORFEITED"; closedDate: string | null; interestPaid: string | null;
   capitalizedInterest?: string; renewedFrom?: string | null;
   periodInterestPaid?: string; interestCredit?: string; version?: number;
-  updatedAt?: string;
 }
 
 export const PAWN_STATUS_LABELS = { ACTIVE: "Pawn held", REDEEMED: "Redeemed", FORFEITED: "Forfeited" } as const;
 
-export type PawnPaymentReceipt = { amount: bigint; applied: bigint; credit: bigint; date: string };
-
-export function PawnVoucher({ pawn, shopName, shopPhone, branch, payment, printableRef }: {
+export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }: {
   pawn: Pawn;
   shopName?: string;
   shopPhone?: string | null;
   branch?: string;
-  payment?: PawnPaymentReceipt;
   printableRef: Ref<HTMLDivElement>;
 }) {
   const money = (minor: string | bigint) => fmtMoneyPlain(minor, pawn.currency);
@@ -55,13 +51,6 @@ export function PawnVoucher({ pawn, shopName, shopPhone, branch, payment, printa
         {pawn.customerPhone && <><dt>Customer phone</dt><dd>{pawn.customerPhone}</dd></>}
         <dt>Status</dt><dd><span>{PAWN_STATUS_LABELS[pawn.status]}</span>{pawn.closedDate && <><br />{pawn.closedDate}</>}</dd>
       </dl>
-
-      {payment && <dl className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-1 border-b border-dashed border-gray-500 pb-2 [&_dd]:text-right">
-        <dt>Payment date</dt><dd>{payment.date}</dd>
-        <dt className="font-bold">Payment amount</dt><dd className="font-bold">{money(payment.amount)}</dd>
-        <dt>Applied to interest</dt><dd>{money(payment.applied)}</dd>
-        {payment.credit > 0n && <><dt>Added to prepaid interest</dt><dd>{money(payment.credit)}</dd></>}
-      </dl>}
 
       <div className="space-y-1">
         <p className="font-bold"><span>Item</span> · {pawn.itemName}</p>

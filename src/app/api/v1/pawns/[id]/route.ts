@@ -19,6 +19,6 @@ const action = z.discriminatedUnion("action", [
 
 export const PATCH = withAuth("pawn.manage", async ({ req, user, params }) => {
   await requireEnabledPawnTerms(user.businessId);
-  const pawn = await changePawn(user, params.id, await parseBody(req, action));
-  return json({ updated: true, pawn });
+  const { transaction, ...pawn } = await changePawn(user, params.id, await parseBody(req, action));
+  return json({ updated: true, pawn, transaction });
 });
