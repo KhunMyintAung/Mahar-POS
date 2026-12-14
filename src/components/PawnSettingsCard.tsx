@@ -21,6 +21,7 @@ export function PawnSettingsCard() {
   const { push } = useToast();
   const [savedSettings, setSavedSettings] = useState<PawnSettings | null>(null);
   const [form, setForm] = useState<ReturnType<typeof toForm> | null>(null);
+  const [showTerms, setShowTerms] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -67,15 +68,25 @@ export function PawnSettingsCard() {
   }
 
   return <Card>
-    <CardTitle icon={HandCoins} title="Pawn settings" />
+    <CardTitle icon={HandCoins} title="Pawn settings">
+      {form?.enabled && <button type="button" aria-expanded={showTerms} disabled={saving}
+        className="rounded-md px-2 py-1 text-sm font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950"
+        onClick={() => setShowTerms((shown) => !shown)}>
+        {showTerms ? "Hide details" : "Details"}
+      </button>}
+    </CardTitle>
     {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
     {!form && error && <Button className="mt-3" variant="secondary" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Try again</Button>}
     {form && <form className="mt-3 space-y-3" onSubmit={save}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">Enable pawn items</span>
-        <Switch on={form.enabled} disabled={saving} label="Enable pawn items" onChange={(enabled) => { setError(""); setForm({ ...form, enabled }); }} />
+        <Switch on={form.enabled} disabled={saving} label="Enable pawn items" onChange={(enabled) => {
+          setError("");
+          setShowTerms(enabled);
+          setForm({ ...form, enabled });
+        }} />
       </div>
-      {form.enabled && <>
+      {form.enabled && showTerms && <>
         <p className="text-sm text-gray-500">Changes apply to new pawns. Existing vouchers keep their original terms.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Input label="Early interest (%)" type="number" step="0.01" min="0" max="100" required value={form.earlyRate} onChange={(e) => setForm({ ...form, earlyRate: e.target.value })} />
@@ -95,7 +106,7 @@ export function PawnSettingsCard() {
           <textarea maxLength={1000} rows={3} value={form.termsNote} onChange={(e) => setForm({ ...form, termsNote: e.target.value })} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
         </label>
       </>}
-      {(form.enabled || savedSettings?.enabled) && <Button type="submit" disabled={saving}>Save pawn settings</Button>}
+      {((form.enabled && showTerms) || form.enabled !== savedSettings?.enabled) && <Button type="submit" disabled={saving}>Save pawn settings</Button>}
     </form>}
   </Card>;
 }
