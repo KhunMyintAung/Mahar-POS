@@ -143,6 +143,8 @@ model Pawn {
   status         String   @default("ACTIVE")
   closedDate     String?
   interestPaid   BigInt?
+  capitalizedInterest BigInt @default(0)
+  renewedFrom    String?
   receiveWalletId String?
   createdById    String
   createdAt      DateTime @default(now())
