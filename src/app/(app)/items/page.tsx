@@ -3,6 +3,7 @@
 import { shopZone } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { correctProductName } from "@/lib/autoCorrect";
 import { Download, Plus } from "lucide-react";
 import { api } from "@/lib/client";
@@ -107,6 +108,7 @@ const ExpiryPill = ({ expiresAt }: { expiresAt: string }) => {
 interface Meta { categories: MetaCategory[]; units: MetaUnit[] }
 
 export default function ItemsPage() {
+  const router = useRouter();
   const [items, setItems] = useState<Item[] | null>(null);
   const [meta, setMeta] = useState<Meta>({ categories: [], units: [] });
   /** Adding a category from the item form: a main one, or a sub-category under the main picked. */
@@ -369,66 +371,64 @@ export default function ItemsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <PageHeader
-        title={<>Items</>}
-        lead={
+      <PageHeader title="Items" />
+      <div className="no-print flex flex-wrap items-center gap-2 xl:flex-nowrap">
+        {canStock && (
+          <Select className="min-h-9! whitespace-nowrap px-2 py-1 text-sm" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
+            <option value="items">Items</option>
+            <option value="movements">Movements</option>
+            <option value="transfers">Branch transfer</option>
+            <option value="count">Stock count</option>
+          </Select>
+        )}
+        {view === "items" && (
           <>
-            {/* Two by two on a phone, so every tab is in sight; one row from tablet width. */}
-            {canStock && (
-              <div className="grid w-full grid-cols-2 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800 sm:flex sm:w-auto sm:shrink-0">
-                {([["items", "Items"], ["movements", "Movements"], ["transfers", "Branch transfer"], ["count", "Stock count"]] as const).map(([k, label]) => (
-                  <button key={k} type="button" onClick={() => setView(k)} className={cn("whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium sm:py-1", view === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {view === "items" && (
-              <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} value={q} onChange={(e) => setQ(e.target.value)} className="h-9 w-full min-w-0 basis-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:min-w-[20rem] sm:flex-1 sm:basis-auto sm:text-sm" />
-            )}
-            {view === "items" && canStock && showCost && (
-              <span className="whitespace-nowrap text-sm text-gray-500">
-                <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString(), "MMK")}</b>
-              </span>
-            )}
-            {view === "items" && canStock && (
-              <span className="whitespace-nowrap text-sm text-gray-500">
-                <span>Stock Qty:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{stockQty.toLocaleString("en-US")}</b>
-              </span>
-            )}
-            {view === "items" && lowCount > 0 && (
-              <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
-                {`${lowCount} low stock`}
-              </button>
-            )}
-            {view === "items" && expiringCount > 0 && (
-              <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")}>
-                {`${expiringCount} expiring`}
-              </button>
-            )}
+            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-9 min-w-36 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800" />
+            <div className="ml-auto flex flex-wrap items-center gap-1.5 whitespace-nowrap">
+              <a
+                href={`/api/v1/items/export${category === "ALL" ? "" : `?category=${encodeURIComponent(category)}`}`}
+                className="inline-flex min-h-9 items-center rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                <Download size={14} className="mr-1" />Export CSV
+              </a>
+              {hasPerm("item.manage") && (
+                <>
+                  <Button size="sm" variant="secondary" onClick={() => setShowMeta(true)}>Categories & Units</Button>
+                  <Button size="sm" variant="secondary" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "category" }); }} disabled={shownItems.length === 0}>Print by category</Button>
+                  <ProductImport onDone={load} compact />
+                  <Button size="sm" onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
+                    <Plus size={14} className="mr-1 inline" />New item
+                  </Button>
+                </>
+              )}
+            </div>
           </>
-        }
-      >
-        {view === "items" && <div className="flex flex-wrap gap-1.5">
-          {/* Exports the category being viewed, in the import's own columns. */}
-          <a
-            href={`/api/v1/items/export${category === "ALL" ? "" : `?category=${encodeURIComponent(category)}`}`}
-            className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-          >
-            <Download size={16} className="mr-1 inline" />Export CSV
-          </a>
-          {hasPerm("item.manage") && (
-            <>
-              <Button variant="secondary" onClick={() => setShowMeta(true)}>Categories & Units</Button>
-              <Button variant="secondary" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "category" }); }} disabled={shownItems.length === 0}>Print by category</Button>
-              <ProductImport onDone={load} />
-              <Button onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
-                <Plus size={16} className="mr-1 inline" />New item
-              </Button>
-            </>
+        )}
+      </div>
+      {view === "items" && (canStock || lowCount > 0 || expiringCount > 0) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {canStock && showCost && (
+            <span className="whitespace-nowrap text-sm text-gray-500">
+              <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString(), "MMK")}</b>
+            </span>
           )}
-        </div>}
-      </PageHeader>
+          {canStock && (
+            <span className="whitespace-nowrap text-sm text-gray-500">
+              <span>Stock Qty:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{stockQty.toLocaleString("en-US")}</b>
+            </span>
+          )}
+          {lowCount > 0 && (
+            <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
+              {`${lowCount} low stock`}
+            </button>
+          )}
+          {expiringCount > 0 && (
+            <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")}>
+              {`${expiringCount} expiring`}
+            </button>
+          )}
+        </div>
+      )}
 
       {view === "count" ? <StockCounts /> : view === "transfers" ? <StockTransfers /> : view === "movements" ? <StockMovements /> : (<>
       {!miniMart && q.trim() && [...levels.values()].some((l) => l.trackSerial) && <ImeiMatches query={q} />}
@@ -540,7 +540,7 @@ export default function ItemsPage() {
         <Card><Empty message="No items found" /></Card>
       ) : (
         <Paginated rows={groupByModel(shownItems, { groupSecondHand: true })} resetKey={[category, q]}>{(pageGroups) => (
-        <Table headers={["", "Item", "Stock", "Category", "Unit", "Last purchase price", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
+        <Table grid dense headers={["", "Item", "Stock", "Category", "Unit", "Last purchase price", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
           {pageGroups.flatMap((g) => {
             // A model is one line, like any item; its variants open under it on View variants
             // (and while searching, so a match is never hidden).
@@ -562,18 +562,18 @@ export default function ItemsPage() {
             return [
             ...(many ? [(
               <tr key={g.key}>
-                <td className="w-8 px-3 py-2.5" />
-                <td className="max-w-[18rem] truncate px-3 py-2.5 font-semibold" title={g.model ?? undefined}>
+                <td className="w-8 px-2 py-1.5" />
+                <td className="max-w-[18rem] truncate px-2 py-1.5 font-semibold" title={g.model ?? undefined}>
                   {g.model}
                   <span className="ml-2 text-xs font-normal text-gray-500">{`${g.items.length} variants`}</span>
                 </td>
-                <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{g.items.every((it) => it.trackStock === false) ? <UnlimitedPill /> : <QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} />}</td>
-                <td className="px-3 py-2.5 text-xs">{catLabel(g.items[0].categoryId, g.items[0].category?.name) ?? "—"}</td>
-                <td className="px-3 py-2.5 text-xs">{g.items[0].unit?.name ?? "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{units ? "—" : showCost ? range(itemPurchasePrice) : "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{units ? "—" : sellText}</td>
-                <td className="px-3 py-2.5" />
-                <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{g.items.every((it) => it.trackStock === false) ? <UnlimitedPill /> : <QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} />}</td>
+                <td className="px-2 py-1.5 text-xs">{catLabel(g.items[0].categoryId, g.items[0].category?.name) ?? "—"}</td>
+                <td className="px-2 py-1.5 text-xs">{g.items[0].unit?.name ?? "—"}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{units ? "—" : showCost ? range(itemPurchasePrice) : "—"}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-right font-medium tabular-nums">{units ? "—" : sellText}</td>
+                <td className="px-2 py-1.5" />
+                <td className="whitespace-nowrap px-2 py-1.5 text-right">
                   {!units && (
                     <Button size="sm" variant="secondary" onClick={() => setOpenModels((m) => { const n = new Set(m); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })}>
                       {open ? "Hide variants" : "View variants"}
@@ -585,14 +585,15 @@ export default function ItemsPage() {
             ...(open ? g.items : []).flatMap((it) => {
             const qty = it.stockLevels.reduce((a, l) => a + l.quantity, 0);
             const inGroup = g.items.length > 1;
+            const stockLevel = levels.get(it.id);
             return [(
               <tr key={it.id} className={cn(!it.active && "opacity-50", inGroup && "bg-gray-50/70 dark:bg-gray-800/40", isLow(it) && "bg-red-50 dark:bg-red-900/10", selected.has(it.id) && "bg-blue-50 dark:bg-blue-900/20")}>
-                <td className="w-8 px-3 py-2.5">
+                <td className="w-8 px-2 py-1.5">
                   {hasPerm("item.manage") && (
                     <input type="checkbox" className="h-4 w-4" aria-label={`Select ${it.name}`} checked={selected.has(it.id)} onChange={() => toggle(it.id)} />
                   )}
                 </td>
-                <td className={cn("px-3 py-2.5 font-medium", inGroup && "pl-7")}>
+                <td className={cn("px-2 py-1.5 font-medium", inGroup && "pl-7")}>
                   <button
                     type="button"
                     aria-expanded={detailId === it.id}
@@ -614,68 +615,70 @@ export default function ItemsPage() {
                   )}
                 </td>
                 {/* Stock sits next to the name: it is what a shop checks first. */}
-                <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
                   {it.trackStock === false ? <UnlimitedPill /> : <QtyPill qty={qty} minStock={it.minStock} />}
                 </td>
-                <td className="px-3 py-2.5 text-xs">{catLabel(it.categoryId, it.category?.name) ?? "—"}</td>
-                <td className="px-3 py-2.5 text-xs">{it.unit?.name ?? "—"}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{purchasePriceText(it)}</td>
-                <td className="px-3 py-2.5 text-right font-medium tabular-nums">{fmtMoney(it.sellingPrice)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-xs text-gray-500">{it.sku}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                  <Link href={`/items/${it.id}`} className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">History</Link>
-                  {!miniMart && levels.get(it.id)?.trackSerial && (
-                    <Button size="sm" variant="ghost" onClick={() => setImeiFor(levels.get(it.id)!)}>{`IMEI ${levels.get(it.id)!.imeiInStock ?? 0}/${levels.get(it.id)!.totalQty}`}</Button>
-                  )}
-                  {canStock && hasPerm("stock.adjust") && levels.get(it.id) && (
-                    <Button size="sm" variant="ghost" onClick={() => setAdjustFor(levels.get(it.id)!)}>Adjust</Button>
-                  )}
-                  {hasPerm("item.manage") && (
-                    <Button size="sm" variant="ghost" onClick={() => {
-                      setForm({
-                        name: it.name, sku: it.sku, barcode: it.barcode ?? "",
-                        // Start from what the item has, or saving the edit would clear them.
-                        categoryId: it.categoryId ?? "", unitId: it.unitId ?? "",
-                        costPrice: moneyBox(it.costPrice),
-                        sellingPrice: moneyBox(it.sellingPrice),
-                        minStock: minStockBox(it.minStock),
-                        trackSerial: Boolean(it.trackSerial),
-                        trackStock: it.trackStock !== false,
-                        model: it.model ?? "", variant: it.variant ?? "",
-                        expiresAt: it.expiresAt?.slice(0, 10) ?? "",
-                        condition: it.condition ?? "",
-                        fitsModel: it.fitsModel ?? "",
-                        labelName: it.labelName ?? "",
-                        compatibleModels: (it.compatibleModels ?? []).join(", "),
-                        extraBarcodes: (it.extraBarcodes ?? []).join(", "),
-                        profitPct: marginPctOf(it.costPrice, it.sellingPrice),
-                        batteryHealth: it.batteryHealth != null ? String(it.batteryHealth) : "",
-                      });
-                      setEditItem(it);
-                      setShowNew(true);
-                    }}>Edit</Button>
-                  )}
-                  {/* A phone shop: colour/GB variants for a handset, new or second-hand. A spare
-                      part named after a phone is not one. Other shops: only once a model is started. */}
-                  {!miniMart && hasPerm("item.manage") && (phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : Boolean(it.model)) && (
-                    <Button size="sm" variant="ghost" title="Add a variant of this model (another storage, colour…)" onClick={() => {
-                      // A copy of this item, ready for the one thing that differs.
-                      setForm({
-                        ...empty,
-                        categoryId: it.categoryId ?? "", unitId: it.unitId ?? "",
-                        costPrice: moneyBox(it.costPrice),
-                        sellingPrice: moneyBox(it.sellingPrice),
-                        profitPct: marginPctOf(it.costPrice, it.sellingPrice),
-                        minStock: minStockBox(it.minStock),
-                        trackSerial: Boolean(it.trackSerial),
-                        trackStock: it.trackStock !== false,
-                        model: it.model || it.name,
-                      });
-                      setEditItem(null);
-                      setVariantOf(it);
-                      setShowNew(true);
-                    }}>+ Variant</Button>
-                  )}
+                <td className="px-2 py-1.5 text-xs">{catLabel(it.categoryId, it.category?.name) ?? "—"}</td>
+                <td className="px-2 py-1.5 text-xs">{it.unit?.name ?? "—"}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{purchasePriceText(it)}</td>
+                <td className="px-2 py-1.5 text-right font-medium tabular-nums">{fmtMoney(it.sellingPrice)}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500">{it.sku}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                  <Select className="min-h-7! w-24 px-1.5 py-0 text-[11px] sm:text-[11px]" aria-label="Actions" value="" onChange={(event) => {
+                    switch (event.target.value) {
+                      case "history": router.push(`/items/${it.id}`); break;
+                      case "imei": if (stockLevel) setImeiFor(stockLevel); break;
+                      case "adjust": if (stockLevel) setAdjustFor(stockLevel); break;
+                      case "edit": {
+                        setForm({
+                          name: it.name, sku: it.sku, barcode: it.barcode ?? "",
+                          // Start from what the item has, or saving the edit would clear them.
+                          categoryId: it.categoryId ?? "", unitId: it.unitId ?? "",
+                          costPrice: moneyBox(it.costPrice),
+                          sellingPrice: moneyBox(it.sellingPrice),
+                          minStock: minStockBox(it.minStock),
+                          trackSerial: Boolean(it.trackSerial),
+                          trackStock: it.trackStock !== false,
+                          model: it.model ?? "", variant: it.variant ?? "",
+                          expiresAt: it.expiresAt?.slice(0, 10) ?? "",
+                          condition: it.condition ?? "",
+                          fitsModel: it.fitsModel ?? "",
+                          labelName: it.labelName ?? "",
+                          compatibleModels: (it.compatibleModels ?? []).join(", "),
+                          extraBarcodes: (it.extraBarcodes ?? []).join(", "),
+                          profitPct: marginPctOf(it.costPrice, it.sellingPrice),
+                          batteryHealth: it.batteryHealth != null ? String(it.batteryHealth) : "",
+                        });
+                        setEditItem(it);
+                        setShowNew(true);
+                        break;
+                      }
+                      case "variant": {
+                        setForm({
+                          ...empty,
+                          categoryId: it.categoryId ?? "", unitId: it.unitId ?? "",
+                          costPrice: moneyBox(it.costPrice),
+                          sellingPrice: moneyBox(it.sellingPrice),
+                          profitPct: marginPctOf(it.costPrice, it.sellingPrice),
+                          minStock: minStockBox(it.minStock),
+                          trackSerial: Boolean(it.trackSerial),
+                          trackStock: it.trackStock !== false,
+                          model: it.model || it.name,
+                        });
+                        setEditItem(null);
+                        setVariantOf(it);
+                        setShowNew(true);
+                        break;
+                      }
+                    }
+                  }}>
+                    <option value="" disabled>Actions</option>
+                    <option value="history">History</option>
+                    {!miniMart && stockLevel?.trackSerial && <option value="imei">{`IMEI ${stockLevel.imeiInStock ?? 0}/${stockLevel.totalQty}`}</option>}
+                    {canStock && hasPerm("stock.adjust") && stockLevel && <option value="adjust">Adjust</option>}
+                    {hasPerm("item.manage") && <option value="edit">Edit</option>}
+                    {!miniMart && hasPerm("item.manage") && (phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : Boolean(it.model)) && <option value="variant">+ Variant</option>}
+                  </Select>
                 </td>
               </tr>
             ), ...(detailId === it.id ? [(

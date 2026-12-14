@@ -115,7 +115,8 @@ const PLANS: { name: string; price: string; per: string; blurb: string; points: 
     price: "0",
     per: "Ks",
     blurb: "The everyday counter, at no cost.",
-    points: ["Sales and POS", "Items and stock", "Purchases and repairs", "One wallet and customers", "One branch", "Unlimited items"],
+    points: ["Sales and POS", "Items and stock", "Purchases and repairs", "Wallets and customers", "Branches and stock transfers",
+      "Online shop and Telegram", "Top-up billers", "Staff and roles, audit log", "Offline mode and pop-up notifications"],
   },
   {
     name: "Pro",
@@ -125,13 +126,7 @@ const PLANS: { name: string; price: string; per: string; blurb: string; points: 
     featured: true,
     points: [
       "Everything in Free",
-      "Reports — profit and the detailed ones",
-      "More than one branch, with stock transfer",
-      "Online shop and the Telegram customer bot",
-      "Top-up billers",
-      "Full money tools — transfer, cash-out, credit",
-      "Staff and roles, audit log",
-      "Offline mode and pop-up notifications",
+      "Detailed reports and exports",
     ],
   },
   {

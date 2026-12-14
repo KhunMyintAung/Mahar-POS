@@ -54,7 +54,7 @@ beforeEach(() => {
     if (key === "repair_flow") return { value: JSON.stringify({ money: mocks.repairMoney, parts: "job" }) };
     return mocks.offDays === null ? null : { value: JSON.stringify(mocks.offDays) };
   });
-  db.business.findUnique.mockResolvedValue({ createdAt: new Date("2026-11-01T04:00:00Z") });
+  db.business.findUnique.mockResolvedValue({ createdAt: new Date("2026-11-01T04:00:00Z"), proUntil: new Date("2026-12-31T00:00:00Z") });
   for (const model of [db.sale, db.purchase, db.incomeExpense]) model.groupBy.mockResolvedValue([]);
   for (const model of [db.billerTxn, db.moneyService, db.walletLedgerEntry, db.repairJob, db.receivablePayment, db.payablePayment]) model.findMany.mockResolvedValue([]);
   db.$transaction.mockImplementation(async (fn) => fn(db));

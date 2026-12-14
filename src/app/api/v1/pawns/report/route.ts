@@ -1,9 +1,10 @@
-import { ApiError, json, withAuth } from "@/lib/api";
+import { ApiError, json } from "@/lib/api";
+import { withReportAccess } from "@/lib/reportAccess";
 import { isValidMonth, todayBusinessDate } from "@/lib/dates";
 import { buildPawnReport } from "@/services/pawnReportService";
 import { requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 
-export const GET = withAuth("pawn.manage", async ({ req, user }) => {
+export const GET = withReportAccess("pawn.manage", async ({ req, user }) => {
   await requireEnabledPawnTerms(user.businessId);
   const params = req.nextUrl.searchParams;
   const month = params.get("month") ?? todayBusinessDate().slice(0, 7);

@@ -682,7 +682,6 @@ export default function RepairsPage() {
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800 flex-1 sm:w-40 sm:flex-none">
               <option value="">All statuses</option>
               <option value="WORKING">Working (all in work)</option>
-              <option value="READY">Waiting to be collected</option>
               <option value="UNPAID">Not paid</option>
               <option value="RETURNED_UNFIXED">Cannot repair, handed back</option>
               {REPAIR_STATUSES.map((s) => <option key={s} value={s}>{REPAIR_STATUS_LABELS[s]}</option>)}
@@ -734,14 +733,7 @@ export default function RepairsPage() {
       </div>
       {/* Quick filters for what needs doing next. Money owed is apart from the counts: a job
           owing money is also Done or Delivered. */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => setStatus(status === "READY" ? "" : "READY")}
-          className={cn("inline-flex items-center gap-1 rounded-full border border-green-200 px-3 py-1 text-xs font-semibold text-green-700 dark:border-green-900", status === "READY" && "bg-green-50 dark:bg-green-950")}
-        >
-          <PackageCheck size={13} />Waiting to be collected
-        </button>
+      {(Boolean(summary.unpaid) || status !== "") && <div className="flex flex-wrap items-center justify-end gap-2">
         {!!summary.unpaid && (
           <button
             type="button"
@@ -756,7 +748,7 @@ export default function RepairsPage() {
             <X size={12} />Show all
           </button>
         )}
-      </div>
+      </div>}
 
       {shown.length === 0 ? (
         <Card><Empty message="No repair jobs yet." /></Card>

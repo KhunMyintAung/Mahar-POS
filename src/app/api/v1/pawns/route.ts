@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ApiError, json, pagination, parseBody, withAuth } from "@/lib/api";
 import { branchScope } from "@/lib/auth";
-import { todayBusinessDate } from "@/lib/dates";
+import { addDays, isValidBusinessDate, todayBusinessDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { acceptPawn } from "@/services/pawnService";
 import { requireEnabledPawnTerms } from "@/services/pawnSettingsService";
@@ -16,6 +16,7 @@ const intake = z.object({
   condition: z.string().trim().min(1).max(1500),
   marketValue: amount,
   principal: amount,
+  dueDate: z.string().refine((date) => isValidBusinessDate(date) && addDays(date, 0) === date, "Enter a valid date").optional(),
   walletId: z.string().trim().min(1),
   quotedTerms: z.string().max(6500),
 });

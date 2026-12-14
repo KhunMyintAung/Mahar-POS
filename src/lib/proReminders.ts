@@ -3,8 +3,7 @@ import { notifyAuditFeed } from "./telegramNotify";
 import { proDaysLeft, PRO_PRICE_MMK } from "./plan";
 
 // Reminds a shop by push and Telegram as its Pro nears its end (7, 3 and 1 days before) and
-// once it has ended, so the owner can pay before losing reports, the bot, extra branches and
-// the rest. Sent at most once a day per shop (Business.proRemindedOn).
+// once it has ended, so the owner can renew access to Reports.
 
 /** The days-before marks a reminder is sent on; 0 is "just ended". */
 const MARKS = [7, 3, 1, 0];
@@ -15,8 +14,8 @@ const sameDay = (a: Date, b: Date) =>
 function reminderText(daysLeft: number): string {
   const price = `${PRO_PRICE_MMK.toLocaleString("en-US")} Ks/month`;
   return daysLeft > 0
-    ? `⭐ Mahar POS Pro ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}.\nPay ${price} to keep Reports, the online shop, the Telegram bot, billers and more than one branch.`
-    : `⭐ Your Mahar POS Pro has ended — you are on Free now.\nPay ${price} to switch Reports, the bot, billers and extra branches back on.`;
+    ? `⭐ Mahar POS Pro ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}.\nPay ${price} to keep detailed Reports.`
+    : `⭐ Your Mahar POS Pro has ended — you are on Free now.\nPay ${price} to restore detailed Reports.`;
 }
 
 /** Called from the scheduler. Finds shops whose Pro is within a week of ending or has just

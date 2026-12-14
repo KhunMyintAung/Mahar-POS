@@ -20,6 +20,7 @@ interface Intake {
   marketValue: string;
   principal: string;
   walletId: string;
+  dueDate?: string;
 }
 
 type RenewalQuote = { quotedDeadline: string; quotedInterest: string };
@@ -55,7 +56,17 @@ export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms
     customerName: input.customerName, customerPhone: input.customerPhone || null,
     itemName: input.itemName, serial: input.serial?.toUpperCase() || null, condition: input.condition,
     marketValue, principal, payoutWalletId: input.walletId,
+    ...(input.dueDate ? { dueDate: input.dueDate } : {}),
   };
+  async function findRetry() {
+    const saved = await prisma.pawn.findFirst({ where: { id: input.id, businessId: user.businessId, createdById: user.id, ...branchScope(user) } });
+    return saved && Object.entries(details).every(([key, value]) => saved[key as keyof typeof details] === value) ? saved : null;
+  }
+  if (input.dueDate && input.dueDate < date) {
+    const saved = await findRetry();
+    if (saved) return saved;
+    throw new ApiError(422, "The redemption deadline must be on or after the intake date");
+  }
   try {
     return await prisma.$transaction(async (tx) => {
       const wallet = await pawnWallet(tx, user, input.walletId);
@@ -80,8 +91,8 @@ export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms
     });
   } catch (error) {
     if ((error as { code?: string } | null)?.code !== "P2002") throw error;
-    const saved = await prisma.pawn.findFirst({ where: { id: input.id, businessId: user.businessId, createdById: user.id, ...branchScope(user) } });
-    if (saved && Object.entries(details).every(([key, value]) => saved[key as keyof typeof details] === value)) return saved;
+    const saved = await findRetry();
+    if (saved) return saved;
     throw new ApiError(409, "This intake or serial number is already recorded");
   }
 }

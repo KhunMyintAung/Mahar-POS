@@ -22,6 +22,10 @@ vi.mock("@/lib/auth", async (original) => ({
 vi.mock("@/lib/shopZone", () => ({ inShopZone: (_businessId: string, run: () => unknown) => run() }));
 
 import { GET } from "@/app/api/v1/items/route";
+import { POST as buy } from "@/app/api/v1/purchases/route";
+import { GET as report } from "@/app/api/v1/reports/full/route";
+import { GET as pawnReport } from "@/app/api/v1/pawns/report/route";
+import { DEFAULT_WARRANTY, phoneCondition, warrantyOptionsFor } from "@/lib/warranty";
 
 let pg: PGlite;
 async function itemList(query: string) {
@@ -42,6 +46,10 @@ beforeAll(async () => {
       id: state.user.businessId, name: "Price test shop",
       branches: { create: [{ id: "price-main", name: "Main", code: "M" }, { id: "price-other", name: "Other", code: "O" }] },
     },
+  });
+  const role = await state.db.role.create({ data: { businessId: state.user.businessId, name: "Owner", permissions: "[]" } });
+  await state.db.user.create({
+    data: { id: state.user.id, businessId: state.user.businessId, roleId: role.id, username: state.user.username, name: state.user.name, passwordHash: "unused" },
   });
   await state.db.item.createMany({
     data: [
@@ -85,4 +93,33 @@ it("returns the latest completed purchase in the user's branches without alterin
   state.user = { ...state.user, roleName: "Cashier", permissions: ["item.view"] };
   const restricted = await itemList("?latestPurchasePrice=1");
   expect(restricted.every((item: { costPrice: string }) => item.costPrice === "0" && !Object.hasOwn(item, "latestPurchasePrice"))).toBe(true);
+});
+
+it("files a newly bought phone under Second and starts IMEI quality control", async () => {
+  state.user = { ...state.user, roleName: "Owner", permissions: ["item.view", "item.manage", "purchase.create"] };
+  const response = await buy(new NextRequest("http://localhost/api/v1/purchases", {
+    method: "POST",
+    body: JSON.stringify({
+      branchId: "price-main", date: "2026-12-13", tradeIn: true, seller: { name: "Trade-in test seller" },
+      lines: [], newTradeInPhone: { name: "Test handset", sellingPrice: "110000", unitPrice: "80000", imei: "123456789012345" },
+    }),
+  }), { params: Promise.resolve({}) });
+  expect(response.status, await response.clone().text()).toBe(201);
+  const items = await itemList("?q=Test%20handset");
+  expect(items).toMatchObject([{ category: { name: "Second", parentName: "Phone" }, trackSerial: true }]);
+  const condition = phoneCondition(items[0]);
+  expect(condition).toBe("SECOND");
+  expect(warrantyOptionsFor(DEFAULT_WARRANTY, condition)).toEqual(DEFAULT_WARRANTY.secondHand);
+  expect(await state.db.itemSerial.findMany({ where: { itemId: items[0].id }, select: { status: true } })).toEqual([{ status: "QC" }]);
+});
+
+it("gates both detailed report APIs for Free shops", async () => {
+  state.user = { ...state.user, permissions: ["report.view", "pawn.manage"] };
+  const context = { params: Promise.resolve({}) };
+  const request = new NextRequest("http://localhost/api/v1/reports/full?period=day&date=2026-12-13");
+  await state.db.business.update({ where: { id: state.user.businessId }, data: { proUntil: null } });
+  expect((await report(request, context)).status).toBe(403);
+  expect((await pawnReport(new NextRequest("http://localhost/api/v1/pawns/report?month=2026-12"), context)).status).toBe(403);
+  await state.db.business.update({ where: { id: state.user.businessId }, data: { proUntil: new Date(Date.now() + 86_400_000) } });
+  expect((await report(request, context)).status).toBe(200);
 });

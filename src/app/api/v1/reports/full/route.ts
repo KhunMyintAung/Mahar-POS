@@ -1,10 +1,11 @@
-import { withAuth, json } from "@/lib/api";
+import { json } from "@/lib/api";
+import { withReportAccess } from "@/lib/reportAccess";
 import { resolvePeriod } from "@/lib/reportSheets";
 import { buildReport } from "@/services/reportService";
 import { offDayReport } from "@/services/offDayService";
 
 /** The business report for a day, month, year or range (see reportService). */
-export const GET = withAuth("report.view", async ({ req, user }) => {
+export const GET = withReportAccess("report.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
   const p = resolvePeriod(sp.get("period"), sp.get("date"), sp.get("from"), sp.get("to"));
   const branchId = sp.get("branchId");

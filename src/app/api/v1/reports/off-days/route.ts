@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { withAuth, json, parseBody } from "@/lib/api";
+import { json, parseBody } from "@/lib/api";
+import { withReportAccess } from "@/lib/reportAccess";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { isOffDayDate, markOffDay, OFF_DAYS_KEY } from "@/lib/offDays";
@@ -7,7 +8,7 @@ import { loadOffDays } from "@/services/offDayService";
 
 /** The shop's weekly schedule and explicit date overrides. off=true closes, off=false
  *  opens, off=null resumes automatic detection. Report viewers read; owners alone write. */
-export const GET = withAuth("report.view", async ({ user }) => json(await loadOffDays(user.businessId)));
+export const GET = withReportAccess("report.view", async ({ user }) => json(await loadOffDays(user.businessId)));
 
 const schema = z.object({
   weekly: z.array(z.number().int().min(0).max(6)).max(7).optional(),
@@ -16,7 +17,7 @@ const schema = z.object({
 }).refine((body) => (body.date !== undefined) === (body.off !== undefined), "Send date and off together")
   .refine((body) => body.weekly !== undefined || body.date !== undefined, "Choose a weekly schedule or a date override");
 
-export const PUT = withAuth("settings.manage", async ({ req, user }) => {
+export const PUT = withReportAccess("settings.manage", async ({ req, user }) => {
   const body = await parseBody(req, schema);
   let cfg = await loadOffDays(user.businessId);
   if (body.weekly) cfg = { ...cfg, weekly: [...new Set(body.weekly)].sort() };

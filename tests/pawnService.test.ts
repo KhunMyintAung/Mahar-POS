@@ -77,6 +77,16 @@ describe("pawn transactions with an isolated in-memory database", () => {
     expect(await test.client.walletLedgerEntry.count()).toBe(0);
   });
 
+  it("keeps a custom redemption deadline and rejects dates before intake", async () => {
+    const form = { ...input(), dueDate: "2026-12-20" };
+    await expect(acceptPawn(actor, { ...form, dueDate: "2026-12-12" })).rejects.toMatchObject({ status: 422 });
+    const pawn = await acceptPawn(actor, form);
+    expect(pawn).toMatchObject({ dueDate: form.dueDate });
+    test.today = "2026-12-21";
+    await expect(acceptPawn(actor, form)).resolves.toMatchObject({ id: pawn.id, dueDate: form.dueDate });
+    expect(await test.client.walletLedgerEntry.count()).toBe(1);
+  });
+
   it("separates the principal and five-percent interest on day 15", async () => {
     const pawn = await acceptPawn(actor, input());
     test.today = "2026-12-28";

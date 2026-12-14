@@ -33,7 +33,7 @@ interface Purchase {
   line?: "SALE" | "SERVICE" | null;
   lines: { id: string; quantity: number; unitCost: string; item: { name: string } }[];
 }
-interface Item { id: string; name: string; sku: string; barcode?: string | null; costPrice: string; trackSerial?: boolean; trackStock?: boolean; model?: string | null; labelName?: string | null; compatibleModels?: string[]; extraBarcodes?: string[] }
+interface Item { id: string; name: string; sku: string; barcode?: string | null; costPrice: string; trackSerial?: boolean; trackStock?: boolean; model?: string | null; labelName?: string | null; compatibleModels?: string[]; extraBarcodes?: string[]; category?: { name: string; parentName?: string | null } | null }
 interface Wallet { id: string; name: string; currency: string; currentBalance: string }
 /** imeiText: for an IMEI-tracked phone, the IMEIs as typed or scanned; the quantity follows it. */
 /** foc: given free by the supplier with the order — stock comes in at no cost. */
@@ -438,7 +438,7 @@ export default function PurchasesPage() {
           items={items}
           wallets={wallets}
           branchId={defaultBranchId}
-          onItemAdded={(it) => setItems((prev) => [...prev, { ...it, costPrice: it.costPrice ?? "0" }])}
+          canMakeItems={canMakeItems}
           onSaved={(saved) => {
             setShowTradeIn(false);
             setTab("tradein");
