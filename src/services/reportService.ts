@@ -345,7 +345,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
   const phoneShop = isPhoneShop(access);
   const salarySet = new Set(settings.salaryCategories.map((c) => c.toLowerCase()));
 
-  const [sales, saleLines, ledger, billerSales, entries, keyedCats, jobsIn, jobsDone, jobsDelivered, jobsCancelled, wallets, purchases] = await Promise.all([
+  const [sales, saleLines, ledger, billerSales, entries, keyedCats, jobsIn, jobsDone, jobsDelivered, jobsCancelled, wallets, purchases, pawnCredit] = await Promise.all([
     prisma.sale.findMany({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, select: { date: true, total: true, totalCost: true } }),
     prisma.saleLine.findMany({
       where: { sale: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch } },
@@ -370,6 +370,9 @@ export async function buildReport(businessId: string, from: string, to: string, 
     prisma.repairJob.count({ where: { businessId, deletedAt: null, status: "CANCELLED", updatedAt: range } }),
     prisma.wallet.findMany({ where: { businessId, deletedAt: null, ...(branchIds ? { branchId: { in: branchIds } } : {}) }, select: { id: true, name: true, currency: true, currentBalance: true }, orderBy: { name: "asc" } }),
     prisma.purchase.aggregate({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, _sum: { total: true }, _count: true }),
+    prisma.pawnInterestCreditApplication.groupBy({
+      by: ["date"], where: { date: { gte: from, lte: to }, pawn: { businessId, currency: main, ...branch } }, _sum: { amount: true },
+    }),
   ]);
 
   // Worked out day by day, then added up into months: each day's cost is counted the same way
@@ -398,6 +401,12 @@ export async function buildReport(businessId: string, from: string, to: string, 
       : Promise.resolve([])).then((list) => new Map(list.map((e) => [e.id, e.refType]))),
   ]);
   const pawnInterestByPeriod = new Map<string, bigint>();
+  function addPawnInterest(date: string, amount: bigint) {
+    at(date).otherIncome += amount;
+    const period = keyOf(date);
+    pawnInterestByPeriod.set(period, (pawnInterestByPeriod.get(period) ?? 0n) + amount);
+  }
+  for (const credit of pawnCredit) addPawnInterest(credit.date, credit._sum.amount ?? 0n);
   for (const l of ledger) {
     const date = businessDateOf(l.createdAt);
     const r = at(date);
@@ -416,10 +425,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
       if (l.direction === "DEBIT") r.cashIn += l.amount; else r.cashOut += l.amount;
     }
     if (mmkWallets.has(l.walletId) && cashTypeOf(l, reversedType) === "PAWN_INTEREST") {
-      const interest = l.direction === "DEBIT" ? l.amount : -l.amount;
-      r.otherIncome += interest;
-      const period = keyOf(date);
-      pawnInterestByPeriod.set(period, (pawnInterestByPeriod.get(period) ?? 0n) + interest);
+      addPawnInterest(date, l.direction === "DEBIT" ? l.amount : -l.amount);
     }
   }
   const profitBooked = new Set(entries.filter((e) => e.type === "INCOME" && e.billerTxnId).map((e) => e.billerTxnId));

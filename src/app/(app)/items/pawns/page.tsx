@@ -3,20 +3,21 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
-import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn } from "@/components/PawnVoucher";
+import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn, type PawnPaymentReceipt } from "@/components/PawnVoucher";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, useToast } from "@/components/ui";
 import { ApiClientError, api } from "@/lib/client";
+import { businessDateOf } from "@/lib/dates";
 import { isDeviceShop } from "@/lib/device";
 import { fmtMoneyPlain } from "@/lib/format";
 import { toMinor } from "@/lib/money";
-import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnMonthlyInterest, pawnRedemption, type PawnTerms } from "@/lib/pawnTerms";
+import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
 import { printElement } from "@/lib/printReceipt";
 
 interface Wallet { id: string; name: string; branchId: string; currency: string }
 interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string; terms: PawnTerms }
 
 const EMPTY_FORM = { customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", principal: "", walletId: "" };
-const ACTION_TITLE = { REDEEM: "Redeem pawn", RENEW: "Extend deadline", FORFEIT: "Forfeit pawn" } as const;
+const ACTION_TITLE = { PAY_INTEREST: "Collect interest", REDEEM: "Redeem pawn", RENEW: "Extend deadline", FORFEIT: "Forfeit pawn" } as const;
 const decimal = /^\d{1,13}(?:\.\d{1,2})?$/;
 
 export default function PawnsPage() {
@@ -35,10 +36,11 @@ export default function PawnsPage() {
   const [savingError, setSavingError] = useState("");
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [voucher, setVoucher] = useState<Pawn | null>(null);
+  const [voucher, setVoucher] = useState<{ pawn: Pawn; payment?: PawnPaymentReceipt } | null>(null);
   const [action, setAction] = useState<{ pawn: Pawn; kind: keyof typeof ACTION_TITLE } | null>(null);
   const [receiveWallet, setReceiveWallet] = useState("");
   const [payInterest, setPayInterest] = useState(true);
+  const [paymentAmount, setPaymentAmount] = useState("");
   const [reason, setReason] = useState("");
   const intakeId = useRef<string | null>(null);
   const printable = useRef<HTMLDivElement>(null);
@@ -67,12 +69,19 @@ export default function PawnsPage() {
   const deadline = selected ? selected.graceUntil ?? selected.dueDate : "";
   const redemption = selected && list ? pawnRedemption(selected, list.today) : null;
   const renewal = selected && action?.kind === "RENEW"
-    ? { deadline: pawnDueDate(deadline), interest: pawnMonthlyInterest(pawnBalance(selected), selected.monthlyRateBps) }
+    ? { deadline: pawnDueDate(deadline), interest: pawnInterestDue(selected) }
     : null;
   const renewedBalance = renewal && selected
     ? pawnBalance(selected) + (payInterest ? 0n : renewal.interest)
     : 0n;
-  const chooseWallet = action?.kind === "REDEEM" || Boolean(renewal && payInterest && renewal.interest > 0n);
+  const advanceCredit = BigInt(selected?.interestCredit ?? 0);
+  const nextInterest = selected && renewal ? pawnMonthlyInterest(renewedBalance, selected.monthlyRateBps) : 0n;
+  const nextCredit = splitPawnInterestPayment(advanceCredit, nextInterest);
+  const collectingInterest = selected && action?.kind === "PAY_INTEREST" ? selected : null;
+  const received = decimal.test(paymentAmount) ? toMinor(paymentAmount) : 0n;
+  const payment = collectingInterest && received > 0n ? splitPawnInterestPayment(received, pawnInterestDue(collectingInterest)) : null;
+  const chooseWallet = action?.kind === "REDEEM" || Boolean(collectingInterest)
+    || (action?.kind === "FORFEIT" && advanceCredit > 0n) || Boolean(renewal && payInterest && renewal.interest > 0n);
   const eligibleWallets = selected
     ? wallets.filter((wallet) => wallet.branchId === selected.branchId && wallet.currency === selected.currency)
     : [];
@@ -86,6 +95,7 @@ export default function PawnsPage() {
     setReceiveWallet("");
     setReason("");
     setPayInterest(true);
+    setPaymentAmount("");
     setAction({ pawn, kind });
   }
 
@@ -100,7 +110,7 @@ export default function PawnsPage() {
       setForm(EMPTY_FORM);
       intakeId.current = null;
       setIntakeOpen(false);
-      setVoucher(saved);
+      setVoucher({ pawn: saved });
       setPage(1);
       setFilter("ACTIVE");
       setSearch("");
@@ -116,32 +126,36 @@ export default function PawnsPage() {
 
   async function submitAction(event: FormEvent) {
     event.preventDefault();
-    if (!action || busy) return;
+    if (!action || busy || (collectingInterest && !payment)) return;
     setBusy(true);
     setSavingError("");
     try {
-      const body = renewal ? {
-        action: payInterest ? "RENEW_PAID" : "RENEW_UNPAID",
+      const body = {
+        action: renewal ? (payInterest ? "RENEW_PAID" : "RENEW_UNPAID") : action.kind,
         walletId: chooseWallet ? receiveWallet : undefined,
+        quotedVersion: action.pawn.version ?? 0,
         quotedDeadline: deadline,
-        quotedInterest: renewal.interest.toString(),
-      } : {
-        action: action.kind,
-        walletId: receiveWallet,
+        quotedInterest: renewal ? renewal.interest.toString() : redemption?.interestToCollect.toString(),
         reason,
-        quotedDeadline: deadline,
-        quotedInterest: redemption?.interestToCollect.toString(),
+        amount: paymentAmount,
       };
       const { pawn } = await api<{ pawn: Pawn }>(`/api/v1/pawns/${action.pawn.id}`, {
         method: "PATCH",
         body,
       });
-      if (action.kind !== "FORFEIT") setVoucher(pawn);
+      if (action.kind !== "FORFEIT") setVoucher({
+        pawn,
+        payment: payment && list ? { ...payment, amount: received, date: pawn.updatedAt ? businessDateOf(new Date(pawn.updatedAt)) : list.today } : undefined,
+      });
       setAction(null);
       setReload((value) => value + 1);
     } catch (error) {
       setSavingError(error instanceof Error ? error.message : "Could not save the pawn.");
-      if (error instanceof ApiClientError && error.status === 409) setReload((value) => value + 1);
+      if (error instanceof ApiClientError && error.status === 409) {
+        push(error.message, "error");
+        setAction(null);
+        setReload((value) => value + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -166,17 +180,19 @@ export default function PawnsPage() {
       {!list && !loadError && <Spinner />}
       {list && !wallets.length && <p className="text-sm text-gray-500">An active branch wallet is required to accept a pawn.</p>}
       {list && (list.rows.length ? (
-        <Table headers={["Pawn number", "Customer", "Item", "Remaining principal", "Redemption deadline", "Status", "Actions"]} rightAlign={[3]}>
+        <Table headers={["Pawn number", "Customer", "Item", "Remaining principal", "Interest due", "Redemption deadline", "Status", "Actions"]} rightAlign={[3, 4]}>
           {list.rows.map((pawn) => {
             const deadline = pawn.graceUntil ?? pawn.dueDate;
             const overdue = pawn.status === "ACTIVE" && list.today > deadline;
             const due = pawn.status === "ACTIVE" && list.today === deadline;
             return <tr key={pawn.id}>
               <td>{pawn.txnNo}</td><td>{pawn.customerName}</td><td>{pawn.itemName}</td>
-              <td className="text-right tabular-nums">{fmtMoneyPlain(pawn.status === "ACTIVE" ? pawnBalance(pawn) : 0n, pawn.currency)}</td><td>{deadline}</td>
+              <td className="text-right tabular-nums">{fmtMoneyPlain(pawn.status === "ACTIVE" ? pawnBalance(pawn) : 0n, pawn.currency)}</td>
+              <td className="text-right tabular-nums">{pawn.status === "ACTIVE" ? fmtMoneyPlain(pawnInterestDue(pawn), pawn.currency) : "—"}</td><td>{deadline}</td>
               <td>{overdue ? "Overdue" : due ? "Due today" : STATUS[pawn.status]}</td>
               <td><div className="flex flex-wrap gap-1">
-                <Button size="sm" variant="secondary" onClick={() => setVoucher(pawn)}>Voucher</Button>
+                <Button size="sm" variant="secondary" onClick={() => setVoucher({ pawn })}>Voucher</Button>
+                {pawn.status === "ACTIVE" && <Button size="sm" variant="secondary" onClick={() => openAction(pawn, "PAY_INTEREST")}>Collect interest</Button>}
                 {pawn.status === "ACTIVE" && !overdue && <Button size="sm" variant="secondary" onClick={() => openAction(pawn, "REDEEM")}>Redeem pawn</Button>}
                 {owner && pawn.status === "ACTIVE" && <Button size="sm" variant="secondary" disabled={!due && !overdue} title={!due && !overdue ? "You can renew on or after the redemption deadline" : undefined} onClick={() => openAction(pawn, "RENEW")}>Extend deadline</Button>}
                 {overdue && owner && <Button size="sm" variant="danger" onClick={() => openAction(pawn, "FORFEIT")}>Forfeit pawn</Button>}
@@ -222,11 +238,25 @@ export default function PawnsPage() {
       <Modal open={Boolean(action)} onClose={() => { if (!busy) setAction(null); }} title={action ? ACTION_TITLE[action.kind] : ""}>
         {action && <form className="space-y-3" onSubmit={submitAction}>
           <p className="font-medium">{action.pawn.txnNo} · {action.pawn.itemName}</p>
+          {collectingInterest && <>
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <dt>Redemption deadline</dt><dd>{deadline}</dd>
+              <dt>Interest due</dt><dd>{fmtMoneyPlain(pawnInterestDue(collectingInterest), collectingInterest.currency)}</dd>
+              {advanceCredit > 0n && <><dt>Prepaid interest</dt><dd>{fmtMoneyPlain(advanceCredit, collectingInterest.currency)}</dd></>}
+            </dl>
+            <Input label="Payment amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} />
+            {payment && <dl className="grid grid-cols-2 gap-2 text-sm">
+              <dt>Applied to interest</dt><dd>{fmtMoneyPlain(payment.applied, collectingInterest.currency)}</dd>
+              <dt>Remaining interest</dt><dd>{fmtMoneyPlain(pawnInterestDue(collectingInterest) - payment.applied, collectingInterest.currency)}</dd>
+              {payment.credit > 0n && <><dt>Prepaid interest after payment</dt><dd>{fmtMoneyPlain(advanceCredit + payment.credit, collectingInterest.currency)}</dd></>}
+            </dl>}
+          </>}
           {action.kind === "REDEEM" && redemption && (
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <dt>Remaining principal</dt><dd>{fmtMoneyPlain(redemption.balance, action.pawn.currency)}</dd>
               <dt>Interest</dt><dd>{fmtMoneyPlain(redemption.currentInterest, action.pawn.currency)}</dd>
               <dt>Total to collect</dt><dd className="font-semibold">{fmtMoneyPlain(redemption.balance + redemption.currentInterest, action.pawn.currency)}</dd>
+              {redemption.refundCredit + redemption.refundInterest > 0n && <><dt>Interest refund</dt><dd>{fmtMoneyPlain(redemption.refundCredit + redemption.refundInterest, action.pawn.currency)}</dd></>}
             </dl>
           )}
           {renewal && <>
@@ -249,21 +279,26 @@ export default function PawnsPage() {
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <dt>Collect today</dt><dd>{fmtMoneyPlain(payInterest ? renewal.interest : 0n, action.pawn.currency)}</dd>
               <dt>Balance after renewal</dt><dd>{fmtMoneyPlain(renewedBalance, action.pawn.currency)}</dd>
-              <dt>Interest for next month</dt><dd>{fmtMoneyPlain(pawnMonthlyInterest(renewedBalance, action.pawn.monthlyRateBps), action.pawn.currency)}</dd>
+              <dt>Interest for next month</dt><dd>{fmtMoneyPlain(nextInterest, action.pawn.currency)}</dd>
+              {nextCredit.applied > 0n && <>
+                <dt>Prepaid interest used</dt><dd>{fmtMoneyPlain(nextCredit.applied, action.pawn.currency)}</dd>
+                <dt>Remaining interest</dt><dd>{fmtMoneyPlain(nextInterest - nextCredit.applied, action.pawn.currency)}</dd>
+              </>}
             </dl>
           </>}
           {chooseWallet && (
-            <Select label="Receiving wallet" required value={receiveWallet} onChange={(e) => setReceiveWallet(e.target.value)}>
+            <Select label={action.kind === "FORFEIT" ? "Refund wallet" : "Receiving wallet"} required value={receiveWallet} onChange={(e) => setReceiveWallet(e.target.value)}>
               <option value="">Choose wallet</option>
               {eligibleWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {wallet.currency}</option>)}
             </Select>
           )}
           {action.kind === "FORFEIT" && <>
             <p className="text-sm">Mark this overdue item as forfeited. This closes the pawn.</p>
+            {advanceCredit > 0n && <p className="text-sm"><span>Interest refund</span> · {fmtMoneyPlain(advanceCredit, action.pawn.currency)}</p>}
             <Input label="Reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </>}
           {savingError && <p role="alert" className="text-sm text-red-600">{savingError}</p>}
-          <div className="flex justify-end"><Button type="submit" disabled={busy} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
+          <div className="flex justify-end"><Button type="submit" disabled={busy || Boolean(collectingInterest && !payment)} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
         </form>}
       </Modal>
 
@@ -272,8 +307,8 @@ export default function PawnsPage() {
           if (printable.current) void printElement(printable.current).catch((error: Error) => push(error.message, "error"));
         }}>Print voucher</Button>
       }>
-        {voucher && <PawnVoucher pawn={voucher} shopName={me?.business?.name} shopPhone={me?.business?.phone}
-            branch={me?.branches.find((branch) => branch.id === voucher.branchId)?.name}
+        {voucher && <PawnVoucher pawn={voucher.pawn} payment={voucher.payment} shopName={me?.business?.name} shopPhone={me?.business?.phone}
+            branch={me?.branches.find((branch) => branch.id === voucher.pawn.branchId)?.name}
             printableRef={printable} />}
       </Modal>
     </div>

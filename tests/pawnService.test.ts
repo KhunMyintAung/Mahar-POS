@@ -44,6 +44,7 @@ describe("pawn transactions with an isolated in-memory database", () => {
   beforeEach(async () => {
     test.today = "2026-12-13";
     await test.client.walletLedgerEntry.deleteMany();
+    await test.client.pawnInterestCreditApplication.deleteMany();
     await test.client.pawn.deleteMany();
     await test.client.systemSetting.deleteMany({ where: { businessId: actor.businessId, key: { in: ["modules", PAWN_SETTINGS_KEY] } } });
     await test.client.wallet.update({ where: { id: "cash" }, data: { currentBalance: 500_000_00n } });
@@ -149,6 +150,52 @@ describe("pawn transactions with an isolated in-memory database", () => {
     await changePawn(actor, pawn.id, forfeit);
     expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "FORFEITED" });
     expect(await test.client.walletLedgerEntry.count()).toBe(1);
+  });
+
+  it("collects partial interest without renewing and compounds only the remaining interest", async () => {
+    const pawn = await acceptPawn(actor, input());
+    const pay = { action: "PAY_INTEREST", walletId: "cash", amount: "8000", quotedVersion: 0 } as const;
+    const cashier = { ...actor, roleName: "Cashier" };
+    await expect(changePawn(cashier, pawn.id, pay)).resolves.toMatchObject({
+      dueDate: "2027-01-13", graceUntil: null, periodInterestPaid: 8_000_00n, interestCredit: 0n,
+    });
+    await expect(changePawn(cashier, pawn.id, pay)).rejects.toMatchObject({ status: 409 });
+    test.today = "2027-01-13";
+    await expect(changePawn(actor, pawn.id, {
+      action: "RENEW_UNPAID", quotedDeadline: "2027-01-13", quotedInterest: "1200000", quotedVersion: 1,
+    })).resolves.toMatchObject({ capitalizedInterest: 12_000_00n, periodInterestPaid: 0n, interestPaid: 8_000_00n });
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(308_000_00n);
+  });
+
+  it("carries extra cash forward, applies it without another deposit, and refunds unused credit on closing", async () => {
+    const pawn = await acceptPawn(actor, input());
+    await expect(changePawn(actor, pawn.id, {
+      action: "PAY_INTEREST", walletId: "cash", amount: "45000", quotedVersion: 0,
+    })).resolves.toMatchObject({ interestPaid: 20_000_00n, periodInterestPaid: 20_000_00n, interestCredit: 25_000_00n });
+    expect(await test.client.walletLedgerEntry.count()).toBe(3);
+    test.today = "2027-01-13";
+    await expect(changePawn(actor, pawn.id, {
+      action: "RENEW_PAID", quotedDeadline: "2027-01-13", quotedInterest: "0", quotedVersion: 1,
+    })).resolves.toMatchObject({ interestPaid: 40_000_00n, periodInterestPaid: 20_000_00n, interestCredit: 5_000_00n });
+    expect(await test.client.pawnInterestCreditApplication.findMany()).toMatchObject([{ amount: 20_000_00n, date: test.today }]);
+    expect(await test.client.walletLedgerEntry.count()).toBe(3);
+    await expect(changePawn(actor, pawn.id, {
+      action: "REDEEM", walletId: "cash", quotedInterest: "0", quotedVersion: 2,
+    })).resolves.toMatchObject({ status: "REDEEMED", interestPaid: 20_000_00n, interestCredit: 0n });
+    const wallet = await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } });
+    expect(wallet.currentBalance).toBe(520_000_00n);
+  });
+
+  it("requires a refund wallet when forfeiting a pawn with unused advance interest", async () => {
+    const pawn = await acceptPawn(actor, input());
+    await changePawn(actor, pawn.id, { action: "PAY_INTEREST", walletId: "cash", amount: "25000", quotedVersion: 0 });
+    test.today = "2027-01-14";
+    const forfeit = { action: "FORFEIT", reason: "Deadline passed" } as const;
+    await expect(changePawn(actor, pawn.id, forfeit)).rejects.toMatchObject({ status: 422 });
+    await expect(changePawn(actor, pawn.id, { ...forfeit, walletId: "cash" })).resolves.toMatchObject({
+      status: "FORFEITED", interestPaid: 20_000_00n, interestCredit: 0n,
+    });
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(320_000_00n);
   });
 
   it("requires phone shop opt-in and preserves an accepted pawn's terms", async () => {

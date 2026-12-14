@@ -64,6 +64,8 @@ export function pawnInterest(principal: bigint, intakeDate: string, redeemDate: 
 type PawnBalance = Pick<PawnTerms, "earlyDays" | "earlyRateBps" | "monthlyRateBps"> & {
   principal: bigint | string;
   capitalizedInterest?: bigint | string;
+  periodInterestPaid?: bigint | string;
+  interestCredit?: bigint | string;
   date: string;
   renewedFrom?: string | null;
 };
@@ -76,13 +78,28 @@ export function pawnBalance(pawn: Pick<PawnBalance, "principal" | "capitalizedIn
   return BigInt(pawn.principal) + BigInt(pawn.capitalizedInterest ?? 0);
 }
 
+export function pawnInterestDue(pawn: PawnBalance): bigint {
+  return pawnMonthlyInterest(pawnBalance(pawn), pawn.monthlyRateBps) - BigInt(pawn.periodInterestPaid ?? 0);
+}
+
+export function splitPawnInterestPayment(payment: bigint, due: bigint) {
+  const applied = payment < due ? payment : due;
+  return { applied, credit: payment - applied };
+}
+
 /** Early redemption applies to the original term. A renewal starts the next term
  * after the previous deadline, so paying interest and redeeming on that deadline
  * does not collect a second term's interest. */
 export function pawnRedemption(pawn: PawnBalance, redeemDate: string) {
   const balance = pawnBalance(pawn);
-  const currentInterest = pawn.renewedFrom
+  const earned = pawn.renewedFrom
     ? (redeemDate <= pawn.renewedFrom ? 0n : pawnMonthlyInterest(balance, pawn.monthlyRateBps))
     : pawnInterest(balance, pawn.date, redeemDate, pawn);
-  return { balance, currentInterest, interestToCollect: balance - BigInt(pawn.principal) + currentInterest };
+  const outstanding = earned - BigInt(pawn.periodInterestPaid ?? 0);
+  const currentInterest = outstanding > 0n ? outstanding : 0n;
+  const refundInterest = outstanding < 0n ? -outstanding : 0n;
+  return {
+    balance, currentInterest, refundInterest, refundCredit: BigInt(pawn.interestCredit ?? 0),
+    interestToCollect: balance - BigInt(pawn.principal) + currentInterest,
+  };
 }
