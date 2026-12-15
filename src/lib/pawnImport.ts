@@ -74,6 +74,11 @@ interface PawnOpeningBalance {
 
 export interface PawnImportError { row: number; field?: string; reason: string }
 
+/** Stock transfers use the same opening-balance rules as CSV imports. */
+export function parseStockPawnOpening(fields: Partial<Record<(typeof columns)[number], string>>, terms: PawnTerms, today: string) {
+  return parsePawnOpenings(rowsToCsv([[...columns], columns.map((column) => fields[column] ?? "")]), terms, today);
+}
+
 export function parsePawnOpenings(csv: string, terms: PawnTerms, today: string) {
   const rows: { row: number; data: PawnOpeningBalance }[] = [];
   const errors: PawnImportError[] = [];
