@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Camera, Check, ClipboardCheck, Download, EyeOff, Plus, Printer, Search, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, Download, EyeOff, Plus, Printer, Search, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { playBeep, playError } from "@/lib/sound";
@@ -10,7 +10,7 @@ import { normalizeImei } from "@/lib/imeiInput";
 import { codeMatchesItem, itemMatchesQuery } from "@/lib/itemMaster";
 import { matchesWords } from "@/lib/searchWords";
 import { COUNT_REASONS, countReasonLabel } from "@/lib/stockCountReasons";
-import { Badge, Button, Card, ConfirmDialog, Empty, Input, Modal, ProgressBar, Select, Spinner, Switch, cn, useToast } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, Empty, Input, Modal, Select, Spinner, Switch, Table, cn, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { BarcodeScannerModal, scanningSupported } from "@/components/BarcodeScanner";
 
@@ -60,72 +60,37 @@ function CountList({ onOpen }: { onOpen: (id: string) => void }) {
   }, [push]);
   useEffect(load, [load]);
 
-  const empty = rows !== null && rows.length === 0;
-
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
-      <Card className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <ClipboardCheck size={18} className="text-blue-600" />
-          <span className="font-semibold">Stock count</span>
-          {canStart && !empty && (
-            <Button className="ml-auto" onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />New stock count</Button>
-          )}
-        </div>
-        <p className="text-sm text-gray-500">Check the shelf against your books, so a missing item is never overlooked.</p>
-      </Card>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Stock count</h2>
+        {canStart && <Button size="sm" onClick={() => setShowNew(true)}><Plus size={14} className="mr-1 inline" />New stock count</Button>}
+      </div>
 
-      {rows === null ? <Spinner /> : empty ? (
-        <Card className="space-y-4">
-          <div className="text-center">
-            <ClipboardCheck size={34} className="mx-auto text-blue-600" />
-            <div className="mt-2 font-semibold">Count your stock in 3 steps</div>
-          </div>
-          <ol className="space-y-3 text-sm">
-            {[
-              "Start a count — all items, or one shelf at a time.",
-              "Go through the list: scan an item, tap ✓ if it is all there, or enter how many you found.",
-              "Finish — your stock is corrected to what you counted.",
-            ].map((step, i) => (
-              <li key={step} className="flex items-start gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">{i + 1}</span>
-                <span className="pt-0.5">{step}</span>
-              </li>
-            ))}
-          </ol>
-          {canStart && (
-            <Button className="min-h-12 w-full text-base sm:min-h-10 sm:text-sm" onClick={() => setShowNew(true)}><Plus size={18} className="mr-1 inline" />Start a stock count</Button>
-          )}
-        </Card>
-      ) : (
-        <div className="space-y-2">
-          {rows.map((c) => (
-            <button key={c.id} type="button" onClick={() => onOpen(c.id)} className="block w-full text-left">
-              <Card className={cn("space-y-2 transition hover:border-blue-400", c.status === "OPEN" && "border-blue-300 dark:border-blue-800", (c.status === "CANCELLED" || c.status === "UNDONE") && "opacity-60")}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{c.txnNo}</span>
-                  <Badge status={c.status} />
-                  <span className="text-sm text-gray-500">{c.branch}</span>
-                  <span className="text-sm text-gray-500">·</span>
-                  <span className="text-sm text-gray-500">{c.categoryName || "All items"}</span>
-                  <span className="ml-auto text-xs tabular-nums text-gray-400">{dateTime(c.createdAt)}</span>
-                </div>
-                {c.status === "OPEN" ? (
-                  <div className="flex items-end gap-3">
-                    <div className="flex-1"><ProgressBar value={c.items ? c.counted / c.items : 0} label={<span className="tabular-nums">{c.counted} / {c.items}</span>} /></div>
-                    <span className="shrink-0 pb-0.5 text-sm font-semibold text-blue-600 dark:text-blue-400">Continue counting ›</span>
-                  </div>
-                ) : c.status === "COMPLETED" ? (
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    <span><span className="text-gray-500">Counted</span> <span className="tabular-nums font-medium">{c.counted} / {c.items}</span></span>
-                    <span className="text-red-600"><span>Short</span> <span className="tabular-nums font-medium">{c.short}</span>{seeCost && c.short > 0 && <span className="tabular-nums"> ({fmtMoney(c.shortValue, cur)})</span>}</span>
-                    <span className="text-green-700 dark:text-green-400"><span>Over</span> <span className="tabular-nums font-medium">{c.over}</span>{seeCost && c.over > 0 && <span className="tabular-nums"> ({fmtMoney(c.overValue, cur)})</span>}</span>
-                  </div>
-                ) : null}
-              </Card>
-            </button>
+      {rows === null ? <Spinner /> : rows.length === 0 ? <Empty message="No stock counts yet" /> : (
+        <Table grid dense csv={false} headers={["Stock count", "Branch", "Category", "Date", "Status", "Counted", "Short", "Over", ""]} rightAlign={[5, 6, 7]}>
+          {rows.map((count) => (
+            <tr key={count.id} className="[&_td]:px-2 [&_td]:py-1.5">
+              <td className="font-mono font-medium">{count.txnNo}</td>
+              <td>{count.branch}</td>
+              <td>{count.categoryName || "All items"}</td>
+              <td className="text-gray-500">{dateTime(count.createdAt)}</td>
+              <td><Badge status={count.status} /></td>
+              <td className="text-right tabular-nums">{count.counted} / {count.items}</td>
+              <td className="text-right tabular-nums">
+                {count.status === "COMPLETED" ? <span className={count.short > 0 ? "text-red-600" : undefined}>
+                  {count.short}{seeCost && count.short > 0 && ` (${fmtMoney(count.shortValue, cur)})`}
+                </span> : "—"}
+              </td>
+              <td className="text-right tabular-nums">
+                {count.status === "COMPLETED" ? <span className={count.over > 0 ? "text-green-700 dark:text-green-400" : undefined}>
+                  {count.over}{seeCost && count.over > 0 && ` (${fmtMoney(count.overValue, cur)})`}
+                </span> : "—"}
+              </td>
+              <td className="text-right"><Button size="sm" variant="secondary" onClick={() => onOpen(count.id)}>{count.status === "OPEN" ? "Continue counting" : "Details"}</Button></td>
+            </tr>
           ))}
-        </div>
+        </Table>
       )}
 
       {showNew && (
@@ -472,7 +437,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-2 pb-20 lg:pb-0">
+    <div className="space-y-2 pb-14 lg:pb-0">
       {/* Only on paper: what this report is, since the screen's own header is not printed. */}
       <div className="hidden space-y-1 border-b border-gray-300 pb-3 print:block">
         <div className="text-lg font-bold">Stock count report</div>
@@ -486,8 +451,8 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
 
       {/* Stays in view while the list scrolls: where this count is, the way to finish it, and the
           column heads, as a spreadsheet keeps its top row. */}
-      <div className="no-print sticky top-0 z-20 -mx-3 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95 sm:-mx-4">
-        <div className="space-y-1 px-3 pt-1.5 sm:px-4">
+      <div className="no-print sticky top-0 z-20 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95">
+        <div className="space-y-1 px-2 pt-1">
           <div className="flex items-center gap-1.5">
             <Button size="sm" variant="ghost" aria-label="Back" onClick={onBack}><ArrowLeft size={18} /></Button>
             <div className="min-w-0 flex-1">
@@ -509,7 +474,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
             <span className="text-[11px] tabular-nums text-gray-500">{counted.length} / {lines.length}</span>
           </div>
         </div>
-        <div className={cn(GRID, "mt-1 border-t border-gray-100 bg-gray-50 px-[13px] py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/60 sm:px-[29px]")}>
+        <div className={cn(GRID, "mt-1 border-t border-gray-100 bg-gray-50 px-[9px] py-1 text-xs font-semibold text-gray-500 dark:border-gray-800 dark:bg-gray-800/60")}>
           <div>Item</div><div className="text-right">Books</div><div className="text-right">Counted</div><div className="text-right">±</div>
         </div>
       </div>
@@ -533,7 +498,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
             onChange={(e) => setQ(e.target.value)}
             enterKeyHint="done"
             placeholder={editable ? "Scan, or search name, SKU or IMEI" : "Search name, SKU or barcode…"}
-            className="h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-8 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800/80 sm:text-sm"
+            className="h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-8 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800/80 sm:text-sm"
           />
           {q && (
             <button type="button" aria-label="Clear" className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" onClick={() => { setQ(""); inputRef.current?.focus(); }}>
@@ -714,14 +679,14 @@ function CountLine({ line, editable, blind, onSave, onWhy, onImei, onMove }: {
     : <span className={cn("font-bold", d < 0 ? "text-red-600" : "text-green-700 dark:text-green-400")}>{d > 0 ? `+${d}` : d}</span>;
 
   return (
-    <div className={cn("border-b border-gray-100 px-3 py-1 last:border-b-0 dark:border-gray-800", !blind && d !== null && d < 0 && "bg-red-50/60 dark:bg-red-950/20", !blind && d !== null && d > 0 && "bg-green-50/60 dark:bg-green-950/20")}>
-      <div className={cn(GRID, "min-h-[2.75rem]")}>
+    <div className={cn("border-b border-gray-100 px-2 py-0.5 last:border-b-0 even:bg-gray-50/70 dark:border-gray-800 dark:even:bg-gray-800/30", !blind && d !== null && d < 0 && "bg-red-50/60 even:bg-red-50/60 dark:bg-red-950/20 dark:even:bg-red-950/20", !blind && d !== null && d > 0 && "bg-green-50/60 even:bg-green-50/60 dark:bg-green-950/20 dark:even:bg-green-950/20")}>
+      <div className={cn(GRID, "min-h-8 text-xs")}>
         <div className="min-w-0">
           {/* Two lines allowed: names differ at the end (128GB Black, 256GB Blue), so cutting them off hides which one it is. */}
-          <div className="line-clamp-2 break-words text-[13px] font-medium leading-tight">{line.name}</div>
+          <div className="line-clamp-2 break-words text-xs font-medium leading-tight">{line.name}</div>
           <div className="truncate text-[11px] leading-tight text-gray-500">{[line.sku, line.category].filter(Boolean).join(" · ")}</div>
         </div>
-        <div className="text-right text-sm tabular-nums text-gray-600 dark:text-gray-300">{blind ? "•••" : line.expectedQty}</div>
+        <div className="text-right text-xs tabular-nums text-gray-600 dark:text-gray-300">{blind ? "•••" : line.expectedQty}</div>
         <div className="flex items-center justify-end gap-1">
           {/* "All there" copies the books figure, which a blind count must not do. Not part of the tab order. */}
           {editable && !blind && !line.trackSerial && untouched && (
@@ -730,7 +695,7 @@ function CountLine({ line, editable, blind, onSave, onWhy, onImei, onMove }: {
             </button>
           )}
           {line.trackSerial ? (
-            <button type="button" onClick={onImei} title="Tick IMEIs" className="h-8 w-14 rounded border border-blue-400 px-1.5 text-right text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+            <button type="button" onClick={onImei} title="Tick IMEIs" className="h-8 w-14 rounded border border-blue-400 px-1.5 text-right text-xs font-semibold tabular-nums text-blue-600 dark:text-blue-400">
               {line.countedQty ?? "?"}<span className="ml-0.5 text-[10px] font-normal">▸</span>
             </button>
           ) : editable ? (
