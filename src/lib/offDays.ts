@@ -1,3 +1,5 @@
+import { isValidBusinessDate } from "./dates";
+
 /** Report operating days, stored per shop under OFF_DAYS_KEY. No operating activity means
  *  closed by default. Explicit date overrides win over activity and the weekly schedule.
  *  The weekly schedule still allows a day with real activity to count as worked. */
@@ -18,9 +20,7 @@ export const NO_OFF_DAYS: OffDays = { weekly: [], days: [] };
 
 /** A real calendar date, not merely a string shaped like one (e.g. February 30). */
 export function isOffDayDate(date: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const parsed = new Date(`${date}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+  return isValidBusinessDate(date);
 }
 
 export function parseOffDays(raw: unknown): OffDays {

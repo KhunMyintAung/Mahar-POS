@@ -2,10 +2,11 @@ import { currencyLanguage } from "./currency";
 import { translateNotice } from "./telegramNoticeText";
 import { prisma } from "./prisma";
 import { sendMessageWith } from "./telegram";
-import { dateRangeUtc, shopClock, todayBusinessDate } from "./dates";
+import { shopClock, todayBusinessDate } from "./dates";
 import { inShopZone } from "./shopZone";
 import { computeDaySummary } from "@/services/summaryService";
 import { buildReport } from "@/services/reportService";
+import { summaryStatement } from "./reportSummary";
 
 /** The shop's send-only Telegram bot: it posts the live transaction feed and a daily
  *  report to chats the owner picks (themselves, a staff group, a channel) and never
@@ -108,20 +109,20 @@ export function notifyReportTargets(businessId: string, text: string): void {
 
 function money(minor: bigint): string {
   const neg = minor < 0n;
-  const whole = ((neg ? -minor : minor) / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${neg ? "-" : ""}${whole}`;
+  const absolute = neg ? -minor : minor;
+  const whole = (absolute / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const fraction = absolute % 100n;
+  return `${neg ? "-" : ""}${whole}${fraction ? `.${fraction.toString().padStart(2, "0")}` : ""}`;
 }
 
 /** One day's figures as a Telegram message: the day's income and expense by part of the
  *  shop (the same columns as the Reports daily summary) and its net profit or loss, then
  *  repairs, wallets and debts. */
 export async function buildDailyReport(businessId: string, date: string): Promise<string> {
-  const [business, day, summary, repairsIn, repairsDone, wallets] = await Promise.all([
+  const [business, day, summary, wallets] = await Promise.all([
     prisma.business.findUnique({ where: { id: businessId }, select: { name: true } }),
     buildReport(businessId, date, date),
     computeDaySummary(prisma, businessId, date),
-    prisma.repairJob.count({ where: { businessId, deletedAt: null, receivedAt: dateRangeUtc(date) } }),
-    prisma.repairJob.count({ where: { businessId, deletedAt: null, completedAt: dateRangeUtc(date) } }),
     prisma.wallet.findMany({
       where: { businessId, deletedAt: null, active: true },
       select: { name: true, currency: true, currentBalance: true },
@@ -129,7 +130,8 @@ export async function buildDailyReport(businessId: string, date: string): Promis
     }),
   ]);
   const t = day.totals;
-  const parts = ([["sales", "အရောင်း"], ["service", "ဝန်ဆောင်မှု"], ["topup", "ဖုန်းဘေ"]] as const).filter(([k]) => day.shown[k]);
+  const totals = summaryStatement(t);
+  const parts = ([["sales", "အရောင်း"], ["service", "ဝန်ဆောင်မှု"]] as const).filter(([k]) => day.shown[k]);
   const col = (label: string, v: bigint) => `   • ${label}: ${money(v)}`;
 
   const lines = [
@@ -138,17 +140,17 @@ export async function buildDailyReport(businessId: string, date: string): Promis
     "",
     "💰 ဝင်ငွေ",
     ...parts.map(([k, label]) => col(label, t.inc[k])),
-    col("အခြား ဝင်ငွေ", t.inc.other),
+    col("အခြား ဝင်ငွေ", totals.otherIncome),
     `   = ဝင်ငွေ စုစုပေါင်း: ${money(t.inc.total)} ${day.currency}`,
     "",
     "💸 ထွက်ငွေ",
     ...parts.map(([k, label]) => col(label, t.exp[k])),
-    col("အခြား ထွက်ငွေ", t.exp.other),
-    `   = ထွက်ငွေ စုစုပေါင်း: ${money(t.exp.total)} ${day.currency}`,
+    col("အခြား ထွက်ငွေ", totals.otherExpense),
+    `   = ထွက်ငွေ စုစုပေါင်း: ${money(totals.expense)} ${day.currency}`,
     "",
-    `${t.net >= 0n ? "📈 အသားတင် အမြတ်" : "📉 အသားတင် အရှုံး"}: ${money(t.net)} ${day.currency}`,
+    `${totals.net >= 0n ? "📈 အသားတင် အမြတ်" : "📉 အသားတင် အရှုံး"}: ${money(totals.net)} ${day.currency}`,
     "",
-    `🔧 ပြင်ဆင်မှု လက်ခံ: ${repairsIn} · ပြီး: ${repairsDone}`,
+    `🔧 ပြင်ဆင်မှု လက်ခံ: ${day.repairs.received} · ပြီး: ${day.repairs.finished}`,
     "",
     "👛 လက်ရှိ Wallet များ:",
     ...wallets.map((w) => `   • ${w.name}: ${money(w.currentBalance)} ${w.currency}`),

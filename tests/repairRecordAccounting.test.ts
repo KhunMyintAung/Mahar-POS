@@ -31,7 +31,10 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/sequence", () => ({ nextNumber: mocks.nextNumber }));
 vi.mock("@/services/currencyService", () => ({ businessCurrency: async () => mocks.currency }));
 vi.mock("@/lib/moduleAccess", () => ({ loadModuleAccess: async () => ({ features: { pos: true, repair: true, biller: true } }) }));
-vi.mock("@/lib/auth", () => ({ getAuthUser: mocks.getAuthUser, can: (user: { permissions: string[] }, perm: string) => user.permissions.includes(perm) }));
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/auth")>(),
+  getAuthUser: mocks.getAuthUser,
+}));
 vi.mock("@/lib/shopZone", () => ({ inShopZone: (_id: string, fn: () => unknown) => fn() }));
 vi.mock("@/lib/telegramNotify", () => ({ notifyAuditFeed: vi.fn(), repairStatusNotice: vi.fn(() => "paid"), repairNewNotice: vi.fn(() => "new") }));
 vi.mock("next/server", async () => {
@@ -45,6 +48,9 @@ import { setShopZone } from "@/lib/dates";
 import { createRepairJob, deleteRepairJob, payRepairBalance, updateRepairDetails, updateRepairStatus } from "@/services/repairService";
 import { computeDayIncome, computeDaySummary } from "@/services/summaryService";
 import { buildReport, REPAIR_PARTS_LABEL } from "@/services/reportService";
+import { GET as fullReport } from "@/app/api/v1/reports/full/route";
+import { GET as csvReport } from "@/app/api/v1/reports/csv/route";
+import { GET as xlsxReport } from "@/app/api/v1/reports/xlsx/route";
 import { serviceEntriesOn } from "@/services/repairProfitService";
 import { PATCH as detailsPatch } from "@/app/api/v1/repairs/[id]/details/route";
 import { POST as payPost } from "@/app/api/v1/repairs/[id]/pay/route";
@@ -71,7 +77,7 @@ const flow = (money: "record" | "job", parts: "job" | "stock" = "job") => {
 };
 const ledgerEntry = (direction: "DEBIT" | "CREDIT", amount: bigint, refType = "REPAIR_PAYMENT") => ({
   id: "entry-1", walletId: "wallet-1", businessId: base.businessId, direction, amount,
-  refType, refId: "job-1", createdAt: at,
+  refType, refId: "job-1", createdAt: at, wallet: { currency: "MMK" },
 });
 const categories = [
   { name: "Daily Service Income", systemKey: "DAILY_SERVICE", type: "INCOME" },
@@ -293,6 +299,44 @@ describe("repair details API", () => {
 });
 
 describe("main financial accounting and real history", () => {
+  it.each([fullReport, csvReport, xlsxReport])("rejects a report outside the viewer's branch scope", async (handler) => {
+    db.business.findUnique.mockResolvedValue({ proUntil: new Date("2099-01-01") });
+    mocks.getAuthUser.mockResolvedValue({
+      id: "user-1", businessId: base.businessId, allBranches: false, branchIds: ["branch-1"], permissions: ["report.view", "report.export"],
+    });
+    const response = await handler(new NextRequest("http://localhost/api/v1/reports?branchId=branch-2"), { params: Promise.resolve({}) });
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe("No access to this branch");
+    expect(db.sale.findMany).not.toHaveBeenCalled();
+  });
+
+  it("uses recorded biller profit once, without rounding its cost to whole thousands", async () => {
+    db.billerTxn.findMany.mockResolvedValue([{
+      id: "biller-sale", kind: "SALE", cashAmount: 5_000_00n, profit: 365_00n,
+      createdAt: at, biller: { type: "ELOAD" },
+    }]);
+    db.incomeExpense.findMany.mockResolvedValue([{
+      ...entry("INCOME", 365_00n), categoryName: "Bill Profit", billerTxnId: "biller-sale",
+    }]);
+    const report = await buildReport(base.businessId, date, date);
+    expect(report.totals).toMatchObject({
+      totalIncome: 5_000_00n, topupCost: 4_635_00n, netProfit: 365_00n,
+    });
+    expect(report.otherIncomeBy.Total).toEqual([{ label: "Bill Profit", amount: 365_00n }]);
+    expect(db.billerTxn.findMany.mock.calls[0][0].where.biller).toEqual({ currency: "MMK" });
+  });
+
+  it("downloads a standard Excel workbook for an authorized report viewer", async () => {
+    db.business.findUnique.mockResolvedValue({ proUntil: new Date("2099-01-01") });
+    mocks.getAuthUser.mockResolvedValue({
+      id: "user-1", businessId: base.businessId, allBranches: false, branchIds: ["branch-1"], permissions: ["report.export"],
+    });
+    const response = await xlsxReport(new NextRequest(`http://localhost/api/v1/reports/xlsx?period=day&date=${date}&format=standard`), { params: Promise.resolve({}) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toBe(`attachment; filename="standard-report-${date}.xlsx"`);
+    expect(Buffer.from(await response.arrayBuffer()).subarray(0, 2).toString()).toBe("PK");
+  });
+
   it.each([
     ["record", "job", false], ["record", "stock", false], ["job", "stock", false], ["job", "job", true],
   ] as const)("only %s money / %s parts has extra job cost: %s", (money, parts, counted) => {
@@ -364,6 +408,10 @@ describe("main financial accounting and real history", () => {
     expect(report.totals.service).toBe(money === "record" ? 50_000_00n : 55_000_00n);
     expect(report.totals.expService).toBe(money === "record" ? 17_000_00n : 32_000_00n);
     expect(report.totals.netCash).toBe(5_000_00n);
+    expect(db.repairJob.count.mock.calls).toHaveLength(4);
+    for (const [args] of db.repairJob.count.mock.calls) {
+      expect(args.where).toMatchObject({ branchId: { in: ["branch-1"] } });
+    }
     expect(report.expenseByCategory.some((c) => c.name === REPAIR_PARTS_LABEL)).toBe(money === "job");
     if (money === "job") {
       expect(report.serviceBy.Total).toContainEqual(expect.objectContaining({ amount: 5_000_00n }));
@@ -426,7 +474,8 @@ describe("main financial accounting and real history", () => {
     db.walletLedgerEntry.findMany.mockResolvedValue([
       { ...ledgerEntry("CREDIT", 200_000_00n, "PAWN_ADVANCE"), createdAt },
       { ...ledgerEntry("DEBIT", 200_000_00n, "PAWN_REDEMPTION"), createdAt },
-      { ...ledgerEntry("DEBIT", 10_000_00n, "PAWN_INTEREST"), createdAt },
+      { ...ledgerEntry("DEBIT", 10_000_00n, "PAWN_INTEREST"), createdAt, walletId: "archived-wallet" },
+      { ...ledgerEntry("DEBIT", 500_00n, "PAWN_INTEREST"), createdAt, wallet: { currency: "THB" } },
     ]);
     db.walletLedgerEntry.groupBy.mockResolvedValue([{ direction: "DEBIT", _sum: { amount: 10_000_00n } }]);
 

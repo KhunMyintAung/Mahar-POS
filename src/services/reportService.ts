@@ -205,14 +205,19 @@ function sectionsFor(features: FeatureVisibility): ReportSections {
 /** Money filed under a part the shop does not run (say a Daily Service Income entry in a
  *  mini mart) is counted as Other, so totals stay whole and no empty column shows. */
 function foldHidden(r: PeriodRow, shown: ReportSections) {
+  if (!shown.sales) {
+    r.otherIncome += r.sales; r.expGeneral += r.expSales + r.costOfSales;
+    r.expense += r.costOfSales;
+    r.sales = 0n; r.expSales = 0n; r.directSales = 0n; r.costOfSales = 0n;
+  }
   if (!shown.service) {
     r.otherIncome += r.service; r.expGeneral += r.expService;
     r.service = 0n; r.expService = 0n; r.directService = 0n;
   }
   if (!shown.topup) {
-    // Only the margin is the shop's; the rest of top-up cash belongs to the operator.
-    r.otherIncome += r.topupMargin; r.expGeneral += r.expTopup;
-    r.topup = 0n; r.topupMargin = 0n; r.expTopup = 0n; r.floatBought = 0n; r.directTopup = 0n;
+    r.otherIncome += r.topup; r.expGeneral += r.expTopup + r.topupCost;
+    r.expense += r.topupCost;
+    r.topup = 0n; r.topupMargin = 0n; r.expTopup = 0n; r.directTopup = 0n; r.topupCost = 0n;
   }
 }
 
@@ -336,7 +341,8 @@ export function cashTypeOf(l: { refType: string; refId: string | null }, reverse
 }
 
 export async function buildReport(businessId: string, from: string, to: string, branchIds?: string[]): Promise<Report> {
-  const groupBy: "day" | "month" = periodKeys(from, to, "day").length > 62 ? "month" : "day";
+  const dayKeys = periodKeys(from, to, "day");
+  const groupBy = dayKeys.length > 62 ? "month" : "day";
   const keyOf = (date: string) => (groupBy === "day" ? date : date.slice(0, 7));
   const range = { gte: dateRangeUtc(from).gte, lt: dateRangeUtc(to).lt };
   const branch = branchIds ? { branchId: { in: branchIds } } : {};
@@ -353,10 +359,10 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }),
     prisma.walletLedgerEntry.findMany({
       where: { businessId, createdAt: range, ...branch },
-      select: { walletId: true, direction: true, amount: true, refType: true, refId: true, createdAt: true },
+      select: { walletId: true, direction: true, amount: true, refType: true, refId: true, createdAt: true, wallet: { select: { currency: true } } },
     }),
     prisma.billerTxn.findMany({
-      where: { businessId, voidedAt: null, kind: { in: ["SALE", "TOPUP"] }, createdAt: range, ...branch },
+      where: { businessId, voidedAt: null, kind: { in: ["SALE", "TOPUP"] }, createdAt: range, biller: { currency: main }, ...branch },
       select: { id: true, kind: true, cashAmount: true, profit: true, createdAt: true, channel: true, note: true, biller: { select: { type: true } } },
     }),
     prisma.incomeExpense.findMany({
@@ -364,10 +370,10 @@ export async function buildReport(businessId: string, from: string, to: string, 
       select: { type: true, categoryName: true, amount: true, date: true, billerTxnId: true, purchaseId: true, fromPurchaseId: true },
     }),
     prisma.category.findMany({ where: { businessId, systemKey: { not: null } }, select: { name: true, type: true, systemKey: true } }),
-    prisma.repairJob.count({ where: { businessId, deletedAt: null, receivedAt: range } }),
-    prisma.repairJob.count({ where: { businessId, deletedAt: null, completedAt: range } }),
-    prisma.repairJob.count({ where: { businessId, deletedAt: null, deliveredAt: range } }),
-    prisma.repairJob.count({ where: { businessId, deletedAt: null, status: "CANCELLED", updatedAt: range } }),
+    prisma.repairJob.count({ where: { businessId, deletedAt: null, receivedAt: range, ...branch } }),
+    prisma.repairJob.count({ where: { businessId, deletedAt: null, completedAt: range, ...branch } }),
+    prisma.repairJob.count({ where: { businessId, deletedAt: null, deliveredAt: range, ...branch } }),
+    prisma.repairJob.count({ where: { businessId, deletedAt: null, status: "CANCELLED", updatedAt: range, ...branch } }),
     prisma.wallet.findMany({ where: { businessId, deletedAt: null, ...(branchIds ? { branchId: { in: branchIds } } : {}) }, select: { id: true, name: true, currency: true, currentBalance: true }, orderBy: { name: "asc" } }),
     prisma.purchase.aggregate({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, _sum: { total: true }, _count: true }),
     prisma.pawnInterestCreditApplication.groupBy({
@@ -377,16 +383,19 @@ export async function buildReport(businessId: string, from: string, to: string, 
 
   // Worked out day by day, then added up into months: each day's cost is counted the same way
   // whatever range it is reported in, so a month is always the sum of its days.
-  const rows = new Map(periodKeys(from, to, "day").map((k) => [k, zeroRow(k)]));
+  const rows = new Map(dayKeys.map((k) => [k, zeroRow(k)]));
   const at = (date: string) => rows.get(date) ?? rows.set(date, zeroRow(date)).get(date)!;
 
   for (const s of sales) { const r = at(s.date); r.sales += s.total; r.salesCost += s.totalCost; }
-  const mmkWallets = new Set(wallets.filter((w) => w.currency === main).map((w) => w.id));
   // What the Service column is made of, line by line: each repair payment under its voucher.
   const serviceBy = new Map<string, { date: string; label: string; amount: bigint }[]>();
   const addService = (period: string, date: string, label: string, amount: bigint) => {
     if (amount === 0n) return;
-    for (const key of [period, "Total"]) serviceBy.set(key, [...(serviceBy.get(key) ?? []), { date, label, amount }]);
+    for (const key of [period, "Total"]) {
+      const list = serviceBy.get(key);
+      if (list) list.push({ date, label, amount });
+      else serviceBy.set(key, [{ date, label, amount }]);
+    }
   };
   const repairIds = repairFlow.money === "record" ? [] : [...new Set(ledger.filter((l) => (l.refType === "REPAIR_DEPOSIT" || l.refType === "REPAIR_PAYMENT") && l.refId).map((l) => l.refId!))];
   // A reversal is cash only if what it undoes was: undoing a transfer between the shop's own
@@ -407,38 +416,39 @@ export async function buildReport(businessId: string, from: string, to: string, 
     pawnInterestByPeriod.set(period, (pawnInterestByPeriod.get(period) ?? 0n) + amount);
   }
   for (const credit of pawnCredit) addPawnInterest(credit.date, credit._sum.amount ?? 0n);
+  const movementByWallet = new Map<string, { moneyIn: bigint; moneyOut: bigint }>();
   for (const l of ledger) {
+    const movement = movementByWallet.get(l.walletId) ?? { moneyIn: 0n, moneyOut: 0n };
+    if (l.direction === "DEBIT") movement.moneyIn += l.amount; else movement.moneyOut += l.amount;
+    movementByWallet.set(l.walletId, movement);
+
+    // Archived wallets are omitted from the balances list, but their ledger history still counts.
+    if (l.wallet.currency !== main) continue;
     const date = businessDateOf(l.createdAt);
     const r = at(date);
+    const cashType = cashTypeOf(l, reversedType);
     // Record-only job history is not service revenue. Keep every actual ledger movement
     // in cashIn/cashOut below; Daily Service Income/Expense supplies financial service totals.
     if (repairFlow.money === "job" && (l.refType === "REPAIR_DEPOSIT" || l.refType === "REPAIR_PAYMENT")) {
-      if (mmkWallets.has(l.walletId)) {
-        const amount = l.direction === "DEBIT" ? l.amount : -l.amount;
-        r.service += amount;
-        const job = l.refId ? repairJobs.get(l.refId) : undefined;
-        const who = job ? [job.jobNo, job.customerName || `${job.deviceBrand} ${job.deviceModel}`.trim()].filter(Boolean).join(" · ") : "Repair";
-        addService(keyOf(date), date, `${who} · ${l.refType === "REPAIR_DEPOSIT" ? "Deposit" : "Payment"}${amount < 0n ? " (refund)" : ""}`, amount);
-      }
+      const amount = l.direction === "DEBIT" ? l.amount : -l.amount;
+      r.service += amount;
+      const job = l.refId ? repairJobs.get(l.refId) : undefined;
+      const who = job ? [job.jobNo, job.customerName || `${job.deviceBrand} ${job.deviceModel}`.trim()].filter(Boolean).join(" · ") : "Repair";
+      addService(keyOf(date), date, `${who} · ${l.refType === "REPAIR_DEPOSIT" ? "Deposit" : "Payment"}${amount < 0n ? " (refund)" : ""}`, amount);
     }
-    if (mmkWallets.has(l.walletId) && ledgerMovesCash(cashTypeOf(l, reversedType))) {
+    if (ledgerMovesCash(cashType)) {
       if (l.direction === "DEBIT") r.cashIn += l.amount; else r.cashOut += l.amount;
     }
-    if (mmkWallets.has(l.walletId) && cashTypeOf(l, reversedType) === "PAWN_INTEREST") {
+    if (cashType === "PAWN_INTEREST") {
       addPawnInterest(date, l.direction === "DEBIT" ? l.amount : -l.amount);
     }
   }
   const profitBooked = new Set(entries.filter((e) => e.type === "INCOME" && e.billerTxnId).map((e) => e.billerTxnId));
-  // Each day's top-up money, to show in whole thousands (below).
-  const dayTopup = new Map<string, bigint>();
-  const addDayTopup = (day: string, amount: bigint) => dayTopup.set(day, (dayTopup.get(day) ?? 0n) + amount);
   for (const b of billerSales) {
     // A top-up card sold on the till is already in the POS sale. The biller row still
     // carries the channel and the card count, and the split below still reads its cash.
     if (!includeBillerInTopupIncome(b.note)) continue;
-    const day = businessDateOf(b.createdAt);
-    addBillerTxn(at(day), b, profitBooked.has(b.id));
-    if (b.kind === "SALE") addDayTopup(day, b.cashAmount - b.profit);
+    addBillerTxn(at(businessDateOf(b.createdAt)), b, profitBooked.has(b.id));
   }
   const keyByName = new Map(keyedCats.filter((c) => c.type === "INCOME").map((c) => [c.name.toLowerCase(), c.systemKey]));
   const expenseKey = new Map(keyedCats.filter((c) => c.type === "EXPENSE").map((c) => [c.name.toLowerCase(), c.systemKey]));
@@ -472,8 +482,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
       const bucket = bucketForKey(keyByName.get(name.toLowerCase()));
       if (bucket === "sales") r.sales += e.amount;
       else if (bucket === "service") { r.service += e.amount; addService(keyOf(e.date), e.date, name, e.amount); }
-      // Bill income is the shop's own margin, all of it: not top-up cash to round to thousands
-      // (rounding it would count the odd hundreds again, as Bill Profit).
+      // Bill income entered directly is all margin.
       else if (bucket === "topup") { r.topup += e.amount; r.topupMargin += e.amount; }
       else { r.otherIncome += e.amount; addOther(keyOf(e.date), name, e.amount); }
       incomeCats.set(name, (incomeCats.get(name) ?? 0n) + e.amount);
@@ -508,21 +517,11 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }
   }
 
-  // A day's top-up shows in whole thousands, as the shop counts it; what is left over
-  // (170,292 → 170,000 and 292) is the shop's, under Other income as Bill Profit.
-  for (const [day, amount] of dayTopup) {
-    const rest = amount > 0n ? amount % 1000_00n : 0n;
-    if (rest === 0n) continue;
-    const r = at(day);
-    r.topup -= rest; r.otherIncome += rest; r.billProfit += rest;
-    addOther(keyOf(day), "Bill Profit", rest);
-  }
-
   // A shop buying parts per repair job (Settings → Repairs): each job's parts cost comes off
   // service profit on the day it was paid. A shop taking parts from stock counted them when
   // it bought them (a Service purchase), so not again. Record-only jobs keep their costs
   // internally; real costs are Daily Service Expense, not a second expense from job fields.
-  if (shown.service && countsRepairJobParts(repairFlow)) {
+  if (countsRepairJobParts(repairFlow)) {
     for (const j of await jobsPaidBetween(businessId, from, to, branchIds)) {
       if (j.partsCost <= 0n) continue;
       const r = at(j.paidDate);
@@ -549,18 +548,22 @@ export async function buildReport(businessId: string, from: string, to: string, 
   const floatStart = floatFrom._min.date ?? NEVER;
 
   const finish = (r: PeriodRow) => {
-    const totalIncome = r.sales + r.service + r.topup + r.otherIncome;
+    const summary = incomeExpenseOf(r);
+    const totalIncome = summary.inc.total;
     // Top-up counts at what is left of its cash once its cost is off: the rest of that cash
     // is the operator's credit passing through.
-    const grossProfit = r.sales - r.costOfSales + r.service + (r.topup - r.topupCost) + r.otherIncome;
-    const netProfit = grossProfit - r.expense - r.salary;
-    return { ...r, totalIncome, grossProfit, netProfit, netCash: r.cashIn - r.cashOut, margin: grossMarginOf(r), ...incomeExpenseOf(r) };
+    const grossProfit = totalIncome - r.costOfSales - r.topupCost;
+    const netProfit = summary.net - r.salary;
+    return { ...r, totalIncome, grossProfit, netProfit, netCash: r.cashIn - r.cashOut, margin: grossMarginOf(r), ...summary };
   };
   const grouped = new Map<string, PeriodRow>();
   for (const r of [...rows.values()].sort((a, b) => a.period.localeCompare(b.period))) {
-    foldHidden(r, shown);
     countCosts(r, r.period >= purchaseFrom, r.period >= floatStart);
     const key = keyOf(r.period);
+    if (!shown.sales) addOther(key, "Sales", r.sales);
+    if (!shown.service) addOther(key, "Service", r.service);
+    if (!shown.topup) addOther(key, "Top-up", r.topup);
+    foldHidden(r, shown);
     grouped.set(key, addRow(grouped.get(key) ?? zeroRow(key), r));
   }
   const ordered = [...grouped.values()].map(finish);
@@ -581,9 +584,12 @@ export async function buildReport(businessId: string, from: string, to: string, 
     where: { businessId, createdAt: { gte: range.lt }, walletId: { in: wallets.map((w) => w.id) } },
     _sum: { amount: true },
   });
-  const net = (list: { walletId: string; direction: string; amount: bigint }[], id: string) =>
-    list.filter((x) => x.walletId === id).reduce((a, x) => a + (x.direction === "DEBIT" ? x.amount : -x.amount), 0n);
-  const afterFlat = after.map((a) => ({ walletId: a.walletId, direction: a.direction, amount: a._sum.amount ?? 0n }));
+  const netAfterByWallet = new Map<string, bigint>();
+  for (const entry of after) {
+    const amount = entry._sum.amount ?? 0n;
+    const signed = entry.direction === "DEBIT" ? amount : -amount;
+    netAfterByWallet.set(entry.walletId, (netAfterByWallet.get(entry.walletId) ?? 0n) + signed);
+  }
 
   const totals = finish(sum);
   const stockByBrand = settings.stockColumns === "auto" ? phoneShop : settings.stockColumns === "brand";
@@ -601,10 +607,8 @@ export async function buildReport(businessId: string, from: string, to: string, 
     salesByItem: [...byItem.values()].map((i) => ({ ...i, profit: i.revenue - i.cost })).sort((a, b) => Number(b.revenue - a.revenue)),
     repairs: { received: jobsIn, finished: jobsDone, delivered: jobsDelivered, cancelled: jobsCancelled, collected: sum.service },
     wallets: wallets.map((w) => {
-      const closing = w.currentBalance - net(afterFlat, w.id);
-      const inRange = ledger.filter((l) => l.walletId === w.id);
-      const moneyIn = inRange.filter((l) => l.direction === "DEBIT").reduce((a, l) => a + l.amount, 0n);
-      const moneyOut = inRange.filter((l) => l.direction === "CREDIT").reduce((a, l) => a + l.amount, 0n);
+      const closing = w.currentBalance - (netAfterByWallet.get(w.id) ?? 0n);
+      const { moneyIn, moneyOut } = movementByWallet.get(w.id) ?? { moneyIn: 0n, moneyOut: 0n };
       return { name: w.name, currency: w.currency, opening: closing - moneyIn + moneyOut, moneyIn, moneyOut, closing };
     }),
     repairParts: repairFlow.parts,

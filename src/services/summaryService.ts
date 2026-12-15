@@ -32,6 +32,7 @@ export async function computeDaySummary(
   // totalMmk is the shop's main currency (MMK, USD or THB); THB is counted on its own only
   // as a second currency held beside it.
   const main = await businessCurrency(businessId, tx);
+  const primaryScope = { businessId, currency: main, ...branchFilter };
   let totalMmk = 0n, totalThb = 0n, thbWallets = 0;
   const lowBalance = [];
   for (const w of wallets) {
@@ -46,27 +47,27 @@ export async function computeDaySummary(
   const [newCredit, collected, outstandingCredit, newPayable, paidPayable, outstandingPayable] =
     await Promise.all([
       tx.receivable.aggregate({
-        where: { businessId, deletedAt: null, creditDate: date, ...branchFilter },
+        where: { ...primaryScope, deletedAt: null, creditDate: date },
         _sum: { originalAmount: true },
       }),
       tx.receivablePayment.aggregate({
-        where: { date, receivable: { businessId, ...branchFilter } },
+        where: { date, receivable: primaryScope },
         _sum: { amount: true },
       }),
       tx.receivable.aggregate({
-        where: { businessId, deletedAt: null, status: { notIn: ["PAID", "CANCELLED", "WRITTEN_OFF"] }, ...branchFilter },
+        where: { ...primaryScope, deletedAt: null, status: { notIn: ["PAID", "CANCELLED", "WRITTEN_OFF"] } },
         _sum: { remainingAmount: true },
       }),
       tx.payable.aggregate({
-        where: { businessId, deletedAt: null, payableDate: date, ...branchFilter },
+        where: { ...primaryScope, deletedAt: null, payableDate: date },
         _sum: { originalAmount: true },
       }),
       tx.payablePayment.aggregate({
-        where: { date, payable: { businessId, ...branchFilter } },
+        where: { date, payable: primaryScope },
         _sum: { amount: true },
       }),
       tx.payable.aggregate({
-        where: { businessId, deletedAt: null, status: { notIn: ["PAID", "CANCELLED", "WRITTEN_OFF"] }, ...branchFilter },
+        where: { ...primaryScope, deletedAt: null, status: { notIn: ["PAID", "CANCELLED", "WRITTEN_OFF"] } },
         _sum: { remainingAmount: true },
       }),
     ]);
@@ -74,18 +75,18 @@ export async function computeDaySummary(
   // --- Income / Expense
   const [income, expense] = await Promise.all([
     tx.incomeExpense.aggregate({
-      where: { businessId, deletedAt: null, type: "INCOME", status: "COMPLETED", date, ...branchFilter },
+      where: { ...primaryScope, deletedAt: null, type: "INCOME", status: "COMPLETED", date },
       _sum: { amount: true },
     }),
     tx.incomeExpense.aggregate({
-      where: { businessId, deletedAt: null, type: "EXPENSE", status: "COMPLETED", date, ...branchFilter },
+      where: { ...primaryScope, deletedAt: null, type: "EXPENSE", status: "COMPLETED", date },
       _sum: { amount: true },
     }),
   ]);
 
   // Net cash movement from the ledger for the date
   const ledger = await tx.walletLedgerEntry.findMany({
-    where: { businessId, createdAt: range, ...(branchIds ? { branchId: { in: branchIds } } : {}) },
+    where: { businessId, createdAt: range, wallet: { currency: main }, ...branchFilter },
     select: { direction: true, amount: true },
   });
   let netCash = 0n;
@@ -150,7 +151,7 @@ export async function computeDayIncome(
     tx.billerTxn.aggregate({
       // Till cards are inside the POS sale total. Leave them out of this top-up sum.
       where: {
-        businessId, voidedAt: null, createdAt: range, kind: "SALE", ...branch,
+        businessId, voidedAt: null, createdAt: range, kind: "SALE", biller: { currency: main }, ...branch,
         OR: [{ note: null }, { note: { not: { startsWith: "pos-sale:" } } }],
       },
       _sum: { cashAmount: true },
