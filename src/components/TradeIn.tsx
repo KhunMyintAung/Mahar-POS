@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BatteryMedium, CheckCircle2, ClipboardCheck, History, Search, Smartphone, UserRound, Wallet as WalletIcon, Wrench, X, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Search, Smartphone, UserRound, Wallet as WalletIcon, Wrench, X, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
-import { Button, Card, CardTitle, Input, Select, Modal, Spinner, StatCard, cn, useToast } from "@/components/ui";
+import { Button, Empty, Input, Select, Modal, Spinner, Table, cn, useToast } from "@/components/ui";
 import { normalizeImei } from "@/lib/imeiInput";
 import { BODY_CONDITIONS, QC_GRADES, QC_GRADE_TEXT, type QcGrade } from "@/lib/tradeInQc";
 import { matchesWords } from "@/lib/searchWords";
@@ -32,6 +32,7 @@ const PICK_LOOK = "border-gray-200 text-gray-600 hover:border-gray-300 dark:bord
 export function TradeInList({ wallets, reloadKey, canAct }: { wallets: Wallet[]; reloadKey: number; canAct: boolean }) {
   const [phones, setPhones] = useState<Phone[] | null>(null);
   const [done, setDone] = useState<Phone[]>([]);
+  const [filter, setFilter] = useState("");
   const [qcFor, setQcFor] = useState<Phone | null>(null);
   const [repairedFor, setRepairedFor] = useState<Phone | null>(null);
   const { push } = useToast();
@@ -45,53 +46,40 @@ export function TradeInList({ wallets, reloadKey, canAct }: { wallets: Wallet[];
   if (!phones) return <Spinner />;
   const qc = phones.filter((p) => p.status === "QC");
   const inRepair = phones.filter((p) => p.status === "IN_REPAIR");
+  const visible = filter === "done" ? done : filter ? phones.filter((phone) => phone.status === filter) : [...qc, ...inRepair, ...done];
   // What the phones not yet on the shelf have cost so far.
   const held = phones.reduce((sum, p) => sum + BigInt(p.cost ?? "0") + BigInt(p.repair?.partsCost ?? "0"), 0n);
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        <StatCard label="Waiting for QC" value={qc.length} tone="amber" />
-        <StatCard label="In repair" value={inRepair.length} tone="blue" />
-        <div className="col-span-2 sm:col-span-1"><StatCard label="Money in these phones" value={fmtMoney(held.toString())} /></div>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <span><span className="text-gray-500">Waiting for QC</span> <b className="tabular-nums">{qc.length}</b></span>
+        <span><span className="text-gray-500">In repair</span> <b className="tabular-nums">{inRepair.length}</b></span>
+        <span><span className="text-gray-500">Money in these phones</span> <b className="tabular-nums">{fmtMoney(held.toString())}</b></span>
+        <div className="sm:ml-auto">
+          <Select aria-label="Status" value={filter} onChange={(event) => setFilter(event.target.value)} className="min-h-9! px-2 py-1 text-sm">
+            <option value="">All statuses</option>
+            <option value="QC">Waiting for QC</option>
+            <option value="IN_REPAIR">In repair</option>
+            <option value="done">Checked in the last 30 days</option>
+          </Select>
+        </div>
       </div>
 
-      <Section icon={ClipboardCheck} title="Waiting for QC" count={qc.length} empty="No phones waiting for QC">
-        {qc.map((p) => (
-          <PhoneRow key={p.id} p={p}>
-            {canAct && <Button size="sm" onClick={() => setQcFor(p)}><ClipboardCheck size={14} className="mr-1 inline" />QC</Button>}
-          </PhoneRow>
-        ))}
-      </Section>
-      <Section icon={Wrench} title="In repair" count={inRepair.length} empty="No phones in repair">
-        {inRepair.map((p) => (
-          <PhoneRow key={p.id} p={p}>
-            {canAct && <Button size="sm" onClick={() => setRepairedFor(p)}><CheckCircle2 size={14} className="mr-1 inline" />Repair done</Button>}
-          </PhoneRow>
-        ))}
-      </Section>
-      {done.length > 0 && (
-        <Section icon={History} title="Checked in the last 30 days" count={done.length} empty="">
-          {done.map((p) => <PhoneRow key={p.id} p={p} />)}
-        </Section>
-      )}
+      {visible.length ? (
+        <Table grid dense csv={false} headers={["Phone", "IMEI", "Seller", "Received at", "Status", "Price paid", "Total cost", ""]} rightAlign={[5, 6]}>
+          {visible.map((phone) => (
+            <PhoneRow key={phone.id} phone={phone}>
+              {canAct && phone.status === "QC" && <Button size="sm" onClick={() => setQcFor(phone)}>QC</Button>}
+              {canAct && phone.status === "IN_REPAIR" && <Button size="sm" variant="secondary" onClick={() => setRepairedFor(phone)}>Repair done</Button>}
+            </PhoneRow>
+          ))}
+        </Table>
+      ) : <Empty message="No trade-in phones found" />}
 
       <QcModal phone={qcFor} onClose={() => setQcFor(null)} onDone={() => { setQcFor(null); load(); }} />
       <RepairedModal phone={repairedFor} wallets={wallets} onClose={() => setRepairedFor(null)} onDone={() => { setRepairedFor(null); load(); }} />
     </div>
-  );
-}
-
-function Section({ icon, title, count, empty, children }: { icon: LucideIcon; title: string; count: number; empty: string; children: ReactNode }) {
-  return (
-    <Card>
-      <CardTitle icon={icon} title={title}>
-        <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-gray-600 dark:bg-gray-800 dark:text-gray-300">{count}</span>
-      </CardTitle>
-      {count === 0
-        ? <p className="pt-3 text-center text-sm text-gray-500 dark:text-gray-400">{empty}</p>
-        : <div className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">{children}</div>}
-    </Card>
   );
 }
 
@@ -106,57 +94,43 @@ const GRADE_LOOK: Record<string, string> = {
   A: "bg-green-600 text-white", B: "bg-blue-600 text-white", C: "bg-amber-500 text-white", D: "bg-red-600 text-white",
 };
 
-/** One small fact about a phone. */
-function Chip({ children }: { children: ReactNode }) {
-  return <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">{children}</span>;
-}
-
-function PhoneRow({ p, children }: { p: Phone; children?: ReactNode }) {
-  const repaired = BigInt(p.repairCost);
-  const bought = BigInt(p.cost ?? "0") - repaired;
-  const parts = p.status === "IN_REPAIR" ? BigInt(p.repair?.partsCost ?? "0") : 0n;
-  return (
-    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4">
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm font-semibold">{p.itemName}</span>
-          {p.qcGrade && <span className={cn("rounded px-1.5 py-0.5 text-xs font-bold", GRADE_LOOK[p.qcGrade] ?? "bg-gray-100 text-gray-700")} title={QC_GRADE_TEXT[p.qcGrade as QcGrade]}>{`Grade ${p.qcGrade}`}</span>}
-          <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", STATUS_LOOK[p.status] ?? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300")}>{STATUS_TEXT[p.status] ?? p.status}</span>
+function PhoneRow({ phone, children }: { phone: Phone; children?: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const cost = BigInt(phone.cost ?? "0");
+  const repair = BigInt(phone.repairCost);
+  const parts = phone.status === "IN_REPAIR" ? BigInt(phone.repair?.partsCost ?? "0") : 0n;
+  return <>
+    <tr className="[&_td]:px-2 [&_td]:py-1 pointer-fine:[&_button]:min-h-7!">
+      <td className="max-w-56 truncate font-medium" title={phone.itemName}>{phone.itemName}</td>
+      <td className="font-mono tabular-nums">{phone.imei}</td>
+      <td className="max-w-40 truncate" title={phone.sellerName ?? undefined}>{phone.sellerName ?? "—"}</td>
+      <td className="text-gray-500">{fmtDateTime(phone.receivedAt)}</td>
+      <td><span className={cn("rounded px-1.5 py-0.5 font-medium", STATUS_LOOK[phone.status] ?? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300")}>{STATUS_TEXT[phone.status] ?? phone.status}</span></td>
+      <td className="text-right tabular-nums">{fmtMoney((cost - repair).toString())}</td>
+      <td className="text-right tabular-nums">{fmtMoney((cost + parts).toString())}</td>
+      <td className="text-right">
+        <div className="flex items-center justify-end gap-1">
+          <Button size="sm" variant="ghost" onClick={() => setExpanded(!expanded)}>{expanded ? "Hide" : "Details"}</Button>
+          {children}
         </div>
-        <div className="font-mono text-xs text-gray-600 dark:text-gray-400">{p.imei}</div>
-        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
-          {p.sellerName && <span>{p.sellerName}{p.sellerPhone ? ` · ${p.sellerPhone}` : ""}</span>}
-          {p.purchaseNo && <span>{p.purchaseNo}</span>}
-          {p.repair && <span>{p.repair.jobNo}</span>}
-          <span>{fmtDateTime(p.receivedAt)}</span>
+      </td>
+    </tr>
+    {expanded && <tr>
+      <td colSpan={8} className="px-2 py-2">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 whitespace-normal">
+          {phone.sellerPhone && <span>{phone.sellerPhone}</span>}
+          {phone.purchaseNo && <span>{phone.purchaseNo}</span>}
+          {phone.repair && <span>{phone.repair.jobNo} · {phone.repair.problem}</span>}
+          {phone.qcGrade && <span title={QC_GRADE_TEXT[phone.qcGrade as QcGrade]}>{`Grade ${phone.qcGrade}`}</span>}
+          {phone.batteryHealth != null && <span>{`Battery ${phone.batteryHealth}%`}</span>}
+          {phone.bodyCondition && <span>{phone.bodyCondition}</span>}
+          {parts > 0n && <span><span>Parts</span> {fmtMoney(parts.toString())}</span>}
+          {repair > 0n && <span><span>Repair</span> {fmtMoney(repair.toString())}</span>}
+          {phone.qcNote && <span>{phone.qcNote}</span>}
         </div>
-        {(p.batteryHealth != null || p.bodyCondition) && (
-          <div className="flex flex-wrap gap-1.5">
-            {p.batteryHealth != null && <Chip><BatteryMedium size={13} /><span>{`Battery ${p.batteryHealth}%`}</span></Chip>}
-            {p.bodyCondition && <Chip>{p.bodyCondition}</Chip>}
-          </div>
-        )}
-        {p.repair?.problem && <p className="flex items-start gap-1 text-xs text-gray-600 dark:text-gray-400"><Wrench size={12} className="mt-0.5 shrink-0" /><span>{p.repair.problem}</span></p>}
-        {p.qcNote && <p className="text-xs text-gray-600 dark:text-gray-400">{p.qcNote}</p>}
-      </div>
-      <dl className="grid shrink-0 grid-cols-[auto_auto] justify-between gap-x-3 text-xs tabular-nums sm:w-40">
-        <CostLine label="Bought" value={bought} />
-        {parts > 0n && <CostLine label="Parts" value={parts} />}
-        {repaired > 0n && <CostLine label="Repair" value={repaired} />}
-        {repaired > 0n && <CostLine label="Cost" value={BigInt(p.cost ?? "0")} bold />}
-      </dl>
-      {children && <div className="flex shrink-0 justify-end sm:w-32">{children}</div>}
-    </div>
-  );
-}
-
-function CostLine({ label, value, bold }: { label: string; value: bigint; bold?: boolean }) {
-  return (
-    <>
-      <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
-      <dd className={cn("text-right", bold && "font-semibold")}>{fmtMoney(value.toString())}</dd>
-    </>
-  );
+      </td>
+    </tr>}
+  </>;
 }
 
 /** A titled part of a form. */
@@ -462,7 +436,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
 
   return (
     <Modal open={open} onClose={onClose} title="Trade-in phone" footer={<FormFooter problem={missing} busy={busy} onClose={onClose} onSave={save} saveLabel="Buy phone" />}>
-      <div className="space-y-4">
+      <div className="space-y-3 [&_input:not([type=checkbox])]:min-h-9! [&_select]:min-h-9!">
         <FormPart icon={UserRound} title="Seller">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Input label="Seller name" value={sellerName} onChange={(e) => setSellerName(e.target.value)} />
@@ -484,10 +458,16 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
                   className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm dark:border-gray-700 dark:bg-gray-900" />
               </div>
               {matches.length > 0 && (
-                <div className="mt-1 divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
-                  {matches.map((it) => (
-                    <button key={it.id} type="button" onClick={() => { setItemId(it.id); setQuery(""); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800">{it.name}</button>
-                  ))}
+                <div className="mt-1">
+                  <Table grid dense csv={false} headers={["Phone", "SKU", ""]}>
+                    {matches.map((it) => (
+                      <tr key={it.id} className="[&_td]:px-2 [&_td]:py-1">
+                        <td className="max-w-48 truncate font-medium" title={it.name}>{it.name}</td>
+                        <td className="text-gray-500">{it.sku}</td>
+                        <td className="text-right"><Button size="sm" variant="secondary" onClick={() => { setItemId(it.id); setQuery(""); }}>Choose</Button></td>
+                      </tr>
+                    ))}
+                  </Table>
                 </div>
               )}
               {query.trim() && canMakeItems && (

@@ -14,7 +14,7 @@ interface Log {
   before?: string; after?: string; reason?: string; ip?: string; createdAt: string;
   user?: { name: string; username: string };
 }
-interface Data { logs: Log[]; total: number; page: number; pageSize: number }
+interface Data { logs: Log[]; total: number; page: number; pageSize: number; undone?: string[] }
 
 export default function AuditPage() {
   const [data, setData] = useState<Data | null>(null);
@@ -22,6 +22,8 @@ export default function AuditPage() {
   const [moduleFilter, setModuleFilter] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
+  const [selectedUndo, setSelectedUndo] = useState("");
+  const [undoing, setUndoing] = useState(false);
   const { push } = useToast();
   const { me } = useAuth();
   const owner = me?.user.roleName === "Owner";
@@ -34,25 +36,32 @@ export default function AuditPage() {
   useEffect(load, [load]);
 
   async function runUndo(id: string) {
+    if (!owner || undoing) return;
+    setUndoing(true);
     try {
       const r = await api<{ summary: string }>(`/api/v1/audit-logs/${id}/undo`, { method: "POST", body: { confirm: true } });
       push(r.summary || "Undone");
+      setSelectedUndo("");
       load();
     } catch (e) {
       push(e instanceof Error ? e.message : "Failed", "error");
+    } finally {
+      setUndoing(false);
     }
   }
 
   if (!data) return <Spinner />;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
-  const undone = undoneIds(data.logs);
+  const undone = new Set(data.undone);
+  const reversible = owner ? data.logs.filter((log) => !undone.has(log.id) && undoOffer(log).can) : [];
+  const selected = reversible.find((log) => log.id === selectedUndo);
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
       <PageHeader title={<>Audit Logs</>}>
         <Select value={moduleFilter} onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }}>
           <option value="">All modules</option>
-          {["auth", "wallet", "credit", "payable", "income_expense", "customer", "item", "stock", "sale", "purchase", "daily_close", "users", "settings"].map((m) => (
+          {["auth", "wallet", "credit", "payable", "income_expense", "customer", "item", "stock", "sale", "purchase", "pawn", "daily_close", "users", "settings"].map((m) => (
             <option key={m} value={m}>{m}</option>
           ))}
         </Select>
@@ -61,7 +70,7 @@ export default function AuditPage() {
       {data.logs.length === 0 ? (
         <Card><Empty message="No audit entries" /></Card>
       ) : (
-        <Table headers={["Time", "User", "Action", "Module", "Resource", "Reason", owner ? "Undo" : ""]}>
+        <Table grid dense headers={["Time", "User", "Action", "Module", "Resource", "Reason", ""]}>
           {data.logs.map((l) => (
             <tr key={l.id}>
               <td className="px-3 py-2 text-xs text-gray-500">{fmtDateTime(l.createdAt)}</td>
@@ -77,7 +86,6 @@ export default function AuditPage() {
                       {expanded === l.id ? "Hide" : "Details"}
                     </Button>
                   )}
-                  {owner && <UndoCell log={l} undone={undone.has(l.id)} onUndo={() => setUndoId(l.id)} />}
                 </div>
                 {expanded === l.id && l.action === "IMPORT" && l.module === "item" && l.after ? (
                   <ImportDetails after={l.after} />
@@ -93,16 +101,6 @@ export default function AuditPage() {
         </Table>
       )}
 
-      <ConfirmDialog
-        open={!!undoId}
-        danger
-        title="Undo this action?"
-        confirmLabel="Undo"
-        message={<p>This puts back the stock, wallet and records that action changed. It is written to the audit log.</p>}
-        onClose={() => setUndoId(null)}
-        onConfirm={() => { if (undoId) void runUndo(undoId); }}
-      />
-
       {pages > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
@@ -110,30 +108,37 @@ export default function AuditPage() {
           <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
       )}
+      {owner && (
+        <details className="rounded-lg border border-red-200 bg-white px-3 py-2 dark:border-red-900 dark:bg-gray-900">
+          <summary className="cursor-pointer text-sm font-semibold text-red-700 dark:text-red-300">Danger zone — owner only</summary>
+          {reversible.length ? (
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Select label="Audit entry to undo" value={selected?.id ?? ""} disabled={undoing} onChange={(event) => setSelectedUndo(event.target.value)}>
+                  <option value="">Choose an audit entry</option>
+                  {reversible.map((log) => (
+                    <option key={log.id} value={log.id}>
+                      {[fmtDateTime(log.createdAt), log.action, log.resourceType ?? log.module, log.resourceId?.slice(0, 8), log.user?.name, log.id.slice(0, 8)].filter(Boolean).join(" · ")}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Button size="sm" variant="danger" disabled={!selected || undoing} onClick={() => { if (selected) setUndoId(selected.id); }}>Undo</Button>
+            </div>
+          ) : <p className="mt-2 text-xs text-gray-500">No reversible actions on this page</p>}
+          <ConfirmDialog
+            open={!!undoId}
+            danger
+            title="Undo this action?"
+            confirmLabel="Undo"
+            message={<p>This puts back the stock, wallet and records that action changed. It is written to the audit log.</p>}
+            onClose={() => setUndoId(null)}
+            onConfirm={() => { if (undoId) void runUndo(undoId); }}
+          />
+        </details>
+      )}
     </div>
   );
-}
-
-function undoneIds(logs: Log[]) {
-  const ids = new Set<string>();
-  for (const l of logs) {
-    if (l.action !== "UNDO" || !l.after) continue;
-    try {
-      const parsed = JSON.parse(l.after) as { undoOf?: string };
-      if (parsed.undoOf) ids.add(parsed.undoOf);
-    } catch {
-      // An undo entry that is not JSON simply does not mark another row.
-    }
-  }
-  return ids;
-}
-
-/** Undo for the shop owner. An action that cannot be reversed says so, instead of a button that would fail. */
-function UndoCell({ log, undone, onUndo }: { log: Log; undone: boolean; onUndo: () => void }) {
-  if (undone || log.action === "UNDO") return <span className="text-xs text-gray-500">{undone ? "Undone" : "An undo is kept in the log and is not undone again."}</span>;
-  const offer = undoOffer(log);
-  if (!offer.can) return <span className="max-w-[16rem] text-xs text-gray-500">{offer.why}</span>;
-  return <Button size="sm" variant="secondary" onClick={onUndo}>Undo</Button>;
 }
 
 interface ImportAfter {
