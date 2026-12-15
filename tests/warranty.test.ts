@@ -3,6 +3,7 @@ import {
   DEFAULT_WARRANTY,
   parseWarrantySettings,
   phoneCondition,
+  warrantyCardUnits,
   warrantyOptionsFor,
   warrantyTermsFor,
   warrantyUntil,
@@ -62,5 +63,13 @@ describe("warranty settings", () => {
     const sold = new Date("2026-10-19T10:00:00Z");
     expect(warrantyUntil(sold, 30)?.toISOString()).toBe("2026-11-18T10:00:00.000Z");
     expect(warrantyUntil(sold, 0)).toBeNull();
+  });
+
+  it("creates a separate card for every covered phone and matches its IMEI", () => {
+    const secondHand = { quantity: 2, warranty: "7 days warranty", warrantyUntil: "2026-12-22", warrantyCondition: "SECOND", imeis: ["IMEI-1", "IMEI-2"] };
+    expect(warrantyCardUnits([secondHand, { ...secondHand, warrantyUntil: undefined }])).toEqual([
+      { ...secondHand, quantity: 1, imeis: ["IMEI-1"] },
+      { ...secondHand, quantity: 1, imeis: ["IMEI-2"] },
+    ]);
   });
 });
