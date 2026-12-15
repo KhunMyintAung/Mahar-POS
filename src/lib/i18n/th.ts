@@ -1306,6 +1306,8 @@ export const TH: Record<string, string> = {
   "Money in − money out": "เงินเข้า − เงินออก",
   "Profit & loss": "กำไรและขาดทุน",
   "Cash flow": "กระแสเงินสด",
+  "Standard Excel report": "รายงานมาตรฐาน Excel",
+  "Custom CSV": "รายงานร้านค้า CSV",
   "Cost of goods sold": "ต้นทุนสินค้าที่ขาย",
   "Service / repair": "บริการ / ซ่อม",
   "Top-up & bill margin": "ส่วนต่างเติมเงินและบิล",

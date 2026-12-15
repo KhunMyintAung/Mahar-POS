@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { inflateRawSync } from "zlib";
 import { addBillerTxn, addRow, cashTypeOf, countCosts, DEFAULT_REPORT_SETTINGS, distribute, incomeExpenseOf, ledgerMovesCash, sectionsOf, type PeriodRow } from "../src/services/reportService";
 import { buildXlsx } from "../src/lib/xlsx";
+import { reportSheets, resolvePeriod } from "../src/lib/reportSheets";
+import { summaryStatement } from "../src/lib/reportSummary";
+import { standardReportSheets } from "../src/lib/standardReportSheets";
 
 const row = (over: Partial<PeriodRow>): PeriodRow => ({
   period: "2026-10", sales: 0n, salesCost: 0n, service: 0n, topup: 0n, topupMargin: 0n, billProfit: 0n, otherIncome: 0n,
@@ -13,6 +16,40 @@ const row = (over: Partial<PeriodRow>): PeriodRow => ({
 const counted = (r: PeriodRow, purchaseMode = false, floatMode = false) => { countCosts(r, purchaseMode, floatMode); return r; };
 
 describe("report maths", () => {
+  it.each(["day", "month"] as const)("keeps income, payroll and biller costs balanced in the %s summary and spreadsheet", (groupBy) => {
+    const source = counted(row({ sales: 10_000n, salesCost: 4_000n, topup: 3_000n, topupMargin: 300n, otherIncome: 500n, expGeneral: 100n, salary: 800n }));
+    const totals = { ...source, ...incomeExpenseOf(source) };
+    expect(summaryStatement(totals)).toEqual({ otherIncome: 3_500n, otherExpense: 3_600n, expense: 7_600n, net: 5_900n });
+    const report = { groupBy, settings: DEFAULT_REPORT_SETTINGS, shown: { sales: true, service: false, topup: true }, totals, rows: [totals], stock: [], stockByBrand: false };
+    const [sheet] = reportSheets(report, "download");
+    expect(sheet.rows[1]).not.toContain("Top-up");
+    expect(sheet.rows[2]).toEqual([totals.period, 100, 35, 135, 40, 36, 76, 59]);
+    expect(sheet.rows[3]).toEqual(["TOTAL", 100, 35, 135, 40, 36, 76, 59]);
+  });
+
+  it("rejects nonexistent calendar days and keeps leap-day month boundaries", () => {
+    expect(() => resolvePeriod("day", "2026-02-29")).toThrow("Pick a valid date");
+    expect(() => resolvePeriod("range", null, "2026-02-30", "2026-03-01")).toThrow("Pick a valid date range");
+    expect(resolvePeriod("month", "2028-02")).toMatchObject({ from: "2028-02-01", to: "2028-02-29" });
+  });
+
+  it("exports standard profit, cash flow and wallet balances with separate currencies", () => {
+    const source = counted(row({ sales: 10_000n, salesCost: 4_000n, salary: 800n, cashIn: 5_400n, cashOut: 1_525n }));
+    const totals = { ...source, ...incomeExpenseOf(source) };
+    const sheets = standardReportSheets({
+      groupBy: "month", from: "2026-10-01", to: "2026-10-31", currency: "MMK",
+      rows: [totals], totals,
+      wallets: [
+        { name: "Cash", currency: "MMK", opening: 2_000n, moneyIn: 5_400n, moneyOut: 1_525n, closing: 5_875n },
+        { name: "Travel", currency: "THB", opening: 100n, moneyIn: 25n, moneyOut: 0n, closing: 125n },
+      ],
+    });
+    expect(sheets.map(({ name }) => name)).toEqual(["Profit and loss", "Cash flow", "Wallet balances"]);
+    expect(sheets[0].rows[4]).toEqual(["TOTAL", 100, 0, 0, 100, 40, 8, 48, 52]);
+    expect(sheets[1].rows[4]).toEqual(["TOTAL", 54, 15.25, 38.75]);
+    expect(sheets[2].rows.slice(3)).toEqual([["Cash", "MMK", 20, 54, 15.25, 58.75], ["Travel", "THB", 1, 0.25, 0, 1.25]]);
+  });
+
   it("income − expense is the profit, sections included", () => {
     const r = incomeExpenseOf(counted(row({
       sales: 3_465_000_00n, salesCost: 3_088_500_00n, service: 15_000_00n, topup: 1_000_000_00n, topupMargin: 30_000_00n,

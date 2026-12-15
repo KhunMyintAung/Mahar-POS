@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import fs from "node:fs";
-import path from "node:path";
-import ts from "typescript";
 
 const mocks = vi.hoisted(() => ({
   db: {
@@ -234,34 +231,5 @@ describe("off-day API overrides and permission boundaries", () => {
     expect((await GET(new NextRequest("http://localhost/api/v1/reports/off-days"), context)).status).toBe(200);
     expect((await PUT(request({ date, off: false }), context)).status).toBe(403);
     expect(db.$transaction).not.toHaveBeenCalled();
-  });
-});
-
-describe("calendar UI language preservation", () => {
-  it("provides every new calendar label/help string in Thai and Burmese using the existing account language", () => {
-    const text = fs.readFileSync(path.resolve(import.meta.dirname, "../src/app/(app)/reports/page.tsx"), "utf8");
-    const source = ts.createSourceFile("page.tsx", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const copies: Record<string, Record<string, string>> = {};
-    function visit(node: ts.Node) {
-      if (ts.isVariableDeclaration(node) && node.name.getText(source) === "CALENDAR_COPY" && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
-        for (const language of node.initializer.properties) {
-          if (!ts.isPropertyAssignment(language) || !ts.isObjectLiteralExpression(language.initializer)) continue;
-          const values: Record<string, string> = {};
-          for (const value of language.initializer.properties) {
-            if (ts.isPropertyAssignment(value) && ts.isStringLiteral(value.initializer)) values[value.name.getText(source)] = value.initializer.text;
-          }
-          copies[language.name.getText(source)] = values;
-        }
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(source);
-    expect(Object.keys(copies.en)).toHaveLength(10);
-    for (const [language, script] of [["th", /[\u0E00-\u0E7F]/], ["mm", /[\u1000-\u109F]/]] as const) {
-      expect(Object.keys(copies[language])).toEqual(Object.keys(copies.en));
-      for (const value of Object.values(copies[language])) expect(value).toMatch(script);
-    }
-    expect(text.match(/CALENDAR_COPY\[useLanguage\(\)\]/g)).toHaveLength(3);
-    expect(text).toContain("<p data-no-i18n");
   });
 });

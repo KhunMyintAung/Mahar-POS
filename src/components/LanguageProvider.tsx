@@ -1348,6 +1348,8 @@ const MM: Record<string, string> = {
   "Money in − money out": "ဝင်ငွေ − ထွက်ငွေ",
   "Profit & loss": "အရှုံးအမြတ်",
   "Cash flow": "ငွေအဝင်အထွက်",
+  "Standard Excel report": "စံအစီရင်ခံစာ Excel",
+  "Custom CSV": "ဆိုင်သုံးစာရင်း CSV",
   "Cost of goods sold": "ရောင်းကုန်ကုန်ကျစရိတ်",
   "Service / repair": "ဝန်ဆောင်မှု / ပြုပြင်",
   "Top-up & bill margin": "ဖုန်းဖြည့်နှင့် ဘေလ် အမြတ်",

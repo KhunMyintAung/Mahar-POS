@@ -9,13 +9,8 @@ import { todayBusinessDate } from "@/lib/dates";
 import { useAuth } from "@/components/AppShell";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
-import type { DayCounts, OffDays } from "@/lib/offDays";
-import { useLanguage } from "@/components/LanguageProvider";
-
-/** Reports: the daily (or monthly) summary of income and expense. The Grand Report (profit,
- *  salary, capital for next month, each partner's share) goes out in CSV, the Google Sheet
- *  sync and the Telegram daily report, with a Stock sheet of the categories picked in Report
- *  settings; neither is shown on this page. */
+import type { DayCounts } from "@/lib/offDays";
+import { summarySections, summaryStatement } from "@/lib/reportSummary";
 
 type Kind = "day" | "month" | "year" | "range";
 type Money = string;
@@ -23,7 +18,7 @@ type Sec = "sales" | "service" | "topup" | "general";
 interface Cols { sales: Money; service: Money; topup: Money; other: Money; total: Money }
 interface Margin { income: Money; cost: Money; profit: Money; percent: number | null }
 interface Row {
-  period: string; inc: Cols; exp: Cols; net: Money; salary: Money; netProfit: Money;
+  period: string; inc: Cols; exp: Cols; salary: Money;
   margin: { sales: Margin; service: Margin; topup: Margin; all: Margin };
 }
 interface Settings {
@@ -34,55 +29,21 @@ interface Settings {
   stockColumns: "auto" | "brand" | "category";
 }
 interface Report {
-  from: string; to: string; groupBy: "day" | "month";
-  period: { kind: Kind; label: string };
-  settings: Settings;
+  groupBy: "day" | "month";
   /** The parts this shop runs; the others have no column. */
   shown: { sales: boolean; service: boolean; topup: boolean };
   rows: Row[];
   totals: Row;
-  distribution: { reserve: Money; distributable: Money; months: number; partners: { name: string; percent: number; amount: Money }[] };
-  stock: { name: string; category: string; quantity: number; cost: Money; value: Money }[];
   /** What makes up Other income, per period and for "Total". */
   otherIncomeBy?: Record<string, { label: string; amount: Money }[]>;
   serviceBy?: Record<string, { date: string; label: string; amount: Money }[]>;
-  /** Cash taken on top-up sales, split by type. */
-  topupSales?: { eload: Money; topup: Money; all: Money };
   repairParts?: "stock" | "job";
   days?: OffDayReport;
 }
 interface OffDayReport {
-  config: OffDays;
   period: DayCounts;
   year: DayCounts & { year: string };
 }
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-// Scoped copy avoids changing translation files owned by another lane. The existing
-// language context still controls it, including a Thai shop's account language.
-const CALENDAR_COPY = {
-  en: {
-    closed: "Off day", open: "Open day", markOpen: "Mark open", markClosed: "Mark off",
-    clearClosed: "Clear the closed override; use business records", clearOpen: "Clear the open override; use business records",
-    keepOpen: "Keep this date open even without business records", keepClosed: "Explicitly close this date; records remain unchanged",
-    summary: "A day without business activity counts as Off day automatically. Manual open or closed marks take priority. Wallet setup, adjustments and record-only repair notes do not count as activity. Days to come are not counted.",
-    weekly: "The shop is shut on these days every week. A day worked anyway counts as open, unless it has a manual closed mark. A manual open mark also takes priority.",
-  },
-  mm: {
-    closed: "ပိတ်ရက်", open: "ဖွင့်ရက်", markOpen: "ဖွင့်ရက် သတ်မှတ်မည်", markClosed: "ပိတ်ရက် သတ်မှတ်မည်",
-    clearClosed: "ပိတ်ရက် သတ်မှတ်ချက် ဖြုတ်ပြီး လုပ်ငန်းမှတ်တမ်းအတိုင်း တွက်မည်", clearOpen: "ဖွင့်ရက် သတ်မှတ်ချက် ဖြုတ်ပြီး လုပ်ငန်းမှတ်တမ်းအတိုင်း တွက်မည်",
-    keepOpen: "လုပ်ငန်းမှတ်တမ်း မရှိလည်း ဤရက်ကို ဖွင့်ရက်အဖြစ် သတ်မှတ်မည်", keepClosed: "ဤရက်ကို ပိတ်ရက်အဖြစ် သတ်မှတ်မည်။ မှတ်တမ်းများ မပြောင်းပါ",
-    summary: "လုပ်ငန်းမှတ်တမ်း မရှိသောရက်ကို ပိတ်ရက်အဖြစ် အလိုအလျောက် တွက်သည်။ ကိုယ်တိုင် သတ်မှတ်ထားသော ဖွင့်ရက်၊ ပိတ်ရက်ကို ဦးစားပေးသည်။ Wallet စတင်လက်ကျန်၊ လက်ကျန်ညှိခြင်းနှင့် မှတ်တမ်းသာ ပြုပြင်ရေးအလုပ်များကို လုပ်ငန်းလုပ်ဆောင်မှုအဖြစ် မတွက်ပါ။ မရောက်သေးသောရက်များ မတွက်ပါ။",
-    weekly: "ဤရက်များတွင် ဆိုင်ကို အပတ်စဉ် ပိတ်သည်။ အလုပ်လုပ်ခဲ့လျှင် ဖွင့်ရက်အဖြစ် တွက်သည်။ ကိုယ်တိုင် သတ်မှတ်ထားသော ဖွင့်ရက်၊ ပိတ်ရက်ကို ဦးစားပေးသည်။",
-  },
-  th: {
-    closed: "วันหยุด", open: "วันเปิดร้าน", markOpen: "กำหนดวันเปิด", markClosed: "กำหนดวันหยุด",
-    clearClosed: "ยกเลิกการกำหนดวันหยุด แล้วใช้รายการธุรกิจ", clearOpen: "ยกเลิกการกำหนดวันเปิด แล้วใช้รายการธุรกิจ",
-    keepOpen: "กำหนดวันนี้เป็นวันเปิด แม้ไม่มีรายการธุรกิจ", keepClosed: "กำหนดวันนี้เป็นวันหยุด โดยไม่เปลี่ยนรายการ",
-    summary: "วันที่ไม่มีรายการธุรกิจจะนับเป็นวันหยุดโดยอัตโนมัติ การกำหนดวันเปิดหรือวันหยุดด้วยตนเองมีผลก่อน การตั้งค่ากระเป๋าเงิน การปรับยอด และงานซ่อมแบบบันทึกอย่างเดียวไม่นับเป็นรายการธุรกิจ ไม่นับวันที่ยังมาไม่ถึง",
-    weekly: "ร้านหยุดในวันเหล่านี้ทุกสัปดาห์ หากมีรายการธุรกิจจะนับเป็นวันเปิด ยกเว้นกำหนดวันหยุดด้วยตนเอง การกำหนดวันเปิดด้วยตนเองก็มีผลก่อนเช่นกัน",
-  },
-};
-
 const big = (m: Money) => BigInt(m);
 const today = () => todayBusinessDate();
 const tone = (m: Money) => (big(m) < 0n ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400");
@@ -103,7 +64,6 @@ function shift(kind: Kind, value: string, by: number): string {
 export default function ReportsPage() {
   const { hasPerm } = useAuth();
   const owner = hasPerm("settings.manage");
-  const { push } = useToast();
   const [kind, setKind] = useState<Kind>("month");
   // The period whose Other income is opened, to see what it is made of.
   const [otherFor, setOtherFor] = useState<string | null>(null);
@@ -112,35 +72,26 @@ export default function ReportsPage() {
   const [from, setFrom] = useState(() => today().slice(0, 8) + "01");
   const [to, setTo] = useState(today);
   // The report and the query it answers, so a newer pick shows as loading.
-  const [loaded, setLoaded] = useState<{ query: string; report: Report } | null>(null);
+  const [loaded, setLoaded] = useState<{ query: string; report?: Report; error?: string } | null>(null);
+  const [revision, setRevision] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [weeklyOpen, setWeeklyOpen] = useState(false);
-  const [showQuietDays, setShowQuietDays] = useState(false);
-
-  /** Explicit date override, or null to resume automatic detection: owner only. */
-  async function setOff(date: string, off: boolean | null) {
-    try {
-      await api("/api/v1/reports/off-days", { method: "PUT", body: { date, off } });
-      load();
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    }
-  }
-
   const query = useMemo(() => {
     const p = new URLSearchParams({ period: kind });
     if (kind === "range") { p.set("from", from); p.set("to", to); } else p.set("date", value);
     return p.toString();
   }, [kind, value, from, to]);
 
-  const load = useCallback(() => {
+  const load = useCallback(() => setRevision((n) => n + 1), []);
+  useEffect(() => {
+    let current = true;
     api<Report>(`/api/v1/reports/full?${query}`)
-      .then((report) => setLoaded({ query, report }))
-      .catch((e) => push(e.message, "error"));
-  }, [query, push]);
-  useEffect(load, [load]);
-  const report = loaded?.report ?? null;
-  const loading = loaded?.query !== query;
+      .then((report) => { if (current) setLoaded({ query, report }); })
+      .catch((e: unknown) => { if (current) setLoaded({ query, error: e instanceof Error ? e.message : "Failed" }); });
+    return () => { current = false; };
+  }, [query, revision]);
+  const current = loaded?.query === query ? loaded : null;
+  const report = current?.report;
+  const loading = !current;
 
   function pick(k: Kind) {
     const t = today();
@@ -152,10 +103,14 @@ export default function ReportsPage() {
 
   const years = Array.from({ length: 6 }, (_, i) => String(Number(today().slice(0, 4)) - i));
   const t = report?.totals;
-  const d = report?.distribution;
-  const s = report?.settings;
-  const parts = ([["sales", "Sales"], ["service", "Service"], ["topup", "Top-up"]] as const).filter(([k]) => report?.shown?.[k] ?? true);
-  const expenseName: Record<string, string> = { sales: "Cost of goods", service: "Service cost", topup: "Top-up cost" };
+  const parts = summarySections.filter(([k]) => report?.shown[k]);
+  const marginParts = ([["sales", "Sales"], ["service", "Service"], ["topup", "Top-up"]] as const).filter(([k]) => report?.shown[k]);
+  const otherRow = otherFor === "Total" ? t : report?.rows.find((row) => row.period === otherFor);
+  const otherLines = otherFor ? report?.otherIncomeBy?.[otherFor] ?? [] : [];
+  const isQuiet = (row: Row) => big(row.inc.total) === 0n && summaryStatement(row).expense === 0n;
+  const rows = report?.groupBy === "day" && report.rows.length > 1
+    ? report.rows.filter((row) => !isQuiet(row))
+    : report?.rows ?? [];
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -195,15 +150,20 @@ export default function ReportsPage() {
       >
         <div className="flex flex-wrap gap-2">
           {hasPerm("report.export") && (
-            <a href={`/api/v1/reports/csv?${query}`} className={exportButtonClass}>
-              <FileSpreadsheet size={16} />Export CSV
-            </a>
+            <>
+              <a href={`/api/v1/reports/xlsx?${query}&format=standard`} className={exportButtonClass}>
+                <FileSpreadsheet size={16} />Standard Excel report
+              </a>
+              <a href={`/api/v1/reports/csv?${query}`} className={exportButtonClass}>Custom CSV</a>
+            </>
           )}
           {owner && <Button variant="secondary" aria-label="Report settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} /></Button>}
         </div>
       </PageHeader>
 
-      {!report || !t || !d || !s ? <Spinner /> : (
+      {current?.error ? (
+        <Card><p role="alert" className="text-sm text-red-700 dark:text-red-300">{current.error}</p></Card>
+      ) : !report || !t ? <Spinner /> : (
         <>
           <Card>
             <h3 className="mb-3 text-sm font-semibold">{report.groupBy === "day" ? "Daily summary" : "Monthly summary"}</h3>
@@ -218,39 +178,25 @@ export default function ReportsPage() {
                     <th className="border-l border-gray-200 dark:border-gray-700" />
                   </tr>
                   <tr className="border-b border-gray-200 dark:border-gray-800">
-                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([k, l]) => expenseName[k] ?? l), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
+                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([, , cost]) => cost), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
                       <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === parts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-gray-700")}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-800 dark:bg-gray-900">
-                  {(() => {
-                    const quiet = report.rows.filter((r) => big(r.inc.total) === 0n && big(r.exp.total) === 0n);
-                    const visible = report.groupBy !== "day" || showQuietDays ? report.rows : report.rows.filter((r) => big(r.inc.total) !== 0n || big(r.exp.total) !== 0n);
-                    return (<>
-                  {report.groupBy === "day" && quiet.length > 0 && (
-                    <tr>
-                      <td colSpan={parts.length * 2 + 6} className="bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-gray-900/40">
-                        {`${quiet.length} ${quiet.length === 1 ? "day" : "days"} with no income or expense.`}{" "}
-                        <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => setShowQuietDays((v) => !v)}>
-                          {showQuietDays ? "Hide them" : "Show them"}
-                        </button>
-                      </td>
-                    </tr>
-                  )}
-                  {[...visible, { ...t, period: "Total" }].map((r) => {
+                  {[...rows, { ...t, period: "Total" }].map((r) => {
                     const total = r.period === "Total";
-                    const empty = !total && big(r.inc.total) === 0n && big(r.exp.total) === 0n;
-                    const cells = [...parts.map(([k]) => r.inc[k]), r.inc.other, r.inc.total, ...parts.map(([k]) => r.exp[k]), r.exp.other, r.exp.total];
+                    const sums = summaryStatement(r);
+                    const empty = !total && isQuiet(r);
+                    const cells = [...parts.map(([k]) => r.inc[k]), sums.otherIncome, r.inc.total, ...parts.map(([k]) => r.exp[k]), sums.otherExpense, sums.expense];
                     const half = parts.length + 2;
                     return (
                       <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-gray-800/60", empty && "text-gray-400")}>
                         <td className="whitespace-nowrap px-1.5 py-1.5">
                           {report.groupBy === "day" && !total ? fmtBusinessDay(r.period, false) : r.period}
-                          {report.groupBy === "day" && !total && <DayTag date={r.period} days={report.days} owner={owner} onSet={setOff} />}
                         </td>
                         {cells.map((v, i) => {
-                          const tappable = i === parts.length && (report.otherIncomeBy?.[r.period]?.length ?? 0) > 0;
+                          const tappable = i === parts.length && ((report.otherIncomeBy?.[r.period]?.length ?? 0) > 0 || big(r.inc.topup) !== 0n);
                           // The Service income cell opens the repair payments behind it.
                           const serviceCell = parts[i]?.[0] === "service" && (report.serviceBy?.[r.period]?.length ?? 0) > 0;
                           const link = "text-blue-600 underline decoration-dotted underline-offset-2";
@@ -264,20 +210,18 @@ export default function ReportsPage() {
                             </td>
                           );
                         })}
-                        <td className={cn("border-l border-gray-100 px-1.5 py-1.5 text-right font-semibold tabular-nums dark:border-gray-800", !empty && tone(r.net))}>{fmtMoney(r.net)}</td>
+                        <td className={cn("border-l border-gray-100 px-1.5 py-1.5 text-right font-semibold tabular-nums dark:border-gray-800", !empty && tone(sums.net.toString()))}>{fmtMoney(sums.net)}</td>
                       </tr>
                     );
                   })}
-                    </>);
-                  })()}
                 </tbody>
               </table>
             </div>
           </Card>
 
-          {report.days && <OffDaySummary days={report.days} owner={owner} onWeekly={() => setWeeklyOpen(true)} />}
+          {report.days && <OffDaySummary days={report.days} />}
 
-          <GrossMargin report={report} parts={parts} />
+          <GrossMargin report={report} visibleRows={rows} parts={marginParts} />
 
           {owner && (
             <Link href="/settings#sheets" className="no-print flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm hover:border-green-400 dark:border-gray-800 dark:bg-gray-900">
@@ -290,7 +234,12 @@ export default function ReportsPage() {
 
       <Modal open={Boolean(otherFor)} onClose={() => setOtherFor(null)} title={`Other income · ${otherFor === "Total" ? "Total" : otherFor ?? ""}`}>
         <ul className="divide-y divide-gray-100 text-sm dark:divide-gray-800">
-          {(otherFor ? report?.otherIncomeBy?.[otherFor] ?? [] : []).map((l) => (
+          {otherRow && big(otherRow.inc.topup) !== 0n && (
+            <li className="flex justify-between gap-3 py-2">
+              <span>Top-up</span><b className="tabular-nums">{fmtMoney(otherRow.inc.topup)}</b>
+            </li>
+          )}
+          {otherLines.map((l) => (
             <li key={l.label} className="flex justify-between gap-3 py-2">
               <span>{l.label}</span><b className="tabular-nums">{fmtMoney(l.amount)}</b>
             </li>
@@ -312,65 +261,18 @@ export default function ReportsPage() {
         </ul>
       </Modal>
 
-      {owner && report?.days && (
-        <WeeklyOffModal key={weeklyOpen ? "open" : "shut"} open={weeklyOpen} onClose={() => setWeeklyOpen(false)} weekly={report.days.config.weekly} onSaved={load} />
-      )}
-
       {owner && <ReportSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={load} shown={report?.shown ?? { sales: true, service: true, topup: true }} />}
     </div>
   );
 }
 
-/** Calendar status comes from operating records, not the row's income/expense net. */
-function DayTag({ date, days, owner, onSet }: { date: string; days?: OffDayReport; owner: boolean; onSet: (date: string, off: boolean | null) => void }) {
-  const copy = CALENDAR_COPY[useLanguage()];
-  if (!days) return null;
-  const pill = "ml-1.5 rounded px-1 py-0.5 text-[10px] font-medium";
-  const closed = "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200";
-  const open = "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200";
-  if (days.period.offDates.includes(date)) {
-    const marked = days.config.days.includes(date);
-    return <>
-      {owner && marked
-        ? <button data-no-i18n type="button" title={copy.clearClosed} className={cn(pill, closed)} onClick={() => onSet(date, null)}>{copy.closed} ×</button>
-        : <span data-no-i18n className={cn(pill, closed)}>{copy.closed}</span>}
-      {owner && <button data-no-i18n type="button" title={copy.keepOpen} className={cn(pill, "text-blue-600 hover:underline")} onClick={() => onSet(date, false)}>{copy.markOpen}</button>}
-    </>;
-  }
-  if (days.period.openDates?.includes(date)) {
-    const marked = days.config.openDays?.includes(date);
-    return <>
-      {owner && marked
-        ? <button data-no-i18n type="button" title={copy.clearOpen} className={cn(pill, open)} onClick={() => onSet(date, null)}>{copy.open} ×</button>
-        : <span data-no-i18n className={cn(pill, open)}>{copy.open}</span>}
-      {owner && <button data-no-i18n type="button" title={copy.keepClosed} className={cn(pill, "text-blue-600 hover:underline")} onClick={() => onSet(date, true)}>{copy.markClosed}</button>}
-    </>;
-  }
-  // Compatibility with an older cached/server report payload during a rolling update.
-  if (days.period.noneDates.includes(date)) {
-    return owner
-      ? <button type="button" className={cn(pill, "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200")} onClick={() => onSet(date, true)}>{"No records · Mark off"}</button>
-      : <span className={cn(pill, "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200")}>{"No records"}</span>;
-  }
-  return null;
-}
-
-/** Open days, off days and days with nothing recorded: this period and its year. */
-function OffDaySummary({ days, owner, onWeekly }: { days: OffDayReport; owner: boolean; onWeekly: () => void }) {
-  const copy = CALENDAR_COPY[useLanguage()];
+function OffDaySummary({ days }: { days: OffDayReport }) {
   const stat = (label: string, n: number, cls = "") => (
     <span className="whitespace-nowrap"><span className="text-gray-500">{label}</span> <b className={cn("tabular-nums", cls)}>{n}</b></span>
   );
   return (
     <Card>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{"Off days"}</h3>
-        {owner && (
-          <Button size="sm" variant="ghost" onClick={onWeekly}>
-            {days.config.weekly.length ? `${"Weekly off day"}: ${days.config.weekly.map((d) => WEEKDAYS[d]).join(", ")}` : "Weekly off day"}
-          </Button>
-        )}
-      </div>
+      <h3 className="text-sm font-semibold">Off days</h3>
       <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <span className="w-full text-xs font-medium text-gray-500">{"This period"}</span>
@@ -385,45 +287,7 @@ function OffDaySummary({ days, owner, onWeekly }: { days: OffDayReport; owner: b
           {days.year.none > 0 && stat("No records", days.year.none, "text-amber-600")}
         </div>
       </div>
-      <p data-no-i18n className="mt-2 text-xs text-gray-500">{copy.summary}</p>
     </Card>
-  );
-}
-
-/** The weekdays the shop is shut every week. Owner only. */
-function WeeklyOffModal({ open, onClose, weekly, onSaved }: { open: boolean; onClose: () => void; weekly: number[]; onSaved: () => void }) {
-  const { push } = useToast();
-  const copy = CALENDAR_COPY[useLanguage()];
-  const [picked, setPicked] = useState<number[]>(weekly);
-  const [busy, setBusy] = useState(false);
-  async function save() {
-    setBusy(true);
-    try {
-      await api("/api/v1/reports/off-days", { method: "PUT", body: { weekly: picked } });
-      onSaved();
-      onClose();
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal open={open} onClose={onClose} title="Weekly off day">
-      <p data-no-i18n className="mb-2 text-xs text-gray-500">{copy.weekly}</p>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {WEEKDAYS.map((name, d) => (
-          <label key={d} className="flex min-h-9 items-center gap-2 text-sm">
-            <input type="checkbox" checked={picked.includes(d)} onChange={(e) => setPicked(e.target.checked ? [...picked, d] : picked.filter((x) => x !== d))} />
-            {name}
-          </label>
-        ))}
-      </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button disabled={busy} onClick={save}>Save</Button>
-      </div>
-    </Modal>
   );
 }
 
@@ -433,8 +297,8 @@ const pct = (m: Margin) => (m.percent === null ? "—" : `${m.percent.toFixed(1)
  *  before rent, salary and other general expenses. How repair parts are costed (Settings →
  *  Repairs) says how to read Service: bought into stock, they count when bought, so the
  *  month is the unit that means something; bought per job, they count on the day paid. */
-function GrossMargin({ report, parts }: { report: Report; parts: readonly (readonly [Exclude<Sec, "general">, string])[] }) {
-  const rows = [...report.rows, { ...report.totals, period: "Total" }];
+function GrossMargin({ report, visibleRows, parts }: { report: Report; visibleRows: Row[]; parts: readonly (readonly [Exclude<Sec, "general">, string])[] }) {
+  const rows = [...visibleRows, { ...report.totals, period: "Total" }];
   const byDay = report.groupBy === "day";
   const stockParts = (report.repairParts ?? "stock") === "stock" && report.shown.service;
   return (
