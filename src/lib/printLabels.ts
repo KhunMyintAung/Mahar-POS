@@ -14,7 +14,7 @@ import { sendSlipToPhone, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSen
 
 export async function printStickers(
   items: readonly StickerItem[],
-  options: { sizeId: string; copies: string | number },
+  options: { sizeId: string; copies: string | number; currency: string },
 ): Promise<void> {
   if (typeof window === "undefined" || items.length === 0) return;
   const html = itemLabelsHtml(items, { ...options, autoPrint: false });

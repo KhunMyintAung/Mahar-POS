@@ -76,7 +76,7 @@ describe("master item search, stickers and barcodes", () => {
     expect(html).toContain('class="bars"');
     expect(html).toContain('class="price"');
     expect(html).not.toContain(">GLASS<");
-    expect(stickerPrice("350050")).toBe("3,500.50");
+    expect(stickerPrice("350050")).toBe("3,500.50 KS");
     expect(stickerPrice("")).toBe("");
     expect(stickerCode({ barcode: " 885 ", sku: "GLASS" })).toBe("885");
     expect(stickerCode({ barcode: "", sku: " GLASS " })).toBe("GLASS");
@@ -94,6 +94,16 @@ describe("master item search, stickers and barcodes", () => {
     expect(plain).not.toContain('class="bars"');
     expect(plain).toContain("မဟာ");
     expect(plain).not.toContain("SCR-1");
+  });
+
+  it.each([
+    ["MMK", "KS"],
+    ["THB", "BTH"],
+    ["USD", "US"],
+  ])("prints the shop's %s suffix on each sticker", (currency, suffix) => {
+    const item = { name: "Vivo Y81", sku: "VIVOY8-0001", sellingPrice: "6800000" };
+    const html = itemLabelsHtml([item], { currency, copies: 2, autoPrint: false });
+    expect(html.split(`<div class="price">68,000 ${suffix}</div>`)).toHaveLength(3);
   });
 
   it("takes stock from the same item whichever sticker is scanned", () => {

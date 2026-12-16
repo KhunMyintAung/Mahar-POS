@@ -1,4 +1,5 @@
 import { code128DataUrl } from "@/lib/code128";
+import { asCurrency } from "@/lib/currency";
 import { fmtMoneyPlain } from "@/lib/format";
 import { matchesWords, searchWords, wordForms } from "@/lib/searchWords";
 
@@ -115,11 +116,13 @@ export function stickerCode(item: { barcode?: string | null; sku?: string | null
   return item.sku?.trim() ?? "";
 }
 
-/** The selling price as the app prints money. Blank when the item has no price. */
-export function stickerPrice(value: string | number | bigint | null | undefined): string {
+const STICKER_CURRENCY = { MMK: "KS", THB: "BTH", USD: "US" };
+
+/** The selling price with the shop's print currency. Blank when the item has no price. */
+export function stickerPrice(value: string | number | bigint | null | undefined, currency?: string): string {
   if (value === null || value === undefined || value === "") return "";
   try {
-    return fmtMoneyPlain(value);
+    return fmtMoneyPlain(value, STICKER_CURRENCY[asCurrency(currency)]);
   } catch {
     return "";
   }
@@ -130,7 +133,7 @@ export function stickerPrice(value: string | number | bigint | null | undefined)
  *  chosen height, so the M810 feeds one label at a time. */
 export function itemLabelsHtml(
   items: readonly StickerItem[],
-  options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean },
+  options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean; currency?: string },
 ): string {
   const size = labelSizeOf(options?.sizeId);
   const copies = labelCopies(options?.copies);
@@ -142,7 +145,7 @@ export function itemLabelsHtml(
   const body = stickers.map((item) => {
     const title = stickerName(item);
     const code = stickerCode(item);
-    const price = stickerPrice(item.sellingPrice);
+    const price = stickerPrice(item.sellingPrice, options?.currency);
     const bars = code ? code128DataUrl(code) : null;
     // Scale the bars to the sticker. A long code gets thinner bars rather than running off the roll.
     const moduleMm = bars ? Math.min(0.42, (size.widthMm - 4) / bars.modules) : 0;
