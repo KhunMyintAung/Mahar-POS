@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { autoCorrectDevice } from "@/lib/autoCorrect";
-import { Banknote, CheckCircle2, ChevronDown, Clock3, PackageCheck, Phone, Plus, Printer, Search, Wrench, Ban, X } from "lucide-react";
+import { Banknote, CheckCircle2, ChevronDown, Clock3, PackageCheck, Pencil, Phone, Plus, Printer, Search, Wrench, Ban, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { shopZone } from "@/lib/dates";
@@ -130,25 +130,7 @@ function progressFace(job: Pick<Job, "status" | "cannotRepair">): { label: strin
   return { label: "To repair", tone: "bg-orange-200 text-orange-900 dark:bg-orange-900/50 dark:text-orange-50" };
 }
 
-/** The problem, edited in the cell. Empty is not saved: a job has to say what is wrong. */
-function ProblemCell({ problem, canEdit, onSave }: { problem: string; canEdit: boolean; onSave: (next: string) => void }) {
-  const [value, setValue] = useState(problem);
-  if (!canEdit) return <span className="block max-w-[8rem] truncate" title={problem}>{problem}</span>;
-  return (
-    <input
-      value={value}
-      aria-label="Problem"
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() => {
-        const next = value.trim();
-        if (!next || next === problem) { setValue(problem); return; }
-        onSave(next);
-      }}
-      onKeyDown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }}
-      className="w-full min-w-[3.5rem] max-w-[8rem] rounded border border-transparent bg-transparent px-1 py-0 text-xs outline-none focus:border-blue-500 focus:bg-white dark:focus:bg-gray-900"
-    />
-  );
-}
+const REPAIR_FORM = "space-y-2 sm:space-y-3 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-9! max-sm:[&_input]:text-sm! max-sm:[&_select]:min-h-9! max-sm:[&_select]:text-sm! max-sm:[&_label>span:first-child]:text-xs";
 
 /** The status pill, which opens a small list of the moves allowed from here.
  *
@@ -677,7 +659,7 @@ export default function RepairsPage() {
           <>
             <label className="relative min-w-0 basis-full sm:flex-1 sm:basis-auto">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no, customer, phone, brand, model or IMEI" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm pl-9" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no, customer, phone, brand, model or IMEI" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pr-3 pl-9 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800" />
             </label>
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800 flex-1 sm:w-40 sm:flex-none">
               <option value="">All statuses</option>
@@ -716,7 +698,7 @@ export default function RepairsPage() {
             onClick={() => setStatus(to)}
             className={cn("min-w-0 flex-1 border-r border-gray-200 px-1 py-1.5 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800", status === to && to !== "" && "bg-gray-100 dark:bg-gray-800")}
           >
-            <div className={cn("flex items-center justify-center gap-1 text-base font-bold tabular-nums", tone)}>
+            <div className={cn("flex items-center justify-center gap-1 text-sm font-semibold tabular-nums sm:text-base", tone)}>
               <Icon size={14} />{value}
             </div>
             <div className="truncate text-[11px] text-gray-500">{label}</div>
@@ -762,8 +744,9 @@ export default function RepairsPage() {
         >
           {pageRows.map((job) => {
             const options = moves(job.status, job.serialId).filter((s) => s !== "DELIVERED");
-            const canQuick = hasPerm("repair.update") && options.length > 0;
-            const canCollect = hasPerm("repair.update") && moves(job.status, job.serialId).includes("DELIVERED");
+            const canEdit = hasPerm("repair.update");
+            const canQuick = canEdit && options.length > 0;
+            const canCollect = canEdit && moves(job.status, job.serialId).includes("DELIVERED");
             const face = progressFace(job);
             const device = [job.deviceBrand, job.deviceModel].filter(Boolean).join(" ");
             const amount = listAmount(job);
@@ -781,13 +764,8 @@ export default function RepairsPage() {
                 <td className="max-w-[8rem] truncate px-1.5 py-1 text-xs" title={[device, job.imei, job.technicianName].filter(Boolean).join(" · ")}>
                   {device}
                 </td>
-                <td className="px-1 py-0.5">
-                  <ProblemCell
-                    key={`${job.id}:${job.problem}`}
-                    problem={job.problem}
-                    canEdit={hasPerm("repair.update")}
-                    onSave={(problem) => { void send("details", job.id, { problem }, job).then(() => load()).catch((e) => push(e instanceof Error ? e.message : "Failed", "error")); }}
-                  />
+                <td className="px-1.5 py-1 text-xs">
+                  <span className="block min-w-14 max-w-32 truncate" title={job.problem}>{job.problem}</span>
                 </td>
                 <td className="whitespace-nowrap px-1.5 py-1">
                   {canQuick ? (
@@ -829,12 +807,13 @@ export default function RepairsPage() {
                 </td>
                 <td className="px-1 py-1 text-right">
                   <div className="flex justify-end gap-0.5">
-                    {/* Just the printer: the row's widest button, and the icon says it. */}
                     <Button variant="ghost" size="sm" onClick={() => openVoucher(job)} title="Voucher" aria-label="Voucher">
-                      <Printer size={15} />
+                      <Printer size={15} aria-hidden />
                     </Button>
-                    {hasPerm("repair.update") && (
-                      <Button variant="secondary" size="sm" onClick={() => startEdit(job)}>Edit</Button>
+                    {canEdit && (
+                      <Button variant="ghost" size="sm" onClick={() => startEdit(job)} title="Edit" aria-label="Edit">
+                        <Pencil size={15} aria-hidden />
+                      </Button>
                     )}
                     {job.serialId && job.status !== "DELIVERED" && (
                       <Link href="/purchases?tab=tradein" className="inline-flex items-center rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700">Trade-in</Link>
@@ -873,7 +852,7 @@ export default function RepairsPage() {
           </>
         }
       >
-        <div className="space-y-3">
+        <div className={REPAIR_FORM}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Customer name" value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} />
             <Input label="Phone" value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
@@ -996,15 +975,15 @@ export default function RepairsPage() {
             {me?.user.roleName === "Owner" && !editing.serialId && (
               <Button variant="danger" className="mr-auto" onClick={() => { setDeleteReason(""); setDeleting(editing); }}>Delete</Button>
             )}
-            <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button onClick={saveEdit} disabled={busy || !edit.deviceBrand.trim() || !edit.deviceModel.trim() || !edit.problem.trim()}>
+            <Button size="sm" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button size="sm" onClick={saveEdit} disabled={busy || !edit.deviceBrand.trim() || !edit.deviceModel.trim() || !edit.problem.trim()}>
               {busy ? "Saving…" : "Save"}
             </Button>
           </>
         )}>
         {editing && (
-          <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+          <div className={REPAIR_FORM}>
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
               <Input label="Customer name" value={edit.customerName} onChange={(e) => setEdit({ ...edit, customerName: e.target.value })} />
               <Input label="Phone" value={edit.customerPhone} onChange={(e) => setEdit({ ...edit, customerPhone: e.target.value })} />
               <Input label="Brand" list="repair-brand-suggestions" autoComplete="off" value={edit.deviceBrand} onChange={(e) => onBrandTyped(e.target.value, edit.deviceModel, (deviceBrand, deviceModel) => setEdit({ ...edit, deviceBrand, deviceModel }), "repair-model-edit")} onBlur={() => setEdit((x) => ({ ...x, ...correctedDevice(x) }))} />
@@ -1021,7 +1000,7 @@ export default function RepairsPage() {
             <TechnicianPicker techs={technicians} value={edit.technicianName} onChange={(technicianName) => setEdit({ ...edit, technicianName })} canAddUser={hasPerm("users.manage")} />
             <Input label="Intake condition" value={edit.intakeCondition} onChange={(e) => setEdit({ ...edit, intakeCondition: e.target.value })} />
             <Input label="Came in with" value={edit.accessories} onChange={(e) => setEdit({ ...edit, accessories: e.target.value })} />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
               <Input
                 label="Estimated charge"
                 value={edit.estimatedCost}
