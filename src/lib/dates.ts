@@ -93,7 +93,9 @@ export function canonicalBusinessDate(input: string): string | null {
 }
 
 export function isValidBusinessDate(s: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const date = new Date(`${s}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === s;
 }
 
 /** The moment a business date begins in the shop's zone. */
