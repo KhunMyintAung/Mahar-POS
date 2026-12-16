@@ -13,7 +13,7 @@ import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast
 import { PHONE_CONDITIONS, isCoverCategory, isMarginPriced, isPhoneCategory, isSecondHandPhone, isStickerCategory } from "@/lib/itemCategoryPresets";
 import { CATEGORY_SEP } from "@/lib/productCsv";
 import { Paginated } from "@/components/Pager";
-import { useAuth } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { BarcodeInput } from "@/components/BarcodeScanner";
 import { ProductImport } from "@/components/ProductImport";
@@ -134,6 +134,7 @@ export default function ItemsPage() {
   );
   const { push } = useToast();
   const { hasPerm, featureEnabled, branches, defaultBranchId, phoneShop, me } = useAuth();
+  const currency = useCurrency();
   /** A mini mart's shelves are groceries. Phone fields stay off that form. */
   const miniMart = me?.modules.category === "MINI_MART";
 
@@ -1141,7 +1142,7 @@ export default function ItemsPage() {
                         sku: it.sku,
                         sellingPrice: it.sellingPrice,
                       })),
-                      { sizeId: labelSizeId, copies: labelQty },
+                      { sizeId: labelSizeId, copies: labelQty, currency },
                     ).then(() => setLabelJob(null)).catch((e) => push(e instanceof Error ? e.message : "Failed", "error"));
                   }}
                 >
