@@ -2,6 +2,7 @@ import { addDays, isValidBusinessDate, isValidMonth, todayBusinessDate } from ".
 import { ApiError } from "./api";
 import { STOCK_BRANDS, type Report } from "@/services/reportService";
 import type { Cell, Sheet } from "./xlsx";
+import { summarySections, summaryStatement } from "./reportSummary";
 
 /** Shared by the Excel download and the Google Sheet sync, so both carry the same sheets:
  *  the daily (or monthly) summary, and the stock of the chosen categories. Nothing else,
@@ -18,42 +19,48 @@ export function resolvePeriod(kind: string | null, value: string | null, from?: 
     return { kind: "range" as const, from, to, label: `${from} – ${to}` };
   }
   if (kind === "year") {
-    const y = value && /^\d{4}$/.test(value) ? value : today.slice(0, 4);
+    if (value && (!/^\d{4}$/.test(value) || !isValidBusinessDate(`${value}-01-01`))) throw new ApiError(422, "Pick a valid year");
+    const y = value || today.slice(0, 4);
     return { kind: "year" as const, from: `${y}-01-01`, to: `${y}-12-31`, label: y };
   }
   if (kind === "day") {
-    const d = value && isValidBusinessDate(value) ? value : today;
+    if (value && !isValidBusinessDate(value)) throw new ApiError(422, "Pick a valid date");
+    const d = value || today;
     return { kind: "day" as const, from: d, to: d, label: d };
   }
-  const m = value && isValidMonth(value) ? value : today.slice(0, 7);
-  const [y, mm] = m.split("-").map(Number);
-  const last = new Date(Date.UTC(y, mm, 0)).getUTCDate();
-  return { kind: "month" as const, from: `${m}-01`, to: `${m}-${String(last).padStart(2, "0")}`, label: m };
+  if (value && !isValidMonth(value)) throw new ApiError(422, "Pick a valid month");
+  const m = value || today.slice(0, 7);
+  const end = new Date(`${m}-01T00:00:00Z`);
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  return { kind: "month" as const, from: `${m}-01`, to: end.toISOString().slice(0, 10), label: m };
 }
 
 
 const n = (minor: bigint) => Number(minor) / 100;
 
+type SummaryRow = Pick<Report["rows"][number], "period" | "inc" | "exp" | "salary">;
+type SheetReport = Pick<Report, "groupBy" | "shown" | "settings" | "stock" | "stockByBrand"> & {
+  totals: SummaryRow;
+  rows: SummaryRow[];
+};
+
 /** for: which file the sheets go in; the shop picks whether each carries the Stock sheet. */
-export function reportSheets(r: Report, forFile: "download" | "sheet"): Sheet[] {
+export function reportSheets(r: SheetReport, forFile: "download" | "sheet"): Sheet[] {
   const t = r.totals;
-  const sh = r.shown;
-  // Columns for the parts this shop runs; Other is always there.
-  const parts = [
-    ...(sh.sales ? [["sales", "Sales"]] : []),
-    ...(sh.service ? [["service", "Service"]] : []),
-    ...(sh.topup ? [["topup", "Top-up"]] : []),
-  ] as ["sales" | "service" | "topup", string][];
+  const parts = summarySections.filter(([section]) => r.shown[section]);
 
   const width = parts.length + 2;
   const head1: Cell[] = ["", "Income", ...Array(width - 1).fill(""), "Expense", ...Array(width - 1).fill(""), ""];
   const head2: Cell[] = [r.groupBy === "day" ? "Date" : "Month",
     ...parts.map(([, en]) => en), "Other income", "Total income",
-    ...parts.map(([, en]) => en), "Other Expense", "Total Expense", "Net Profit / Loss"];
-  const line = (x: Report["rows"][number], label: string): Cell[] => [
-    label, ...parts.map(([k]) => n(x.inc[k])), n(x.inc.other), n(x.inc.total),
-    ...parts.map(([k]) => n(x.exp[k])), n(x.exp.other), n(x.exp.total), n(x.net),
-  ];
+    ...parts.map(([, , cost]) => cost), "Other Expense", "Total Expense", "Net Profit / Loss"];
+  const line = (x: SummaryRow, label: string): Cell[] => {
+    const totals = summaryStatement(x);
+    return [
+      label, ...parts.map(([k]) => n(x.inc[k])), n(totals.otherIncome), n(x.inc.total),
+      ...parts.map(([k]) => n(x.exp[k])), n(totals.otherExpense), n(totals.expense), n(totals.net),
+    ];
+  };
   // Laid out the same on every sync (the sync only rewrites values, so a shift would put the
   // owner's own formatting on the wrong rows): two heading rows, a line per day / month.
   const daily = [head1, head2, ...r.rows.map((x) => line(x, x.period)), line(t, "TOTAL")];
