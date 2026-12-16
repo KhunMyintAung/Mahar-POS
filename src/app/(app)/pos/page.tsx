@@ -665,7 +665,7 @@ export default function PosPage() {
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           warranty: line.warranty?.label,
-          warrantyUntil: line.warranty ? warrantyUntil(new Date(), line.warranty.days)?.toISOString() : undefined,
+          warrantyUntil: line.warranty ? warrantyUntil(at, line.warranty.days)?.toISOString() : undefined,
           warrantyCondition: line.warranty ? phoneCondition(line.item) ?? undefined : undefined,
           note: line.note?.trim() || undefined,
           imeis: line.imeis?.length ? line.imeis : undefined,
@@ -747,6 +747,9 @@ export default function PosPage() {
       setReceipt(sale.slip);
       setReviewOpen(false);
       setLastSale(sale);
+      if (!sale.offline && warrantyLines(sale.slip).some((line) => line.warrantyCondition === "SECOND")) {
+        setCardFor(sale.slip);
+      }
       // A finished sale opens a modal rather than a toast, so it would otherwise be the
       // one completion in the app that made no sound.
       playSuccess();
@@ -1348,7 +1351,7 @@ export default function PosPage() {
       {/* Closing this clears the slip too. It is kept in the document for the print
           stylesheet to find, so leaving it behind would mean a later print of any other
           page quietly produced the last customer's receipt. */}
-      <Modal open={Boolean(lastSale)} onClose={closeSaleComplete} title="Sale complete">
+      <Modal open={Boolean(lastSale) && !cardFor} onClose={closeSaleComplete} title="Sale complete">
         {lastSale && (
           <div className="space-y-4 text-center">
             <CheckCircle2 className="mx-auto text-green-600" size={48} />
@@ -1375,7 +1378,7 @@ export default function PosPage() {
           </div>
         )}
       </Modal>
-      <WarrantyCardDialog receipt={cardFor} onClose={() => setCardFor(null)} />
+      <WarrantyCardDialog receipt={cardFor} onClose={() => setCardFor(null)} settings={warrantySettings} />
       <Modal open={Boolean(newBarcode)} onClose={() => setNewBarcode(null)} title="New barcode">
         {newBarcode && (() => {
           const needle = barcodeSearch.trim().toLowerCase();

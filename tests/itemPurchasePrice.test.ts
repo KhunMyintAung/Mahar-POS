@@ -4,6 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { AuthUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { PrismaPGlite } from "@/device/pgliteAdapter";
 import { PrismaClient } from "@/generated/device-prisma";
 
@@ -23,9 +24,12 @@ vi.mock("@/lib/shopZone", () => ({ inShopZone: (_businessId: string, run: () => 
 
 import { GET } from "@/app/api/v1/items/route";
 import { POST as buy } from "@/app/api/v1/purchases/route";
+import { GET as sales, POST as sell } from "@/app/api/v1/sales/route";
+import { receiptForSale } from "@/components/SaleReprint";
 import { GET as report } from "@/app/api/v1/reports/full/route";
 import { GET as pawnReport } from "@/app/api/v1/pawns/report/route";
-import { DEFAULT_WARRANTY, phoneCondition, warrantyOptionsFor } from "@/lib/warranty";
+import { DEFAULT_WARRANTY, phoneCondition, warrantyCardUnits, warrantyOptionsFor } from "@/lib/warranty";
+import { qcReady } from "@/services/tradeInService";
 
 let pg: PGlite;
 async function itemList(query: string) {
@@ -95,8 +99,8 @@ it("returns the latest completed purchase in the user's branches without alterin
   expect(restricted.every((item: { costPrice: string }) => item.costPrice === "0" && !Object.hasOwn(item, "latestPurchasePrice"))).toBe(true);
 });
 
-it("files a newly bought phone under Second and starts IMEI quality control", async () => {
-  state.user = { ...state.user, roleName: "Owner", permissions: ["item.view", "item.manage", "purchase.create"] };
+it("files a newly bought phone under Second and makes its warranty card available after the sale", async () => {
+  state.user = { ...state.user, roleName: "Owner", permissions: ["item.view", "item.manage", "purchase.create", "sale.create", "sale.view"] };
   const response = await buy(new NextRequest("http://localhost/api/v1/purchases", {
     method: "POST",
     body: JSON.stringify({
@@ -110,7 +114,31 @@ it("files a newly bought phone under Second and starts IMEI quality control", as
   const condition = phoneCondition(items[0]);
   expect(condition).toBe("SECOND");
   expect(warrantyOptionsFor(DEFAULT_WARRANTY, condition)).toEqual(DEFAULT_WARRANTY.secondHand);
-  expect(await state.db.itemSerial.findMany({ where: { itemId: items[0].id }, select: { status: true } })).toEqual([{ status: "QC" }]);
+  const unit = await state.db.itemSerial.findFirstOrThrow({ where: { itemId: items[0].id } });
+  expect(unit.status).toBe("QC");
+  await prisma.$transaction((tx) => qcReady(tx, {
+    businessId: state.user.businessId, userId: state.user.id, serialId: unit.id, grade: "B", bodyCondition: "Light scratches",
+  }));
+  const wallet = await state.db.wallet.create({
+    data: { businessId: state.user.businessId, branchId: "price-main", name: "Warranty test cash", code: "WARRANTY-CASH" },
+  });
+  const warranty = warrantyOptionsFor(DEFAULT_WARRANTY, condition)[0];
+  const context = { params: Promise.resolve({}) };
+  const checkout = await sell(new NextRequest("http://localhost/api/v1/sales", {
+    method: "POST",
+    body: JSON.stringify({
+      branchId: "price-main", date: "2026-12-13", paidAmount: "110000", walletId: wallet.id,
+      lines: [{ itemId: items[0].id, quantity: 1, unitPrice: "110000", imeis: [unit.imei], warranty: warranty.label, warrantyDays: warranty.days, warrantyCondition: condition }],
+    }),
+  }), context);
+  expect(checkout.status, await checkout.clone().text()).toBe(201);
+  const { txnNo } = (await checkout.json()).data;
+  const history = await sales(new NextRequest(`http://localhost/api/v1/sales?q=${txnNo}`), context);
+  const savedSale = (await history.json()).data.sales[0];
+  expect(savedSale.status).toBe("COMPLETED");
+  expect(warrantyCardUnits(receiptForSale(savedSale, undefined).lines)).toMatchObject([
+    { name: "Test handset", warrantyCondition: "SECOND", warranty: warranty.label, warrantyUntil: expect.any(String), imeis: [unit.imei] },
+  ]);
 });
 
 it("gates both detailed report APIs for Free shops", async () => {

@@ -5,26 +5,27 @@ import { Printer } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtDateTime } from "@/lib/format";
 import { printElement } from "@/lib/printReceipt";
-import { DEFAULT_WARRANTY, WARRANTY_SETTING, parseWarrantySettings } from "@/lib/warranty";
+import { DEFAULT_WARRANTY, WARRANTY_SETTING, parseWarrantySettings, warrantyCardUnits, type WarrantySettings } from "@/lib/warranty";
 import { warrantyWords } from "@/lib/slipCopy";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Button, Modal } from "@/components/ui";
 import type { ReceiptData } from "@/components/SaleReceipt";
 
 /** Preview the warranty cards for a sale and print them, on their own. */
-export function WarrantyCardDialog({ receipt, onClose }: { receipt: ReceiptData | null; onClose: () => void }) {
+export function WarrantyCardDialog({ receipt, onClose, settings }: { receipt: ReceiptData | null; onClose: () => void; settings?: WarrantySettings }) {
   const [terms, setTerms] = useState({ NEW: DEFAULT_WARRANTY.newTerms, SECOND: DEFAULT_WARRANTY.secondTerms });
   const slip = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!receipt) return;
+    if (!receipt || settings) return;
     api<{ settings: Record<string, unknown> }>(`/api/v1/settings?key=${WARRANTY_SETTING}`)
       .then((d) => {
         const s = parseWarrantySettings(d.settings[WARRANTY_SETTING]);
         setTerms({ NEW: s.newTerms, SECOND: s.secondTerms });
       })
       .catch(() => {});
-  }, [receipt]);
+  }, [receipt, settings]);
+  const cardTerms = settings ? { NEW: settings.newTerms, SECOND: settings.secondTerms } : terms;
 
   return (
     <Modal open={Boolean(receipt)} onClose={onClose} title="Warranty card">
@@ -32,7 +33,7 @@ export function WarrantyCardDialog({ receipt, onClose }: { receipt: ReceiptData 
         <div className="space-y-3">
           <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
             <div ref={slip} className="mx-auto w-[80mm] max-w-full bg-white py-2 shadow">
-              <WarrantyCardSlip receipt={receipt} terms={terms} />
+              <WarrantyCardSlip receipt={receipt} terms={cardTerms} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -67,7 +68,7 @@ export function WarrantyCardSlip({ receipt, terms }: {
   const t = warrantyWords(useLanguage());
   return (
     <div data-slip-preview="warranty" data-no-i18n className="w-[80mm] max-w-full bg-white text-black">
-      {warrantyLines(receipt).map((line, index) => {
+      {warrantyCardUnits(receipt.lines).map((line, index) => {
         const [heading, ...body] = (line.warrantyCondition === "SECOND" ? terms.SECOND : terms.NEW)
           .split("\n").map((l) => l.trim()).filter(Boolean);
         return (

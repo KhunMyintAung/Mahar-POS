@@ -92,6 +92,17 @@ export function warrantyOptionsFor(settings: WarrantySettings, condition: PhoneC
   return [];
 }
 
+/** One printable card per covered unit, matching each phone to its own IMEI. */
+export function warrantyCardUnits<T extends { quantity: number; warranty?: string; warrantyUntil?: string; imeis?: string[] }>(lines: readonly T[]) {
+  return lines.flatMap((line) => {
+    if (!line.warranty || !line.warrantyUntil) return [];
+    return Array.from({ length: line.quantity }, (_, index) => {
+      const imei = line.imeis?.[index];
+      return { ...line, quantity: 1, imeis: imei ? [imei] : undefined };
+    });
+  });
+}
+
 function parseOptions(value: unknown, fallback: WarrantyOption[]): WarrantyOption[] {
   if (!Array.isArray(value)) return fallback;
   const options = value
