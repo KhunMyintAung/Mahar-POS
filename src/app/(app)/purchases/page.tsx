@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, Search, Trash2, X } from "lucide-react";
+import { Minus, MoreHorizontal, Plus, Search, Trash2, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Badge, Table, Empty, cn, useToast } from "@/components/ui";
@@ -55,11 +55,13 @@ export default function PurchasesPage() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [showNew, setShowNew] = useNewModal();
+  const [actionTarget, setActionTarget] = useState<Purchase | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Purchase | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
   const { hasPerm, defaultBranchId, phoneShop, featureEnabled, me } = useAuth();
+  const canManagePurchases = hasPerm("purchase.cancel");
   const purposeAsk = purchasePurposeAsk({ category: me?.modules.category, phoneShop });
   const [askPurpose, setAskPurpose] = useState(false);
   const saving = useRef(false);
@@ -282,6 +284,28 @@ export default function PurchasesPage() {
     void create(purposeAsk === "hidden" ? "SALE" : purchaseLineChosen(forLine));
   }
 
+  function openVoidExpense(purchase: Purchase) {
+    setActionTarget(null);
+    setVoidReason("");
+    setVoidExpense(purchase);
+  }
+
+  function openCancelPurchase(purchase: Purchase) {
+    setActionTarget(null);
+    setReason("");
+    setCancelTarget(purchase);
+  }
+
+  function openPurchaseActions(purchase: Purchase) {
+    if (purchase.expenseVoidable && purchase.status === "COMPLETED") {
+      setActionTarget(purchase);
+    } else if (purchase.expenseVoidable) {
+      openVoidExpense(purchase);
+    } else if (purchase.status === "COMPLETED") {
+      openCancelPurchase(purchase);
+    }
+  }
+
   async function cancel() {
     if (!cancelTarget) return;
     setBusy(true);
@@ -409,16 +433,12 @@ export default function PurchasesPage() {
               <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(p.paidAmount)}</td>
               <td className="px-3 py-2"><Badge status={p.status === "CANCELLED" ? "CANCELLED" : p.paymentStatus} /></td>
               <td className="px-3 py-2">
-                <div className="flex justify-end gap-1">
+                <div className="flex items-center justify-end gap-1">
                   <Button size="sm" variant="secondary" onClick={() => setVoucherFor(p.id)}>Voucher</Button>
-                  {/* No "Add to expense" here: a paid purchase goes into expense by itself when
-                      it is saved, and pressing it on an older day changed reports already given
-                      (the shop asked for it to be removed). A mistaken one can be voided. */}
-                  {p.expenseVoidable && hasPerm("purchase.cancel") && (
-                    <Button size="sm" variant="ghost" onClick={() => { setVoidReason(""); setVoidExpense(p); }}>Void expense</Button>
-                  )}
-                  {p.status === "COMPLETED" && hasPerm("purchase.cancel") && (
-                    <Button size="sm" variant="ghost" onClick={() => setCancelTarget(p)}>Cancel</Button>
+                  {canManagePurchases && (p.expenseVoidable || p.status === "COMPLETED") && (
+                    <Button size="sm" variant="ghost" aria-label="Actions" onClick={() => openPurchaseActions(p)}>
+                      <MoreHorizontal size={16} aria-hidden="true" />
+                    </Button>
                   )}
                 </div>
               </td>
@@ -698,8 +718,18 @@ export default function PurchasesPage() {
         </div>
       </Modal>
 
-      <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title={`Cancel ${cancelTarget?.txnNo}`}>
+      {actionTarget && (
+        <Modal open onClose={() => setActionTarget(null)} title={actionTarget.txnNo}>
+          <div className="grid gap-2">
+            <Button variant="secondary" onClick={() => openVoidExpense(actionTarget)}>Void expense</Button>
+            <Button variant="secondary" onClick={() => openCancelPurchase(actionTarget)}>Cancel purchase</Button>
+          </div>
+        </Modal>
+      )}
+
+      <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title="Cancel purchase">
         <div className="space-y-3">
+          <p className="text-sm font-medium">{cancelTarget?.txnNo}</p>
           <p className="text-sm text-gray-600 dark:text-gray-300">Stock and wallet payment are reversed. Logged in the audit trail.</p>
           <Input label="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="flex justify-end gap-2">
