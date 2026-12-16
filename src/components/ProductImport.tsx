@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
+import { Download } from "lucide-react";
 import { api } from "@/lib/client";
 import { Button, Card, Modal, Table, useToast } from "@/components/ui";
 import { csvTemplateFor } from "@/lib/productCsv";
@@ -32,8 +32,7 @@ interface Preview {
 }
 
 /** Import products from a CSV, showing what will happen before anything is written. */
-export function ProductImport({ onDone, compact }: { onDone: () => void; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function ProductImport({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const [csv, setCsv] = useState("");
   const [fileName, setFileName] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -69,7 +68,7 @@ export function ProductImport({ onDone, compact }: { onDone: () => void; compact
       );
       if (commit) {
         push(`Imported — ${result.created ?? 0} new, ${result.updated ?? 0} updated`);
-        setOpen(false);
+        onClose();
         reset();
         onDone();
       } else {
@@ -95,14 +94,9 @@ export function ProductImport({ onDone, compact }: { onDone: () => void; compact
   }
 
   return (
-    <>
-      <Button size={compact ? "sm" : undefined} variant="secondary" onClick={() => setOpen(true)}>
-        <Upload size={16} className="mr-1 inline" />Import CSV
-      </Button>
-
       <Modal
         open={open}
-        onClose={() => { setOpen(false); reset(); }}
+        onClose={() => { onClose(); reset(); }}
         title="Import products from a CSV"
         wide
       >
@@ -241,6 +235,5 @@ export function ProductImport({ onDone, compact }: { onDone: () => void; compact
           )}
         </div>
       </Modal>
-    </>
   );
 }

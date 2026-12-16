@@ -8,6 +8,7 @@ import { reverseIncomeExpense } from "@/services/incomeExpenseService";
 import { postLedger, reverseLedgerEntries, reverseTransfer } from "@/services/walletService";
 import { moveStock } from "@/services/stockService";
 import { cancelStockCount } from "@/services/stockCountService";
+import { undoPawnStockImport } from "@/services/pawnStockService";
 
 const REASON = "Undone from the audit log";
 
@@ -39,9 +40,12 @@ function near(a: Date, b: Date) {
 
 /** Puts back what one audit entry changed. Shop owner only; the route checks the role.
  *  Writes an UNDO entry. Refuses, without changing anything, when the action cannot be reversed safely. */
-export async function undoAuditEntry(tx: Tx, opts: { businessId: string; userId: string; logId: string }) {
+export async function undoAuditEntry(tx: Tx, opts: { businessId: string; userId: string; logId: string; branchIds?: readonly string[] }) {
   const log = await tx.auditLog.findFirst({ where: { id: opts.logId, businessId: opts.businessId } });
   if (!log) throw new ApiError(404, "Audit entry not found");
+  if (log.resourceType === "PawnStockTransfer" && opts.branchIds && (!log.branchId || !opts.branchIds.includes(log.branchId))) {
+    throw new ApiError(403, "No access to this branch");
+  }
   const offer = undoOffer(log);
   if (!offer.can) throw new ApiError(422, offer.why);
   const prior = await tx.auditLog.findFirst({
@@ -71,6 +75,7 @@ async function apply(tx: Tx, businessId: string, userId: string, log: Log): Prom
   if (log.action === "COMPLETE" && type === "StockCount") return undoStockCountFinish(tx, businessId, userId, id);
   if (log.action === "CREATE" && type === "StockCount") return undoStockCountStart(tx, businessId, userId, id);
   if (log.action === "IMPORT" && log.module === "item") return undoItemImport(tx, businessId, userId, log);
+  if (log.action === "IMPORT" && log.module === "pawn" && type === "PawnStockTransfer") return undoPawnStockImport(tx, businessId, userId, log);
   if (log.action === "CREATE" && type === "Sale") {
     await cancelSaleOrPurchase(tx, "sale", { id, reason: REASON, userId, businessId });
     return "Sale cancelled and its stock and wallet movements put back";

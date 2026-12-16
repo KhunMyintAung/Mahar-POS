@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { correctProductName } from "@/lib/autoCorrect";
-import { Download, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { getNetMode, isNetworkError } from "@/lib/netMode";
 import { fmtMoney } from "@/lib/format";
@@ -118,6 +118,7 @@ export default function ItemsPage() {
   const [showNew, setShowNew] = useNewModal();
   const [editItem, setEditItem] = useState<Item | null>(null);
   const [showMeta, setShowMeta] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   /** Stickers for one item, or for every item in the category on screen. */
   const [labelJob, setLabelJob] = useState<null | { mode: "item" | "category"; itemId?: string }>(null);
   const [labelSizeId, setLabelSizeId] = useState<string>(LABEL_SIZES[1].id);
@@ -372,7 +373,7 @@ export default function ItemsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-3">
       <PageHeader title="Items" />
-      <div className="no-print flex flex-wrap items-center gap-2 xl:flex-nowrap">
+      <div className="no-print grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex">
         {canStock && (
           <Select className="min-h-9! whitespace-nowrap px-2 py-1 text-sm" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
             <option value="items">Items</option>
@@ -383,25 +384,34 @@ export default function ItemsPage() {
         )}
         {view === "items" && (
           <>
-            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-9 min-w-36 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800" />
-            <div className="ml-auto flex flex-wrap items-center gap-1.5 whitespace-nowrap">
-              <a
-                href={`/api/v1/items/export${category === "ALL" ? "" : `?category=${encodeURIComponent(category)}`}`}
-                className="inline-flex min-h-9 items-center rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-              >
-                <Download size={14} className="mr-1" />Export CSV
-              </a>
-              {hasPerm("item.manage") && (
-                <>
-                  <Button size="sm" variant="secondary" onClick={() => setShowMeta(true)}>Categories & Units</Button>
-                  <Button size="sm" variant="secondary" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "category" }); }} disabled={shownItems.length === 0}>Print by category</Button>
-                  <ProductImport onDone={load} compact />
-                  <Button size="sm" onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
-                    <Plus size={14} className="mr-1 inline" />New item
-                  </Button>
-                </>
-              )}
+            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="col-span-2 col-start-1 row-start-1 h-9 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:flex-1" />
+            <div className="col-start-2 ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <Select aria-label="Actions" className="min-h-9! w-28 px-2 py-1 text-sm sm:w-36" value="" onChange={(event) => {
+                switch (event.target.value) {
+                  case "export": {
+                    const url = new URL("/api/v1/items/export", window.location.origin);
+                    if (category !== "ALL") url.searchParams.set("category", category);
+                    window.location.assign(url);
+                    break;
+                  }
+                  case "categories": setShowMeta(true); break;
+                  case "print": setLabelQty("1"); setLabelJob({ mode: "category" }); break;
+                  case "import": setShowImport(true); break;
+                }
+              }}>
+                <option value="" disabled>Actions</option>
+                <option value="export">Export CSV</option>
+                {hasPerm("item.manage") && <>
+                  <option value="categories">Categories & Units</option>
+                  <option value="print" disabled={shownItems.length === 0}>Print by category</option>
+                  <option value="import">Import CSV</option>
+                </>}
+              </Select>
+              {hasPerm("item.manage") && <Button size="sm" onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
+                <Plus size={14} className="mr-1 inline" />New item
+              </Button>}
             </div>
+            {hasPerm("item.manage") && <ProductImport open={showImport} onClose={() => setShowImport(false)} onDone={load} />}
           </>
         )}
       </div>
