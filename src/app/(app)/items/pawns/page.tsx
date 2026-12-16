@@ -187,6 +187,7 @@ export default function PawnsPage() {
         </form>
         <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap xl:flex-nowrap [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center [&_a]:rounded-lg [&_a]:border [&_a]:border-gray-300 [&_a]:px-2.5 [&_a]:text-xs [&_a]:font-medium [&_a:hover]:bg-gray-50 dark:[&_a]:border-gray-700 dark:[&_a:hover]:bg-gray-800">
           {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report">Pawn report</Link>}
+          {owner && <Link href="/items/pawns/from-stock">Move pawn stock</Link>}
           {owner && <Link href="/items/pawns/import">Import CSV</Link>}
           <a href="/api/v1/pawns/export" download>Export Excel</a>
           <Button size="sm" disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>

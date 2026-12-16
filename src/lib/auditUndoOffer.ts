@@ -19,6 +19,7 @@ export function undoOffer(log: { action: string; module: string; resourceType?: 
   if (action === "COMPLETE" && type === "StockCount") return { can: true, why: "" };
   if (action === "CREATE" && type === "StockCount") return { can: true, why: "" };
   if (action === "IMPORT" && log.module === "item" && type === "Item") return { can: true, why: "" };
+  if (action === "IMPORT" && log.module === "pawn" && type === "PawnStockTransfer") return { can: true, why: "" };
   if (action === "IMPORT") return { can: false, why: "This import did not keep which records it changed, so it cannot be undone." };
   if (action === "CREATE" && ["Sale", "Purchase", "IncomeExpense", "Receivable", "Payable", "ReceivablePayment", "PayablePayment", "WalletTransfer", "Item"].includes(type)) {
     return { can: true, why: "" };

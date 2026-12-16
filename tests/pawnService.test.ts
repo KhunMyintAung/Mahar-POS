@@ -9,6 +9,7 @@ import { PrismaClient } from "@/generated/device-prisma";
 import { DEFAULT_PAWN_TERMS, PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
 import { moduleSettingForCategory } from "@/lib/modules";
 import { pawnImportTemplate } from "@/lib/pawnImport";
+import { prisma } from "@/lib/prisma";
 
 const test = vi.hoisted(() => ({ client: null as unknown as PrismaClient, today: "2026-12-13" }));
 vi.mock("@/lib/prisma", () => ({ get prisma() { return test.client; } }));
@@ -19,6 +20,8 @@ import { buildPawnReport } from "@/services/pawnReportService";
 import { importPawnOpenings } from "@/services/pawnImportService";
 import { loadPawnSettings, requireEnabledPawnTerms } from "@/services/pawnSettingsService";
 import { listPawnTransactions } from "@/services/pawnTransactionService";
+import { importPawnStock, listPawnStock } from "@/services/pawnStockService";
+import { undoAuditEntry } from "@/services/auditUndoService";
 
 const actor: AuthUser = {
   id: "owner", businessId: "pawnbroker", roleName: "Owner", name: "Owner", username: "owner",
@@ -85,6 +88,48 @@ describe("pawn transactions with an isolated in-memory database", () => {
     test.today = "2026-12-21";
     await expect(acceptPawn(actor, form)).resolves.toMatchObject({ id: pawn.id, dueDate: form.dueDate });
     expect(await test.client.walletLedgerEntry.count()).toBe(1);
+  });
+
+  it("moves a legacy stock unit into opening balances with an automatic number, and undoes it atomically", async () => {
+    const category = await test.client.itemCategory.create({ data: { businessId: actor.businessId, name: "Pawnshop" } });
+    const item = await test.client.item.create({
+      data: {
+        businessId: actor.businessId, name: "Legacy handset", sku: "LEGACY-1", categoryId: category.id, trackSerial: true,
+        stockLevels: { create: { branchId: "counter", quantity: 1 } },
+      },
+    });
+    const unit = await test.client.itemSerial.create({
+      data: { itemId: item.id, businessId: actor.businessId, branchId: "counter", imei: "123456789012345" },
+    });
+    const form = {
+      requestId: randomUUID(), branchId: "counter", itemId: item.id, serialId: unit.id,
+      customerName: "Test customer", customerPhone: "", condition: "Scratched",
+      date: "2026-12-01", dueDate: "2027-01-01", principal: "100000", marketValue: "150000",
+      paid: "4000", totalPaid: "4000", credit: "", capitalized: "", renewedFrom: "",
+      monthlyRate: "", earlyRate: "", earlyDays: "",
+    };
+    const report = () => buildPawnReport(actor, "2026-12");
+    const undo = (logId: string) => prisma.$transaction((tx) =>
+      undoAuditEntry(tx, { businessId: actor.businessId, userId: actor.id, logId, branchIds: actor.branchIds }));
+    expect((await listPawnStock(actor, "counter")).items).toMatchObject([{ id: item.id, quantity: 1 }]);
+    await expect(importPawnStock({ ...actor, roleName: "Cashier" }, form, DEFAULT_PAWN_TERMS)).rejects.toMatchObject({ status: 403 });
+    const moved = await importPawnStock(actor, form, DEFAULT_PAWN_TERMS);
+    expect(moved.txnNo).toMatch(/^PWN-\d+$/);
+    await expect(importPawnStock(actor, form, DEFAULT_PAWN_TERMS)).resolves.toEqual(moved);
+    expect((await listPawnStock(actor, "counter")).items).toEqual([]);
+    expect(await test.client.itemSerial.findUniqueOrThrow({ where: { id: unit.id } })).toMatchObject({ status: "REMOVED" });
+    expect((await report()).currencies).toMatchObject([{ receivable: 106_000_00n, advanced: 0n, interestCollected: 0n }]);
+    await undo(moved.undoId);
+    await expect(undo(moved.undoId)).rejects.toMatchObject({ status: 422 });
+    expect((await listPawnStock(actor, "counter")).items).toMatchObject([{ id: item.id, quantity: 1, serials: [{ id: unit.id }] }]);
+    expect(await test.client.walletLedgerEntry.count()).toBe(0);
+    expect(await test.client.pawn.count()).toBe(0);
+    const again = await importPawnStock(actor, { ...form, requestId: randomUUID() }, DEFAULT_PAWN_TERMS);
+    expect(again.txnNo).not.toEqual(moved.txnNo);
+    const pawn = await test.client.pawn.findFirstOrThrow({ where: { txnNo: again.txnNo } });
+    await changePawn(actor, pawn.id, { action: "PAY_INTEREST", walletId: "cash", amount: "1000", quotedVersion: pawn.version });
+    await expect(undo(again.undoId)).rejects.toMatchObject({ status: 409 });
+    expect((await listPawnStock(actor, "counter")).items).toEqual([]);
   });
 
   it("separates the principal and five-percent interest on day 15", async () => {

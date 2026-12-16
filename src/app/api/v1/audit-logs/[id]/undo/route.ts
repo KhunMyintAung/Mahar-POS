@@ -10,7 +10,10 @@ export const POST = withAuth("audit.view", async ({ req, user, params }) => {
   if (user.roleName !== "Owner") throw new ApiError(403, "Only the shop owner can undo an action.");
   await parseBody(req, schema);
   const result = await prisma.$transaction(
-    (tx) => undoAuditEntry(tx, { businessId: user.businessId, userId: user.id, logId: params.id }),
+    (tx) => undoAuditEntry(tx, {
+      businessId: user.businessId, userId: user.id, logId: params.id,
+      branchIds: user.allBranches ? undefined : user.branchIds,
+    }),
     { timeout: 30_000 },
   );
   return json(result);
