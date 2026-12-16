@@ -28,6 +28,8 @@ import { GET as sales, POST as sell } from "@/app/api/v1/sales/route";
 import { receiptForSale } from "@/components/SaleReprint";
 import { GET as report } from "@/app/api/v1/reports/full/route";
 import { GET as pawnReport } from "@/app/api/v1/pawns/report/route";
+import { GET as auditLogs } from "@/app/api/v1/audit-logs/route";
+import { POST as undoLog } from "@/app/api/v1/audit-logs/[id]/undo/route";
 import { DEFAULT_WARRANTY, phoneCondition, warrantyCardUnits, warrantyOptionsFor } from "@/lib/warranty";
 import { qcReady } from "@/services/tradeInService";
 
@@ -150,4 +152,24 @@ it("gates both detailed report APIs for Free shops", async () => {
   expect((await pawnReport(new NextRequest("http://localhost/api/v1/pawns/report?month=2026-12"), context)).status).toBe(403);
   await state.db.business.update({ where: { id: state.user.businessId }, data: { proUntil: new Date(Date.now() + 86_400_000) } });
   expect((await report(request, context)).status).toBe(200);
+});
+
+it("keeps audit undo owner-only and marks entries undone across audit filters", async () => {
+  const businessId = state.user.businessId;
+  const entry = await state.db.auditLog.create({
+    data: { businessId, action: "CREATE", module: "audit-test", resourceType: "Item" },
+  });
+  await state.db.auditLog.create({
+    data: { businessId, action: "UNDO", module: "audit-test", after: JSON.stringify({ undoOf: entry.id }) },
+  });
+  const context = { params: Promise.resolve({ id: entry.id }) };
+  const list = new NextRequest("http://localhost/api/v1/audit-logs?module=audit-test&action=CREATE");
+  state.user = { ...state.user, roleName: "Manager", permissions: ["audit.view"] };
+  const rejected = await undoLog(new NextRequest(`http://localhost/api/v1/audit-logs/${entry.id}/undo`, {
+    method: "POST", body: JSON.stringify({ confirm: true }),
+  }), context);
+  expect(rejected.status).toBe(403);
+  expect((await (await auditLogs(list, context)).json()).data).toMatchObject({ total: 1, undone: [] });
+  state.user = { ...state.user, roleName: "Owner" };
+  expect((await (await auditLogs(list, context)).json()).data).toMatchObject({ total: 1, undone: [entry.id] });
 });
