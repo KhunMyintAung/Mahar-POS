@@ -1,11 +1,11 @@
 "use client";
 
 import { shopZone } from "@/lib/dates";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { correctProductName } from "@/lib/autoCorrect";
-import { Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { getNetMode, isNetworkError } from "@/lib/netMode";
 import { fmtMoney } from "@/lib/format";
@@ -106,6 +106,80 @@ const ExpiryPill = ({ expiresAt }: { expiresAt: string }) => {
 };
 
 interface Meta { categories: MetaCategory[]; units: MetaUnit[] }
+
+function ItemActions({ options, onPick, compact = false }: {
+  options: { value: string; label: string; hidden?: boolean; disabled?: boolean }[];
+  onPick: (value: string) => void;
+  compact?: boolean;
+}) {
+  const id = useId();
+  const menu = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const visibleOptions = options.filter((option) => !option.hidden);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: Event) => {
+      const panel = menu.current;
+      if (panel && !event.composedPath().includes(panel)) panel.hidePopover();
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Actions"
+        popoverTarget={id}
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-gray-300 dark:hover:bg-gray-800",
+          compact ? "h-8 w-8" : "h-9 w-9 border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700",
+        )}
+        onClick={(event) => {
+          const panel = menu.current;
+          if (!panel || open) return;
+          const anchor = event.currentTarget.getBoundingClientRect();
+          const width = Math.min(208, window.innerWidth - 16);
+          const below = window.innerHeight - anchor.bottom - 12;
+          const above = anchor.top - 12;
+          const flip = below < visibleOptions.length * 36 + 10 && above > below;
+          panel.style.width = `${width}px`;
+          panel.style.left = `${Math.max(8, Math.min(anchor.right - width, window.innerWidth - width - 8))}px`;
+          panel.style.top = flip ? "auto" : `${anchor.bottom + 4}px`;
+          panel.style.bottom = flip ? `${window.innerHeight - anchor.top + 4}px` : "auto";
+          panel.style.maxHeight = `${Math.max(0, flip ? above : below)}px`;
+        }}
+      >
+        <MoreHorizontal size={16} aria-hidden="true" />
+      </button>
+      <div
+        ref={menu}
+        id={id}
+        popover="auto"
+        onToggle={(event) => setOpen(event.newState === "open")}
+        className="animate-menu-in fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-lg border border-gray-200 bg-white p-1 text-sm text-gray-700 shadow-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+      >
+        {visibleOptions.map(({ value, label, disabled }) => (
+          <button
+            key={value}
+            type="button"
+            disabled={disabled}
+            className="block min-h-9 w-full rounded-md px-2.5 py-1.5 text-left leading-snug whitespace-normal hover:bg-gray-100 focus-visible:bg-gray-100 disabled:opacity-50 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800"
+            onClick={() => { menu.current?.hidePopover(); onPick(value); }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 export default function ItemsPage() {
   const router = useRouter();
@@ -386,8 +460,13 @@ export default function ItemsPage() {
           <>
             <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="col-span-2 col-start-1 row-start-1 h-9 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:flex-1" />
             <div className="col-start-2 ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <Select aria-label="Actions" className="min-h-9! w-28 px-2 py-1 text-sm sm:w-36" value="" onChange={(event) => {
-                switch (event.target.value) {
+              <ItemActions options={[
+                { value: "export", label: "Export CSV" },
+                { value: "categories", label: "Categories & Units", hidden: !hasPerm("item.manage") },
+                { value: "print", label: "Print by category", hidden: !hasPerm("item.manage"), disabled: shownItems.length === 0 },
+                { value: "import", label: "Import CSV", hidden: !hasPerm("item.manage") },
+              ]} onPick={(value) => {
+                switch (value) {
                   case "export": {
                     const url = new URL("/api/v1/items/export", window.location.origin);
                     if (category !== "ALL") url.searchParams.set("category", category);
@@ -398,15 +477,7 @@ export default function ItemsPage() {
                   case "print": setLabelQty("1"); setLabelJob({ mode: "category" }); break;
                   case "import": setShowImport(true); break;
                 }
-              }}>
-                <option value="" disabled>Actions</option>
-                <option value="export">Export CSV</option>
-                {hasPerm("item.manage") && <>
-                  <option value="categories">Categories & Units</option>
-                  <option value="print" disabled={shownItems.length === 0}>Print by category</option>
-                  <option value="import">Import CSV</option>
-                </>}
-              </Select>
+              }} />
               {hasPerm("item.manage") && <Button size="sm" onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
                 <Plus size={14} className="mr-1 inline" />New item
               </Button>}
@@ -634,8 +705,14 @@ export default function ItemsPage() {
                 <td className="px-2 py-1.5 text-right font-medium tabular-nums">{fmtMoney(it.sellingPrice)}</td>
                 <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500">{it.sku}</td>
                 <td className="whitespace-nowrap px-2 py-1.5 text-right">
-                  <Select className="min-h-7! w-24 px-1.5 py-0 text-[11px] sm:text-[11px]" aria-label="Actions" value="" onChange={(event) => {
-                    switch (event.target.value) {
+                  <ItemActions compact options={[
+                    { value: "history", label: "History" },
+                    { value: "imei", label: `IMEI ${stockLevel?.imeiInStock ?? 0}/${stockLevel?.totalQty ?? 0}`, hidden: miniMart || !stockLevel?.trackSerial },
+                    { value: "adjust", label: "Adjust", hidden: !canStock || !hasPerm("stock.adjust") || !stockLevel },
+                    { value: "edit", label: "Edit", hidden: !hasPerm("item.manage") },
+                    { value: "variant", label: "+ Variant", hidden: miniMart || !hasPerm("item.manage") || !(phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : it.model) },
+                  ]} onPick={(value) => {
+                    switch (value) {
                       case "history": router.push(`/items/${it.id}`); break;
                       case "imei": if (stockLevel) setImeiFor(stockLevel); break;
                       case "adjust": if (stockLevel) setAdjustFor(stockLevel); break;
@@ -681,14 +758,7 @@ export default function ItemsPage() {
                         break;
                       }
                     }
-                  }}>
-                    <option value="" disabled>Actions</option>
-                    <option value="history">History</option>
-                    {!miniMart && stockLevel?.trackSerial && <option value="imei">{`IMEI ${stockLevel.imeiInStock ?? 0}/${stockLevel.totalQty}`}</option>}
-                    {canStock && hasPerm("stock.adjust") && stockLevel && <option value="adjust">Adjust</option>}
-                    {hasPerm("item.manage") && <option value="edit">Edit</option>}
-                    {!miniMart && hasPerm("item.manage") && (phoneShop ? isPhoneCategory(categoryPath(it.categoryId, it)) : Boolean(it.model)) && <option value="variant">+ Variant</option>}
-                  </Select>
+                  }} />
                 </td>
               </tr>
             ), ...(detailId === it.id ? [(
