@@ -757,12 +757,6 @@ export default function RepairsPage() {
                   {job.jobNo}
                   {job.offline === "pending" && <span className="ml-1 text-amber-600">·</span>}
                   {job.offline === "failed" && <span className="ml-1 text-red-600" title={job.offlineError}>·</span>}
-                  {canEdit && (
-                    <button type="button" className="ml-1 inline-flex size-9 items-center justify-center rounded align-middle text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:hover:bg-blue-950 sm:hidden"
-                      aria-label="Edit" title="Edit" onClick={() => startEdit(job)}>
-                      <Pencil size={14} aria-hidden />
-                    </button>
-                  )}
                 </td>
                 <td className="max-w-[9rem] truncate px-1.5 py-1 text-xs" title={[job.customerName, job.customerPhone, job.serialId ? "Shop phone" : ""].filter(Boolean).join(" · ")}>
                   {job.customerName || "—"}
@@ -813,12 +807,13 @@ export default function RepairsPage() {
                 </td>
                 <td className="px-1 py-1 text-right">
                   <div className="flex justify-end gap-0.5">
-                    {/* Just the printer: the row's widest button, and the icon says it. */}
                     <Button variant="ghost" size="sm" onClick={() => openVoucher(job)} title="Voucher" aria-label="Voucher">
-                      <Printer size={15} />
+                      <Printer size={15} aria-hidden />
                     </Button>
                     {canEdit && (
-                      <Button variant="secondary" size="sm" className="hidden sm:inline-flex" onClick={() => startEdit(job)}>Edit</Button>
+                      <Button variant="ghost" size="sm" onClick={() => startEdit(job)} title="Edit" aria-label="Edit">
+                        <Pencil size={15} aria-hidden />
+                      </Button>
                     )}
                     {job.serialId && job.status !== "DELIVERED" && (
                       <Link href="/purchases?tab=tradein" className="inline-flex items-center rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700">Trade-in</Link>
