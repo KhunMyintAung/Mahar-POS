@@ -179,8 +179,8 @@ export function Badge({ status }: { status: string }) {
 
 /** `footer` holds the form's buttons: it stays at the foot of the dialog while a long form
  *  scrolls above it, so Save is never below the screen. */
-export function Modal({ open, onClose, title, children, wide, footer }: {
-  open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; footer?: ReactNode;
+export function Modal({ open, onClose, title, children, wide, footer, compact }: {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; footer?: ReactNode; compact?: boolean;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -197,11 +197,11 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className={cn("min-h-0 flex-1 overflow-y-auto p-4 sm:p-5", footer ? "pb-3 sm:pb-3" : "pb-[max(1rem,env(safe-area-inset-bottom))]")}>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="min-w-0 pr-2 text-base font-semibold text-gray-900 dark:text-gray-100 sm:text-lg">{title}</h2>
-            <button onClick={onClose} className="min-h-10 min-w-10 rounded-lg p-2 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
-              <X size={20} />
+        <div className={cn("min-h-0 flex-1 overflow-y-auto", compact ? "p-3 sm:p-4 [scrollbar-width:thin]" : "p-4 sm:p-5", footer ? "pb-3 sm:pb-3" : "pb-[max(1rem,env(safe-area-inset-bottom))]")}>
+          <div className={cn("flex items-center justify-between", compact ? "mb-2" : "mb-4")}>
+            <h2 className={cn("min-w-0 pr-2 font-semibold text-gray-900 dark:text-gray-100", compact ? "text-sm" : "text-base sm:text-lg")}>{title}</h2>
+            <button onClick={onClose} aria-label="Close" className={cn("rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800", compact ? "min-h-8 min-w-8 p-1.5" : "min-h-10 min-w-10 p-2")}>
+              <X size={compact ? 16 : 20} />
             </button>
           </div>
           {children}

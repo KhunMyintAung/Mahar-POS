@@ -11,7 +11,8 @@ export interface MetaUnit { id: string; name: string; itemCount?: number }
 
 type Kind = "category" | "unit";
 const smallField =
-  "h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-900 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100";
+  "h-8 rounded-md border border-gray-300 bg-white px-2 text-[13px]! leading-normal text-gray-900 focus:border-blue-500 focus:outline-none max-md:focus:text-[16px]! dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100";
+const smallButton = "min-h-8 px-2 py-1 text-xs";
 interface Open { kind: Kind; id: string; name: string; moveTo: string; confirm: boolean }
 
 /** Categories & Units: add, rename and delete in one window. A row tapped opens under itself
@@ -94,7 +95,7 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
       <div className="space-y-2 rounded-b-lg border border-t-0 border-gray-200 bg-gray-50 p-2.5 text-xs dark:border-gray-700 dark:bg-gray-800/60">
         <div className="flex items-center gap-1.5">
           <input value={o.name} onChange={(e) => setEditing({ ...o, name: e.target.value })} aria-label="Name" className={smallField + " min-w-0 flex-1"} />
-          <Button variant="secondary" size="sm" disabled={busy || !o.name.trim() || o.name.trim() === original} onClick={() => void rename(o)}>Save name</Button>
+          <Button variant="secondary" size="sm" className={smallButton} disabled={busy || !o.name.trim() || o.name.trim() === original} onClick={() => void rename(o)}>Save name</Button>
         </div>
         <div className="space-y-2 border-t border-gray-200 pt-2 dark:border-gray-700">
           {count > 0 ? (
@@ -112,8 +113,8 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           {o.confirm ? (
             <div className="flex items-center gap-2">
               <span className="flex-1 text-xs font-medium text-red-700 dark:text-red-300">{`Delete ${original}?`}</span>
-              <Button variant="secondary" size="sm" onClick={() => setEditing({ ...o, confirm: false })}>No</Button>
-              <Button variant="danger" size="sm" disabled={busy} onClick={() => void remove(o)}>Yes, delete</Button>
+              <Button variant="secondary" size="sm" className={smallButton} onClick={() => setEditing({ ...o, confirm: false })}>No</Button>
+              <Button variant="danger" size="sm" className={smallButton} disabled={busy} onClick={() => void remove(o)}>Yes, delete</Button>
             </div>
           ) : (
             <button type="button" onClick={() => setEditing({ ...o, confirm: true })}
@@ -135,8 +136,8 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           type="button"
           onClick={() => toggle(kind, item.id, item.name)}
           className={cn(
-            "flex w-full items-center gap-2 border px-2.5 text-left",
-            sub ? "py-1 text-xs text-gray-600 dark:text-gray-300" : "py-1.5 text-sm font-medium",
+            "flex min-h-8 w-full items-center gap-1.5 border px-2 py-1 text-left text-xs",
+            sub ? "text-gray-600 dark:text-gray-300" : "font-semibold",
             isOpen ? "rounded-t-lg border-blue-300 bg-blue-50/60 dark:border-blue-700 dark:bg-blue-900/20" : "rounded-lg border-gray-200 hover:border-blue-300 dark:border-gray-700"
           )}
         >
@@ -174,13 +175,13 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
               aria-label={`Sub-category of ${parent.name}`}
               className={smallField + " min-w-0 flex-1"}
             />
-            <Button variant="secondary" size="sm" onClick={() => setSubFor(null)}>Cancel</Button>
-            <Button size="sm" disabled={busy || !subFor.name.trim()} onClick={() => void addSub(subFor)}>Add</Button>
+            <Button variant="secondary" size="sm" className={smallButton} onClick={() => setSubFor(null)}>Cancel</Button>
+            <Button size="sm" className={smallButton} disabled={busy || !subFor.name.trim()} onClick={() => void addSub(subFor)}>Add</Button>
           </div>
         ) : (
           <button type="button" onClick={() => { setSubFor({ id: parent.id, name: "" }); setEditing(null); }}
             className="flex items-center gap-1 py-0.5 text-xs text-blue-600 hover:underline dark:text-blue-400">
-            <Plus size={12} />{`Sub-category under ${parent.name}`}
+            <Plus size={12} className="shrink-0" />{`Sub-category under ${parent.name}`}
           </button>
         )}
       </div>
@@ -188,8 +189,8 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Categories & Units">
-      <div className="space-y-4">
+    <Modal open={open} onClose={onClose} title="Categories & Units" compact>
+      <div className="space-y-2.5">
         <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
           {([["category", `Categories (${categories.length})`], ["unit", `Units (${units.length})`]] as const).map(([k, text]) => (
             <button key={k} type="button" onClick={() => { setTab(k); setEditing(null); }}
@@ -200,7 +201,7 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
         </div>
 
         {/* One small row: a new main category (or unit) and Add. */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -209,16 +210,16 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
             aria-label={tab === "category" ? "New main category" : "New unit"}
             className={smallField + " min-w-0 flex-1"}
           />
-          <Button size="sm" onClick={() => void add()} disabled={busy || !name.trim()}><Plus size={14} className="mr-0.5 inline" />Add</Button>
+          <Button size="sm" className={smallButton} onClick={() => void add()} disabled={busy || !name.trim()}><Plus size={12} className="mr-0.5 inline" />Add</Button>
         </div>
 
         <p className="text-xs text-gray-500">{tab === "category"
-          ? "Add a main category first, then its sub-categories under it. Select one to rename or delete it; the number is how many items use it."
-          : "Select one to rename or delete it. The number is how many items use it."}</p>
+          ? "Add a main category first, then its sub-categories under it. Tap one to rename or delete it; the number is how many items use it."
+          : "Tap one to rename or delete it. The number is how many items use it."}</p>
 
         {tab === "category" ? (
           <div className="space-y-1.5">
-            {mains.length === 0 && <p className="text-sm text-gray-500">No categories yet</p>}
+            {mains.length === 0 && <p className="text-xs text-gray-500">No categories yet</p>}
             {mains.map((c) => {
               const subs = subsOf(c.id);
               const total = (c.itemCount ?? 0) + subs.reduce((n, x) => n + (x.itemCount ?? 0) + subsOf(x.id).reduce((m, y) => m + (y.itemCount ?? 0), 0), 0);
@@ -232,7 +233,7 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           </div>
         ) : (
           <div className="space-y-1">
-            {units.length === 0 && <p className="text-sm text-gray-500">No units yet</p>}
+            {units.length === 0 && <p className="text-xs text-gray-500">No units yet</p>}
             {units.map((u) => row("unit", u, u.itemCount ?? 0))}
           </div>
         )}
