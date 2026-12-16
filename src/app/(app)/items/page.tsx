@@ -139,7 +139,7 @@ function ItemActions({ options, onPick, compact = false }: {
         popoverTarget={id}
         className={cn(
           "inline-flex shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-gray-300 dark:hover:bg-gray-800",
-          compact ? "h-8 w-8" : "h-9 w-9 border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700",
+          compact ? "h-8 w-8" : "h-8 w-8 border border-gray-300 bg-white sm:h-9 sm:w-9 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700",
         )}
         onClick={(event) => {
           const panel = menu.current;
@@ -447,9 +447,9 @@ export default function ItemsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-3">
       <PageHeader title="Items" />
-      <div className="no-print grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex">
+      <div className="no-print grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:flex sm:gap-2">
         {canStock && (
-          <Select className="min-h-9! whitespace-nowrap px-2 py-1 text-sm" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
+          <Select className="min-h-8! whitespace-nowrap px-2 py-1 text-[13px]! sm:min-h-9!" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
             <option value="items">Items</option>
             <option value="movements">Movements</option>
             <option value="transfers">Branch transfer</option>
@@ -458,7 +458,7 @@ export default function ItemsPage() {
         )}
         {view === "items" && (
           <>
-            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="col-span-2 col-start-1 row-start-1 h-9 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:flex-1" />
+            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="col-span-2 col-start-1 row-start-1 h-8 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-blue-500 max-md:focus:text-[16px]! sm:h-9 sm:flex-1 dark:border-gray-700 dark:bg-gray-800" />
             <div className="col-start-2 ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               <ItemActions options={[
                 { value: "export", label: "Export CSV" },
@@ -478,8 +478,8 @@ export default function ItemsPage() {
                   case "import": setShowImport(true); break;
                 }
               }} />
-              {hasPerm("item.manage") && <Button size="sm" onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
-                <Plus size={14} className="mr-1 inline" />New item
+              {hasPerm("item.manage") && <Button size="sm" className="min-h-8 px-2 py-1 sm:min-h-9" onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
+                <Plus size={12} className="mr-1 inline" />New item
               </Button>}
             </div>
             {hasPerm("item.manage") && <ProductImport open={showImport} onClose={() => setShowImport(false)} onDone={load} />}
@@ -489,22 +489,22 @@ export default function ItemsPage() {
       {view === "items" && (canStock || lowCount > 0 || expiringCount > 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {canStock && showCost && (
-            <span className="whitespace-nowrap text-sm text-gray-500">
+            <span className="whitespace-nowrap text-xs text-gray-500 sm:text-sm">
               <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString(), "MMK")}</b>
             </span>
           )}
           {canStock && (
-            <span className="whitespace-nowrap text-sm text-gray-500">
+            <span className="whitespace-nowrap text-xs text-gray-500 sm:text-sm">
               <span>Stock Qty:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{stockQty.toLocaleString("en-US")}</b>
             </span>
           )}
           {lowCount > 0 && (
-            <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
+            <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium sm:px-3 sm:py-1 sm:text-sm", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
               {`${lowCount} low stock`}
             </button>
           )}
           {expiringCount > 0 && (
-            <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")}>
+            <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium sm:px-3 sm:py-1 sm:text-sm", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")}>
               {`${expiringCount} expiring`}
             </button>
           )}
@@ -515,14 +515,14 @@ export default function ItemsPage() {
       {!miniMart && q.trim() && [...levels.values()].some((l) => l.trackSerial) && <ImeiMatches query={q} />}
 
       {items.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]">
           {["ALL", ...categories].map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setCategory(c)}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium",
+                "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm",
                 (c === "ALL" ? category === "ALL" : openMain === c)
                   ? "border-blue-600 bg-blue-600 text-white"
                   : "border-gray-200 bg-white text-gray-700 hover:border-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
@@ -585,7 +585,7 @@ export default function ItemsPage() {
 
       {hasPerm("item.manage") && shownItems.length > 0 && (
         <div className={cn(
-          "sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm",
+          "sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 sm:text-sm",
           selected.size > 0
             ? "border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/30"
             : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
