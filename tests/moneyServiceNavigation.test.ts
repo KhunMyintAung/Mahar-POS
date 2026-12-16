@@ -33,7 +33,7 @@ vi.mock("../src/app/(app)/withdraw/page", () => ({
 vi.mock("@/components/ui", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => createElement("div", null, children);
   return {
-    Button: ({ children, variant: _variant, ...props }: { children?: ReactNode; variant?: string }) => createElement("button", props, children),
+    Button: ({ children, ...props }: { children?: ReactNode; variant?: string }) => createElement("button", { ...props, variant: undefined }, children),
     Card: passthrough,
     Input: passthrough,
     Select: passthrough,
