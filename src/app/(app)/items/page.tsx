@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { correctProductName } from "@/lib/autoCorrect";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { getNetMode, isNetworkError } from "@/lib/netMode";
 import { fmtMoney } from "@/lib/format";
@@ -181,8 +181,7 @@ export default function ItemsPage() {
   const empty = { name: "", sku: "", barcode: "", categoryId: "", unitId: "", costPrice: "", sellingPrice: "", minStock: "", trackSerial: false, trackStock: true, model: "", variant: "", expiresAt: "", condition: "", batteryHealth: "", fitsModel: "", profitPct: "", labelName: "", compatibleModels: "", extraBarcodes: "" };
   // The item a new variant is copied from, so it can be put under the same model too.
   const [variantOf, setVariantOf] = useState<Item | null>(null);
-  // Models whose variants are shown in the list (closed by default).
-  const [openModels, setOpenModels] = useState<Set<string>>(new Set());
+  const [openModels, setOpenModels] = useState<Record<string, boolean>>({});
   const [form, setForm] = useState(empty);
   // Stock, merged in from the old Stock page: the movements tab, each item's stock levels,
   // a low-stock filter, and the Adjust and IMEI dialogs.
@@ -549,16 +548,12 @@ export default function ItemsPage() {
       {shownItems.length === 0 ? (
         <Card><Empty message="No items found" /></Card>
       ) : (
-        <Paginated rows={groupByModel(shownItems, { groupSecondHand: true })} resetKey={[category, q]}>{(pageGroups) => (
+        <Paginated rows={groupByModel(shownItems, { groupSecondHand: true, groupTracked: true })} resetKey={[category, q]}>{(pageGroups) => (
         <Table grid dense headers={["", "Item", "Stock", "Category", "Unit", "Last purchase price", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
           {pageGroups.flatMap((g) => {
-            // A model is one line, like any item; its variants open under it on View variants
-            // (and while searching, so a match is never hidden).
             const many = g.items.length > 1;
-            // A second-hand group stays open. Collapsing it was the row that hid each IMEI
-            // and showed one mixed price for two different phones.
             const units = Boolean(g.separateUnits);
-            const open = units || !many || openModels.has(g.key) || Boolean(q.trim());
+            const open = !many || (openModels[g.key] ?? Boolean(q.trim()));
             const stockAll = g.items.reduce((n, it) => n + it.stockLevels.reduce((a, l) => a + l.quantity, 0), 0);
             const range = (pick: (it: Item) => string) => {
               const v = g.items.map((it) => BigInt(pick(it)));
@@ -574,8 +569,12 @@ export default function ItemsPage() {
               <tr key={g.key}>
                 <td className="w-8 px-2 py-1.5" />
                 <td className="max-w-[18rem] truncate px-2 py-1.5 font-semibold" title={g.model ?? undefined}>
-                  {g.model}
-                  <span className="ml-2 text-xs font-normal text-gray-500">{`${g.items.length} variants`}</span>
+                  <button type="button" aria-expanded={open} onClick={() => setOpenModels((models) => ({ ...models, [g.key]: !open }))}
+                    className="flex max-w-full items-center gap-1.5 text-left hover:text-blue-600">
+                    <ChevronRight size={14} aria-hidden className={cn("shrink-0", open && "rotate-90")} />
+                    <span className="truncate">{g.model}</span>
+                    <span className="shrink-0 text-xs font-normal text-gray-500">{`${g.items.length} variants`}</span>
+                  </button>
                 </td>
                 <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{g.items.every((it) => it.trackStock === false) ? <UnlimitedPill /> : <QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} />}</td>
                 <td className="px-2 py-1.5 text-xs">{catLabel(g.items[0].categoryId, g.items[0].category?.name) ?? "—"}</td>
@@ -583,13 +582,7 @@ export default function ItemsPage() {
                 <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{units ? "—" : showCost ? range(itemPurchasePrice) : "—"}</td>
                 <td className="whitespace-nowrap px-2 py-1.5 text-right font-medium tabular-nums">{units ? "—" : sellText}</td>
                 <td className="px-2 py-1.5" />
-                <td className="whitespace-nowrap px-2 py-1.5 text-right">
-                  {!units && (
-                    <Button size="sm" variant="secondary" onClick={() => setOpenModels((m) => { const n = new Set(m); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })}>
-                      {open ? "Hide variants" : "View variants"}
-                    </Button>
-                  )}
-                </td>
+                <td />
               </tr>
             )] : []),
             ...(open ? g.items : []).flatMap((it) => {

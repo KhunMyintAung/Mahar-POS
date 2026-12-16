@@ -4,7 +4,6 @@ import { isPhoneShop } from "@/lib/modules";
 import { z } from "zod";
 import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { branchScope } from "@/lib/auth";
 import { toMinor } from "@/lib/money";
 import { audit } from "@/lib/audit";
 import { generateSku } from "@/lib/sku";
@@ -33,6 +32,7 @@ interface Planned {
   name: string;
   sku: string;
   action: "CREATE" | "UPDATE";
+  costPrice: string;
   sellingPrice: string;
   /** Stock in the import branch now (0 for a new item), and what it will be. Equal when the
    *  file leaves the stock cell empty. */
@@ -52,7 +52,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
     await assertBranchAccess(user, branchId);
   } else {
     const branch = await prisma.branch.findFirst({
-      where: { businessId: user.businessId, active: true, ...branchScope(user) },
+      where: { businessId: user.businessId, active: true, ...(user.allBranches ? {} : { id: { in: user.branchIds } }) },
       orderBy: { createdAt: "asc" },
       select: { id: true },
     });
@@ -65,13 +65,14 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   // exported without codes would get a second copy of everything it owns.
   const existing = await prisma.item.findMany({
     where: { businessId: user.businessId, deletedAt: null },
-    select: { id: true, name: true, sku: true, barcode: true, costPrice: true, sellingPrice: true, categoryId: true },
+    select: { id: true, name: true, sku: true, barcode: true, model: true, variant: true, trackSerial: true, costPrice: true, sellingPrice: true, categoryId: true },
   });
   const bySku = new Map(existing.map((it) => [it.sku.toLowerCase(), it]));
   const byBarcode = new Map(existing.filter((it) => it.barcode).map((it) => [it.barcode!.toLowerCase(), it]));
   const byName = new Map(existing.map((it) => [it.name.trim().toLowerCase(), it]));
 
   function match(product: ParsedProduct) {
+    if (product.variant) return bySku.get(product.sku.toLowerCase()) ?? null;
     return (
       (product.sku && bySku.get(product.sku.toLowerCase())) ||
       (product.barcode && byBarcode.get(product.barcode.toLowerCase())) ||
@@ -88,7 +89,21 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
     })).map((l) => [l.itemId, l.quantity])
   );
 
-  const planned: Planned[] = products.map((product) => {
+  const accepted = products.filter((product) => {
+    if (!product.variant) return true;
+    const sameBarcode = product.barcode ? byBarcode.get(product.barcode.toLowerCase()) : undefined;
+    if (sameBarcode && sameBarcode.sku.toLowerCase() !== product.sku.toLowerCase()) {
+      rejected.push({ row: product.row, raw: product.name, reason: "This barcode belongs to another SKU" });
+      return false;
+    }
+    const found = match(product);
+    if (found?.trackSerial && product.quantity !== null && product.quantity !== (stockNow.get(found.id) ?? 0)) {
+      rejected.push({ row: product.row, raw: product.name, reason: "Use the IMEI stock tools to change stock for this item" });
+      return false;
+    }
+    return true;
+  });
+  const planned: Planned[] = accepted.map((product) => {
     const found = match(product);
     const currentStock = found ? stockNow.get(found.id) ?? 0 : 0;
     return {
@@ -97,6 +112,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
       sku: found ? found.sku : product.sku || "(generated)",
       action: found ? "UPDATE" : "CREATE",
       // Empty when the row leaves the price as it is.
+      costPrice: found && !product.given.costPrice ? "" : product.costPrice,
       sellingPrice: found && !product.given.sellingPrice ? "" : product.sellingPrice,
       currentStock,
       quantity: product.quantity ?? currentStock,
@@ -162,7 +178,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   }
 
   if (!body.commit) {
-    for (const product of products) await categoryFor(product, false);
+    for (const product of accepted) await categoryFor(product, false);
     return json({
       preview: true,
       willCreate: planned.filter((p) => p.action === "CREATE").length,
@@ -211,7 +227,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
     return c ? labelOf(c) : "—";
   };
 
-  for (const product of products) {
+  for (const product of accepted) {
     const found = match(product);
 
     // Categories (and sub-categories under them) are made as they are met. A file naming a
@@ -227,6 +243,11 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
       const price = product.given.sellingPrice ? toMinor(product.sellingPrice) : null;
       if (cost !== null && cost !== found.costPrice) changes.push({ field: "cost", from: String(found.costPrice), to: String(cost) });
       if (price !== null && price !== found.sellingPrice) changes.push({ field: "price", from: String(found.sellingPrice), to: String(price) });
+      for (const field of ["model", "variant"] as const) {
+        if (!product[field] || product[field] === found[field]) continue;
+        changes.push({ field, from: found[field] ?? "", to: product[field] });
+        found[field] = product[field];
+      }
       if (categoryId && categoryId !== found.categoryId) changes.push({ field: "category", from: catName(found.categoryId), to: catName(categoryId) });
       const stockBefore = stockNow.get(found.id) ?? 0;
       if (product.quantity !== null && product.quantity !== stockBefore) changes.push({ field: "stock", from: String(stockBefore), to: String(product.quantity) });
@@ -241,6 +262,8 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
           ...(product.given.costPrice ? { costPrice: toMinor(product.costPrice) } : {}),
           ...(product.given.sellingPrice ? { sellingPrice: toMinor(product.sellingPrice) } : {}),
           ...(product.given.minStock ? { minStock: product.minStock } : {}),
+          model: product.model || undefined,
+          variant: product.variant || undefined,
           ...(product.expiresAt ? { expiresAt: new Date(`${product.expiresAt}T00:00:00Z`) } : {}),
           barcode: product.barcode || undefined,
           categoryId: categoryId ?? undefined,
@@ -290,6 +313,8 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         businessId: user.businessId,
         name: product.name,
         sku,
+        model: product.model || undefined,
+        variant: product.variant || undefined,
         barcode: product.barcode || undefined,
         categoryId,
         unitId: unitId ?? defaultUnit?.id,

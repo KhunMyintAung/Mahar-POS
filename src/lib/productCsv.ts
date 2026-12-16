@@ -11,6 +11,8 @@
 export interface ParsedProduct {
   row: number;
   name: string;
+  model: string;
+  variant: string;
   sku: string;
   barcode: string;
   category: string;
@@ -85,6 +87,8 @@ export function splitCsvLine(line: string): string[] {
  */
 const COLUMNS: Record<string, string[]> = {
   name: ["name", "product", "product name", "product_name", "item", "item name", "title", "အမည်", "ပစ္စည်းအမည်"],
+  model: ["model", "model name", "မော်ဒယ်"],
+  variant: ["variant", "storage / color", "gb / color", "အမျိုးကွဲ"],
   sku: ["sku", "code", "item code", "product code", "barcode2"],
   barcode: ["barcode", "bar code", "ean", "upc"],
   category: ["category", "group", "type", "main category", "အမျိုးအစား"],
@@ -203,6 +207,16 @@ export function parseProductCsv(text: string): ParsedCsv {
     }
 
     const sku = get("sku");
+    const model = get("model");
+    const variant = get("variant");
+    if (variant && (!model || !sku)) {
+      rejected.push({ row: rowNumber, raw: line, reason: "A variant needs a model and its own SKU" });
+      continue;
+    }
+    if (model.length > 120 || variant.length > 80) {
+      rejected.push({ row: rowNumber, raw: line, reason: "Model or variant name is too long" });
+      continue;
+    }
     // A file that repeats a code would otherwise import the first and fail the rest at the
     // database, halfway through, with nothing said about which.
     if (sku && seenSku.has(sku.toLowerCase())) {
@@ -214,6 +228,8 @@ export function parseProductCsv(text: string): ParsedCsv {
     products.push({
       row: rowNumber,
       name,
+      model,
+      variant,
       sku,
       barcode: get("barcode"),
       ...splitCategory(get("category"), get("subCategory")),
@@ -266,8 +282,9 @@ export const CSV_TEMPLATE = [
 /** The same template with a phone shop's stock as the examples: handsets and the
  *  accessories sold beside them, so the categories already make sense to that shop. */
 export const PHONE_SHOP_CSV_TEMPLATE = [
-  CSV_HEADER,
-  "Vivo Y28 (8/128GB),VIVO-Y28-128,,Phone,New,PCS,420000,465000,3,1",
+  `${CSV_HEADER},model,variant`,
+  "Redmi Note 15 Pro 256GB Black,RN15P-256-BLK,,Phone,New,PCS,700000,760000,3,1,Redmi Note 15 Pro,256GB Black",
+  "Redmi Note 15 Pro 512GB Blue,RN15P-512-BLU,,Phone,New,PCS,800000,880000,2,1,Redmi Note 15 Pro,512GB Blue",
   "iPhone 11 (64GB),IP11-64-USED,,Phone,Second,PCS,450000,520000,2,1",
   "Type-C Fast Charger 33W,CHG-33W,,Accessory,Adapter,PCS,6000,9000,15,5",
   "Type-C Cable 1m,CBL-TC-1M,,Accessory,Cable,PCS,1500,3000,30,10",

@@ -792,6 +792,7 @@ const MM: Record<string, string> = {
   "Number": "နံပါတ်",
   "Qty": "အရေအတွက်",
   "Cost": "ဝယ်ဈေး",
+  "Use one row and a different SKU for each storage, color or price group. Use the same model to group the rows. Stock is the count for that SKU.": "GB၊ အရောင် သို့မဟုတ် ဈေးကွဲတိုင်း SKU သီးသန့်နဲ့ တစ်ကြောင်းစီ ရေးပါ။ မော်ဒယ်တူရင် model တူတူရေးပါ။ Stock က အဲဒီ SKU ရဲ့ လက်ကျန် အရေအတွက်ပါ။",
   "Rate": "နှုန်း",
   "Change": "အကြွေ",
   "Received": "လက်ခံငွေ",

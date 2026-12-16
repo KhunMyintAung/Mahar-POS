@@ -23,6 +23,7 @@ vi.mock("@/lib/auth", async (original) => ({
 vi.mock("@/lib/shopZone", () => ({ inShopZone: (_businessId: string, run: () => unknown) => run() }));
 
 import { GET } from "@/app/api/v1/items/route";
+import { POST as importItems } from "@/app/api/v1/items/import/route";
 import { POST as buy } from "@/app/api/v1/purchases/route";
 import { GET as sales, POST as sell } from "@/app/api/v1/sales/route";
 import { receiptForSale } from "@/components/SaleReprint";
@@ -86,6 +87,32 @@ beforeAll(async () => {
 afterAll(async () => {
   await state.db?.$disconnect();
   await pg?.close();
+});
+
+it("imports and re-imports same-name variants with separate SKU prices and stock", async () => {
+  const csv = [
+    "name,sku,category,sub category,model,variant,cost,price,stock",
+    "Sample Phone,SAMPLE-BLK,Phone,New,Sample Phone,256GB Black,700000,760000,3",
+    "Sample Phone,SAMPLE-BLU,Phone,New,Sample Phone,512GB Blue,800000,880000,2",
+  ].join("\n");
+  const send = async (commit: boolean) => {
+    const response = await importItems(new NextRequest("http://localhost/api/v1/items/import", {
+      method: "POST", body: JSON.stringify({ csv, commit }),
+    }), { params: Promise.resolve({}) });
+    expect(response.status).toBe(200);
+    return (await response.json()).data;
+  };
+  expect(await send(false)).toMatchObject({ willCreate: 2, rejected: [], planned: [
+    { sku: "SAMPLE-BLK", costPrice: "700000", quantity: 3 },
+    { sku: "SAMPLE-BLU", costPrice: "800000", quantity: 2 },
+  ] });
+  expect(await send(true)).toMatchObject({ created: 2, updated: 0, rejected: [] });
+  expect(await send(true)).toMatchObject({ created: 0, updated: 2, rejected: [] });
+  const items = await state.db.item.findMany({ where: { model: "Sample Phone" }, include: { stockLevels: true }, orderBy: { sku: "asc" } });
+  expect(items.map((item) => [item.variant, item.costPrice, item.sellingPrice, item.stockLevels[0]?.quantity])).toEqual([
+    ["256GB Black", 70_000_000n, 76_000_000n, 3],
+    ["512GB Blue", 80_000_000n, 88_000_000n, 2],
+  ]);
 });
 
 it("returns the latest completed purchase in the user's branches without altering inventory cost", async () => {

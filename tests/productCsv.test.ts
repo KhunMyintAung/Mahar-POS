@@ -31,6 +31,12 @@ describe("readAmount", () => {
 });
 
 describe("parseProductCsv", () => {
+  it("rejects a variant without a model or its own SKU", () => {
+    const result = parseProductCsv("name,sku,model,variant\nTest,,Test,256GB Blue\nTest,TEST-BLU,,256GB Red");
+    expect(result.products).toHaveLength(0);
+    expect(result.rejected).toHaveLength(2);
+    expect(result.rejected.every((row) => row.reason.includes("its own SKU"))).toBe(true);
+  });
   it("reads a file exported from a spreadsheet, BOM and all", () => {
     const csv = "﻿name,sku,price,qty\r\nRice 5kg,RICE5,14000,10\r\n";
     const { products, rejected } = parseProductCsv(csv);

@@ -25,7 +25,7 @@ describe("product CSV templates", () => {
   it("files phones and accessories under categories and sub-categories", () => {
     const products = parseProductCsv(PHONE_SHOP_CSV_TEMPLATE).products;
     expect(new Set(products.map((p) => p.category))).toEqual(new Set(["Phone", "Accessory", "Spare Parts"]));
-    expect(products.filter((p) => p.category === "Phone").map((p) => p.subCategory)).toEqual(["New", "Second"]);
+    expect(products.filter((p) => p.category === "Phone").map((p) => p.subCategory)).toEqual(["New", "New", "Second"]);
     expect(products.find((p) => p.name.startsWith("Wireless Earphone"))?.subCategory).toBe("Earphone");
   });
 

@@ -30,8 +30,7 @@ export interface ModelGroup<T> {
   /** The model's name, or the item's own name when it stands alone. */
   model: string;
   items: T[];
-  /** Second-hand phones under one model. The rows stay open: each phone keeps its own
-   *  price and IMEI. There is no collapsed summary that mixes the prices. */
+  /** Second-hand phones keep prices on their own rows, without a combined model price. */
   separateUnits?: boolean;
 }
 
@@ -47,11 +46,11 @@ function categoryText(item: Variantable): string {
 /** How this item is grouped. New stock with a model shares `m:`. A second-hand phone shares
  *  `s:` only when the Items list asks for it, and never with the new-stock group of the
  *  same model. Anything else — no model, an IMEI on a new phone — stands alone. */
-function groupKey(item: Variantable, groupSecondHand: boolean): { key: string; model: string | null; separateUnits: boolean } {
+function groupKey(item: Variantable, groupSecondHand: boolean, groupTracked: boolean): { key: string; model: string | null; separateUnits: boolean } {
   const model = item.model?.trim() || null;
   const second = isSecondHandPhone(categoryText(item));
   if (model && second && groupSecondHand) return { key: `s:${keyOf(model)}`, model, separateUnits: true };
-  if (model && !second && !item.trackSerial) return { key: `m:${keyOf(model)}`, model, separateUnits: false };
+  if (model && !second && (groupTracked || !item.trackSerial)) return { key: `m:${keyOf(model)}`, model, separateUnits: false };
   return { key: `i:${item.id}`, model: null, separateUnits: false };
 }
 
@@ -60,12 +59,12 @@ function groupKey(item: Variantable, groupSecondHand: boolean): { key: string; m
  *  item's own name so two phones of one model do not look like one card.
  *
  *  `groupSecondHand` is the Items list: Phone › Second phones that share a model are one
- *  group, split by variant, with `separateUnits` set so each phone's row stays visible. */
-export function groupByModel<T extends Variantable>(items: T[], opts?: { groupSecondHand?: boolean }): ModelGroup<T>[] {
-  const groupSecondHand = Boolean(opts?.groupSecondHand);
+ *  group, with `separateUnits` set so individual prices stay on the variants.
+ *  `groupTracked` includes new IMEI-tracked stock in the Items list. */
+export function groupByModel<T extends Variantable>(items: T[], opts?: { groupSecondHand?: boolean; groupTracked?: boolean }): ModelGroup<T>[] {
   const groups = new Map<string, ModelGroup<T>>();
   for (const item of items) {
-    const { key, model, separateUnits } = groupKey(item, groupSecondHand);
+    const { key, model, separateUnits } = groupKey(item, Boolean(opts?.groupSecondHand), Boolean(opts?.groupTracked));
     const group = groups.get(key);
     if (group) group.items.push(item);
     else groups.set(key, { key, model: model || item.name, items: [item], ...(separateUnits ? { separateUnits: true } : {}) });

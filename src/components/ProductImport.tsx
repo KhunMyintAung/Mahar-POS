@@ -12,6 +12,7 @@ interface Planned {
   name: string;
   sku: string;
   action: "CREATE" | "UPDATE";
+  costPrice: string;
   sellingPrice: string;
   currentStock: number;
   quantity: number;
@@ -124,6 +125,7 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
             empty stock cell leaves it as it is. Expiry is a best-before date (2026-12-31 or
             31/12/2026), empty for none.
           </p>
+          <p className="text-xs text-gray-500">Use one row and a different SKU for each storage, color or price group. Use the same model to group the rows. Stock is the count for that SKU.</p>
 
           {busy && !preview && <p className="text-sm text-gray-500">Reading {fileName}…</p>}
 
@@ -196,12 +198,13 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
                 <div>
                   <h3 className="mb-1 text-sm font-semibold">What will be saved</h3>
                   <div className="max-h-56 overflow-y-auto">
-                    <Table headers={["Line", "Product", "SKU", "Price", "Stock", ""]} rightAlign={[3, 4]} csv={false}>
+                    <Table grid dense headers={["Line", "Product", "SKU", "Cost", "Price", "Stock", ""]} rightAlign={[3, 4, 5]} csv={false}>
                       {preview.planned.map((row) => (
                         <tr key={row.row}>
                           <td className="px-3 py-1.5 tabular-nums text-gray-500">{row.row}</td>
                           <td className="px-3 py-1.5">{row.name}</td>
                           <td className="px-3 py-1.5 font-mono text-xs text-gray-500">{row.sku}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{row.costPrice || <span className="text-gray-400">unchanged</span>}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums">{row.sellingPrice || <span className="text-gray-400">unchanged</span>}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums">
                             {row.action === "UPDATE" && row.quantity !== row.currentStock ? (

@@ -22,6 +22,14 @@ const item = (
 });
 
 describe("groupByModel", () => {
+  it("groups tracked new variants only when the inventory view opts in", () => {
+    const phones = [
+      item("blue", { model: "Redmi Note 15 Pro", variant: "512GB Blue", trackSerial: true }),
+      item("black", { model: "Redmi Note 15 Pro", variant: "256GB Black", trackSerial: true }),
+    ];
+    expect(groupByModel(phones)).toHaveLength(2);
+    expect(groupByModel(phones, { groupTracked: true })[0].items.map(({ id }) => id)).toEqual(["black", "blue"]);
+  });
   it("keeps two second-hand IMEI phones with the same model as separate rows", () => {
     const groups = groupByModel([
       item("a", {

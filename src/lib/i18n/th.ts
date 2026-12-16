@@ -770,6 +770,7 @@ export const TH: Record<string, string> = {
   "Number": "เลข",
   "Qty": "จำนวน",
   "Cost": "ต้นทุน",
+  "Use one row and a different SKU for each storage, color or price group. Use the same model to group the rows. Stock is the count for that SKU.": "แยกหนึ่งแถวและหนึ่ง SKU ต่อความจุ สี หรือกลุ่มราคา ใช้ชื่อรุ่นเดียวกันเพื่อจัดกลุ่ม ระบุสต็อกของแต่ละ SKU",
   "Rate": "อัตรา",
   "Change": "เงินทอน",
   "Received": "รับแล้ว",

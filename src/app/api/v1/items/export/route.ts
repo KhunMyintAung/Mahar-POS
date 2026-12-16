@@ -14,7 +14,7 @@ import { ancestorPath, type CategoryNode } from "@/lib/categoryTree";
  *  file has an expiry column too; a phone shop's has it only when an item has a date.
  */
 
-const HEADER = ["name", "sku", "barcode", "category", "sub category", "unit", "cost", "price", "stock", "min stock"];
+const HEADER = ["name", "sku", "barcode", "category", "sub category", "unit", "cost", "price", "stock", "min stock", "model", "variant"];
 
 /** Whole kyat without ".00", which is how shops write prices and how the import reads them. */
 function amount(minor: bigint): string {
@@ -82,6 +82,8 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     amount(it.sellingPrice),
     it.stockLevels.reduce((sum, l) => sum + l.quantity, 0),
     it.minStock,
+    it.model ?? "",
+    it.variant ?? "",
     ...(withExpiry ? [it.expiresAt ? it.expiresAt.toISOString().slice(0, 10) : ""] : []),
   ]);
   const body = [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");

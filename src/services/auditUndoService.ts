@@ -378,7 +378,7 @@ async function restoreImportedItem(
 ) {
   const item = await tx.item.findFirst({ where: { id: itemId, businessId, deletedAt: null } });
   if (!item) throw new ApiError(422, `${name} from this import cannot be found, so the import cannot be undone.`);
-  const data: { costPrice?: bigint; sellingPrice?: bigint; categoryId?: string | null } = {};
+  const data: { costPrice?: bigint; sellingPrice?: bigint; categoryId?: string | null; model?: string | null; variant?: string | null } = {};
   for (const c of changes) {
     if (c.field === "cost") {
       if (item.costPrice !== BigInt(c.to)) throw new ApiError(422, `${item.name} was changed again, so this import cannot be undone.`);
@@ -388,6 +388,9 @@ async function restoreImportedItem(
       data.sellingPrice = BigInt(c.from);
     } else if (c.field === "category") {
       data.categoryId = await categoryIdByLabel(tx, businessId, c.from);
+    } else if (c.field === "model" || c.field === "variant") {
+      if (item[c.field] !== c.to) throw new ApiError(422, `${item.name} was changed again, so this import cannot be undone.`);
+      data[c.field] = c.from || null;
     } else if (c.field === "stock") {
       if (!branchId) throw new ApiError(422, "This import did not record which branch the stock was put in, so it cannot be undone.");
       const level = await tx.stockLevel.findUnique({ where: { itemId_branchId: { itemId, branchId } }, select: { quantity: true } });
