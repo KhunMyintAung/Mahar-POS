@@ -23,6 +23,7 @@ vi.mock("@/lib/auth", async (original) => ({
 vi.mock("@/lib/shopZone", () => ({ inShopZone: (_businessId: string, run: () => unknown) => run() }));
 
 import { GET } from "@/app/api/v1/items/route";
+import { POST as importItems } from "@/app/api/v1/items/import/route";
 import { POST as buy } from "@/app/api/v1/purchases/route";
 import { GET as sales, POST as sell } from "@/app/api/v1/sales/route";
 import { receiptForSale } from "@/components/SaleReprint";
@@ -38,6 +39,16 @@ async function itemList(query: string) {
   const response = await GET(new NextRequest(`http://localhost/api/v1/items${query}`), { params: Promise.resolve({}) });
   expect(response.status).toBe(200);
   return (await response.json()).data.items;
+}
+
+async function csvImport(csv: string, commit: boolean) {
+  const response = await importItems(new NextRequest("http://localhost/api/v1/items/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ csv, commit, branchId: "price-main" }),
+  }), { params: Promise.resolve({}) });
+  expect(response.status).toBe(200);
+  return (await response.json()).data;
 }
 
 beforeAll(async () => {
@@ -86,6 +97,44 @@ beforeAll(async () => {
 afterAll(async () => {
   await state.db?.$disconnect();
   await pg?.close();
+});
+
+it("skips a conflicting SKU in preview and commit while keeping valid stock updates", async () => {
+  const first = await state.db.item.create({ data: {
+    businessId: state.user.businessId, sku: "IMPORT-COLLISION", name: "Redmi Note 8", sellingPrice: 80_000_00n,
+  } });
+  const second = await state.db.item.create({ data: {
+    businessId: state.user.businessId, sku: "IMPORT-SAME", name: "Vivo Y81", sellingPrice: 68_000_00n,
+  } });
+  for (const item of [first, second]) {
+    await state.db.stockLevel.create({ data: { itemId: item.id, branchId: "price-main", quantity: 1 } });
+  }
+  const csv = [
+    "name,sku,price,stock",
+    "ZawGyi Redmi Note 14,IMPORT-COLLISION,17000,3",
+    "vivo y81,import-same,68000,2",
+  ].join("\n");
+  const preview = await csvImport(csv, false);
+  expect(preview).toMatchObject({ willUpdate: 1, willCreate: 0 });
+  expect(preview.planned).toMatchObject([{ action: "UPDATE", sku: second.sku, currentStock: 1, quantity: 2 }]);
+  expect(preview.rejected).toMatchObject([{ row: 2, reason: expect.stringContaining("SKU IMPORT-COLLISION belongs to Redmi Note 8") }]);
+
+  const result = await csvImport(csv, true);
+  expect(result).toMatchObject({ created: 0, updated: 1, rejected: preview.rejected });
+  expect(await state.db.item.findUnique({ where: { id: first.id } })).toMatchObject({ sellingPrice: first.sellingPrice });
+  for (const [item, quantity] of [[first, 1], [second, 2]] as const) {
+    expect(await state.db.stockLevel.findUnique({ where: { itemId_branchId: { itemId: item.id, branchId: "price-main" } } })).toMatchObject({ quantity });
+  }
+});
+
+it("keeps a generated SKU from taking an explicit SKU used later in the same file", async () => {
+  const csv = "name,sku,stock\nAbcdef Alpha,,1\nAbcdef Beta,ABCDEF-0001,3";
+  const result = await csvImport(csv, true);
+  expect(result).toMatchObject({ created: 2, updated: 0, rejected: [] });
+  const items = await state.db.item.findMany({
+    where: { businessId: state.user.businessId, sku: { startsWith: "ABCDEF-" } }, orderBy: { sku: "asc" },
+  });
+  expect(items).toMatchObject([{ name: "Abcdef Beta", sku: "ABCDEF-0001" }, { name: "Abcdef Alpha", sku: "ABCDEF-0002" }]);
 });
 
 it("returns the latest completed purchase in the user's branches without altering inventory cost", async () => {

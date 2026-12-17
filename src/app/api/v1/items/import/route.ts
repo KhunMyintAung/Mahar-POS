@@ -42,10 +42,10 @@ interface Planned {
 
 export const POST = withAuth("item.manage", async ({ req, user }) => {
   const body = await parseBody(req, schema);
-  const { products, rejected, unknownColumns } = parseProductCsv(body.csv);
+  const { products: rows, rejected, unknownColumns } = parseProductCsv(body.csv);
   // Names put right on the way in, as when typed in ("samsng a15" → "Samsung A15").
   const phoneShop = isPhoneShop(await loadModuleAccess(user.businessId));
-  for (const p of products) p.name = correctProductName(p.name, phoneShop);
+  for (const p of rows) p.name = correctProductName(p.name, phoneShop);
 
   let branchId = body.branchId;
   if (branchId) {
@@ -70,6 +70,22 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   const bySku = new Map(existing.map((it) => [it.sku.toLowerCase(), it]));
   const byBarcode = new Map(existing.filter((it) => it.barcode).map((it) => [it.barcode!.toLowerCase(), it]));
   const byName = new Map(existing.map((it) => [it.name.trim().toLowerCase(), it]));
+
+  // A SKU taken from another catalogue can belong to a different item here. Require the
+  // names to agree before an explicit SKU can change any stock or other item fields.
+  const nameKey = (name: string) => name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  const products = rows.filter((product) => {
+    const found = bySku.get(product.sku.toLowerCase());
+    if (!found || nameKey(correctProductName(found.name, phoneShop)) === nameKey(product.name)) return true;
+    rejected.push({
+      row: product.row,
+      raw: product.name,
+      reason: `SKU ${product.sku} belongs to ${found.name}. If this is a new product, use an unused SKU or leave the SKU blank.`,
+    });
+    return false;
+  });
+  rejected.sort((a, b) => a.row - b.row);
+  const reservedSkus = new Set(products.filter((product) => product.sku).map((product) => product.sku.toLowerCase()));
 
   function match(product: ParsedProduct) {
     return (
@@ -277,7 +293,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
     const sku =
       product.sku ||
       (await generateSku(product.name, async (candidate) =>
-        Boolean(
+        reservedSkus.has(candidate.toLowerCase()) || bySku.has(candidate.toLowerCase()) || Boolean(
           await prisma.item.findUnique({
             where: { businessId_sku: { businessId: user.businessId, sku: candidate } },
             select: { id: true },
