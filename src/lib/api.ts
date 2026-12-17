@@ -4,6 +4,8 @@ import { ZodError, ZodType } from "zod";
 import { getAuthUser, can, AuthUser } from "./auth";
 import type { Permission } from "./permissions";
 import { MoneyError } from "./money";
+import { loadModuleAccess } from "./moduleAccess";
+import { supportsRepairs } from "./modules";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -53,6 +55,14 @@ export function withAuth(perm: Permission | null, handler: Handler) {
       return handleError(e);
     }
   };
+}
+
+export function withRepairAuth(perm: Permission | null, handler: Handler) {
+  return withAuth(perm, async (ctx) => {
+    const { category } = await loadModuleAccess(ctx.user.businessId);
+    if (!supportsRepairs(category)) throw new ApiError(403, "Repairs are unavailable for Mini Mart shops");
+    return handler(ctx);
+  });
 }
 
 export function handleError(e: unknown): NextResponse {

@@ -7,7 +7,8 @@ import { useAuth } from "./AppShell";
 import { fmtMoney } from "@/lib/format";
 import { prepareOffline, setNetMode, useNetMode, useOfflineReadyAt, useOnline, type NetMode } from "@/lib/netMode";
 import { removeQueued, syncQueued, useQueuedSales, type QueuedSale } from "@/lib/offlineSales";
-import { OFFLINE_EXTRA_URLS, posDataUrls } from "@/lib/posData";
+import { offlineExtraUrls, posDataUrls } from "@/lib/posData";
+import { supportsRepairs } from "@/lib/modules";
 import { dropRepairOp, syncRepairs, topUpNumbers, useRepairOps } from "@/lib/offlineRepairs";
 import { useInstalledApp } from "@/lib/installedApp";
 import { api } from "@/lib/client";
@@ -27,8 +28,9 @@ export function NetModeCard() {
   const installed = useInstalledApp();
   const readyAt = useOfflineReadyAt();
   const { me, defaultBranchId } = useAuth();
+  const includeRepairs = supportsRepairs(me?.modules.category ?? "CUSTOM");
   const queued = useQueuedSales(me?.user.id);
-  const repairOps = useRepairOps(me?.user.id);
+  const repairOps = useRepairOps(includeRepairs ? me?.user.id : undefined);
   const { push } = useToast();
   const [preparing, setPreparing] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -36,9 +38,9 @@ export function NetModeCard() {
   async function prepare() {
     setPreparing(true);
     try {
-      const ok = await prepareOffline(Object.values(posDataUrls(defaultBranchId)), OFFLINE_EXTRA_URLS);
+      const ok = await prepareOffline(Object.values(posDataUrls(defaultBranchId)), offlineExtraUrls(includeRepairs));
       // Voucher numbers for repairs taken in without the internet.
-      if (me) await topUpNumbers(me.user.id);
+      if (me && includeRepairs) await topUpNumbers(me.user.id);
       push(ok ? "This device is ready to work offline" : "Could not get ready. Open the app once with the internet, then try again.", ok ? "success" : "error");
     } finally {
       setPreparing(false);
@@ -51,7 +53,7 @@ export function NetModeCard() {
     try {
       const s = await syncQueued(me.user.id, { retryFailed: true });
       // Repairs go after the sales, unless the sales already found no way through.
-      const r = s.stopped ? { sent: 0, failed: 0, stopped: s.stopped } : await syncRepairs(me.user.id, { retryFailed: true });
+      const r = !includeRepairs || s.stopped ? { sent: 0, failed: 0, stopped: s.stopped } : await syncRepairs(me.user.id, { retryFailed: true });
       const sent = s.sent + r.sent, failed = s.failed + r.failed, stopped = s.stopped ?? r.stopped;
       if (stopped === "offline") push("No internet. Everything stays on this device.", "error");
       else if (stopped) push("The server could not take them now. Try again shortly.", "error");

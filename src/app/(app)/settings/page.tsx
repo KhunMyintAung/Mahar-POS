@@ -26,6 +26,7 @@ import {
   FEATURE_GROUPS,
   moduleSettingFromFeatures,
   parseModuleAccess,
+  supportsRepairs,
   type FeatureVisibility,
 } from "@/lib/modules";
 import { PageHeader } from "@/components/PageHeader";
@@ -69,6 +70,7 @@ export default function SettingsPage() {
   }
   const { push } = useToast();
   const { refreshAuth, me, featureEnabled, phoneShop } = useAuth();
+  const canShowRepairSwitch = supportsRepairs(me?.modules.category ?? "CUSTOM");
 
   async function deleteBusiness() {
     setDeleting(true);
@@ -329,7 +331,7 @@ export default function SettingsPage() {
             <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">{group}</h4>
             <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
               {FEATURE_DEFINITIONS
-                .filter((item) => item.group === group)
+                .filter((item) => item.group === group && (item.key !== "repair" || canShowRepairSwitch))
                 .map((item) => (
                 <div key={item.key} className="flex min-h-12 items-center justify-between gap-4 px-3 py-2">
                   <span className="text-sm font-medium text-gray-700 dark:text-gray-200">{item.label}</span>

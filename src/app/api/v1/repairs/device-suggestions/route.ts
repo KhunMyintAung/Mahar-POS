@@ -1,8 +1,8 @@
-import { withAuth, json } from "@/lib/api";
+import { withRepairAuth, json } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
 /** Brands and models this shop has taken in before, most used first, for the intake form. */
-export const GET = withAuth("repair.create", async ({ user }) => {
+export const GET = withRepairAuth("repair.create", async ({ user }) => {
   const pairs = await prisma.repairJob.groupBy({
     by: ["deviceBrand", "deviceModel"],
     where: { businessId: user.businessId, deletedAt: null },

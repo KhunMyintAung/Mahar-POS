@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withAuth, json, parseBody, pagination, ApiError } from "@/lib/api";
+import { withRepairAuth, json, parseBody, pagination, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { branchScope } from "@/lib/auth";
 import { assertBranchAccess } from "@/lib/tenant";
@@ -27,7 +27,7 @@ async function withVoucherFields<T extends { id: string; createdById: string | n
   }));
 }
 
-export const GET = withAuth("repair.view", async ({ req, user }) => {
+export const GET = withRepairAuth("repair.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
   const { skip, take, page, pageSize } = pagination(req, 50);
   const q = sp.get("q")?.trim();
@@ -135,7 +135,7 @@ async function sentBefore(businessId: string, refId: string | null) {
   return json(withFields);
 }
 
-export const POST = withAuth("repair.create", async ({ req, user }) => {
+export const POST = withRepairAuth("repair.create", async ({ req, user }) => {
   const body = await parseBody(req, createSchema);
   const offline = body.offline;
   const prior = await priorOp(user.businessId, offline);

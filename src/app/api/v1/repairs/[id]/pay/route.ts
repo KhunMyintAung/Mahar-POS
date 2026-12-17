@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withAuth, json, parseBody, ApiError } from "@/lib/api";
+import { withRepairAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { payRepairBalance } from "@/services/repairService";
@@ -29,7 +29,7 @@ const schema = z.object({
   offline: offlineOpSchema.optional(),
 });
 
-export const POST = withAuth("repair.update", async ({ req, user, params }) => {
+export const POST = withRepairAuth("repair.update", async ({ req, user, params }) => {
   // Taking money goes into a wallet; a technician, who cannot see wallets, cannot take it.
   const recordOnly = (await loadRepairFlow(user.businessId)).money === "record";
   if (!user.permissions.includes("wallet.view") && !recordOnly) throw new ApiError(403, "You don't have permission for that.");

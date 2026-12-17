@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withAuth, json, parseBody } from "@/lib/api";
+import { withRepairAuth, json, parseBody } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { autoCorrectName } from "@/lib/autoCorrect";
@@ -36,7 +36,7 @@ const schema = z.object({
   offline: offlineOpSchema.optional(),
 });
 
-export const PATCH = withAuth("repair.update", async ({ req, user, params }) => {
+export const PATCH = withRepairAuth("repair.update", async ({ req, user, params }) => {
   const { offline, ...body } = await parseBody(req, schema);
   const sameJob = () => prisma.repairJob.findFirst({ where: { id: params.id, businessId: user.businessId } });
   if (await priorOp(user.businessId, offline)) return json(await sameJob());

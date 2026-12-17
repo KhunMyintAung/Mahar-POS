@@ -20,12 +20,12 @@ import { PwaInstall } from "./PwaInstall";
 import { SoundToggle } from "./SoundToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageSwitch, useAccountLanguage, useShowCurrency } from "./LanguageProvider";
-import { isPhoneShop, type FeatureKey, type FeatureVisibility, type ModuleMode } from "@/lib/modules";
+import { isPhoneShop, supportsRepairs, type FeatureKey, type FeatureVisibility, type ModuleMode } from "@/lib/modules";
 import { NEW_EVENT } from "@/lib/useNewModal";
 import { TopBarTitle } from "./PageHeader";
 import { PlanBanner } from "./PlanBanner";
 import { clearOfflineCaches, getNetMode, offlineReadyAt, prepareOffline, tellServiceWorker } from "@/lib/netMode";
-import { OFFLINE_EXTRA_URLS, posDataUrls } from "@/lib/posData";
+import { offlineExtraUrls, posDataUrls } from "@/lib/posData";
 import { listRepairOps, syncRepairs, topUpNumbers } from "@/lib/offlineRepairs";
 import { isDeviceShop, refreshDeviceApp } from "@/lib/device";
 import { DeviceBackupReminder } from "./DeviceBackupReminder";
@@ -293,6 +293,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // themselves: when it comes back, on opening the app, and once a minute.
   const userId = me?.user.id;
   const branchId = me?.branches[0]?.id ?? "";
+  const includeRepairs = supportsRepairs(me?.modules.category ?? "CUSTOM");
   useEffect(() => {
     if (!userId || deviceShop) return;
     tellServiceWorker();
@@ -300,7 +301,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (getNetMode() !== "sync" || !navigator.onLine) return;
       // Sales first, then repairs: each queue keeps its own order.
       const sales: Promise<unknown> = listQueued(userId).some((s) => s.status === "pending") ? syncQueued(userId).catch(() => {}) : Promise.resolve();
-      sales.then(async () => { if (listRepairOps(userId).some((o) => o.status === "pending")) await syncRepairs(userId); else await topUpNumbers(userId); }).catch(() => {});
+      if (includeRepairs) {
+        sales.then(async () => {
+          if (listRepairOps(userId).some((o) => o.status === "pending")) await syncRepairs(userId);
+          else await topUpNumbers(userId);
+        }).catch(() => {});
+      }
     };
     run();
     // Not online only: keep the till's offline copy current by itself (a new version of the
@@ -309,7 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const refresh = window.setTimeout(() => {
       const readyAt = offlineReadyAt();
       if (getNetMode() === "online" || !navigator.onLine || (readyAt && Date.now() - readyAt < 10 * 60_000)) return;
-      prepareOffline(Object.values(posDataUrls(branchId)), OFFLINE_EXTRA_URLS).catch(() => {});
+      prepareOffline(Object.values(posDataUrls(branchId)), offlineExtraUrls(includeRepairs)).catch(() => {});
     }, 5000);
     window.addEventListener("online", run);
     const timer = window.setInterval(run, 60_000);
@@ -318,7 +324,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       window.clearTimeout(refresh);
     };
-  }, [userId, branchId, deviceShop]);
+  }, [userId, branchId, deviceShop, includeRepairs]);
 
   const miniMartEnabled = me?.modules.miniMartEnabled ?? false;
   const walletsEnabled = me?.modules.walletsEnabled ?? true;

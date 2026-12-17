@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withAuth, json, parseBody } from "@/lib/api";
+import { withRepairAuth, json, parseBody } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { reserveNumbers } from "@/lib/sequence";
 import { voucherNumberFormat } from "@/services/repairService";
@@ -13,7 +13,7 @@ const schema = z.object({
   count: z.number().int().min(1).max(50).default(20),
 });
 
-export const POST = withAuth("repair.create", async ({ req, user }) => {
+export const POST = withRepairAuth("repair.create", async ({ req, user }) => {
   const body = await parseBody(req, schema);
   const { block, numbers } = await prisma.$transaction(async (tx) => {
     const first = await reserveNumbers(tx, user.businessId, "REPAIR", body.count);

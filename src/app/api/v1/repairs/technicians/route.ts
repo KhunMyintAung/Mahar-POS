@@ -1,6 +1,6 @@
 import { z } from "zod";
 import bcrypt from "bcryptjs";
-import { withAuth, json, parseBody, ApiError } from "@/lib/api";
+import { withRepairAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { isValidMonth, todayBusinessDate } from "@/lib/dates";
@@ -12,7 +12,7 @@ import { COMMISSION_MODES, technicianPerformance } from "@/services/technicianSe
  *  each earned, and the Service Tech users a repair can be given to (see
  *  technicianPerformance). A technician sees only their own row; how others are paid is not
  *  theirs to see. Only someone who manages users sees the commission rules. */
-export const GET = withAuth("repair.view", async ({ req, user }) => {
+export const GET = withRepairAuth("repair.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
   const month = isValidMonth(sp.get("month") ?? "") ? sp.get("month")! : todayBusinessDate().slice(0, 7);
   const { technicians, serviceTechs } = await technicianPerformance(user.businessId, month);
@@ -46,7 +46,7 @@ const newTechSchema = z.object({
 /** Add a technician from the Technicians page: a login with the Service Tech role, in the
  *  branches chosen, and what they earn per finished repair. A shop made before that role
  *  existed gets it here. */
-export const POST = withAuth("users.manage", async ({ req, user }) => {
+export const POST = withRepairAuth("users.manage", async ({ req, user }) => {
   const body = await parseBody(req, newTechSchema);
   const username = body.username.toLowerCase();
   if (await prisma.user.findUnique({ where: { username } })) throw new ApiError(422, "Username is already taken");
@@ -90,7 +90,7 @@ export const POST = withAuth("users.manage", async ({ req, user }) => {
 });
 
 /** Set what a Service Tech earns per finished repair: a percent of what it made, or a fixed sum. */
-export const PATCH = withAuth("users.manage", async ({ req, user }) => {
+export const PATCH = withRepairAuth("users.manage", async ({ req, user }) => {
   const body = await parseBody(req, commissionSchema);
   const tech = await prisma.user.findFirst({
     where: { id: body.userId, businessId: user.businessId, deletedAt: null, role: { name: "Service Tech" } },

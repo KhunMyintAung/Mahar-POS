@@ -1,4 +1,4 @@
-import { withAuth, json, ApiError } from "@/lib/api";
+import { withRepairAuth, json, ApiError } from "@/lib/api";
 import { isValidBusinessDate, todayBusinessDate } from "@/lib/dates";
 import { canSeeCost } from "@/lib/permissions";
 import { jobsPaidBetween, loadRepairFlow, serviceEntriesOn } from "@/services/repairProfitService";
@@ -6,7 +6,7 @@ import { repairFinancialTotals } from "@/lib/repairAccounting";
 
 /** Repairs paid on a day (?date=YYYY-MM-DD, today by default): each job's charge, parts cost
  *  and profit, the day's totals and each technician's. Costs are for whoever may see them. */
-export const GET = withAuth("repair.view", async ({ req, user }) => {
+export const GET = withRepairAuth("repair.view", async ({ req, user }) => {
   if (!canSeeCost(user.permissions)) throw new ApiError(403, "Not allowed to see costs");
   const date = req.nextUrl.searchParams.get("date") || todayBusinessDate();
   if (!isValidBusinessDate(date)) throw new ApiError(422, "Invalid date");

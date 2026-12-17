@@ -10,8 +10,10 @@ import {
   moduleSettingForCategory,
   moduleSettingFromFeatures,
   parseModuleAccess,
+  supportsRepairs,
 } from "../src/lib/modules";
 import { hiddenStandardKeys } from "../src/lib/incomeCategories";
+import { offlineExtraUrls } from "../src/lib/posData";
 
 describe("module access", () => {
   it("supports all three workspace modes", () => {
@@ -103,6 +105,20 @@ describe("module access", () => {
     expect(parsed.features.wallets).toBe(true);
     expect(parsed.features.pos).toBe(false);
     expect(categoryPreset("ALL_IN_ONE").about).toBe(true);
+  });
+
+  it("keeps Repairs off for a Mini Mart even when an older menu has it enabled", () => {
+    const features = { ...categoryPreset("MINI_MART"), repair: true, biller: true };
+    expect(parseModuleAccess({ mode: "BOTH", category: "MINI_MART" }).features.repair).toBe(false);
+    expect(parseModuleAccess({ category: "MINI_MART", features }).features).toEqual({ ...features, repair: false });
+    expect(moduleSettingFromFeatures(features, "MINI_MART")).toMatchObject({
+      category: "MINI_MART", features: { pos: true, items: true, biller: true, repair: false },
+    });
+    expect(parseModuleAccess({ category: "MOBILE_SHOP", features }).features.repair).toBe(true);
+    expect(offlineExtraUrls(supportsRepairs("MINI_MART"))).toEqual([
+      "/api/v1/items?pageSize=1000", "/api/v1/item-meta", "/api/v1/stock",
+    ]);
+    expect(offlineExtraUrls(supportsRepairs("MOBILE_SHOP"))).toContain("/api/v1/settings/repair-voucher");
   });
 });
 

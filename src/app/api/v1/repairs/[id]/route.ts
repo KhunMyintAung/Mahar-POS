@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withAuth, json, parseBody, ApiError } from "@/lib/api";
+import { withRepairAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { REPAIR_STATUSES, deleteRepairJob, updateRepairStatus } from "@/services/repairService";
@@ -10,7 +10,7 @@ import { after } from "next/server";
 import { notifyRepairWatchers } from "@/lib/repairWatch";
 import { isDuplicateOp, offlineAt, offlineOpSchema, priorOp, recordOp } from "@/lib/offlineOp";
 
-export const GET = withAuth("repair.view", async ({ user, params }) => {
+export const GET = withRepairAuth("repair.view", async ({ user, params }) => {
   const job = await prisma.repairJob.findFirst({
     where: { id: params.id, businessId: user.businessId, deletedAt: null },
   });
@@ -33,7 +33,7 @@ const patchSchema = z.object({
   offline: offlineOpSchema.optional(),
 });
 
-export const PATCH = withAuth("repair.update", async ({ req, user, params }) => {
+export const PATCH = withRepairAuth("repair.update", async ({ req, user, params }) => {
   const body = await parseBody(req, patchSchema);
   // Handing a phone back takes its balance into a wallet; a technician, who cannot see
   // wallets, leaves that to the counter. Record only settles the job and takes no cash.
@@ -83,7 +83,7 @@ export const PATCH = withAuth("repair.update", async ({ req, user, params }) => 
 const deleteSchema = z.object({ reason: z.string().trim().max(300).optional() });
 
 /** Owner only: staff with repair rights can cancel a job, but only the owner removes one. */
-export const DELETE = withAuth("repair.update", async ({ req, user, params }) => {
+export const DELETE = withRepairAuth("repair.update", async ({ req, user, params }) => {
   if (user.roleName !== "Owner") throw new ApiError(403, "Only the shop owner can delete a repair.");
   const body = await parseBody(req, deleteSchema);
   const { job } = await prisma.$transaction((tx) =>

@@ -151,6 +151,10 @@ export interface ModuleAccess {
   features: FeatureVisibility;
 }
 
+export function supportsRepairs(category: string): boolean {
+  return category !== "MINI_MART";
+}
+
 export function parseModuleAccess(value: unknown): ModuleAccess {
   const setting = value && typeof value === "object"
     ? value as { mode?: unknown; miniMartEnabled?: unknown; category?: unknown; features?: unknown }
@@ -170,10 +174,11 @@ export function parseModuleAccess(value: unknown): ModuleAccess {
       rawFeatures && typeof rawFeatures[key] === "boolean" ? rawFeatures[key] : defaults[key],
     ])
   ) as FeatureVisibility;
-  const mode = rawFeatures ? modeForFeatures(features) : legacyMode;
   const category = BUSINESS_CATEGORIES.includes(setting.category as BusinessCategory)
     ? setting.category as BusinessCategory
     : "CUSTOM";
+  if (!supportsRepairs(category)) features.repair = false;
+  const mode = rawFeatures ? modeForFeatures(features) : legacyMode;
 
   return {
     mode,
@@ -189,6 +194,7 @@ export function moduleSetting(
   features = defaultFeaturesForMode(mode),
   category: BusinessCategory | "CUSTOM" = "CUSTOM"
 ) {
+  if (!supportsRepairs(category)) features = { ...features, repair: false };
   return {
     mode: modeForFeatures(features),
     miniMartEnabled: MINI_MART_FEATURES.some((key) => features[key]),

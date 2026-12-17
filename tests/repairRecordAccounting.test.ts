@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => {
     payablePayment: { aggregate: vi.fn() },
     clientOp: { findUnique: vi.fn(), create: vi.fn() },
   };
-  return { db, postLedger: vi.fn(), audit: vi.fn(), nextNumber: vi.fn(), getAuthUser: vi.fn(), currency: "MMK" };
+  return { db, postLedger: vi.fn(), audit: vi.fn(), nextNumber: vi.fn(), getAuthUser: vi.fn(), currency: "MMK", shopCategory: "MOBILE_SHOP" };
 });
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
@@ -30,7 +30,7 @@ vi.mock("@/services/walletService", () => ({ postLedger: mocks.postLedger }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/sequence", () => ({ nextNumber: mocks.nextNumber }));
 vi.mock("@/services/currencyService", () => ({ businessCurrency: async () => mocks.currency }));
-vi.mock("@/lib/moduleAccess", () => ({ loadModuleAccess: async () => ({ features: { pos: true, repair: true, biller: true } }) }));
+vi.mock("@/lib/moduleAccess", () => ({ loadModuleAccess: async () => ({ category: mocks.shopCategory, features: { pos: true, repair: true, biller: true } }) }));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/auth")>(),
   getAuthUser: mocks.getAuthUser,
@@ -92,6 +92,7 @@ const request = (body: unknown) => new NextRequest("http://localhost/api/v1/repa
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.currency = "MMK";
+  mocks.shopCategory = "MOBILE_SHOP";
   setShopZone("Asia/Yangon");
   flow("record");
   mocks.postLedger.mockResolvedValue({});
@@ -275,6 +276,15 @@ describe("Mark as paid API", () => {
 });
 
 describe("repair details API", () => {
+  it("keeps direct repair requests out of Mini Mart even for an owner", async () => {
+    mocks.shopCategory = "MINI_MART";
+    const params = { params: Promise.resolve({ id: base.jobId }) };
+    const response = await detailsPatch(request({}), params);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: "Repairs are unavailable for Mini Mart shops" });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("normalizes every cost line to minor units, with no wallet permission needed", async () => {
     const response = await detailsPatch(request({ costItems: [{ id: "screen", name: " Screen ", amount: "12000" }, { id: "labor", name: "Labor", amount: "3000" }], partsCost: "99999" }), { params: Promise.resolve({ id: "job-1" }) });
     expect(response.status).toBe(200);

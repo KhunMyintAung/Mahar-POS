@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withAuth, json, parseBody, ApiError } from "@/lib/api";
+import { withRepairAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { REPAIR_VOUCHER_SETTING, voucherNumberFormat } from "@/services/repairService";
@@ -27,7 +27,7 @@ async function read(businessId: string) {
 }
 
 // Anyone signed in may read it: the cashier printing a voucher needs the text.
-export const GET = withAuth(null, async ({ user }) => json(await read(user.businessId)));
+export const GET = withRepairAuth(null, async ({ user }) => json(await read(user.businessId)));
 
 const schema = z.object({
   prefix: z.string().trim().regex(PREFIX_PATTERN, "Prefix: up to 6 letters or digits"),
@@ -39,7 +39,7 @@ const schema = z.object({
   qrCaption: z.string().trim().max(120),
 });
 
-export const PUT = withAuth("settings.manage", async ({ req, user }) => {
+export const PUT = withRepairAuth("settings.manage", async ({ req, user }) => {
   const body = await parseBody(req, schema);
   const business = await prisma.business.findUnique({ where: { id: user.businessId }, select: { currency: true } });
   const value = parseRepairVoucherSettings({ ...body, terms: body.terms.filter(Boolean) }, business?.currency);
