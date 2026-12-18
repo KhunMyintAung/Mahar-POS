@@ -497,6 +497,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     </nav>
   );
 
+  const sidebarBrand = (
+    <div className="flex min-w-0 items-center gap-3">
+      <MaharLogo size={64} className="rounded-lg bg-white" />
+      <div className="min-w-0">
+        <div className="truncate text-sm font-semibold leading-tight">{me.user.name}</div>
+        <div className="mt-0.5 truncate text-xs text-slate-400">{me.user.roleName}</div>
+      </div>
+    </div>
+  );
+
   return (
     <AuthCtx.Provider
       value={{
@@ -520,13 +530,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Pinned to the screen and scrolled on its own, so the last items (Settings,
               Telegram) are reachable however many menu items a shop has turned on. */}
           <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-white/5 bg-navy-900 text-white", !sidebarHidden && "lg:block")}>
-            <div className="flex items-center gap-2.5 border-b border-white/10 p-4">
-              <div className="rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><MaharLogo size={24} /></div>
-              <div className="min-w-0">
-                <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
-                <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
-              </div>
-            </div>
+            <div className="border-b border-white/10 px-4 py-3">{sidebarBrand}</div>
             {sidebar}
           </aside>
 
@@ -534,15 +538,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {drawer && (
             <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setDrawer(false)}>
               <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-navy-900 pb-[env(safe-area-inset-bottom)] text-white" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between border-b border-white/10 p-4">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><MaharLogo size={24} /></div>
-                    <div className="min-w-0">
-                      <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
-                      <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
-                    </div>
-                  </div>
-                  <button onClick={() => setDrawer(false)} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10"><X size={20} /></button>
+                <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+                  {sidebarBrand}
+                  <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="shrink-0 rounded-lg p-1.5 text-slate-300 hover:bg-white/10"><X size={20} /></button>
                 </div>
                 {/* Someone without the Dashboard (a technician) has no top bar with these on a
                     phone, so they sit at the top of the menu instead. */}
@@ -562,7 +560,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {/* Top bar */}
             <header className="no-print relative z-30 flex min-h-11 items-center justify-between border-b border-gray-200 bg-white/90 px-3 py-1 backdrop-blur dark:border-gray-800 dark:bg-gray-900/90 sm:px-4">
               <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <button className="rounded-lg p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 lg:hidden" onClick={() => setDrawer(true)}>
+                <button type="button" aria-label="Open menu" className="rounded-lg p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 lg:hidden" onClick={() => setDrawer(true)}>
                   <Menu size={20} />
                 </button>
                 <button
@@ -573,7 +571,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   {sidebarHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
                 </button>
-                <MaharLogo size={28} className={cn("rounded-md bg-white", !sidebarHidden && "lg:hidden")} />
+                <MaharLogo size={34} className={cn("rounded-md bg-white", !sidebarHidden && "lg:hidden")} />
                 {/* The page's name. A page with a <PageHeader> puts its own here (a
                     customer's name, say), and the menu name steps aside for it. */}
                 <div ref={setTitleSlot} className="flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden">
