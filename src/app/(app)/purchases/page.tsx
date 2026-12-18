@@ -112,6 +112,8 @@ export default function PurchasesPage() {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("tab") === "suppliers") setTab("suppliers");
       if (sp.get("tab") === "tradein") setTab("tradein");
+      const purchase = sp.get("purchase");
+      if (purchase) setVoucherFor(purchase);
       if (sp.get("newSupplier") === "1") setNewSupplier(true);
       // A supplier's purchases opened from elsewhere: all of them, not just today's.
       if (sp.get("supplier")) setAllDates(true);

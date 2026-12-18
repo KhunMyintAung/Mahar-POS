@@ -1,3 +1,4 @@
+import { PARTNER_REPAIR_PAYMENT } from "@/lib/partnerWorkspace";
 import { prisma } from "@/lib/prisma";
 import { businessDateOf, dateRangeUtc } from "@/lib/dates";
 import { channelSales } from "@/lib/billerChannel";
@@ -359,7 +360,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }),
     prisma.walletLedgerEntry.findMany({
       where: { businessId, createdAt: range, ...branch },
-      select: { walletId: true, direction: true, amount: true, refType: true, refId: true, createdAt: true, wallet: { select: { currency: true } } },
+      select: { walletId: true, direction: true, amount: true, refType: true, refId: true, description: true, createdAt: true, wallet: { select: { currency: true } } },
     }),
     prisma.billerTxn.findMany({
       where: { businessId, voidedAt: null, kind: { in: ["SALE", "TOPUP"] }, createdAt: range, biller: { currency: main }, ...branch },
@@ -429,6 +430,11 @@ export async function buildReport(businessId: string, from: string, to: string, 
     const cashType = cashTypeOf(l, reversedType);
     // Record-only job history is not service revenue. Keep every actual ledger movement
     // in cashIn/cashOut below; Daily Service Income/Expense supplies financial service totals.
+    if (l.refType === PARTNER_REPAIR_PAYMENT) {
+      const amount = l.direction === "DEBIT" ? l.amount : -l.amount;
+      r.service += amount;
+      addService(keyOf(date), date, l.description || "Partner repair settlement", amount);
+    }
     if (repairFlow.money === "job" && (l.refType === "REPAIR_DEPOSIT" || l.refType === "REPAIR_PAYMENT")) {
       const amount = l.direction === "DEBIT" ? l.amount : -l.amount;
       r.service += amount;

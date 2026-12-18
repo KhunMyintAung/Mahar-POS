@@ -93,7 +93,7 @@ export async function loadItemHistory(
   const [users, branches, purchases, sales, repairs, counts, transfers, suppliers] = await Promise.all([
     userIds.length ? db.user.findMany({ where: { businessId: opts.businessId, id: { in: userIds } }, select: { id: true, name: true } }) : [],
     branchIds.length ? db.branch.findMany({ where: { businessId: opts.businessId, id: { in: branchIds } }, select: { id: true, name: true } }) : [],
-    purchaseIds.length ? db.purchase.findMany({ where: { businessId: opts.businessId, id: { in: purchaseIds } }, select: { id: true, txnNo: true } }) : [],
+    purchaseIds.length ? db.purchase.findMany({ where: { businessId: opts.businessId, id: { in: purchaseIds }, deletedAt: null, ...branchWhere }, select: { id: true, txnNo: true } }) : [],
     saleIds.length ? db.sale.findMany({ where: { businessId: opts.businessId, id: { in: saleIds } }, select: { id: true, txnNo: true } }) : [],
     repairIds.length ? db.repairJob.findMany({ where: { businessId: opts.businessId, id: { in: repairIds } }, select: { id: true, jobNo: true } }) : [],
     countIds.length ? db.stockCount.findMany({ where: { businessId: opts.businessId, id: { in: countIds } }, select: { id: true, txnNo: true } }) : [],
@@ -112,6 +112,7 @@ export async function loadItemHistory(
     ...noOf(counts),
     ...noOf(transfers),
   ]);
+  const purchaseNumbers = noOf(purchases);
   const serialOf = new Map(serials.map((s) => [s.id, s]));
   const supplierName = nameOf(suppliers);
   const referenceOf = (refType: string | null, refId: string | null) => {
@@ -122,6 +123,13 @@ export async function loadItemHistory(
       return (serial.purchaseId && voucher.get(serial.purchaseId)) || serial.imei;
     }
     return voucher.get(refId) ?? null;
+  };
+
+  const purchaseReference = (refType: string | null, refId: string | null) => {
+    if (!refId) return undefined;
+    const purchaseId = refType === "ItemSerial" ? serialOf.get(refId)?.purchaseId
+      : REF_GROUP[refType ?? ""] === "purchase" ? refId : undefined;
+    return purchaseId && purchaseNumbers.has(purchaseId) ? purchaseId : undefined;
   };
 
   const ledger = [...movements]
@@ -136,6 +144,7 @@ export async function loadItemHistory(
       branchName: branchName.get(m.branchId) ?? null,
       staffName: staff.get(m.createdById) ?? null,
       reference: referenceOf(m.refType, m.refId),
+      purchaseId: purchaseReference(m.refType, m.refId),
     }));
 
   const priceHistory = [...lines]

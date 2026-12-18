@@ -27,9 +27,22 @@ export const GET = withAuth(null, async ({ req, user }) => {
     ...(requestedType ? { type: requestedType } : {}),
     ...(sp.get("date") ? { date: sp.get("date")! } : {}),
   };
+  const query = sp.get("q")?.trim().slice(0, 160);
+  const match = query ? { contains: query.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const } : null;
+  const matchingSuppliers = match ? await prisma.contact.findMany({
+    where: { businessId: user.businessId, name: match },
+    select: { id: true },
+  }) : [];
+  const listWhere = match ? {
+    ...where,
+    OR: [
+      { txnNo: match }, { categoryName: match }, { description: match }, { reference: match },
+      { supplierId: { in: matchingSuppliers.map(({ id }) => id) } },
+    ],
+  } : where;
   const [items, total, incomeAgg, expenseAgg, withdrawAgg, withdrawGroups] = await Promise.all([
-    prisma.incomeExpense.findMany({ where, orderBy: { createdAt: "desc" }, skip, take }),
-    prisma.incomeExpense.count({ where }),
+    prisma.incomeExpense.findMany({ where: listWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take }),
+    prisma.incomeExpense.count({ where: listWhere }),
     prisma.incomeExpense.aggregate({ where: { ...where, type: "INCOME", status: "COMPLETED" }, _sum: { amount: true } }),
     prisma.incomeExpense.aggregate({ where: { ...where, type: "EXPENSE", status: "COMPLETED" }, _sum: { amount: true } }),
     prisma.incomeExpense.aggregate({ where: { ...where, type: "WITHDRAW", status: "COMPLETED" }, _sum: { amount: true } }),

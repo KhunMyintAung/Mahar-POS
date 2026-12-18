@@ -7,11 +7,13 @@ import { proPayInfo } from "@/lib/proPay";
 import { appEdition, EDITION_COOKIE } from "@/lib/edition";
 import { cloudPrintEnabled } from "@/lib/cloudPrint";
 import { DEFAULT_THIRD_PARTY_PRINT, parseThirdPartyPrint, THIRD_PARTY_PRINT_KEY } from "@/lib/thirdPartyPrint";
+import { PARTNER_SHOP_SETTINGS_KEY, parsePartnerShopSettings } from "@/lib/partnerShopSettings";
+import { parseSettingValue } from "@/lib/settingJson";
 
 export const GET = withAuth(null, async ({ req, user }) => {
   // The shop's own details, so a printed slip can carry them. Anyone signed in already
   // belongs to this business, so there is nothing here they may not see.
-  const [business, branches, moduleSetting, printSetting, pawnSetting] = await Promise.all([
+  const [business, branches, moduleSetting, printSetting, pawnSetting, partnerSetting] = await Promise.all([
     prisma.business.findUnique({
       where: { id: user.businessId },
       select: { name: true, phone: true, address: true, city: true, currency: true, timezone: true, logoUrl: true, proUntil: true, proTier: true },
@@ -34,6 +36,10 @@ export const GET = withAuth(null, async ({ req, user }) => {
     }),
     prisma.systemSetting.findUnique({
       where: { businessId_key: { businessId: user.businessId, key: PAWN_SETTINGS_KEY } },
+      select: { value: true },
+    }),
+    prisma.systemSetting.findUnique({
+      where: { businessId_key: { businessId: user.businessId, key: PARTNER_SHOP_SETTINGS_KEY } },
       select: { value: true },
     }),
   ]);
@@ -77,6 +83,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
   return json({
     user, business, branches, modules, plan,
     pawnEnabled: isPhoneShop(modules) && parsePawnSettings(pawnSetting?.value).enabled,
+    partnerShops: parsePartnerShopSettings(partnerSetting ? parseSettingValue(partnerSetting.value) : undefined),
     edition: appEdition(req.cookies.get(EDITION_COOKIE)?.value),
     cloudPrint: cloudPrintEnabled(user.businessId),
     thirdPartyPrint,

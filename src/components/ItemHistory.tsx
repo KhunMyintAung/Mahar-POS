@@ -31,9 +31,10 @@ const TABS = [
 ] as const;
 
 /** Item Detail: stock ledger and the price paid each time the item was purchased. */
-export function ItemHistory({ data, showCost, initialTab = "ledger" }: {
+export function ItemHistory({ data, showCost, canViewPurchase = false, initialTab = "ledger" }: {
   data: ItemHistoryData;
   showCost: boolean;
+  canViewPurchase?: boolean;
   initialTab?: "ledger" | "prices";
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>(initialTab);
@@ -76,7 +77,7 @@ export function ItemHistory({ data, showCost, initialTab = "ledger" }: {
       </div>
 
       {tab === "ledger" ? (
-        <LedgerTable rows={data.ledger} trackStock={item.trackStock} showBranch={showBranch} />
+        <LedgerTable rows={data.ledger} trackStock={item.trackStock} showBranch={showBranch} canViewPurchase={canViewPurchase} />
       ) : (
         <PriceTable rows={data.priceHistory} showCost={showCost} />
       )}
@@ -84,7 +85,7 @@ export function ItemHistory({ data, showCost, initialTab = "ledger" }: {
   );
 }
 
-function LedgerTable({ rows, trackStock, showBranch }: { rows: LedgerRow[]; trackStock: boolean; showBranch: boolean }) {
+function LedgerTable({ rows, trackStock, showBranch, canViewPurchase }: { rows: LedgerRow[]; trackStock: boolean; showBranch: boolean; canViewPurchase: boolean }) {
   const [kind, setKind] = useState<LedgerKind | "ALL">("ALL");
   const kinds = [...new Set(rows.map((row) => row.kind))];
   const shown = kind === "ALL" ? rows : rows.filter((row) => row.kind === kind);
@@ -130,7 +131,9 @@ function LedgerTable({ rows, trackStock, showBranch }: { rows: LedgerRow[]; trac
                 {showBranch && <td className="px-3 py-2 text-xs text-gray-500">{row.branchName ?? "—"}</td>}
                 <td className="px-3 py-2 text-right font-medium tabular-nums">{row.balanceAfter}</td>
                 <td className="px-3 py-2 text-sm">
-                  <div>{row.reference ?? "—"}</div>
+                  {row.purchaseId && row.reference && canViewPurchase ? (
+                    <Link href={`/purchases?purchase=${encodeURIComponent(row.purchaseId)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-300">{row.reference}</Link>
+                  ) : <div>{row.reference ?? "—"}</div>}
                   {row.notes && <div className="text-xs text-gray-500">{row.notes}</div>}
                 </td>
                 <td className="px-3 py-2 text-sm">{row.staffName ?? "—"}</td>

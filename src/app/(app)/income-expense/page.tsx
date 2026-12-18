@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, useToast } from "@/components/ui";
@@ -28,6 +28,7 @@ interface Item {
 }
 /** Expense categories that are often money paid to a supplier: the form offers to name them. */
 const SUPPLIER_KEYS = ["DAILY_SERVICE", "DAILY_SALE"];
+const SEARCH_PAGE_SIZE = 100;
 /** systemKey marks one of the eight standard daily categories: renamed, never deleted. */
 interface Category { id: string; type: string; name: string; systemKey?: string | null }
 interface Wallet { id: string; name: string; currency: string; currentBalance: string }
@@ -95,7 +96,13 @@ export default function IncomeExpensePage() {
   const [allDates, setAllDates] = useState(false);
   // Tapping a card lists only that kind; tapping it again lists everything.
   const [typeFilter, setTypeFilter] = useState<"" | "INCOME" | "EXPENSE" | "WITHDRAW">("");
-  const pickType = (t: "INCOME" | "EXPENSE" | "WITHDRAW") => setTypeFilter((cur) => (cur === t ? "" : t));
+  const pickType = (t: "INCOME" | "EXPENSE" | "WITHDRAW") => {
+    setSearchPage(1);
+    setTypeFilter((cur) => (cur === t ? "" : t));
+  };
+  const [query, setQuery] = useState("");
+  const [searchPage, setSearchPage] = useState(1);
+  const [searchResult, setSearchResult] = useState<{ key: string; items: Item[]; total: number; error?: string } | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [showNew, setShowNew] = useNewModal();
@@ -128,6 +135,13 @@ export default function IncomeExpensePage() {
   const [form, setForm] = useState({ type: "EXPENSE", categoryName: "", amount: "", walletId: "", date: "", description: "", reference: "", supplierId: "" });
   // The day's repair money / POS sales the app already counts, for the Daily Service / Daily Sale warning.
   const [appMoney, setAppMoney] = useState<AppMoney | null>(null);
+  const searchTerm = query.trim();
+  const searchParams = new URLSearchParams({ q: searchTerm, page: String(searchPage), pageSize: String(SEARCH_PAGE_SIZE) });
+  if (!allDates) searchParams.set("date", day);
+  if (showCancelled) searchParams.set("status", "REVERSED");
+  else if (typeFilter) searchParams.set("type", typeFilter);
+  const searchKey = searchParams.toString();
+  const currentSearch = searchResult?.key === searchKey ? searchResult : null;
 
   const load = useCallback(() => {
     api<{ items: Item[]; totals: { income: string; expense: string; withdraw: string } }>(`/api/v1/income-expense?pageSize=100${allDates ? "" : `&date=${day}`}`)
@@ -139,11 +153,22 @@ export default function IncomeExpensePage() {
   }, [push, day, allDates, canSuppliers]);
   useEffect(load, [load]);
   useEffect(() => {
-    if (!showCancelled) return;
+    if (!showCancelled || searchTerm) return;
     api<{ items: Item[] }>(`/api/v1/income-expense?status=REVERSED&pageSize=100${allDates ? "" : `&date=${day}`}`)
       .then((d) => setCancelledItems(d.items))
       .catch((e) => push(e.message, "error"));
-  }, [showCancelled, day, allDates, push, items]);
+  }, [showCancelled, day, allDates, push, items, searchTerm]);
+
+  useEffect(() => {
+    if (!searchTerm) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api<{ items: Item[]; total: number }>(`/api/v1/income-expense?${searchKey}`)
+        .then((result) => { if (live) setSearchResult({ key: searchKey, ...result }); })
+        .catch((error: Error) => { if (live) setSearchResult({ key: searchKey, items: [], total: 0, error: error.message }); });
+    }, 250);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [searchTerm, searchKey, items]);
 
   const moneyDay = form.date || todayDate();
   const wantsAppMoney = showNew && !!form.categoryName;
@@ -290,13 +315,16 @@ export default function IncomeExpensePage() {
     !!form.walletId &&
     (newCategory ? newCategoryName.trim().length > 0 : !!form.categoryName);
 
-  const shownItems = typeFilter ? items.filter((it) => it.type === typeFilter) : items;
+  const shownItems = searchTerm ? currentSearch?.items ?? [] : typeFilter ? items.filter((it) => it.type === typeFilter) : items;
+  const shownCancelled = searchTerm ? currentSearch?.items ?? [] : cancelledItems;
 
   return (
     <div className="mx-auto max-w-5xl space-y-3">
       <PageHeader
         title={<>Other income & expense</>}
-        lead={<DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
+        lead={<DayPicker day={day} allDates={allDates}
+          onDay={(value) => { setDay(value); setSearchPage(1); }}
+          onAllDates={(value) => { setAllDates(value); setSearchPage(1); }} />}
       >
         {hasPerm("income_expense.create") && (
           <div className="flex flex-wrap gap-2">
@@ -314,24 +342,31 @@ export default function IncomeExpensePage() {
         <div className={typeFilter === "EXPENSE" ? "rounded-lg ring-2 ring-red-500" : ""}>
           <StatCard label={otherExpenseLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.expense, cur)} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing other expense only" : "Not the cost of goods sold"} />
         </div>
-        <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), cur)} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => setTypeFilter("")} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
+        <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), cur)} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => { setTypeFilter(""); setSearchPage(1); }} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
         <div className={typeFilter === "WITHDRAW" ? "rounded-lg ring-2 ring-amber-500" : ""}>
           <StatCard label="Withdrawals" value={fmtMoney(totals.withdraw ?? "0", cur)} tone="amber" onClick={() => pickType("WITHDRAW")} />
         </div>
       </div>
 
-      <div className="flex justify-end">
-        <Button size="sm" variant={showCancelled ? "primary" : "secondary"} onClick={() => setShowCancelled(!showCancelled)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <Search size={15} aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Input type="search" aria-label="Search entries" maxLength={160} placeholder="Search number, category, description or supplier"
+            className="min-h-9! ps-8 text-sm" value={query} onChange={(event) => { setQuery(event.target.value); setSearchPage(1); }} />
+        </div>
+        <Button size="sm" variant={showCancelled ? "primary" : "secondary"} onClick={() => { setShowCancelled(!showCancelled); setSearchPage(1); }}>
           {showCancelled ? "Back to entries" : "Cancelled history"}
         </Button>
       </div>
 
-      {showCancelled ? (
-        !cancelledItems ? <Spinner /> : cancelledItems.length === 0 ? (
-          <Card><Empty message={allDates ? "Nothing has been cancelled" : "Nothing was cancelled for this day"} /></Card>
+      {searchTerm && !currentSearch ? <Spinner /> : currentSearch?.error && searchTerm ? (
+        <Card><p role="alert" className="text-sm text-red-700 dark:text-red-300">{currentSearch.error}</p></Card>
+      ) : showCancelled ? (
+        !shownCancelled ? <Spinner /> : shownCancelled.length === 0 ? (
+          <Card><Empty message={searchTerm ? "No matching entries" : allDates ? "Nothing has been cancelled" : "Nothing was cancelled for this day"} /></Card>
         ) : (
           <Table headers={["Txn", "Date", "Type", "Category", "Amount", "Cancelled", "Reason"]} rightAlign={[4]}>
-            {cancelledItems.map((it) => (
+            {shownCancelled.map((it) => (
               <tr key={it.id} className="text-gray-500">
                 <td className="px-3 py-2 text-xs">{it.txnNo}</td>
                 <td className="px-3 py-2 text-xs">{it.date}</td>
@@ -351,12 +386,12 @@ export default function IncomeExpensePage() {
       {typeFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-gray-600 dark:text-gray-300">Showing {typeFilter === "INCOME" ? "income" : typeFilter === "EXPENSE" ? "expense" : "withdrawals"} only</span>
-          <button type="button" className="text-blue-600" onClick={() => setTypeFilter("")}>Show all</button>
+          <button type="button" className="text-blue-600" onClick={() => { setTypeFilter(""); setSearchPage(1); }}>Show all</button>
         </div>
       )}
 
       {shownItems.length === 0 ? (
-        <Card><Empty message={allDates ? "No other income or expense yet" : "No other income or expense on this day"} actionLabel={hasPerm("income_expense.create") ? "New entry" : undefined} onAction={() => setShowNew(true)} /></Card>
+        <Card><Empty message={searchTerm ? "No matching entries" : allDates ? "No other income or expense yet" : "No other income or expense on this day"} actionLabel={!searchTerm && hasPerm("income_expense.create") ? "New entry" : undefined} onAction={() => setShowNew(true)} /></Card>
       ) : (
         <Table headers={["Txn", "Date", "Type", "Category", "Description", "Amount", ""]} rightAlign={[5]}>
           {shownItems.map((it) => (
@@ -387,6 +422,13 @@ export default function IncomeExpensePage() {
         </Table>
       )}
       </>)}
+      {searchTerm && currentSearch && currentSearch.total > SEARCH_PAGE_SIZE && (
+        <div className="flex items-center justify-end gap-2 text-xs tabular-nums">
+          <Button size="sm" variant="secondary" aria-label="Previous page" disabled={searchPage === 1} onClick={() => setSearchPage((page) => page - 1)}><ChevronLeft size={15} /></Button>
+          <span>{searchPage} / {Math.ceil(currentSearch.total / SEARCH_PAGE_SIZE)}</span>
+          <Button size="sm" variant="secondary" aria-label="Next page" disabled={searchPage * SEARCH_PAGE_SIZE >= currentSearch.total} onClick={() => setSearchPage((page) => page + 1)}><ChevronRight size={15} /></Button>
+        </div>
+      )}
 
       <PurchaseVoucherDialog purchaseId={voucherFor} onClose={() => setVoucherFor(null)} />
 

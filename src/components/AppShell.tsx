@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
-import Image from "next/image";
+import { MaharLogo } from "@/components/MaharLogo";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -30,6 +30,7 @@ import { listRepairOps, syncRepairs, topUpNumbers } from "@/lib/offlineRepairs";
 import { isDeviceShop, refreshDeviceApp } from "@/lib/device";
 import { DeviceBackupReminder } from "./DeviceBackupReminder";
 import { turnPushOff } from "@/lib/pushClient";
+import type { PartnerShopSettings } from "@/lib/partnerShopSettings";
 
 /** Parts that need a server, hidden in a shop kept on this device only. */
 const DEVICE_OFF: FeatureKey[] = ["onlineShop", "telegram", "users"];
@@ -37,6 +38,7 @@ import { listQueued, syncQueued } from "@/lib/offlineSales";
 
 interface Me {
   pawnEnabled?: boolean;
+  partnerShops?: PartnerShopSettings;
   user: {
     id: string; name: string; username: string; roleName: string;
     permissions: string[]; allBranches: boolean; branchIds: string[];
@@ -390,7 +392,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // "+" creates for whatever section is open, so it is only shown where that means
   // something and the user is allowed to do it.
   // The order list under Repairs adds from its own box, and "+" there would cover its button.
-  const matchedCreate = pathname.startsWith("/repairs/orders") ? undefined : CREATE_ACTIONS.find(
+  const matchedCreate = pathname.startsWith("/repairs/orders") || pathname.startsWith("/repairs/partners") ? undefined : CREATE_ACTIONS.find(
     (action) => pathname === action.section || pathname.startsWith(`${action.section}/`)
   );
   const createAction =
@@ -407,8 +409,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   type Sub = { href: string; label: string; icon: typeof LayoutDashboard; activePaths?: string[] };
   const subsOf = (n: NavItem): Sub[] => {
     const own = NAV.find((x) => x.label === n.label);
+    const partnerPreview = n.href === "/repairs" &&
+      me.partnerShops?.enabled && !deviceShop && isPhoneShop(me.modules);
     return [
       ...(own?.subs ?? []).filter(tabAllowed),
+      ...(partnerPreview ? [{ href: "/repairs/partners", label: "Partner Shops", icon: Store }] : []),
       ...(n.tabs && n.tabs.length > 1 ? n.tabs : []),
       ...visibleNav.filter((x) => x.parent && x.parent === own?.href),
     ];
@@ -516,7 +521,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               Telegram) are reachable however many menu items a shop has turned on. */}
           <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-white/5 bg-navy-900 text-white", !sidebarHidden && "lg:block")}>
             <div className="flex items-center gap-2.5 border-b border-white/10 p-4">
-              <div className="rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} /></div>
+              <div className="rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><MaharLogo size={24} /></div>
               <div className="min-w-0">
                 <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
                 <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
@@ -531,7 +536,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-navy-900 pb-[env(safe-area-inset-bottom)] text-white" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between border-b border-white/10 p-4">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} /></div>
+                    <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60"><MaharLogo size={24} /></div>
                     <div className="min-w-0">
                       <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
                       <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
@@ -568,6 +573,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   {sidebarHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
                 </button>
+                <MaharLogo size={28} className={cn("rounded-md bg-white", !sidebarHidden && "lg:hidden")} />
                 {/* The page's name. A page with a <PageHeader> puts its own here (a
                     customer's name, say), and the menu name steps aside for it. */}
                 <div ref={setTitleSlot} className="flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden">

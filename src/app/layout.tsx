@@ -1,3 +1,4 @@
+import { MAHAR_LOGO_SRC } from "@/components/MaharLogo";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Myanmar } from "next/font/google";
 import "./globals.css";
@@ -58,13 +59,13 @@ export const metadata: Metadata = {
     url: SITE_URL,
     title: "Mahar Mini POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
     description: SHARE_TEXT,
-    images: [{ url: "/mahar-icon-512.png", width: 512, height: 512, alt: "Mahar Mini POS" }],
+    images: [{ url: MAHAR_LOGO_SRC, width: 1024, height: 1024, alt: "Mahar POS" }],
   },
   twitter: {
     card: "summary",
     title: "Mahar Mini POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
     description: SHARE_TEXT,
-    images: ["/mahar-icon-512.png"],
+    images: [MAHAR_LOGO_SRC],
   },
   icons: {
     icon: [
