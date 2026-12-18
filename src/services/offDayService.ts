@@ -1,3 +1,4 @@
+import { PARTNER_REPAIR_PAYMENT } from "@/lib/partnerWorkspace";
 import { prisma } from "@/lib/prisma";
 import { businessDateOf, dateRangeUtc, todayBusinessDate } from "@/lib/dates";
 import { countDays, NO_OFF_DAYS, OFF_DAYS_KEY, parseOffDays, type DayCounts, type OffDays } from "@/lib/offDays";
@@ -27,7 +28,7 @@ export async function activeDates(businessId: string, from: string, to: string, 
     prisma.moneyService.findMany({ where: { businessId, voidedAt: null, kind: { in: ["TRANSFER", "CASHOUT"] }, createdAt: range, ...branch }, select: { createdAt: true, kind: true } }),
     // Repair refunds use the same references with CREDIT direction. Keep actual money,
     // including historical postings in record-only mode; never use job charge/paid fields.
-    prisma.walletLedgerEntry.findMany({ where: { businessId, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, amount: { gt: 0n }, createdAt: range, ...branch }, select: { createdAt: true, refType: true, amount: true } }),
+    prisma.walletLedgerEntry.findMany({ where: { businessId, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT", PARTNER_REPAIR_PAYMENT] }, amount: { gt: 0n }, createdAt: range, ...branch }, select: { createdAt: true, refType: true, amount: true } }),
     prisma.receivablePayment.findMany({ where: { date: dates, receivable: { businessId, deletedAt: null, status: { not: "CANCELLED" }, ...branch } }, select: { date: true } }),
     prisma.payablePayment.findMany({ where: { date: dates, payable: { businessId, deletedAt: null, status: { not: "CANCELLED" }, ...branch } }, select: { date: true } }),
   ]);

@@ -58,6 +58,7 @@ export interface LedgerSource {
   branchName?: string | null;
   staffName?: string | null;
   reference?: string | null;
+  purchaseId?: string;
 }
 
 export interface LedgerRow {
@@ -71,6 +72,7 @@ export interface LedgerRow {
   balanceAfter: number;
   branchName: string | null;
   reference: string | null;
+  purchaseId?: string;
   staffName: string | null;
   notes: string | null;
 }
@@ -80,6 +82,7 @@ export function toLedgerRow(source: LedgerSource): LedgerRow {
   const createdAt = source.createdAt instanceof Date ? source.createdAt.toISOString() : source.createdAt;
   return {
     id: source.id,
+    ...(source.purchaseId ? { purchaseId: source.purchaseId } : {}),
     createdAt,
     kind,
     kindLabel: ledgerKindLabel(kind),

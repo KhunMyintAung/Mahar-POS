@@ -1,3 +1,4 @@
+import { PARTNER_REPAIR_PAYMENT } from "@/lib/partnerWorkspace";
 import { businessDateOf } from "@/lib/dates";
 import { isOffDayDate } from "@/lib/offDays";
 import type { RepairMoney } from "@/lib/repairFlow";
@@ -66,7 +67,7 @@ export function reportActivityDays(
   // Other wallet references are represented by their dated source record, or are admin
   // movements (OPENING, ADJUSTMENT, internal TRANSFER, REVERSAL), not operating activity.
   for (const entry of facts.ledger ?? []) {
-    if (entry.amount > 0n && ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"].includes(entry.refType)) addTime(entry.createdAt);
+    if (entry.amount > 0n && ["REPAIR_DEPOSIT", "REPAIR_PAYMENT", PARTNER_REPAIR_PAYMENT].includes(entry.refType)) addTime(entry.createdAt);
   }
   if (options.repairMoney === "job") {
     for (const job of facts.repairJobs ?? []) {

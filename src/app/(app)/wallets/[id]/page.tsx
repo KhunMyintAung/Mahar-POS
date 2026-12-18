@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, use } from "react";
 import { api } from "@/lib/client";
 import { canCancelEntry } from "@/lib/backdate";
@@ -102,7 +103,11 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
                   {e.refType.replace(/_/g, " ")}
                   {e.reversed && <span className="ml-1 text-gray-400">(voided)</span>}
                 </td>
-                <td className="px-3 py-2 text-xs">{e.description ?? "—"}</td>
+                <td className="px-3 py-2 text-xs">
+                  {e.refType === "PURCHASE" && e.refId && hasPerm("purchase.view") ? (
+                    <Link href={`/purchases?purchase=${encodeURIComponent(e.refId)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-300">{e.description ?? e.refId}</Link>
+                  ) : e.description ?? "—"}
+                </td>
                 <td className="px-3 py-2 text-right tabular-nums text-green-600">{e.direction === "DEBIT" ? fmtMoney(e.amount) : ""}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-red-600">{e.direction === "CREDIT" ? fmtMoney(e.amount) : ""}</td>
                 <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(e.balanceAfter)}</td>
