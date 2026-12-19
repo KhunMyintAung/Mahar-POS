@@ -163,6 +163,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   const [deletingJob, setDeletingJob] = useState<Job | null>(null);
   const [settling, setSettling] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [editingCost, setEditingCost] = useState<{ no: string; value: string } | null>(null);
   const [wallet, setWallet] = useState("");
   const [wallets, setWallets] = useState<WalletChoice[]>([]);
   const [settlementBusy, setSettlementBusy] = useState(false);
@@ -345,7 +346,8 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   const picked = unpaid.filter((job) => selected.includes(job.no));
   const hiddenPicked = picked.filter((job) => !visible.includes(job)).length;
   const activeJob = shopJobs.find((job) => job.no === activeJobNo);
-  const selectingPayment = canEdit && hasPerm("income_expense.create") && hasPerm("wallet.view") && !partnerView && filter === "ယူပြီး မရှင်းရသေး" && unpaid.length > 0;
+  const canSettle = canEdit && hasPerm("income_expense.create") && hasPerm("wallet.view") && !partnerView;
+  const selectingPayment = canSettle && filter === "ယူပြီး မရှင်းရသေး" && unpaid.length > 0;
   const showRowActions = !partnerView && visible.some((job) => canEdit && canEditJobDetails(job));
   const newPartnerName = partnerDraft?.name.trim().replace(/\s+/g, " ") ?? "";
   const duplicatePartner = partners.some((entry) => entry.name.toLowerCase() === newPartnerName.toLowerCase());
@@ -537,7 +539,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   }
 
   async function settle() {
-    if (!selectingPayment || !picked.length || !wallet || settlementBusy) return;
+    if (!canSettle || !picked.length || !wallet || settlementBusy) return;
     const numbers = picked.map((job) => job.no);
     const key = JSON.stringify([workspaceUrl, wallet, shop, [...numbers].sort()]);
     if (paymentRequest.current?.key !== key) paymentRequest.current = { key, id: crypto.randomUUID() };
@@ -652,16 +654,19 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           <Input type="search" aria-label="Search" placeholder="ဘောင်ချာ၊ ပိုင်ရှင်၊ မော်ဒယ် ရှာရန်" value={query} onChange={(event) => setQuery(event.target.value)} className="min-h-8! px-2.5 py-1 text-[13px] [&::-webkit-search-cancel-button]:hidden" />
         </div>
         {query && <Button size="sm" variant="ghost" className="min-h-8 px-2 py-1 text-xs" onClick={() => setQuery("")}>ရှာထားတာ ဖျက်မည်</Button>}
-        {filters.map((value) => <Button size="sm" key={value} variant={filter === value ? "primary" : "secondary"} className="min-h-8 px-2 py-1 text-[12px]" onClick={() => { if (value !== filter) { setFilter(value); setSelected([]); } }}>{!partnerView && value === "အတည်ပြုရန်" ? "အဖြေစောင့်" : value}</Button>)}
+        {filters.map((value) => <Button size="sm" key={value} variant={filter === value ? "primary" : "secondary"} className="min-h-8 px-2 py-1 text-[12px]" onClick={() => { if (value !== filter) setFilter(value); }}>{!partnerView && value === "အတည်ပြုရန်" ? "အဖြေစောင့်" : value}</Button>)}
       </div>}
-      {selectingPayment && (visible.length > 0 || picked.length > 0) && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-950 dark:bg-blue-950 dark:text-blue-100">
-        {picked.length ? <div><b>ရွေးထား {picked.length} ခု · {display(total(picked))}</b>{hiddenPicked > 0 && <p>ရှာဖွေမှုအပြင်ဘက်မှာ ရွေးထားတာ {hiddenPicked} ခု ပါပါတယ်။</p>}</div> : <span>ငွေရှင်းမယ့် ဘောင်ချာတွေကို အမှန်ခြစ်ပါ။</span>}
-        {picked.length > 0 ? <Button size="sm" onClick={() => setSettling(true)}>ရွေးထားတာ ရှင်းမည်</Button> : (
-          <Button size="sm" onClick={() => {
-            setSelected(unpaid.map((job) => job.no));
-            setSettling(true);
-          }}>အားလုံး ရှင်းမည်</Button>
-        )}
+      {(picked.length > 0 || selectingPayment) && (visible.length > 0 || picked.length > 0) && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-950 dark:bg-blue-950 dark:text-blue-100">
+        {picked.length ? <div><b>ရွေးထား {picked.length} ခု · စုစုပေါင်း {display(total(picked))}</b>{hiddenPicked > 0 && <p>လက်ရှိ filter အပြင်ဘက်မှာ ရွေးထားတာ {hiddenPicked} ခု ပါပါတယ်။</p>}</div> : <span>ငွေရှင်းမယ့် ဘောင်ချာတွေကို အမှန်ခြစ်ပါ။</span>}
+        <span className="flex items-center gap-1.5">
+          {picked.length > 0 && <Button size="sm" variant="secondary" onClick={() => setSelected([])}>ရွေးထားတာ ဖျက်မည်</Button>}
+          {picked.length > 0 ? (canSettle && <Button size="sm" onClick={() => setSettling(true)}>ရွေးထားတာ ရှင်းမည်</Button>) : (
+            <Button size="sm" onClick={() => {
+              setSelected(unpaid.map((job) => job.no));
+              setSettling(true);
+            }}>အားလုံး ရှင်းမည်</Button>
+          )}
+        </span>
       </div>}
       {visible.length > 0 && <Table grid dense csv={false} headers={[
         "ရက်စွဲ", "Voucher", "ပိုင်ရှင်နာမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "အခြေအနေ",
@@ -676,7 +681,6 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
             <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fmtDate(job.receivedAt)}</td>
             <td className="whitespace-nowrap px-1 py-1.5 text-xs font-medium">
               <div className="flex items-center gap-1.5">
-                {selectingPayment && <input type="checkbox" aria-label={`ငွေရှင်းရန် ရွေးမည် ${job.no} ${job.owner}`} checked={selected.includes(job.no)} onChange={(event) => setSelected(event.target.checked ? [...selected, job.no] : selected.filter((no) => no !== job.no))} />}
                 <button type="button" className="whitespace-nowrap text-blue-700 hover:underline dark:text-blue-300" onClick={() => setActiveJobNo(job.no)}>{job.no}</button>
               </div>
               {job.returnOf && <div className="text-xs text-gray-500">Return · {job.returnOf}</div>}
@@ -703,7 +707,30 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
                 </>
               ) : <span className={statusClass(job.status)}>{statusLabel(job, partnerView)}</span>}
             </td>
-            <td className="px-2 py-1.5 text-right tabular-nums">{job.status === "CANNOT_REPAIR" ? display(0n) : showsQuote(job, partnerView) && job.quote ? display(toMinor(job.quote)) : "—"}</td>
+            <td className="px-2 py-1.5 text-right tabular-nums">
+              {editingCost?.no === job.no ? (
+                <input autoFocus inputMode="decimal" aria-label={`${job.no} ကုန်ကျစရိတ်`} value={editingCost.value}
+                  className="w-24 rounded-md border border-blue-400 bg-transparent px-1.5 py-0.5 text-right text-sm outline-none"
+                  onChange={(event) => setEditingCost({ no: job.no, value: event.target.value })}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.currentTarget.blur();
+                    if (event.key === "Escape") setEditingCost(null);
+                  }}
+                  onBlur={() => {
+                    if (!editingCost || editingCost.no !== job.no) return;
+                    const value = editingCost.value.trim().replace(/,/g, "");
+                    setEditingCost(null);
+                    if (value === (job.quote ?? "")) return;
+                    if (value !== "" && !/^\d{1,13}(\.\d{1,2})?$/.test(value)) { push("ကုန်ကျစရိတ် မှားနေပါသည်။ ဂဏန်းသာ ထည့်ပါ။", "error"); return; }
+                    change(job, { quote: value });
+                  }} />
+              ) : !partnerView && canEdit && !job.receipt && !job.paidNote && job.status !== "CANNOT_REPAIR" ? (
+                <button type="button" title="နှိပ်ပြီး ပြင်မည်" className="cursor-pointer hover:underline"
+                  onClick={() => setEditingCost({ no: job.no, value: job.quote ?? "" })}>
+                  {showsQuote(job, partnerView) && job.quote ? display(toMinor(job.quote)) : "—"}
+                </button>
+              ) : job.status === "CANNOT_REPAIR" ? display(0n) : showsQuote(job, partnerView) && job.quote ? display(toMinor(job.quote)) : "—"}
+            </td>
             <td className="whitespace-nowrap px-2 py-1.5">
               {!partnerView && canEdit ? (
                 <select aria-label={`${job.no} ယူပြီး အခြေအနေ`} value={job.deliveredAt ? "collected" : "waiting"}
@@ -717,7 +744,10 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
             <td className="px-2 py-1.5">
               {payment === "paid" && receipt ? <>ရှင်းပြီး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{fmtDate(receipt.paidAt)} · {display(BigInt(receipt.lines.find((line) => line.no === job.no)?.amount ?? receipt.amount))}</div></>
                 : payment === "paid" ? <>ရှင်းပြီး{job.paidNote && <div className="text-[11px] text-gray-500 dark:text-gray-400">{job.paidNote}</div>}</>
-                : payment === "due" ? <>မရှင်းရသေး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{display(toMinor(job.quote))}</div></>
+                : payment === "due" ? <span className="flex items-start gap-1.5">
+                    {!partnerView && canEdit && <input type="checkbox" className="mt-0.5" aria-label={`ငွေရှင်းရန် ရွေးမည် ${job.no} ${job.owner}`} checked={selected.includes(job.no)} onChange={(event) => setSelected(event.target.checked ? [...selected, job.no] : selected.filter((no) => no !== job.no))} />}
+                    <span>မရှင်းရသေး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{display(toMinor(job.quote))}</div></span>
+                  </span>
                 : job.deliveredAt ? "ရှင်းရန်မရှိ" : "—"}
             </td>
             {showRowActions && <td className="w-10 px-1 py-1 text-center">{rowActions(job)}</td>}
