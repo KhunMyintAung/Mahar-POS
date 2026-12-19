@@ -89,12 +89,10 @@ export default function CustomersPage() {
           </>
         }
       >
-        <div className="flex flex-wrap gap-2">
-          <ContactCsvTools type={type === "CUSTOMER" || type === "SUPPLIER" ? type : ""} label={type === "SUPPLIER" ? "Suppliers" : type === "CUSTOMER" ? "Customers" : "Contacts"} onDone={load} />
-          {hasPerm("customer.manage") && (
-            <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />New contact</Button>
-          )}
-        </div>
+        <ContactCsvTools type={type === "CUSTOMER" || type === "SUPPLIER" ? type : ""} label={type === "SUPPLIER" ? "Suppliers" : type === "CUSTOMER" ? "Customers" : "Contacts"} onDone={load} />
+        {hasPerm("customer.manage") && (
+          <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />New contact</Button>
+        )}
       </PageHeader>
 
       {(showRec || showPay) && (

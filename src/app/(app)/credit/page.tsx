@@ -216,6 +216,9 @@ function CreditContent() {
         }
       >
         {canCreate && <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />{isRec ? "Record debt" : "New payable"}</Button>}
+        {(settledItems.length > 0 || paidOnOpen.length > 0) && (
+          <Button variant="secondary" onClick={() => setShowPaid(true)}>Details</Button>
+        )}
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -225,9 +228,6 @@ function CreditContent() {
           ))}
         </div>
         {view === "records" && <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
-        {(settledItems.length > 0 || paidOnOpen.length > 0) && (
-          <Button size="sm" variant="secondary" onClick={() => setShowPaid(true)}>Details</Button>
-        )}
       </div>
 
       {view === "people" ? (!people ? <Spinner /> : people.length === 0 ? (

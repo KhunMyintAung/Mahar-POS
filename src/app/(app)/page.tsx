@@ -104,18 +104,18 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-3">
       <CityPrompt />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <PageHeader title={<>Dashboard</>} />
-        </div>
-        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2 sm:flex sm:w-auto">
-          <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} className="min-w-0" />
-          <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="branch-filter min-w-0">
-            <option value="">All branches</option>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </Select>
-        </div>
-      </div>
+      <PageHeader
+        title={<>Dashboard</>}
+        lead={(
+          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2 sm:flex sm:flex-none">
+            <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} className="min-w-0" />
+            <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="branch-filter min-w-0">
+              <option value="">All branches</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </Select>
+          </div>
+        )}
+      />
 
       {data.income && (
         // Every source the day's money came from, and every kind of expense, each on a line:

@@ -8,7 +8,7 @@ import { fmtMoney } from "@/lib/format";
 import { maskedPay, netSalary, paySlipHtml } from "@/lib/payrollMath";
 import { printHtmlSlip } from "@/lib/slipPrint";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, cn, useToast } from "@/components/ui";
-import { PageHeader } from "@/components/PageHeader";
+import { PageActions, PageHeader } from "@/components/PageHeader";
 import { Pager, usePaged } from "@/components/Pager";
 import { matchesWords } from "@/lib/searchWords";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -268,13 +268,15 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
 
   return (
     <>
+      <PageActions>
+        <Button className="min-h-9 px-3" onClick={() => open("new")}><Plus size={16} className="mr-1 inline" />New staff</Button>
+      </PageActions>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="min-w-0 flex-1 text-sm text-gray-600 dark:text-gray-300">
           {`ဝန်ထမ်း ${staff.length} ဦး · လက်ရှိ ${staff.filter((s) => s.active).length} ဦး`}
           <span className="mx-1.5 text-gray-300 dark:text-gray-600">|</span>
           Monthly salaries: <b className="tabular-nums">{payAmount(total, false, cur, true)}</b>
         </span>
-        <Button className="min-h-9 px-3" onClick={() => open("new")}><Plus size={16} className="mr-1 inline" />New staff</Button>
       </div>
       {fromUsers.length > 0 && (
         <Card className="flex flex-wrap items-center gap-2 p-3">
@@ -425,10 +427,12 @@ function AttendanceTab({ staff }: { staff: Staff[] }) {
 
   return (
     <Card className="space-y-3 p-3">
+      <PageActions>
+        <Button variant="secondary" className="min-h-9" onClick={() => setMarks(Object.fromEntries(staff.map((s) => [s.id, marks[s.id] || "PRESENT"])))}>Everyone present</Button>
+        <Button className="min-h-9" disabled={busy || changed.length === 0} onClick={() => void save()}>Save{changed.length ? ` (${changed.length})` : ""}</Button>
+      </PageActions>
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-44"><Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-        <Button variant="secondary" className="min-h-9" onClick={() => setMarks(Object.fromEntries(staff.map((s) => [s.id, marks[s.id] || "PRESENT"])))}>Everyone present</Button>
-        <Button className="ml-auto min-h-9" disabled={busy || changed.length === 0} onClick={() => void save()}>Save{changed.length ? ` (${changed.length})` : ""}</Button>
       </div>
       {staff.length > 0 && (
         <p className="text-xs text-gray-500 tabular-nums">
@@ -493,11 +497,13 @@ function AdvancesTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; w
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-gray-600 dark:text-gray-300">Not yet taken off a salary: <b className="tabular-nums">{payAmount(open, false, cur, true)}</b></span>
+      <PageActions>
         <Button className="min-h-9 px-3 shrink-0" onClick={() => { setForm({ staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "" }); setShow(true); }}>
           <Plus size={16} className="mr-1 inline" />Give advance
         </Button>
+      </PageActions>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm text-gray-600 dark:text-gray-300">Not yet taken off a salary: <b className="tabular-nums">{payAmount(open, false, cur, true)}</b></span>
       </div>
       {rows.length > 0 && (
         <Chips value={filter} onChange={setFilter} options={[["all", "အားလုံး"], ["open", "Open"], ["taken", "Taken off salary"], ["cancelled", "Cancelled"]]} />
@@ -827,12 +833,12 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
         <StatCard label="Held for staff" value={payAmount(held, false, cur, true)} tone="amber" />
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Bonuses</h3>
+      <PageActions>
         <Button className="min-h-9 px-3 shrink-0" onClick={() => setForm({ kind: "bonus", staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })}>
           <Plus size={16} className="mr-1 inline" />Give bonus
         </Button>
-      </div>
+      </PageActions>
+      <h3 className="text-sm font-semibold">Bonuses</h3>
       {bonuses.length === 0 ? (
         <Card><Empty message="No bonuses yet" actionLabel="Give bonus" onAction={() => setForm({ kind: "bonus", staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })} /></Card>
       ) : (
@@ -1145,15 +1151,13 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
 
   return (
     <>
+      <PageActions>
+        {hasPerm("settings.manage") && <Button variant="secondary" onClick={() => setEditing(data.partners.length ? data.partners.map((p) => ({ name: p.name, percent: String(p.percent) })) : [{ name: "Boss", percent: "100" }])}>Boss &amp; partners</Button>}
+      </PageActions>
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-32"><Select label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
           {yearOptions().map((y) => <option key={y} value={y}>{y}</option>)}
         </Select></div>
-        {hasPerm("settings.manage") && (
-          <Button variant="secondary" className="ml-auto" onClick={() => setEditing(data.partners.length ? data.partners.map((p) => ({ name: p.name, percent: String(p.percent) })) : [{ name: "Boss", percent: "100" }])}>
-            Boss &amp; partners
-          </Button>
-        )}
       </div>
       {data.partners.length === 0 ? (
         <Card className="p-4 text-sm">No boss or partners set yet. Tap Boss &amp; partners to add them with their %, then each one&apos;s share shows here.</Card>

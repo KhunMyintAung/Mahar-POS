@@ -713,22 +713,21 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
 
   return (
     <div className="partner-shops mx-auto min-w-0 max-w-6xl space-y-1.5">
-      <PageHeader title="Partner Shops" />
-      {workspaceError && <p role="alert" className="text-sm text-red-600">{workspaceError} <button type="button" className="underline" onClick={() => void saveWorkspace().catch((error: Error) => setWorkspaceError(error.message))}>ပြန်သိမ်းမည်</button></p>}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {partner && !partnerView && <Select aria-label="Partner Shop" value={shop} onChange={(event) => selectShop(event.target.value)} className="min-h-9! max-w-36 px-2 py-0.5 text-[13px] sm:min-h-8!">{partners.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}</Select>}
-        <span className="mr-auto text-xs text-gray-600 dark:text-gray-300"><b className="text-sm text-gray-900 dark:text-gray-100">{shop}</b>{partner?.contact && <> · {partner.contact}</>} · ပြင်ရန် {sheetTotals.inRepair} ခု · ပြင်ပြီး မယူရသေး {sheetTotals.waitingPickup} ခု · မရှင်းရသေး {sheetTotals.dueCount} ခု · <b>{display(sheetTotals.dueAmount)}</b></span>
-        {canEdit && partner && <Button variant="ghost" size="sm" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => { setPartnerView(!partnerView); setFilter("အားလုံး"); setSelected([]); }}>{partnerView ? "POS ဘက် ကြည့်မည်" : "Partner ဘက် ကြည့်မည်"}</Button>}
-        {canEdit && !partnerView && (filter === "အားလုံး" || filter === "ပြင်ရန်") && <>
-          <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => setPartnerDraft({ name: "", contact: "" })}>Partner အသစ်</Button>
-          {partner && <Button size="sm" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => startEditor("intake")}>ဖုန်းလက်ခံမည်</Button>}
-        </>}
+      <PageHeader title="Partner Shops">
+        {canEdit && !partnerView && (filter === "အားလုံး" || filter === "ပြင်ရန်") && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => setPartnerDraft({ name: "", contact: "" })}>Partner အသစ်</Button>}
+        {canEdit && !partnerView && (filter === "အားလုံး" || filter === "ပြင်ရန်") && partner && <Button size="sm" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => startEditor("intake")}>ဖုန်းလက်ခံမည်</Button>}
         {canEdit && partner && !partnerView && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" disabled={portalBusy} onClick={openPartnerLink}>Partner Link</Button>}
         {!partnerView && canExport && shopJobs.length > 0 && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" disabled={exporting} onClick={exportRepairs}>Excel ထုတ်မည်</Button>}
         {!partnerView && canViewFinance && filter === "ယူပြီး မရှင်းရသေး" && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => {
           setReportMonth(todayBusinessDate().slice(0, 7));
           setReportOpen(true);
         }}>Partner ငွေစာရင်း</Button>}
+      </PageHeader>
+      {workspaceError && <p role="alert" className="text-sm text-red-600">{workspaceError} <button type="button" className="underline" onClick={() => void saveWorkspace().catch((error: Error) => setWorkspaceError(error.message))}>ပြန်သိမ်းမည်</button></p>}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {partner && !partnerView && <Select aria-label="Partner Shop" value={shop} onChange={(event) => selectShop(event.target.value)} className="min-h-9! max-w-36 px-2 py-0.5 text-[13px] sm:min-h-8!">{partners.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}</Select>}
+        <span className="mr-auto text-xs text-gray-600 dark:text-gray-300"><b className="text-sm text-gray-900 dark:text-gray-100">{shop}</b>{partner?.contact && <> · {partner.contact}</>} · ပြင်ရန် {sheetTotals.inRepair} ခု · ပြင်ပြီး မယူရသေး {sheetTotals.waitingPickup} ခု · မရှင်းရသေး {sheetTotals.dueCount} ခု · <b>{display(sheetTotals.dueAmount)}</b></span>
+        {canEdit && partner && <Button variant="ghost" size="sm" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => { setPartnerView(!partnerView); setFilter("အားလုံး"); setSelected([]); }}>{partnerView ? "POS ဘက် ကြည့်မည်" : "Partner ဘက် ကြည့်မည်"}</Button>}
       </div>
       {shopJobs.length > 0 && <div className="flex flex-wrap items-center gap-1">
         <div className="min-w-0 flex-1 basis-full sm:w-52 sm:flex-none sm:basis-auto">

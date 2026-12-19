@@ -173,26 +173,28 @@ export default function PawnsPage() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Pawn items" />
-      <div className="flex flex-wrap items-center justify-between gap-2 xl:flex-nowrap">
-        <form className="flex min-w-0 flex-[1_1_23rem] items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search); }}>
-          <div className="min-w-0 flex-1">
-            <Input className="min-h-9! px-2.5 py-1 text-sm" placeholder="Search pawn items" aria-label="Search pawn items" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </div>
-          <Button type="submit" variant="secondary" size="sm" aria-label="Search" title="Search"><Search size={16} /></Button>
-          <Select className="min-h-9! w-28 px-2 py-1 text-sm sm:w-36" aria-label="Status" value={filter} onChange={(event) => { setPage(1); setFilter(event.target.value); }}>
-            <option value="ACTIVE">{STATUS.ACTIVE}</option><option value="REDEEMED">{STATUS.REDEEMED}</option>
-            <option value="FORFEITED">{STATUS.FORFEITED}</option><option value="all">All</option>
-          </Select>
-        </form>
-        <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap xl:flex-nowrap [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center [&_a]:rounded-lg [&_a]:border [&_a]:border-gray-300 [&_a]:px-2.5 [&_a]:text-xs [&_a]:font-medium [&_a:hover]:bg-gray-50 dark:[&_a]:border-gray-700 dark:[&_a:hover]:bg-gray-800">
-          {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report">Pawn report</Link>}
-          {owner && <Link href="/items/pawns/from-stock">Move pawn stock</Link>}
-          {owner && <Link href="/items/pawns/import">Import CSV</Link>}
-          <a href="/api/v1/pawns/export" download>Export Excel</a>
-          <Button size="sm" disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Pawn items"
+        lead={
+          <form className="flex min-w-0 flex-1 items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search); }}>
+            <div className="min-w-0 flex-1">
+              <Input className="min-h-9! px-2.5 py-1 text-sm" placeholder="Search pawn items" aria-label="Search pawn items" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </div>
+            <Button type="submit" variant="secondary" size="sm" aria-label="Search" title="Search"><Search size={16} /></Button>
+            <Select className="min-h-9! w-28 px-2 py-1 text-sm sm:w-36" aria-label="Status" value={filter} onChange={(event) => { setPage(1); setFilter(event.target.value); }}>
+              <option value="ACTIVE">{STATUS.ACTIVE}</option><option value="REDEEMED">{STATUS.REDEEMED}</option>
+              <option value="FORFEITED">{STATUS.FORFEITED}</option><option value="all">All</option>
+            </Select>
+          </form>
+        }
+      >
+        {/* Accept pawn and Export first so they stay visible on a phone; the rest go to the overflow menu. */}
+        <Button disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
+        <a href="/api/v1/pawns/export" download className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Export Excel</a>
+        {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn report</Link>}
+        {owner && <Link href="/items/pawns/from-stock" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Move pawn stock</Link>}
+        {owner && <Link href="/items/pawns/import" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Import CSV</Link>}
+      </PageHeader>
       {loadError && <Card><p role="alert" className="mb-2 text-red-600">{loadError}</p><Button variant="secondary" onClick={() => setReload((value) => value + 1)}>Try again</Button></Card>}
       {!list && !loadError && <Spinner />}
       {list && !wallets.length && <p className="text-sm text-gray-500">An active branch wallet is required to accept a pawn.</p>}

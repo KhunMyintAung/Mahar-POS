@@ -154,10 +154,14 @@ export default function PrintStationPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Print station" />
+      <PageHeader title="Print station">
+        <Button variant={running ? "secondary" : "primary"} onClick={() => setRunning((r) => !r)}>
+          {running ? "Pause" : "Resume"}
+        </Button>
+      </PageHeader>
 
       <Card className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-3">
             <span className={cn("h-3 w-3 rounded-full", !running ? "bg-gray-400" : healthy ? "animate-pulse bg-green-500" : "bg-red-500")} />
             <div>
@@ -170,9 +174,6 @@ export default function PrintStationPage() {
               </div>
             </div>
           </div>
-          <Button variant={running ? "secondary" : "primary"} onClick={() => setRunning((r) => !r)}>
-            {running ? "Pause" : "Resume"}
-          </Button>
         </div>
         <p className="text-xs text-gray-500">
           Keep this page open on the PC the XP-80C is attached to. Slips sent from the shop&apos;s phones print here.

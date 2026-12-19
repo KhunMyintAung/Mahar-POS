@@ -9,7 +9,7 @@ import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { resizeImage } from "@/lib/imageResize";
 import { Button, Card, Empty, Input, Spinner, cn, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
-import { PageHeader } from "@/components/PageHeader";
+import { PageActions, PageHeader } from "@/components/PageHeader";
 import { Pager, usePaged } from "@/components/Pager";
 import { matchesWords } from "@/lib/searchWords";
 
@@ -660,7 +660,15 @@ function SettingsTab({ cfg, setCfg, saved, setSaved, dirty, onGoProducts }: {
   ];
 
   return (
-    <Card className="space-y-4">
+    <>
+      {canEdit && (
+        <PageActions>
+          <Button disabled={busy || !cfg.slug || !dirty} onClick={save}>
+            {busy ? "သိမ်းနေသည်…" : "သိမ်းမည်"}
+          </Button>
+        </PageActions>
+      )}
+      <Card className="space-y-4">
       {/* စတင်ရန် စစ်ဆေးစာရင်း — သိမ်းပြီးသား အခြေအနေကိုသာ အခြေခံသည်။ */}
       <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800/60">
         <div className="mb-2 text-sm font-semibold">ဆိုင် စတင်ရန်</div>
@@ -768,16 +776,7 @@ function SettingsTab({ cfg, setCfg, saved, setSaved, dirty, onGoProducts }: {
         </div>
       </Section>
 
-      {canEdit && (
-        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex items-center gap-3 rounded-xl border border-gray-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur dark:border-gray-700 dark:bg-gray-900/95 lg:bottom-4">
-          <span className={cn("min-w-0 flex-1 truncate text-xs", dirty ? "font-medium text-amber-700 dark:text-amber-400" : "text-gray-500")}>
-            {dirty ? "မသိမ်းရသေးသော ပြင်ဆင်မှု ရှိသည်" : "သိမ်းပြီးသား ဖြစ်သည်"}
-          </span>
-          <Button className="min-h-10 shrink-0 px-5" disabled={busy || !cfg.slug || !dirty} onClick={save}>
-            {busy ? "သိမ်းနေသည်…" : "သိမ်းမည်"}
-          </Button>
-        </div>
-      )}
-    </Card>
+      </Card>
+    </>
   );
 }

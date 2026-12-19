@@ -379,46 +379,51 @@ export default function ItemsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <PageHeader title="Items" />
-      <div className="no-print grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:flex sm:gap-2">
-        {canStock && (
-          <Select className="min-h-8! whitespace-nowrap px-2 py-1 text-[13px]! sm:min-h-9!" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
-            <option value="items">Items</option>
-            <option value="movements">Movements</option>
-            <option value="transfers">Branch transfer</option>
-            <option value="count">Stock count</option>
-          </Select>
-        )}
-        {view === "items" && (
+      <PageHeader
+        title="Items"
+        lead={
           <>
-            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="col-span-2 col-start-1 row-start-1 h-8 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-brand-500 max-md:focus:text-[16px]! sm:h-9 sm:flex-1 dark:border-gray-700 dark:bg-gray-800" />
-            <div className="col-start-2 ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <ActionsMenu options={[
-                { value: "export", label: "Export CSV" },
-                { value: "categories", label: "Categories & Units", hidden: !hasPerm("item.manage") },
-                { value: "print", label: "Print by category", hidden: !hasPerm("item.manage"), disabled: shownItems.length === 0 },
-                { value: "import", label: "Import CSV", hidden: !hasPerm("item.manage") },
-              ]} onPick={(value) => {
-                switch (value) {
-                  case "export": {
-                    const url = new URL("/api/v1/items/export", window.location.origin);
-                    if (category !== "ALL") url.searchParams.set("category", category);
-                    window.location.assign(url);
-                    break;
-                  }
-                  case "categories": setShowMeta(true); break;
-                  case "print": setLabelQty("1"); setLabelJob({ mode: "category" }); break;
-                  case "import": setShowImport(true); break;
-                }
-              }} />
-              {hasPerm("item.manage") && <Button size="sm" className="min-h-8 px-2 py-1 sm:min-h-9" onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
-                <Plus size={12} className="mr-1 inline" />New item
-              </Button>}
-            </div>
-            {hasPerm("item.manage") && <ProductImport open={showImport} onClose={() => setShowImport(false)} onDone={load} />}
+            {canStock && (
+              <Select className="min-h-8! whitespace-nowrap px-2 py-1 text-[13px]! sm:min-h-9!" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
+                <option value="items">Items</option>
+                <option value="movements">Movements</option>
+                <option value="transfers">Branch transfer</option>
+                <option value="count">Stock count</option>
+              </Select>
+            )}
+            {view === "items" && (
+              <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-brand-500 max-md:focus:text-[16px]! sm:h-9 dark:border-gray-700 dark:bg-gray-800" />
+            )}
           </>
+        }
+      >
+        {view === "items" && (
+          <ActionsMenu options={[
+            { value: "export", label: "Export CSV" },
+            { value: "categories", label: "Categories & Units", hidden: !hasPerm("item.manage") },
+            { value: "print", label: "Print by category", hidden: !hasPerm("item.manage"), disabled: shownItems.length === 0 },
+            { value: "import", label: "Import CSV", hidden: !hasPerm("item.manage") },
+          ]} onPick={(value) => {
+            switch (value) {
+              case "export": {
+                const url = new URL("/api/v1/items/export", window.location.origin);
+                if (category !== "ALL") url.searchParams.set("category", category);
+                window.location.assign(url);
+                break;
+              }
+              case "categories": setShowMeta(true); break;
+              case "print": setLabelQty("1"); setLabelJob({ mode: "category" }); break;
+              case "import": setShowImport(true); break;
+            }
+          }} />
         )}
-      </div>
+        {view === "items" && hasPerm("item.manage") && (
+          <Button onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
+            <Plus size={16} className="mr-1 inline" />New item
+          </Button>
+        )}
+      </PageHeader>
+      {view === "items" && hasPerm("item.manage") && <ProductImport open={showImport} onClose={() => setShowImport(false)} onDone={load} />}
       {view === "items" && (canStock || lowCount > 0 || expiringCount > 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {canStock && showCost && (

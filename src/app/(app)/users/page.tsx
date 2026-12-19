@@ -503,6 +503,7 @@ export default function UsersPage() {
         ) : (
           <Button onClick={() => setShowNewRole(true)}><Plus size={16} className="mr-1 inline" />New role</Button>
         )}
+        {tab === "users" && filteredUsers.length > 0 && <Button size="sm" variant="secondary" className="min-h-9 shrink-0 px-2.5 py-1 text-xs sm:min-h-8" onClick={exportUsersCsv}>Export CSV</Button>}
       </PageHeader>
 
       <p className="text-xs text-gray-600 dark:text-gray-300">
@@ -545,11 +546,6 @@ export default function UsersPage() {
                   </Button>
                 )}
               </div>
-              {filteredUsers.length > 0 && (
-                <Button size="sm" variant="secondary" className="ml-auto min-h-9 shrink-0 px-2.5 py-1 text-xs sm:min-h-8" onClick={exportUsersCsv}>
-                  Export CSV
-                </Button>
-              )}
             </div>
           )}
 

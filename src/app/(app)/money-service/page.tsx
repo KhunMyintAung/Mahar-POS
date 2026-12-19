@@ -116,10 +116,8 @@ function CustomerMoneyService() {
           </span>
         }
       >
-        <div className="flex gap-2">
-          <Button onClick={() => open("TRANSFER")}><ArrowLeftRight size={16} className="mr-1 inline" />Money transfer</Button>
-          <Button variant="secondary" onClick={() => open("CASHOUT")}>Cash-out</Button>
-        </div>
+        <Button onClick={() => open("TRANSFER")}><ArrowLeftRight size={16} className="mr-1 inline" />Money transfer</Button>
+        <Button variant="secondary" onClick={() => open("CASHOUT")}>Cash-out</Button>
       </PageHeader>
 
       <div className="grid gap-2 sm:grid-cols-3">

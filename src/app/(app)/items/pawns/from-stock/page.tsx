@@ -95,7 +95,7 @@ export default function PawnStockPage() {
   }
 
   return <div className="mx-auto max-w-3xl space-y-3">
-    <PageHeader title="Move pawn stock"><Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 dark:border-gray-700">Pawn items</Link></PageHeader>
+    <PageHeader title="Move pawn stock"><Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn items</Link></PageHeader>
     {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
     {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
     {saved && <Card className="flex flex-wrap items-center justify-between gap-2">

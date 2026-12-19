@@ -142,11 +142,14 @@ export default function PartOrdersPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-2.5">
-      <PageHeader title={<RepairTabs openOrders={open} />}>
-        <button type="button" onClick={() => setHistory((h) => !h)} className="flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-          {history ? <><X size={13} />Close</> : <><History size={13} />Received</>}
-        </button>
-      </PageHeader>
+      <PageHeader
+        title={<RepairTabs openOrders={open} />}
+        lead={
+          <button type="button" onClick={() => setHistory((h) => !h)} className="flex min-h-9 items-center gap-1 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+            {history ? <><X size={13} />Close</> : <><History size={13} />Received</>}
+          </button>
+        }
+      />
 
       {history ? (
         !orders ? <Spinner /> : all.length === 0 ? <Empty message="Nothing received yet" /> : (

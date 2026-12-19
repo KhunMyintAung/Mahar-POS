@@ -1,29 +1,91 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { Children, Fragment, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { MoreHorizontal } from "lucide-react";
 import { cn } from "./ui";
 
 /** The top bar's slot for the page name, set by AppShell. */
 export const TopBarTitle = createContext<HTMLElement | null>(null);
+/** The top bar's slot for the page's action buttons, set by AppShell. */
+export const TopBarActions = createContext<HTMLElement | null>(null);
 
-/** A page's name, shown in the top bar instead of a row of its own, and one compact row at the
- *  top of the page: the page's search or filters (`lead`) on the left, its buttons on the right,
- *  so the list below starts as high as it can. On a phone the row wraps, search first. */
+const actionBtn =
+  "[&_:is(button,a)]:min-h-9 [&_:is(button,a)]:shrink-0 [&_:is(button,a)]:whitespace-nowrap [&_:is(button,a)]:px-2.5 [&_:is(button,a)]:text-[13px] sm:[&_:is(button,a)]:px-3 sm:[&_:is(button,a)]:text-sm";
+
+/** Buttons in the app header: all inline on wide screens; on a phone the first two
+ *  show and the rest sit behind a "more" menu, so the bar never overflows. */
+function HeaderActions({ children }: { children: ReactNode }) {
+  const slot = useContext(TopBarActions);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const flatten = (nodes: ReactNode): ReactNode[] =>
+    Children.toArray(nodes).flatMap((n) =>
+      isValidElement(n) && n.type === Fragment ? flatten((n as ReactElement<{ children?: ReactNode }>).props.children) : [n]
+    );
+  const items = flatten(children).filter(Boolean);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  if (!slot || items.length === 0) return null;
+  const overflow = items.slice(2);
+  return createPortal(
+    <div ref={ref} className="relative flex items-center gap-1.5">
+      <div className={cn("hidden items-center gap-1.5 sm:flex", actionBtn)}>{items}</div>
+      <div className={cn("flex items-center gap-1.5 sm:hidden", actionBtn)}>{items.slice(0, 2)}</div>
+      {overflow.length > 0 && (
+        <div className="sm:hidden">
+          <button
+            type="button"
+            aria-label="နောက်ထပ် လုပ်ဆောင်ချက်များ"
+            aria-expanded={open}
+            title="နောက်ထပ် လုပ်ဆောင်ချက်များ"
+            onClick={() => setOpen((v) => !v)}
+            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            <MoreHorizontal size={18} />
+          </button>
+          {open && (
+            <div
+              className={cn(
+                "absolute right-0 top-full z-40 mt-1.5 flex min-w-44 flex-col items-stretch gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-900",
+                "[&_:is(button,a)]:min-h-9 [&_:is(button,a)]:w-full [&_:is(button,a)]:justify-start [&_:is(button,a)]:px-3 [&_:is(button,a)]:text-sm"
+              )}
+              onClick={() => setOpen(false)}
+            >
+              {overflow}
+            </div>
+          )}
+        </div>
+      )}
+    </div>,
+    slot
+  );
+}
+
+/** Put a page's primary buttons into the app header instead of a row of their own. */
+export function PageActions({ children }: { children: ReactNode }) {
+  return <HeaderActions>{children}</HeaderActions>;
+}
+
+/** A page's name in the top bar; its buttons (`children`) go to the header's right side,
+ *  and only the search/filters (`lead`) stay as one compact row at the top of the page. */
 export function PageHeader({ title, lead, children, className }: { title: ReactNode; lead?: ReactNode; children?: ReactNode; className?: string }) {
   const slot = useContext(TopBarTitle);
   return (
     <>
       {slot && createPortal(<h1 className="page-title truncate text-base font-bold text-gray-900 dark:text-gray-100">{title}</h1>, slot)}
-      {(lead || children) && (
+      {children && <HeaderActions>{children}</HeaderActions>}
+      {lead && (
         <div className={cn("no-print flex flex-wrap items-center gap-2", className)}>
-          {lead && <div className="flex min-w-[12rem] flex-1 flex-wrap items-center gap-2">{lead}</div>}
-          {children && (
-            // Buttons a step smaller here, so a row of them fits beside the search.
-            <div className={cn("flex flex-wrap items-center justify-end gap-1.5 [&_:is(button,a)]:min-h-9 [&_:is(button,a)]:px-3 [&_:is(button,a)]:text-sm", !lead && "ml-auto")}>
-              {children}
-            </div>
-          )}
+          <div className="flex min-w-[12rem] flex-1 flex-wrap items-center gap-2">{lead}</div>
         </div>
       )}
     </>

@@ -672,10 +672,7 @@ export default function RepairsPage() {
         }
       >
         {canSeeProfit && <Button size="sm" variant="secondary" onClick={() => setShowDaily(true)}>Daily profit</Button>}
-        {hasPerm("repair.create") && (
-          // A phone has the floating + for this, so the search gets the whole row there.
-          <span className="hidden sm:contents"><Button size="sm" onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />Take in a device</Button></span>
-        )}
+        {hasPerm("repair.create") && <Button size="sm" onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />Take in a device</Button>}
       </PageHeader>
 
       {canSeeProfit && <RepairDailyProfit open={showDaily} onClose={() => setShowDaily(false)} />}

@@ -326,13 +326,9 @@ export default function IncomeExpensePage() {
           onDay={(value) => { setDay(value); setSearchPage(1); }}
           onAllDates={(value) => { setAllDates(value); setSearchPage(1); }} />}
       >
-        {hasPerm("income_expense.create") && (
-          <div className="flex flex-wrap gap-2">
-            {canSuppliers && <Button variant="secondary" onClick={() => setShowBySupplier(true)}>By supplier</Button>}
-            <Button variant="secondary" onClick={() => setShowCategories(true)}>Categories</Button>
-            <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />New entry</Button>
-          </div>
-        )}
+        {hasPerm("income_expense.create") && <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />New entry</Button>}
+        {hasPerm("income_expense.create") && <Button variant="secondary" onClick={() => setShowCategories(true)}>Categories</Button>}
+        {hasPerm("income_expense.create") && canSuppliers && <Button variant="secondary" onClick={() => setShowBySupplier(true)}>By supplier</Button>}
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

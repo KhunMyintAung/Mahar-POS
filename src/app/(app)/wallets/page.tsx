@@ -208,18 +208,16 @@ export default function WalletsPage() {
           </div>
         ) : undefined}
       >
-        <div className="flex flex-wrap gap-1.5">
-          {hasPerm("wallet.transfer") && wallets.length > 1 && (
-            <Button variant="secondary" className="min-h-9 px-2.5 py-1 text-xs sm:min-h-8" onClick={() => setShowTransfer(true)}>
-              <ArrowLeftRight size={15} className="mr-1 inline" />Transfer
-            </Button>
-          )}
-          {hasPerm("wallet.create") && (
-            <Button className="min-h-9 px-2.5 py-1 text-xs sm:min-h-8" onClick={openNew}>
-              <Plus size={15} className="mr-1 inline" />New wallet
-            </Button>
-          )}
-        </div>
+        {hasPerm("wallet.transfer") && wallets.length > 1 && (
+          <Button variant="secondary" className="min-h-9 px-2.5 py-1 text-xs sm:min-h-8" onClick={() => setShowTransfer(true)}>
+            <ArrowLeftRight size={15} className="mr-1 inline" />Transfer
+          </Button>
+        )}
+        {hasPerm("wallet.create") && (
+          <Button className="min-h-9 px-2.5 py-1 text-xs sm:min-h-8" onClick={openNew}>
+            <Plus size={15} className="mr-1 inline" />New wallet
+          </Button>
+        )}
       </PageHeader>
 
       {wallets.length > 0 && (

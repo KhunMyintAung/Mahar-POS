@@ -382,18 +382,16 @@ export default function PurchasesPage() {
           </div>
         )}
       >
-        <div className="flex flex-wrap gap-1.5">
-          {tab === "suppliers" && <ContactCsvTools type="SUPPLIER" label="Suppliers" onDone={load} />}
-          {tab === "suppliers" && hasPerm("customer.manage") && (
-            <Button variant={hasPerm("purchase.create") ? "secondary" : "primary"} onClick={() => setNewSupplier(true)}><Plus size={16} className="mr-1 inline" />New supplier</Button>
-          )}
-          {phoneShop && tab === "tradein" && hasPerm("purchase.create") && (
-            <Button onClick={() => setShowTradeIn(true)}><Plus size={16} className="mr-1 inline" />Trade-in phone</Button>
-          )}
-          {hasPerm("purchase.create") && tab !== "tradein" && (
-            <Button onClick={() => openNew(tab === "purchases" ? supplierFilter ?? undefined : undefined)}><Plus size={16} className="mr-1 inline" />New purchase</Button>
-          )}
-        </div>
+        {tab === "suppliers" && <ContactCsvTools type="SUPPLIER" label="Suppliers" onDone={load} />}
+        {tab === "suppliers" && hasPerm("customer.manage") && (
+          <Button variant={hasPerm("purchase.create") ? "secondary" : "primary"} onClick={() => setNewSupplier(true)}><Plus size={16} className="mr-1 inline" />New supplier</Button>
+        )}
+        {phoneShop && tab === "tradein" && hasPerm("purchase.create") && (
+          <Button onClick={() => setShowTradeIn(true)}><Plus size={16} className="mr-1 inline" />Trade-in phone</Button>
+        )}
+        {hasPerm("purchase.create") && tab !== "tradein" && (
+          <Button onClick={() => openNew(tab === "purchases" ? supplierFilter ?? undefined : undefined)}><Plus size={16} className="mr-1 inline" />New purchase</Button>
+        )}
       </PageHeader>
 
       {tab === "purchases" && (

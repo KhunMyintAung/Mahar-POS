@@ -58,14 +58,19 @@ export default function AuditPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <PageHeader title={<>Audit Logs</>}>
-        <Select value={moduleFilter} onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }}>
-          <option value="">All modules</option>
-          {["auth", "wallet", "credit", "payable", "income_expense", "customer", "item", "stock", "sale", "purchase", "pawn", "daily_close", "users", "settings"].map((m) => (
-            <option key={m} value={m}>{m}</option>
-          ))}
-        </Select>
-      </PageHeader>
+      <PageHeader
+        title={<>Audit Logs</>}
+        lead={(
+          <div className="w-44 max-w-full">
+            <Select value={moduleFilter} onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }} className="min-h-9! px-2.5 py-1 text-[13px] sm:min-h-9!">
+              <option value="">All modules</option>
+              {["auth", "wallet", "credit", "payable", "income_expense", "customer", "item", "stock", "sale", "purchase", "pawn", "daily_close", "users", "settings"].map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </Select>
+          </div>
+        )}
+      />
 
       {data.logs.length === 0 ? (
         <Card><Empty message="No audit entries" /></Card>

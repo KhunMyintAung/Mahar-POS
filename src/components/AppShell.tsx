@@ -23,7 +23,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { LanguageSwitch, useAccountLanguage, useShowCurrency } from "./LanguageProvider";
 import { isPhoneShop, type FeatureKey, type FeatureVisibility, type ModuleMode } from "@/lib/modules";
 import { NEW_EVENT } from "@/lib/useNewModal";
-import { TopBarTitle } from "./PageHeader";
+import { TopBarActions, TopBarTitle } from "./PageHeader";
 import { PlanBanner } from "./PlanBanner";
 import { clearOfflineCaches, getNetMode, offlineReadyAt, prepareOffline, tellServiceWorker } from "@/lib/netMode";
 import { OFFLINE_EXTRA_URLS, posDataUrls } from "@/lib/posData";
@@ -250,6 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [sidebarPref, setSidebarPref] = useState<{ path: string; hidden: boolean } | null>(null);
   // Where a page's <PageHeader> puts its name (a callback ref, set once mounted).
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const pathname = usePathname();
   const sidebarHidden = sidebarPref?.path === pathname ? sidebarPref.hidden : FOLDED_SIDEBAR.some((p) => pathname.startsWith(p));
   const router = useRouter();
@@ -585,6 +586,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   keep the bar for their name. All of them are in the menu too. A first page
                   other than the Dashboard (Repairs, with its tabs) needs the bar on a phone,
                   so there they show on a wide screen only. */}
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <div ref={setActionsSlot} className="flex items-center" />
               {pathname === homeHref && (
               <div className={cn("shrink-0 items-center gap-1", homeHref === "/" ? "flex" : "hidden lg:flex")}>
                 <LanguageSwitch className="mr-1" />
@@ -598,6 +601,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               </div>
               )}
+              </div>
             </header>
 
             <main className="min-w-0 flex-1 px-3 pb-24 pt-2 sm:px-4 sm:pt-2.5 lg:pb-6">
@@ -629,7 +633,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </div>
                   )}
                   <PlanBanner plan={me?.plan} />
-                  <TopBarTitle.Provider value={titleSlot}>{children}</TopBarTitle.Provider>
+                  <TopBarTitle.Provider value={titleSlot}><TopBarActions.Provider value={actionsSlot}>{children}</TopBarActions.Provider></TopBarTitle.Provider>
                 </>
               )}
             </main>
