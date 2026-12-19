@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { RepairCostLines } from "@/components/RepairCostLines";
 import { RepairPartPicker } from "@/components/RepairPartPicker";
 import { PartnerSettlementSlip } from "@/components/PartnerSettlementSlip";
-import { Button, Card, Input, Modal, Select, Table, cn, useToast } from "@/components/ui";
+import { Button, Card, Input, Modal, Select, cn, useToast } from "@/components/ui";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import { api } from "@/lib/client";
 import Link from "next/link";
@@ -347,7 +347,17 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   const hiddenPicked = picked.filter((job) => !visible.includes(job)).length;
   const activeJob = shopJobs.find((job) => job.no === activeJobNo);
   const canSettle = canEdit && hasPerm("income_expense.create") && hasPerm("wallet.view") && !partnerView;
-  const selectingPayment = canSettle && filter === "ယူပြီး မရှင်းရသေး" && unpaid.length > 0;
+  const canSelect = canEdit && !partnerView;
+  const pageDue = paged.filter(isUnpaid);
+  const pageDueSelected = pageDue.filter((job) => selected.includes(job.no)).length;
+  const allPageDueSelected = pageDue.length > 0 && pageDueSelected === pageDue.length;
+  const somePageDueSelected = pageDueSelected > 0 && !allPageDueSelected;
+  const toggleSelected = (job: Job, checked: boolean) =>
+    setSelected((current) => checked ? [...new Set([...current, job.no])] : current.filter((no) => no !== job.no));
+  const togglePageDue = (checked: boolean) =>
+    setSelected((current) => checked
+      ? [...new Set([...current, ...pageDue.map((job) => job.no)])]
+      : current.filter((no) => !pageDue.some((job) => job.no === no)));
   const showRowActions = !partnerView && visible.some((job) => canEdit && canEditJobDetails(job));
   const newPartnerName = partnerDraft?.name.trim().replace(/\s+/g, " ") ?? "";
   const duplicatePartner = partners.some((entry) => entry.name.toLowerCase() === newPartnerName.toLowerCase());
@@ -424,11 +434,17 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
     const payment = partnerJobPayment(job);
     if (payment === "paid" && receipt) return <>ရှင်းပြီး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{fmtDate(receipt.paidAt)} · {display(BigInt(receipt.lines.find((line) => line.no === job.no)?.amount ?? receipt.amount))}</div></>;
     if (payment === "paid") return <>ရှင်းပြီး{job.paidNote && <div className="text-[11px] text-gray-500 dark:text-gray-400">{job.paidNote}</div>}</>;
-    if (payment === "due") return <span className="flex items-center gap-1.5">
-      {!partnerView && canEdit && <label className="flex min-h-9 min-w-9 cursor-pointer items-center justify-center sm:min-h-0 sm:min-w-0"><input type="checkbox" className="size-5 sm:size-auto" aria-label={`ငွေရှင်းရန် ရွေးမည် ${job.no} ${job.owner}`} checked={selected.includes(job.no)} onChange={(event) => setSelected(event.target.checked ? [...selected, job.no] : selected.filter((no) => no !== job.no))} /></label>}
-      <span>မရှင်းရသေး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{display(toMinor(job.quote))}</div></span>
-    </span>;
+    if (payment === "due") return <>မရှင်းရသေး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{display(toMinor(job.quote))}</div></>;
     return <>{job.deliveredAt ? "ရှင်းရန်မရှိ" : "—"}</>;
+  }
+
+  // Standard selection: checkbox at the row's left edge, only for payment-due jobs.
+  function selectionCheckbox(job: Job) {
+    if (!isUnpaid(job)) return <span aria-hidden className="block min-h-9 min-w-9" />;
+    return <label className="flex min-h-9 min-w-9 cursor-pointer items-center justify-center">
+      <input type="checkbox" className="size-5 cursor-pointer" aria-label={`ငွေရှင်းရန် ရွေးမည် ${job.no} ${job.owner}`}
+        checked={selected.includes(job.no)} onChange={(event) => toggleSelected(job, event.target.checked)} />
+    </label>;
   }
 
   async function openPartnerLink() {
@@ -726,21 +742,20 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
         {query && <Button size="sm" variant="ghost" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => setQuery("")}>ရှာထားတာ ဖျက်မည်</Button>}
         <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">{filters.map((value) => <Button size="sm" key={value} variant={filter === value ? "primary" : "secondary"} className="min-h-9 shrink-0 whitespace-nowrap px-2 py-1 text-[12px] sm:min-h-8" onClick={() => { if (value !== filter) setFilter(value); }}>{!partnerView && value === "အတည်ပြုရန်" ? "အဖြေစောင့်" : value}</Button>)}</div>
       </div>}
-      {(picked.length > 0 || selectingPayment) && (visible.length > 0 || picked.length > 0) && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-950 dark:bg-blue-950 dark:text-blue-100">
-        {picked.length ? <div><b>ရွေးထား {picked.length} ခု · စုစုပေါင်း {display(total(picked))}</b>{hiddenPicked > 0 && <p>လက်ရှိ filter အပြင်ဘက်မှာ ရွေးထားတာ {hiddenPicked} ခု ပါပါတယ်။</p>}</div> : <span>ငွေရှင်းမယ့် ဘောင်ချာတွေကို အမှန်ခြစ်ပါ။</span>}
-        <span className="flex items-center gap-1.5">
-          {picked.length > 0 && <Button size="sm" variant="secondary" onClick={() => setSelected([])}>ရွေးထားတာ ဖျက်မည်</Button>}
-          {picked.length > 0 ? (canSettle && <Button size="sm" onClick={() => setSettling(true)}>ရွေးထားတာ ရှင်းမည်</Button>) : (
-            <Button size="sm" onClick={() => {
-              setSelected(unpaid.map((job) => job.no));
-              setSettling(true);
-            }}>အားလုံး ရှင်းမည်</Button>
-          )}
-        </span>
-      </div>}
       {visible.length > 0 && <div className="space-y-2 sm:hidden">
+        {canSelect && pageDue.length > 0 && <label className="flex min-h-9 cursor-pointer items-center gap-2 px-1 text-xs font-medium">
+          <span className="flex min-h-9 min-w-9 items-center justify-center">
+            <input type="checkbox" className="size-5 cursor-pointer" aria-label="ဒီစာမျက်နှာက မရှင်းရသေးအားလုံး ရွေးမည်"
+              ref={(el) => { if (el) el.indeterminate = somePageDueSelected; }}
+              checked={allPageDueSelected} onChange={(event) => togglePageDue(event.target.checked)} />
+          </span>
+          အားလုံး ရွေးမည်
+          <span className="text-gray-500 dark:text-gray-400">မရှင်းရသေး {pageDue.length} ခု</span>
+        </label>}
         {paged.map((job) => (
-          <div key={job.no} className="rounded-lg border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900">
+          <div key={job.no} className={cn("flex gap-1 rounded-lg border bg-white p-2.5 dark:bg-gray-900", selected.includes(job.no) ? "border-blue-400 dark:border-blue-600" : "border-gray-200 dark:border-gray-800")}>
+            {canSelect && <div className="shrink-0 pt-0.5">{selectionCheckbox(job)}</div>}
+            <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <button type="button" className="min-h-9 min-w-0 text-left" onClick={() => setActiveJobNo(job.no)}>
                 <span className="block truncate text-sm font-semibold text-blue-700 dark:text-blue-300">{job.no}</span>
@@ -758,17 +773,35 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
               <span className="tabular-nums">{costControl(job)}</span>
               <span className="text-xs">{paymentControl(job)}</span>
             </div>
+            </div>
           </div>
         ))}
       </div>}
-      {visible.length > 0 && <div className="hidden sm:block"><Table grid dense csv={false} headers={[
-        "ရက်စွဲ", "Voucher", "ပိုင်ရှင်နာမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "အခြေအနေ",
-        "ကုန်ကျစရိတ်", "ယူပြီး အခြေအနေ", "ငွေရှင်း အခြေအနေ",
-        ...(showRowActions ? [""] : []),
-      ]} rightAlign={[6]}>
+      {visible.length > 0 && <div className="hidden sm:block">
+        <div className="max-w-full overscroll-x-contain overflow-x-auto rounded-xl border border-gray-200/80 dark:border-gray-800">
+        <table className={cn("grid-table w-full whitespace-nowrap text-xs", showRowActions && "has-actions")}>
+          <thead>
+            <tr className="border-b border-gray-200 bg-slate-50 text-left text-xs text-slate-500 dark:border-gray-800 dark:bg-navy-900/60 dark:text-gray-400">
+              {canSelect && <th scope="col" className="w-10 px-1 py-1">
+                <label className="flex min-h-9 min-w-9 cursor-pointer items-center justify-center" title="ဒီစာမျက်နှာက မရှင်းရသေးအားလုံး ရွေးမည်">
+                  <input type="checkbox" className="size-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" aria-label="ဒီစာမျက်နှာက မရှင်းရသေးအားလုံး ရွေးမည်"
+                    ref={(el) => { if (el) el.indeterminate = somePageDueSelected; }}
+                    disabled={pageDue.length === 0}
+                    checked={allPageDueSelected} onChange={(event) => togglePageDue(event.target.checked)} />
+                </label>
+              </th>}
+              {["ရက်စွဲ", "Voucher", "ပိုင်ရှင်နာမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "အခြေအနေ",
+                "ကုန်ကျစရိတ်", "ယူပြီး အခြေအနေ", "ငွေရှင်း အခြေအနေ",
+                ...(showRowActions ? [""] : [])].map((header, index) => (
+                <th key={header + index} scope="col" className={cn("px-1.5 py-1 text-[10px] font-semibold leading-tight", header === "ကုန်ကျစရိတ်" && "text-right")}>{header}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-800 dark:bg-gray-900">
         {paged.map((job) => {
           return (
-          <tr key={job.no}>
+          <tr key={job.no} className={selected.includes(job.no) ? "bg-blue-50/70 dark:bg-blue-950/40" : undefined}>
+            {canSelect && <td className="w-10 px-1 py-1 align-middle">{selectionCheckbox(job)}</td>}
             <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fmtDate(job.receivedAt)}</td>
             <td className="whitespace-nowrap px-1 py-1.5 text-xs font-medium">
               <div className="flex items-center gap-1.5">
@@ -792,7 +825,10 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           </tr>
           );
         })}
-      </Table></div>}
+          </tbody>
+        </table>
+        </div>
+      </div>}
       {visible.length > pageSize && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
         <span>{(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, visible.length)} / {visible.length} ခု</span>
         <span className="flex items-center gap-1.5">
@@ -811,6 +847,18 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           <Button size="sm" variant="secondary" onClick={() => setReceiptOpen(receipt)}>ငွေရှင်းစလစ် ကြည့်မည်</Button>
         </Card>
       ))}
+
+      {picked.length > 0 && <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 shadow-lg dark:border-blue-900 dark:bg-blue-950 lg:bottom-4">
+        <div className="min-w-0 text-xs text-blue-950 dark:text-blue-100">
+          <b className="text-sm">ရွေးထား {picked.length} ခု</b>
+          <span className="ml-2">စုစုပေါင်း <b className="tabular-nums">{display(total(picked))}</b></span>
+          {hiddenPicked > 0 && <p>လက်ရှိ filter အပြင်ဘက်မှာ ရွေးထားတာ {hiddenPicked} ခု ပါပါတယ်။</p>}
+        </div>
+        <span className="ml-auto flex items-center gap-1.5">
+          <Button size="sm" variant="secondary" className="min-h-9 px-2.5 py-1 text-xs" onClick={() => setSelected([])}>ဖျက်မည်</Button>
+          {canSettle && <Button size="sm" className="min-h-9 px-3 py-1 text-xs" onClick={() => setSettling(true)}>ရှင်းမည်</Button>}
+        </span>
+      </div>}
 
       <Modal open={!!partnerDraft} onClose={() => setPartnerDraft(null)} title="Partner အသစ်ထည့်မည်"
         footer={<Button disabled={!newPartnerName || duplicatePartner} onClick={savePartner}>Partner သိမ်းမည်</Button>}>
