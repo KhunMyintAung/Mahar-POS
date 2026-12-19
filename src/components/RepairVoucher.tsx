@@ -90,7 +90,7 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
   const terms = receipt ? [] : data.terms ?? t.terms;
   const qrCaption = data.qrCaption ?? t.qrCaption;
 
-  const row = "flex justify-between gap-2 py-[1px]";
+  const row = "flex min-w-0 items-start justify-between gap-2 py-[1px] [&>:last-child]:min-w-0 [&>:last-child]:text-right";
   const label = "text-gray-600";
   const device = [data.deviceBrand, data.deviceModel].filter(Boolean).join(" ");
   // Laid out like the multishop app's repair voucher: name and title up top, the voucher
@@ -108,7 +108,7 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
       // overflow-wrap:anywhere: a long run with no spaces (an email, an Apple ID) wraps
       // instead of widening the slip past the paper and losing its end.
       // data-no-i18n: the words are already in the app language.
-      <div data-slip-preview="repair" data-no-i18n className="w-[80mm] max-w-full bg-white px-1 text-[12px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
+      <div data-slip-preview="repair" data-no-i18n className="box-border w-[80mm] min-w-0 max-w-full bg-white px-[4mm] text-[12px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
         <div className="text-center">
           {data.shopLogo && (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
@@ -134,7 +134,7 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
           <div className={row}><span className={label}>{t.voucherNo}</span><b className="text-[12px]">{data.jobNo}</b></div>
           <div className={row}><span className={label}>{t.receivedDate}</span><b>{fmtDateTime(data.at)}</b></div>
           {receipt && data.deliveredAt && <div className={row}><span className={label}>{t.deliveredDate}</span><b>{fmtDateTime(data.deliveredAt)}</b></div>}
-          {data.customerName && <div className={row}><span className={label}>{t.name}</span><b>{data.customerName}</b></div>}
+          {data.customerName && <div className={row}><span className={`${label} max-w-[38%] shrink-0`}>{t.name}</span><b className="whitespace-normal [overflow-wrap:anywhere]">{data.customerName}</b></div>}
           {data.customerPhone && <div className={row}><span className={label}>{t.phone}</span><b>{data.customerPhone}</b></div>}
         </div>
 
