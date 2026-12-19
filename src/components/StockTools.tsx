@@ -87,7 +87,7 @@ function RepairJobPicker({ jobs, value, onChange, walkIn, onWalkIn, partName, re
     .slice(0, 5);
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{returning ? "Back from repair job (optional, takes the part cost off it)" : "Repair job (adds the part cost to it)"}</span>
+      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{returning ? "Back from repair job (optional, takes the part cost off it)" : "Repair ID (မရွေးလည်း ရသည် — ရွေးရင် ပြင်ခ ထဲ ပေါင်းပါမည်)"}</span>
       {picked ? (
         <div className="flex items-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-sm dark:border-brand-800 dark:bg-brand-950/40">
           <span className="min-w-0 flex-1 truncate"><b>{picked.jobNo}</b> · {picked.deviceBrand} {picked.deviceModel}{picked.customerName ? ` · ${picked.customerName}` : ""}</span>
@@ -152,7 +152,6 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
   // Without item.manage (a Service Tech) a part only leaves for a repair; the server holds
   // the same line.
   const repairOnly = !hasPerm("item.manage");
-  // A shop without repairs (a mini mart) is never offered "Used for repair".
   const repairs = featureEnabled("repair");
   const [adjustBranchId, setAdjustBranchId] = useState(() => defaultBranchId || branches[0]?.id || "");
   const current = adjustTarget?.byBranch.find((level) => level.branchId === adjustBranchId)?.quantity ?? 0;
@@ -169,11 +168,13 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
       { value: "returnIn", label: "လက်ကျန် ပြန်ဝင်ခြင်း", reasonType: "RETURN_IN" },
       { value: "other", label: "အခြား", reasonType: "ADJUSTMENT" },
     ];
+    // Repair USED is always offered: a part can leave for a repair even when the
+    // repairs module is off, with or without a Repair ID.
     if (repairOnly) return all.filter((o) => o.reasonType === "REPAIR_USE" || o.reasonType === "RETURN_IN");
-    return repairs ? all : all.filter((o) => o.reasonType !== "REPAIR_USE");
-  }, [repairOnly, repairs]);
+    return all;
+  }, [repairOnly]);
   const [reasonValue, setReasonValue] = useState(() =>
-    repairOnly || (repairs && /spare|part|lcd|battery|အပို/i.test(adjustTarget?.category ?? "")) ? "repair" : "count");
+    repairOnly || /spare|part|lcd|battery|အပို/i.test(adjustTarget?.category ?? "") ? "repair" : "count");
   const reasonOption = reasonOptions.find((o) => o.value === reasonValue) ?? reasonOptions[0];
   const reasonType = reasonOption.reasonType;
   const direction = STOCK_REASONS.find((r) => r.key === reasonType)?.direction ?? "either";
@@ -234,7 +235,7 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
               : "",
             note.trim() || reasonOption.label,
           ].filter(Boolean).join(" — "),
-          repairJobId: (reasonType === "REPAIR_USE" || reasonType === "RETURN_IN") && repairJobId && !walkIn ? repairJobId : undefined,
+          repairJobId: reasonType === "REPAIR_USE" && repairJobId && !walkIn ? repairJobId : undefined,
         },
       });
       push("လက်ကျန် ညှိပြီးပါပြီ");
@@ -335,17 +336,6 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
           {reasonOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </Select>
 
-        {reasonType === "RETURN_IN" && canLinkRepairs && (
-          <RepairJobPicker
-            returning
-            partName={adjustTarget?.name}
-            jobs={jobs}
-            value={repairJobId}
-            onChange={(id) => { setRepairJobId(id); setWalkIn(null); }}
-            walkIn={null}
-            onWalkIn={() => {}}
-          />
-        )}
         {reasonType === "REPAIR_USE" && (
           <RepairJobPicker
             partName={adjustTarget?.name}

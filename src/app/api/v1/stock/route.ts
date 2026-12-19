@@ -121,8 +121,8 @@ const adjustSchema = z.object({
   /** What happened: used for a repair, damaged, a count error, returned… */
   reasonType: z.enum(STOCK_REASON_KEYS).default("ADJUSTMENT"),
   reason: z.string().trim().max(300).default(""),
-  /** For "used for repair": the job the part went into; for "returned back to stock", the
-   *  job it comes back from. */
+  /** Optional, for "used for repair": the job the part went into. A return back to
+   *  stock needs no Repair ID. */
   repairJobId: z.string().optional(),
   /** For an IMEI-tracked item: the units coming in or going out, one per unit. */
   imeis: z.array(z.string().trim().max(40)).max(500).optional(),
@@ -133,7 +133,7 @@ export const POST = withAuth("stock.adjust", async ({ req, user }) => {
   await assertBranchAccess(user, body.branchId);
   // Without item.manage (a Service Tech) stock only leaves for a repair: no adding stock,
   // no corrections.
-  const forRepair = body.reasonType === "REPAIR_USE" || (body.reasonType === "RETURN_IN" && Boolean(body.repairJobId));
+  const forRepair = body.reasonType === "REPAIR_USE" || body.reasonType === "RETURN_IN";
   if (!forRepair && !user.permissions.includes("item.manage")) {
     throw new ApiError(403, "You can only take parts out for a repair.");
   }
