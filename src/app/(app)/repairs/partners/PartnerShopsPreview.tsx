@@ -380,7 +380,13 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
     if (partnerView || !canEdit) return <>{job.deliveredAt ? "ယူပြီး" : "မယူရသေး"}</>;
     return <select aria-label={`${job.no} ယူပြီး အခြေအနေ`} value={job.deliveredAt ? "collected" : "waiting"}
       className="min-h-9 cursor-pointer rounded-md border border-gray-200 bg-transparent px-1.5 py-0.5 text-xs outline-none dark:border-gray-700 sm:min-h-0"
-      onChange={(event) => change(job, { deliveredAt: event.target.value === "collected" ? new Date().toISOString() : undefined })}>
+      onChange={(event) => {
+        if (event.target.value === "collected" && !(job.quote && toMinor(job.quote) > 0n)) {
+          push("ကုန်ကျစရိတ် သတ်မှတ်ပြီးမှ ယူပြီး လုပ်လို့ရပါမယ်။", "error");
+          return;
+        }
+        change(job, { deliveredAt: event.target.value === "collected" ? new Date().toISOString() : undefined });
+      }}>
       <option value="waiting">မယူရသေး</option>
       <option value="collected">ယူပြီး</option>
     </select>;
@@ -656,7 +662,10 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
     if (!canEdit) return null;
     if (job.deliveredAt) return null;
     if (["DONE", "CANNOT_REPAIR", "DECLINED"].includes(job.status)) {
-      return <Button size="sm" onClick={() => change(job, { deliveredAt: new Date().toISOString() })}>ယူပြီး မှတ်မည်</Button>;
+      return <Button size="sm" onClick={() => {
+        if (!(job.quote && toMinor(job.quote) > 0n)) { push("ကုန်ကျစရိတ် သတ်မှတ်ပြီးမှ ယူပြီး လုပ်လို့ရပါမယ်။", "error"); return; }
+        change(job, { deliveredAt: new Date().toISOString() });
+      }}>ယူပြီး မှတ်မည်</Button>;
     }
     if (job.status === "WAITING") {
       return <Button size="sm" onClick={() => recordPosApproval(job)}>အတည်ပြုချက် မှတ်မည်</Button>;
