@@ -386,3 +386,7 @@ aside { scrollbar-gutter: stable; }
   -webkit-box-shadow: 0 0 0 40px var(--color-night-800) inset;
   caret-color: #f4f4f5;
 }
+
+/* Owner preference: no visible scrollbars */
+* { scrollbar-width: none !important; }
+*::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
