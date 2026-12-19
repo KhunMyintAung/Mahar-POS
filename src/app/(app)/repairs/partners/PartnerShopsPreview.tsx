@@ -590,10 +590,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
 
   function primaryRepairAction(job: Job) {
     if (!canEdit) return null;
-    if (job.deliveredAt) {
-      const followUp = jobs.find((item) => !item.deletedAt && item.returnOf === job.no);
-      return followUp ? <span className="py-1 text-xs text-gray-500">{followUp.no}</span> : <Button size="sm" variant="secondary" onClick={() => startEditor("return", job)}>Return</Button>;
-    }
+    if (job.deliveredAt) return null;
     if (["DONE", "CANNOT_REPAIR", "DECLINED"].includes(job.status)) {
       return <Button size="sm" onClick={() => change(job, { deliveredAt: new Date().toISOString() })}>ယူပြီး မှတ်မည်</Button>;
     }
