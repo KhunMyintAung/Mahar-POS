@@ -336,15 +336,44 @@ main > * { animation: page-in 0.18s ease-out; }
    placeholders, autofill) which otherwise render light on a dark page.
    color-scheme: dark (set on .dark above) does most of the native work. */
 .dark ::selection { background: var(--color-brand-800); color: #f4f4f5; }
-.dark { scrollbar-color: var(--color-night-700) transparent; }
-.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
-.dark ::-webkit-scrollbar-thumb {
-  background: var(--color-night-700);
-  border-radius: 8px;
-  border: 2px solid var(--background);
+
+/* Scrollbars: thin, transparent track, quiet rounded thumb — never the thick
+   white Windows bar. Applies everywhere (page, sidebar/drawer, modal bodies,
+   table sideways scroll); areas that hide their bar with a utility class
+   ([scrollbar-width:none] / [&::-webkit-scrollbar]:hidden) still win on
+   specificity. Thumb colors ride on variables so light/dark swap together. */
+:root {
+  --scrollbar-thumb: #c3cad4;
+  --scrollbar-thumb-hover: #9aa5b3;
 }
-.dark ::-webkit-scrollbar-thumb:hover { background: #45454d; }
-.dark ::-webkit-scrollbar-track { background: transparent; }
+.dark {
+  --scrollbar-thumb: #3f3f46; /* zinc-700 */
+  --scrollbar-thumb-hover: #52525b; /* zinc-600 */
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+  /* Transparent border + padding-box clip insets the thumb, so it reads as a
+     slim pill floating on the surface instead of a solid block. */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:active { background: var(--scrollbar-thumb-hover); background-clip: padding-box; }
+/* Sidebar/drawer: reserve the gutter so nav rows don't jump sideways when the
+   bar appears. */
+aside { scrollbar-gutter: stable; }
+@media (max-width: 767px) {
+  *::-webkit-scrollbar { width: 4px; height: 4px; }
+  *::-webkit-scrollbar-thumb { border-width: 1px; }
+}
 .dark :where(input, select, textarea) { caret-color: var(--color-brand-400); }
 .dark :where(input, textarea)::placeholder { color: #8b8b93; opacity: 1; }
 .dark select option { background-color: var(--color-night-850); color: #f4f4f5; }
