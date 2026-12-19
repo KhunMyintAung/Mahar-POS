@@ -23,5 +23,5 @@ export default function ItemDetailPage({ params }: { params: Promise<{ id: strin
 
   if (error) return <Empty message={error} />;
   if (!data) return <Spinner />;
-  return <ItemHistory data={data} showCost={showCost} />;
+  return <ItemHistory data={data} showCost={showCost} canViewPurchase={hasPerm("purchase.view")} />;
 }

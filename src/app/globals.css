@@ -224,3 +224,19 @@ html[lang="my"] {
 .dark .grid-table th, .dark .grid-table td { border-color: var(--color-gray-800); }
 .grid-table tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-gray-100) 55%, transparent); }
 .dark .grid-table tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-gray-800) 35%, transparent); }
+
+@media (max-width: 767px) {
+  /* Keep the voucher and settlement checkbox in view when swiping to the other columns. */
+  .partner-shops .grid-table :is(th, td):first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--color-gray-50);
+  }
+  .dark .partner-shops .grid-table :is(th, td):first-child {
+    background: var(--color-gray-900);
+  }
+  .partner-shops :is(input, select):not(:focus) {
+    font-size: 13px !important;
+  }
+}

@@ -34,7 +34,7 @@ it("prints a saved payment reference and its allocation with the PNG fallback lo
     },
     printableRef: null,
   }));
-  expect(html).toContain("/mahar-mark.png");
+  expect(html).toContain("/mahar-pos-logo.png");
   expect(html).toContain("PWN-000007");
   expect(html).toContain("receipt-1");
   expect(html).toContain("14 Dec");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import { MaharLogo } from "@/components/MaharLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select } from "@/components/ui";
@@ -99,7 +99,7 @@ export default function RegisterPage() {
       <Card className="w-full max-w-xl">
         <div className="mb-6 flex flex-col items-center gap-2 pt-2">
           <div className="rounded-xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
-            <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={48} height={48} />
+            <MaharLogo size={48} />
           </div>
           <h1 className="text-xl font-bold">Create your Mahar Mini POS</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">Free private workspace for your business</p>
