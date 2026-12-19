@@ -694,7 +694,7 @@ export default function RepairsPage() {
             key={label}
             type="button"
             onClick={() => setStatus(to)}
-            className={cn("min-w-0 flex-1 border-r border-gray-200 px-1 py-1.5 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800", status === to && to !== "" && "bg-gray-100 dark:bg-gray-800")}
+            className={cn("min-h-11 min-w-0 flex-1 border-r border-gray-200 px-0.5 py-1.5 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800 sm:min-h-0 sm:px-1", status === to && to !== "" && "bg-gray-100 dark:bg-gray-800")}
           >
             <div className={cn("flex items-center justify-center gap-1 text-sm font-semibold tabular-nums sm:text-base", tone)}>
               <Icon size={14} />{value}
@@ -708,7 +708,7 @@ export default function RepairsPage() {
           title="Devices taken in during the month"
           value={month || summary.month}
           onChange={(e) => setMonth(e.target.value)}
-          className="w-[7.5rem] shrink-0 bg-transparent px-2 text-xs sm:w-40 sm:text-sm"
+          className="w-24 shrink-0 bg-transparent px-1 text-xs sm:w-40 sm:px-2 sm:text-sm"
         />
       </div>
       {/* Quick filters for what needs doing next. Money owed is apart from the counts: a job
