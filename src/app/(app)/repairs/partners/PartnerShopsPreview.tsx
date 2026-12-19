@@ -149,6 +149,7 @@ export function PartnerShopsPreview() {
   const [portalOpen, setPortalOpen] = useState(false);
   const [portalBusy, setPortalBusy] = useState(false);
   const [portalUrl, setPortalUrl] = useState("");
+  const portalShortUrl = portalUrl.slice(0, portalUrl.lastIndexOf("/") + 1);
   const [loadedKey, setLoadedKey] = useState("");
   const storageKey = me?.user.id && defaultBranchId ? `${me.user.id}:${defaultBranchId}` : "";
   const branchQuery = `?branchId=${encodeURIComponent(defaultBranchId ?? "")}`;
@@ -692,11 +693,15 @@ export function PartnerShopsPreview() {
       <Modal open={portalOpen} onClose={() => setPortalOpen(false)} title={shop + " · Partner Link"}
         footer={<>
           <Button size="sm" variant="secondary" disabled={portalBusy} onClick={revokePartnerLink}>Link ပိတ်မည်</Button>
-          <Button size="sm" disabled={portalBusy} onClick={() => void navigator.clipboard.writeText(portalUrl).then(
+          <Button size="sm" variant="secondary" disabled={portalBusy} onClick={() => void navigator.clipboard.writeText(portalUrl).then(
             () => push("Link ကူးပြီးပါပြီ"), () => push("Link ကို ရွေးပြီး ကူးယူပါ။", "error"),
-          )}>Link ကူးမည်</Button>
+          )}>ဝင်ခွင့် Link ကူးမည်</Button>
+          <Button size="sm" disabled={portalBusy} onClick={() => void navigator.clipboard.writeText(portalShortUrl).then(
+            () => push("Link ကူးပြီးပါပြီ"), () => push("Link ကို ရွေးပြီး ကူးယူပါ။", "error"),
+          )}>Link အတို ကူးမည်</Button>
         </>}>
-        <Input label="Partner Link" value={portalUrl} readOnly onFocus={(event) => event.target.select()} />
+        <Input label="Partner Link" value={portalShortUrl} readOnly onFocus={(event) => event.target.select()} />
+        <p className="mt-2 text-xs text-gray-500">Partner က browser အသစ်မှာ ဝင်ခွင့် Link ကို အရင်ဖွင့်ပါ။ ပြီးမှ Link အတိုနဲ့ ဝင်နိုင်ပါတယ်။</p>
       </Modal>
       <Modal open={!!deletingJob} onClose={() => setDeletingJob(null)} title="အလုပ်စာရင်း ဖျက်မည်"
         footer={<>

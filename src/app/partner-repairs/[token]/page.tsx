@@ -8,5 +8,6 @@ export const metadata: Metadata = {
 };
 
 export default async function PartnerPortalPage({ params }: { params: Promise<{ token: string }> }) {
-  return <PartnerRepairPortal token={(await params).token} />;
+  const { token } = await params;
+  return token.includes(".") ? <PartnerRepairPortal token={token} /> : <PartnerRepairPortal token="session" shop={token} />;
 }

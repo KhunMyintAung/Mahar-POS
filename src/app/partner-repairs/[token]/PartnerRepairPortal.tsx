@@ -25,7 +25,7 @@ const repairFilters: { id: PortalFilter; label: string }[] = [
 
 async function fetchPortal(path: string, body?: Record<string, unknown>): Promise<PublicPartnerPortal> {
   const response = await fetch(path, {
-    cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+    cache: "no-store", credentials: "same-origin", referrerPolicy: "no-referrer",
     ...(body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
   const result = await response.json();

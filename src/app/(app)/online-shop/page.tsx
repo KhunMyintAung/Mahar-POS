@@ -87,9 +87,11 @@ function putOrderInPos(key: string, order: Order): "ok" | "kept" | "failed" {
     const current = JSON.parse(localStorage.getItem(key) ?? "null") as { lines?: unknown[] } | null;
     if (current?.lines?.length && !window.confirm("POS has items in its cart. Replace them with this order?")) return "kept";
     localStorage.setItem(key, JSON.stringify({
+      ...current,
       savedAt: Date.now(),
       lines: order.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity, unitPrice: Number(BigInt(l.unitPrice)) / 100 })),
       discount: "0", walletId: "", customerId: "", payMode: "full", partialAmount: "", cashReceived: "",
+      split: undefined, outsidePayment: undefined, attempt: undefined,
       onlineOrder: { id: order.id, orderNo: order.orderNo, customerName: order.customerName, customerPhone: order.customerPhone },
     }));
     return "ok";

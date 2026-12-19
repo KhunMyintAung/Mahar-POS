@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { ApiError, handleError, json, parseBody } from "@/lib/api";
 import { partnerShopSlug, portalAmountDue, portalIntakeComment, portalNeedsDecision, portalPublicOperation, portalReceiptWithDetails, publicPortalRows, type PublicPartnerPortal } from "@/lib/partnerPortal";
-import { readPortal, requirePartnerShops, tokenPortalId, updatePortal, type PortalRecord } from "@/services/partnerPortalService";
+import { partnerAccessCookie, readPortal, requirePartnerShops, tokenPortalId, updatePortal, type PortalRecord } from "@/services/partnerPortalService";
 
 import { prisma } from "@/lib/prisma";
 import { partnerPortalReceipts, partnerPortalRows } from "@/lib/partnerWorkspace";
@@ -11,11 +11,21 @@ import { readPartnerWorkspace } from "@/services/partnerWorkspaceService";
 type Context = { params: Promise<{ token: string }> };
 
 async function portal(req: NextRequest, context: Context) {
-  const id = tokenPortalId((await context.params).token);
+  const { token } = await context.params;
+  const slug = req.nextUrl.searchParams.get("shop");
+  let access = token;
+  if (token === "session") {
+    if (!slug) throw new ApiError(404, "Partner link not found");
+    if (req.method === "POST" && !req.headers.get("content-type")?.startsWith("application/json")) {
+      throw new ApiError(415, "JSON required");
+    }
+    access = req.cookies.get(partnerAccessCookie(slug))?.value ?? "";
+    if (!access) throw new ApiError(404, "ဒီ browser မှာ ဆိုင်ကပို့ပေးတဲ့ ဝင်ခွင့်လင့်ခ်ကို အရင်ဖွင့်ပါ။");
+  }
+  const id = tokenPortalId(access);
   const row = id ? await readPortal(id) : null;
   if (!id || !row) throw new ApiError(404, "Partner link not found");
   const record = JSON.parse(row.value) as PortalRecord;
-  const slug = req.nextUrl.searchParams.get("shop");
   if (slug !== null && slug !== partnerShopSlug(record.partner)) throw new ApiError(404, "Partner link not found");
   await requirePartnerShops(row.businessId);
   if (!record.branchId && process.env.NODE_ENV !== "development") throw new ApiError(404, "Partner link not found");

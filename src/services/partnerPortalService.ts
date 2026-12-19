@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { ApiError } from "@/lib/api";
 import { isPhoneShop, parseModuleAccess } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +19,10 @@ export type PortalRecord = {
 
 export function portalKey(id: string) {
   return PARTNER_PORTAL_KEY_PREFIX + id;
+}
+
+export function partnerAccessCookie(shop: string) {
+  return "partner_access_" + createHash("sha256").update(shop).digest("hex");
 }
 
 export function portalToken(id: string) {

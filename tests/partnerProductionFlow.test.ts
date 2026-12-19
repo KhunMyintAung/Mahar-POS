@@ -30,6 +30,7 @@ vi.mock("@/lib/shopZone", () => ({ inShopZone: (_businessId: string, run: () => 
 import { GET as getWorkspace, PUT as save, POST as settle } from "@/app/api/v1/repairs/partners/workspace/route";
 import { POST as link } from "@/app/api/v1/repairs/partners/portal/route";
 import { GET as portal, POST as partner } from "@/app/api/public/partner-repairs/[token]/route";
+import { GET as activatePartner } from "@/app/partner-repairs/[token]/[access]/route";
 import { GET as getSettings } from "@/app/api/v1/settings/route";
 import { buildReport } from "@/services/reportService";
 import { activeDates } from "@/services/offDayService";
@@ -103,6 +104,18 @@ it("publishes the quote, receives an approval, and counts a concurrent settlemen
   expect(quote.rows[0]).toMatchObject({ fee: "19000000" });
   expect(quote.rows[0].notes).toBeUndefined();
   expect((await portal(request(url.replace("repair-partner", "wrong-shop")), context)).status).toBe(404);
+  const activation = await activatePartner(request("/partner-repairs/repair-partner/access"), {
+    params: Promise.resolve({ token: "repair-partner", access: created.token }),
+  });
+  expect(activation.status).toBe(302);
+  expect(activation.headers.get("location")).toBe("/partner-repairs/repair-partner/");
+  expect(activation.headers.get("set-cookie")).toContain("HttpOnly");
+  const sessionUrl = "http://localhost/api/public/partner-repairs/session?shop=repair-partner";
+  const session = { params: Promise.resolve({ token: "session" }) };
+  expect((await portal(new NextRequest(sessionUrl), session)).status).toBe(404);
+  const cookie = activation.headers.get("set-cookie")!.split(";")[0];
+  const authorized = new NextRequest(sessionUrl, { headers: { cookie } });
+  expect((await portal(authorized, session)).status).toBe(200);
   await ok(await partner(request(url, {
     action: "decide", no: "PR-0001", quoteVersion: quote.rows[0].quoteVersion, approved: true, comment: "Please repair",
   }), context));
@@ -150,4 +163,5 @@ it("publishes the quote, receives an approval, and counts a concurrent settlemen
   expect(Object.keys(settings.settings).every((key) => !key.startsWith("partner_workspace_") && !key.startsWith("partner_portal_"))).toBe(true);
   await ok(await link(request(linkUrl, { action: "revoke", id: created.id, revision: first.workspace.revision }), authContext));
   expect((await portal(request(url), context)).status).toBe(404);
+  expect((await portal(authorized, session)).status).toBe(404);
 }, 30000);

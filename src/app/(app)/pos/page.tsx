@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, CheckCircle2, Minus, Plus, Printer, Search, ShieldCheck, Trash2, ShoppingCart } from "lucide-react";
 import { api } from "@/lib/client";
-import { fmtMoney } from "@/lib/format";
+import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { categoryChoices, inCategoryChoice } from "@/lib/categoryChoice";
 import { Button, Input, Modal, Select, Spinner, cn, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -71,7 +71,7 @@ interface SaleResult { id: string; txnNo: string; total: string; profit: string;
 interface OnlineOrderRef { id: string; orderNo: string; customerName: string; customerPhone: string }
 interface Draft {
   savedAt: number;
-  lines: { itemId: string; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { name: string; cost: number; kind?: OutsideKind }; topup?: CartTopup }[];
+  lines: { itemId: string; name?: string; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { name: string; cost: number; kind?: OutsideKind }; topup?: CartTopup }[];
   discount: string;
   walletId: string;
   customerId: string;
@@ -79,6 +79,27 @@ interface Draft {
   partialAmount: string;
   cashReceived: string;
   onlineOrder?: OnlineOrderRef | null;
+  split?: { enabled: boolean; walletId: string; amount: string };
+  outsidePayment?: { mode: "PAID" | "OWE"; walletId: string; shop: string };
+  attempt?: { id: string; payload: string } | null;
+}
+
+interface HeldSale { id: string; branchId: string; draft: Draft }
+type CartSlot = 1 | 2;
+type StoredDraft = Draft & { heldSales?: HeldSale[]; activeCart?: CartSlot };
+const cartSlotId = (slot: CartSlot) => `cart-${slot}`;
+
+function emptyDraft(walletId: string): Draft {
+  return { savedAt: Date.now(), lines: [], discount: "0", walletId, customerId: "", payMode: "full", partialAmount: "", cashReceived: "" };
+}
+
+function readStoredDraft(key: string): StoredDraft | null {
+  const raw = localStorage.getItem(key);
+  try {
+    return raw ? JSON.parse(raw) as StoredDraft : null;
+  } catch {
+    return null;
+  }
 }
 
 const DRAFT_LIFETIME = 12 * 60 * 60 * 1000;
@@ -109,6 +130,28 @@ function topupItemOf(card: CartTopup): Item {
     trackStock: false,
     category: { name: POS_TOPUP_CATEGORY },
   };
+}
+
+function restoreLines(draft: Draft, items: Item[], branchId: string): CartLine[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return draft.lines.flatMap((line): CartLine[] => {
+    const details = { unitPrice: line.unitPrice, warranty: line.warranty, note: line.note, foc: line.foc, listPrice: line.listPrice };
+    if (line.topup) return [{ ...details, item: topupItemOf(line.topup), quantity: line.quantity, topup: line.topup }];
+    if (line.outside) {
+      const { name, ...outside } = line.outside;
+      return [{ ...details, item: outsideItemOf(name, outside.kind), quantity: line.quantity, outside }];
+    }
+    const item = byId.get(line.itemId);
+    if (!item) return [];
+    const stock = item.trackStock === false ? Infinity : item.stockLevels
+      .filter((level) => !branchId || level.branchId === branchId)
+      .reduce((total, level) => total + level.quantity, 0);
+    if (item.trackSerial) {
+      const imeis = (line.imeis ?? []).slice(0, stock);
+      return [{ ...details, item, quantity: imeis.length, imeis }];
+    }
+    return stock > 0 ? [{ ...details, item, quantity: Math.min(line.quantity, stock) }] : [];
+  });
 }
 
 function readAmount(value: string) {
@@ -178,6 +221,9 @@ export default function PosPage() {
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [cardFor, setCardFor] = useState<ReceiptData | null>(null);
   const [draftReady, setDraftReady] = useState(false);
+  const [heldSales, setHeldSales] = useState<HeldSale[]>([]);
+  const [activeCart, setActiveCart] = useState<CartSlot>(1);
+  const [heldOpen, setHeldOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);
   // A repair voucher scanned into the till, to hand the phone back.
@@ -187,10 +233,11 @@ export default function PosPage() {
   const { defaultBranchId, me, hasPerm, phoneShop, featureEnabled } = useAuth();
   const netMode = useNetMode();
   // The id of the sale being completed; a new one once the cart changes (see checkout).
-  const attemptRef = useRef<string | null>(null);
+  const attemptRef = useRef<Draft["attempt"]>(null);
   // Phone warranties are a phone shop's: a mini mart offers none, whatever an item is called.
   const offered = phoneShop ? warrantySettings : { ...warrantySettings, newPhone: [], secondHand: [] };
   const draftKey = `mahar-pos:pos-draft:${me?.user.id ?? "anonymous"}`;
+  const branchHeldSales = heldSales.filter((sale) => sale.branchId === defaultBranchId && sale.id !== cartSlotId(1) && sale.id !== cartSlotId(2));
 
   const load = useCallback(() => {
     const urls = posDataUrls(defaultBranchId);
@@ -227,64 +274,72 @@ export default function PosPage() {
     ]).then(([list, cards]) => setTopupCards(posTopupCards(list.billers, cards.amounts, cards.onHand))).catch(() => {});
   }, [billerOn]);
 
-  // A changed sale is a different sale: it gets its own id when completed.
-  useEffect(() => { attemptRef.current = null; }, [cart, discount, customerId, walletId, payMode, partialAmount]);
-
   useEffect(() => {
     // Asked after mount: there is no window on the server to ask whether it can decode.
     const timer = window.setTimeout(() => setCanScan(scanningSupported()), 0);
     return () => window.clearTimeout(timer);
   }, []);
 
+  const applyDraft = useCallback((draft: Draft, lines: CartLine[]) => {
+    setCart(lines);
+    setDiscount(draft.discount);
+    setWalletId((current) => draft.walletId || current);
+    setCustomerId(draft.customerId);
+    setPayMode(draft.payMode);
+    setPartialAmount(draft.partialAmount);
+    setCashReceived(draft.cashReceived);
+    setOnlineOrder(draft.onlineOrder ?? null);
+    setSplitOn(draft.split?.enabled ?? false);
+    setWallet2Id(draft.split?.walletId ?? "");
+    setSplitAmount(draft.split?.amount ?? "");
+    setOutsideMode(draft.outsidePayment?.mode ?? "PAID");
+    setOutsideWalletId(draft.outsidePayment?.walletId ?? "");
+    setOutsideShop(draft.outsidePayment?.shop ?? "");
+    setImeiInput({});
+    attemptRef.current = draft.attempt ?? null;
+  }, []);
+
   useEffect(() => {
     if (!items || draftReady) return;
     const timer = window.setTimeout(() => {
       try {
-        const raw = localStorage.getItem(draftKey);
-        const draft = raw ? JSON.parse(raw) as Draft : null;
+        const draft = readStoredDraft(draftKey);
+        setHeldSales(draft?.heldSales ?? []);
+        setActiveCart(draft?.activeCart === 2 ? 2 : 1);
         if (draft && Date.now() - draft.savedAt < DRAFT_LIFETIME) {
-          const byId = new Map(items.map((item) => [item.id, item]));
-          setCart(draft.lines.flatMap((line): CartLine[] => {
-            if (line.topup) return [{ item: topupItemOf(line.topup), quantity: line.quantity, unitPrice: line.unitPrice, topup: line.topup }];
-            if (line.outside) return [{ item: outsideItemOf(line.outside.name, line.outside.kind), quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, outside: { cost: line.outside.cost, kind: line.outside.kind } }];
-            const item = byId.get(line.itemId);
-            if (!item) return [];
-            const stock = item.trackStock === false ? Infinity : item.stockLevels
-              .filter((level) => !defaultBranchId || level.branchId === defaultBranchId)
-              .reduce((total, level) => total + level.quantity, 0);
-            if (item.trackSerial) {
-              const imeis = (line.imeis ?? []).slice(0, stock);
-              return [{ item, quantity: imeis.length, unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, imeis, foc: line.foc, listPrice: line.listPrice }];
-            }
-            return [{ item, quantity: Math.min(line.quantity, stock), unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, foc: line.foc, listPrice: line.listPrice }];
-          }).filter((line) => line.quantity > 0 || line.item.trackSerial || line.outside));
-          setDiscount(draft.discount);
-          setWalletId(draft.walletId);
-          setCustomerId(draft.customerId);
-          setPayMode(draft.payMode);
-          setPartialAmount(draft.partialAmount);
-          setCashReceived(draft.cashReceived);
-          setOnlineOrder(draft.onlineOrder ?? null);
-        } else if (raw) {
-          localStorage.removeItem(draftKey);
+          applyDraft(draft, restoreLines(draft, items, defaultBranchId));
         }
       } catch {
-        localStorage.removeItem(draftKey);
+        // The till can be used when browser storage is disabled.
+      } finally {
+        setDraftReady(true);
       }
-      setDraftReady(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [defaultBranchId, draftKey, draftReady, items]);
+  }, [applyDraft, defaultBranchId, draftKey, draftReady, items]);
+
+  const activeDraft = useMemo<Omit<Draft, "savedAt">>(() => ({
+    lines: cart.map((line) => ({
+      itemId: line.item.id, name: line.item.name, quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty,
+      note: line.note, imeis: line.imeis, foc: line.foc, listPrice: line.listPrice,
+      outside: line.outside ? { name: line.item.name, ...line.outside } : undefined, topup: line.topup,
+    })),
+    discount, walletId, customerId, payMode, partialAmount, cashReceived, onlineOrder,
+    split: { enabled: splitOn, walletId: wallet2Id, amount: splitAmount },
+    outsidePayment: { mode: outsideMode, walletId: outsideWalletId, shop: outsideShop },
+  }), [cart, cashReceived, customerId, discount, onlineOrder, outsideMode, outsideShop,
+    outsideWalletId, partialAmount, payMode, splitAmount, splitOn, wallet2Id, walletId]);
 
   useEffect(() => {
     if (!draftReady) return;
-    const draft: Draft = {
-      savedAt: Date.now(),
-      lines: cart.map((line) => ({ itemId: line.item.id, quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty, note: line.note, imeis: line.imeis, foc: line.foc, listPrice: line.listPrice, outside: line.outside ? { name: line.item.name, cost: line.outside.cost, kind: line.outside.kind } : undefined, topup: line.topup })),
-      discount, walletId, customerId, payMode, partialAmount, cashReceived, onlineOrder,
-    };
-    localStorage.setItem(draftKey, JSON.stringify(draft));
-  }, [cart, cashReceived, customerId, discount, draftKey, draftReady, onlineOrder, partialAmount, payMode, walletId]);
+    try {
+      const heldSales = readStoredDraft(draftKey)?.heldSales ?? [];
+      const draft: StoredDraft = { ...activeDraft, savedAt: Date.now(), attempt: attemptRef.current, heldSales, activeCart };
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+    } catch {
+      // The live cart still works when browser storage is unavailable.
+    }
+  }, [activeCart, activeDraft, draftKey, draftReady]);
 
   // Ready for a barcode scanner on a computer. On a phone the keyboard would pop up over
   // the products every time the page opens, so the cursor waits for a tap there.
@@ -572,18 +627,64 @@ export default function PosPage() {
     (payMode !== "full" || !cashReceived || received >= total);
 
   function clearSale() {
-    setCart([]);
-    setDiscount("0");
-    setPartialAmount("");
-    setCashReceived("");
-    setPayMode("full");
-    setCustomerId("");
-    setSplitOn(false);
-    setWallet2Id("");
-    setSplitAmount("");
-    setOnlineOrder(null);
-    setOutsideShop("");
-    localStorage.removeItem(draftKey);
+    const draft = emptyDraft(walletId);
+    try {
+      const heldSales = readStoredDraft(draftKey)?.heldSales ?? [];
+      localStorage.setItem(draftKey, JSON.stringify({ ...draft, heldSales, activeCart }));
+    } catch {
+      // Also clear the live cart after a successful checkout when storage is unavailable.
+    }
+    applyDraft(draft, []);
+  }
+
+  function switchSale(resumeId?: string, slot?: CartSlot) {
+    if (busy || !draftReady || !items) return;
+    try {
+      const latest = readStoredDraft(draftKey)?.heldSales ?? [];
+      const selected = latest.find((sale) => sale.id === resumeId && sale.branchId === defaultBranchId);
+      if (resumeId && !selected && !slot) {
+        setHeldSales(latest);
+        return;
+      }
+      const nextDraft = selected?.draft ?? emptyDraft(wallets.find((wallet) => wallet.currency === cur)?.id ?? "");
+      const nextLines = restoreLines(nextDraft, items, defaultBranchId);
+      const stockChanged = nextLines.length !== nextDraft.lines.length ||
+        nextLines.some((line, index) => line.quantity !== nextDraft.lines[index].quantity);
+      if (selected && stockChanged) {
+        push("Stock changed. Check availability before resuming this sale.", "error");
+        return;
+      }
+      const previousSlot = slot ? cartSlotId(activeCart) : undefined;
+      const remaining = latest.filter((sale) => sale.branchId !== defaultBranchId || (sale.id !== resumeId && sale.id !== previousSlot));
+      if (cart.length) {
+        remaining.unshift({
+          id: previousSlot ?? crypto.randomUUID(), branchId: defaultBranchId,
+          draft: { ...activeDraft, savedAt: Date.now(), attempt: attemptRef.current },
+        });
+      }
+      const nextSlot = slot ?? activeCart;
+      localStorage.setItem(draftKey, JSON.stringify({ ...nextDraft, savedAt: Date.now(), heldSales: remaining, activeCart: nextSlot }));
+      applyDraft(nextDraft, nextLines);
+      setActiveCart(nextSlot);
+      setHeldSales(remaining);
+      setHeldOpen(false);
+      if (!slot) push(selected ? "Held sale restored" : "Sale put on hold");
+    } catch {
+      push("Could not save the held sale on this device.", "error");
+    }
+  }
+
+  function discardHeldSale(id: string) {
+    if (!window.confirm("Discard this held sale?")) return;
+    try {
+      const stored = readStoredDraft(draftKey);
+      if (!stored) return;
+      const heldSales = (stored.heldSales ?? []).filter((sale) => sale.id !== id);
+      localStorage.setItem(draftKey, JSON.stringify({ ...stored, heldSales }));
+      setHeldSales(heldSales);
+    } catch {
+      push("Could not save the held sale on this device.", "error");
+    }
   }
 
   /** Adds a customer from the till without leaving the sale, and picks them. */
@@ -682,7 +783,9 @@ export default function PosPage() {
       // One id for this sale, kept while the cart is unchanged: pressing Complete again after a
       // reply lost on a weak connection, or keeping it on the device after one, can never
       // record it twice.
-      const clientRef = (attemptRef.current ??= crypto.randomUUID());
+      const payload = JSON.stringify(body);
+      if (attemptRef.current?.payload !== payload) attemptRef.current = { id: crypto.randomUUID(), payload };
+      const clientRef = attemptRef.current.id;
       const at = new Date();
       body.clientRef = clientRef;
       body.date = businessDateOf(at);
@@ -912,19 +1015,35 @@ export default function PosPage() {
             cashier never scrolls the page to see what the sale comes to. Its height leaves
             room for the top bar above it, or the button would start below the screen. */}
         <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-4.5rem)]">
-          <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-3 py-2.5 dark:border-gray-800">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-gray-100 px-3 py-1.5 dark:border-gray-800">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <ShoppingCart size={16} className="text-blue-600" />Cart
               {cart.length > 0 && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{cart.reduce((sum, line) => sum + line.quantity, 0)}</span>}
             </h3>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 [&_button]:min-h-9 [&_button]:disabled:opacity-50">
               <button type="button" onClick={() => setOutsideForm({ name: "", quantity: "1", price: "", cost: "", kind: "" })} className="text-xs font-medium text-blue-600" title="Sell something fetched from another shop">
                 + Outside item
               </button>
-              {cart.length > 0 && (
-                <button type="button" onClick={clearSale} className="text-xs font-medium text-red-600">Clear</button>
+              {cart.length > 0 && <>
+                <button type="button" disabled={busy || !draftReady} onClick={() => switchSale()} className="text-xs font-medium text-blue-600 dark:text-blue-300">Hold sale</button>
+                <button type="button" disabled={busy} onClick={clearSale} className="text-xs font-medium text-red-600">Clear</button>
+              </>}
+              {branchHeldSales.length > 0 && (
+                <button type="button" disabled={busy} onClick={() => setHeldOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-300">
+                  <span>Held sales</span>
+                  <span className="rounded-full bg-blue-50 px-1.5 tabular-nums dark:bg-blue-950">{branchHeldSales.length}</span>
+                </button>
               )}
             </div>
+          </div>
+          <div className="flex shrink-0 gap-1 border-b border-gray-100 px-3 py-1 dark:border-gray-800">
+            {([1, 2] as const).map((slot) => (
+              <Button key={slot} size="sm" variant={activeCart === slot ? "primary" : "ghost"}
+                aria-pressed={activeCart === slot} disabled={busy || !draftReady}
+                onClick={() => { if (activeCart !== slot) switchSale(cartSlotId(slot), slot); }}>
+                ခြင်းတောင်း {slot === 1 ? "၁" : "၂"}
+              </Button>
+            ))}
           </div>
           {onlineOrder && (
             <div className="flex shrink-0 items-center gap-2 border-b border-purple-100 bg-purple-50 px-3 py-1.5 text-xs text-purple-800 dark:border-purple-900 dark:bg-purple-950/40 dark:text-purple-200">
@@ -1238,6 +1357,30 @@ export default function PosPage() {
 
         </div>
       </div>
+
+      <Modal open={heldOpen} onClose={() => setHeldOpen(false)} title="Held sales">
+        <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+          {branchHeldSales.map(({ id, draft }) => (
+            <li key={id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1 basis-32">
+                <div className="truncate text-sm font-medium">
+                  {draft.onlineOrder?.customerName || customers.find((customer) => customer.id === draft.customerId)?.name || <span>Walk-in customer</span>}
+                </div>
+                <div className="truncate text-xs text-gray-500 dark:text-gray-400">
+                  {draft.lines.map((line) => line.name ?? line.outside?.name ?? items?.find((item) => item.id === line.itemId)?.name).filter(Boolean).join(", ")}
+                </div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">{fmtDateTime(new Date(draft.savedAt))}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" className="min-h-9 px-1.5 text-xs text-red-600 dark:text-red-400" onClick={() => discardHeldSale(id)}>Discard</button>
+                <Button className="min-h-9 text-xs" disabled={busy} onClick={() => switchSale(id)}>
+                  {cart.length ? "Hold current sale and resume" : "Resume sale"}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Modal>
 
       <Modal open={Boolean(outsideForm)} onClose={() => setOutsideForm(null)} title="Outside item">
         {outsideForm && (() => {
