@@ -123,7 +123,11 @@ function inFilter(job: Job, filter: Filter) {
   }
 }
 
-export function PartnerShopsPreview() {
+export function partnerSlug(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug?: string } = {}) {
   const { defaultBranchId, phoneShop, featureEnabled, hasPerm, me } = useAuth();
   const currency = useCurrency();
   const { push } = useToast();
@@ -269,11 +273,11 @@ export function PartnerShopsPreview() {
     api<PartnerWorkspace>(workspaceUrl).then((workspace) => {
       if (closed) return;
       applyWorkspace(workspace);
-      setShop(workspace.partners[0]?.name ?? "");
+      setShop(workspace.partners.find((partner) => partnerSlug(partner.name) === initialPartnerSlug)?.name ?? workspace.partners[0]?.name ?? "");
       setLoadedKey(storageKey);
     }).catch((error: Error) => { if (!closed) setWorkspaceError(error.message); });
     return () => { closed = true; };
-  }, [applyWorkspace, canUse, storageKey, workspaceUrl]);
+  }, [applyWorkspace, canUse, initialPartnerSlug, storageKey, workspaceUrl]);
 
   useEffect(() => {
     if (!canUse || !canEdit || !storageKey || loadedKey !== storageKey || draftKey === saved.current || portalBusy || settlementBusy) return;
