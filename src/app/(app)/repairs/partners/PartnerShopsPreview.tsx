@@ -70,7 +70,7 @@ type ReceiptLine = PortalReceipt["lines"][number];
 type Receipt = { id: string; shop: string; lines: ReceiptLine[]; amount: string; wallet: string; paidAt: string };
 type WalletChoice = { id: string; name: string; branchId: string; currency: string; active: boolean };
 type LinkResult = PortalSession & { workspace?: PartnerWorkspace };
-const filters = ["အားလုံး", "ပြင်ရန်", "အတည်ပြုရန်", "ပြင်ပြီး မယူရသေး", "ယူပြီး မရှင်းရသေး", "ရှင်းပြီး", "History"] as const;
+const filters = ["အားလုံး", "ပြင်ရန်", "အတည်ပြုရန်", "ပြင်ပြီး မယူရသေး", "ယူပြီး မရှင်းရသေး", "ရှင်းပြီး"] as const;
 type Filter = (typeof filters)[number];
 
 function newJob(no: string, shop: string, model: string, status: Status): Job {
@@ -81,10 +81,6 @@ function isUnpaid(job: Job) {
   return partnerJobPayment(job) === "due";
 }
 
-function inHistory(job: Job) {
-  return Boolean(job.receipt) || job.status === "CANNOT_REPAIR" ||
-    (Boolean(job.deliveredAt) && (job.status === "DECLINED" || (job.status === "DONE" && !isUnpaid(job))));
-}
 
 function showsQuote(job: Job, partnerView: boolean) {
   return !partnerView || (job.status !== "REQUESTED" && job.status !== "CHECKING");
@@ -126,7 +122,6 @@ function inFilter(job: Job, filter: Filter) {
     case "ပြင်ပြီး မယူရသေး": return partnerSheetFilter(job, "doneWaitingPickup");
     case "ယူပြီး မရှင်းရသေး": return partnerSheetFilter(job, "collectedUnpaid");
     case "ရှင်းပြီး": return partnerSheetFilter(job, "paid");
-    case "History": return inHistory(job);
     default: return true;
   }
 }
@@ -838,7 +833,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
         </span>
       </div>}
       {visible.length === 0 && <p className="py-4 text-center text-sm text-gray-500">{searching ? "ရှာထားတဲ့ စာသားနဲ့ ကိုက်ညီတဲ့စာရင်း မတွေ့ပါ။" : "စာရင်းမရှိသေးပါ။"}</p>}
-      {filter === "History" && receipts.filter((receipt) => receipt.shop === shop && (!searching || visible.some((job) => job.receipt === receipt.id))).map((receipt) => (
+      {filter === "ရှင်းပြီး" && receipts.filter((receipt) => receipt.shop === shop && (!searching || visible.some((job) => job.receipt === receipt.id))).map((receipt) => (
         <Card key={receipt.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>
             <b>{receipt.id} · {display(BigInt(receipt.amount))}</b>
