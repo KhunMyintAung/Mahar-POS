@@ -689,8 +689,6 @@ export default function RepairsPage() {
           // Could not be repaired and still in the shop: shown once there is one, so it is not forgotten.
           ...(summary.cannotRepair ? [{ label: "Cannot Repair", value: summary.cannotRepair, icon: Ban, tone: "text-red-600", status: "CANNOT_REPAIR" }] : []),
           { label: "Delivered", value: summary.delivered, icon: PackageCheck, tone: "text-purple-600", status: "DELIVERED" },
-          // Shown once there is one, so the tiles add up to the total.
-          ...(summary.cancelled ? [{ label: "Cancelled", value: summary.cancelled, icon: X, tone: "text-gray-500", status: "CANCELLED" }] : []),
         ].map(({ label, value, icon: Icon, tone, status: to }) => (
           <button
             key={label}
