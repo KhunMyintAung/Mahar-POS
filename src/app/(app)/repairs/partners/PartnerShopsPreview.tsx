@@ -707,8 +707,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
             <td className="whitespace-nowrap px-2 py-1.5">
               {!partnerView && canEdit ? (
                 <select aria-label={`${job.no} ယူပြီး အခြေအနေ`} value={job.deliveredAt ? "collected" : "waiting"}
-                  disabled={Boolean(job.receipt || job.paidNote)}
-                  className="cursor-pointer rounded-md border border-gray-200 bg-transparent px-1.5 py-0.5 text-xs outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700"
+                  className="cursor-pointer rounded-md border border-gray-200 bg-transparent px-1.5 py-0.5 text-xs outline-none dark:border-gray-700"
                   onChange={(event) => change(job, { deliveredAt: event.target.value === "collected" ? new Date().toISOString() : undefined })}>
                   <option value="waiting">မယူရသေး</option>
                   <option value="collected">ယူပြီး</option>
