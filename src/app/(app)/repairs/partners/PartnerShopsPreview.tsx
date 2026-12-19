@@ -90,6 +90,14 @@ function showsQuote(job: Job, partnerView: boolean) {
   return !partnerView || (job.status !== "REQUESTED" && job.status !== "CHECKING");
 }
 
+/** Sheet imports sometimes put a pickup date in the technician column; never show that as a name. */
+function techName(job: Job): string {
+  const name = job.technician?.name?.trim() ?? "";
+  if (!name) return "";
+  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/.test(name) || /^\d{4}-\d{2}-\d{2}/.test(name)) return "";
+  return name;
+}
+
 function statusLabel(job: Job, partnerView: boolean) {
   if (job.status === "WAITING" && !partnerView) return "Partner အဖြေစောင့်နေ";
   return stateLabels[job.status];
@@ -137,6 +145,15 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   const [partnerView, setPartnerView] = useState(false);
   const [filter, setFilter] = useState<Filter>("အားလုံး");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  useEffect(() => {
+    const fit = () => setPageSize(window.innerWidth < 640 ? 10 : window.innerWidth < 1024 ? 20 : window.innerWidth < 1440 ? 30 : 50);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  useEffect(() => { setPage(1); }, [filter, shop, query, partnerView, pageSize]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [posApproval, setPosApproval] = useState<{ job: Job; method: Exclude<ApprovalMethod, "PARTNER">; contact: string; note: string; techId: string } | null>(null);
@@ -316,9 +333,12 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   const partner = activePartner;
   const searching = query.trim().length > 0;
   const visible = shopJobs.filter((job) => inFilter(job, filter) && [
-    job.no, job.owner, job.model, job.request, partnerView ? undefined : job.technician?.name, job.receipt, job.returnOf,
+    job.no, job.owner, job.model, job.request, partnerView ? undefined : techName(job) || undefined, job.receipt, job.returnOf,
     ...(showsQuote(job, partnerView) ? job.work.map((line) => line.name) : []),
   ].some((value) => matchesWords(query, value)));
+  const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const paged = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
   const unpaid = shopJobs.filter(isUnpaid);
   const sheetTotals = partnerSheetTotals(shopJobs);
   const picked = unpaid.filter((job) => selected.includes(job.no));
@@ -392,7 +412,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           status: statusLabel(job, false),
           fee: job.status === "CANNOT_REPAIR" || job.status === "DECLINED" ? "0" : job.quote ? toMinor(job.quote).toString() : null,
           delivered: job.deliveredAt ? day(job.deliveredAt) : undefined,
-          technician: job.technician?.name ?? "",
+          technician: techName(job),
           customerPrice: job.customerPrice ? toMinor(job.customerPrice).toString() : null,
           collected: job.deliveredAt ? "ယူပြီး" : "မယူရသေး",
           paymentStatus: job.receipt || job.paidNote ? "ရှင်းပြီး" : isUnpaid(job) ? "မရှင်းရသေး" : job.deliveredAt ? "ရှင်းရန်မရှိ" : "မယူရသေး",
@@ -608,34 +628,29 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   }
 
   return (
-    <div className="partner-shops mx-auto min-w-0 max-w-6xl space-y-2">
+    <div className="partner-shops mx-auto min-w-0 max-w-6xl space-y-1.5">
       <PageHeader title="Partner Shops" />
       {workspaceError && <p role="alert" className="text-sm text-red-600">{workspaceError} <button type="button" className="underline" onClick={() => void saveWorkspace().catch((error: Error) => setWorkspaceError(error.message))}>ပြန်သိမ်းမည်</button></p>}
       <div className="flex flex-wrap items-center gap-1.5">
-        {partner && !partnerView && <Select aria-label="Partner Shop" value={shop} onChange={(event) => selectShop(event.target.value)} className="min-h-9! max-w-40 px-2 py-1 text-[13px]">{partners.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}</Select>}
-        {canEdit && partner && <Button className="mr-auto" variant="ghost" size="sm" onClick={() => { setPartnerView(!partnerView); setFilter("အားလုံး"); setSelected([]); }}>{partnerView ? "POS ဘက် ကြည့်မည်" : "Partner ဘက် ကြည့်မည်"}</Button>}
+        {partner && !partnerView && <Select aria-label="Partner Shop" value={shop} onChange={(event) => selectShop(event.target.value)} className="min-h-8! max-w-36 px-2 py-0.5 text-[13px]">{partners.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}</Select>}
+        <span className="mr-auto text-xs text-gray-600 dark:text-gray-300"><b className="text-sm text-gray-900 dark:text-gray-100">{shop}</b>{partner?.contact && <> · {partner.contact}</>} · ပြင်ရန် {sheetTotals.inRepair} ခု · ပြင်ပြီး မယူရသေး {sheetTotals.waitingPickup} ခု · မရှင်းရသေး {sheetTotals.dueCount} ခု · <b>{display(sheetTotals.dueAmount)}</b></span>
+        {canEdit && partner && <Button variant="ghost" size="sm" className="min-h-8 px-2 py-1 text-xs" onClick={() => { setPartnerView(!partnerView); setFilter("အားလုံး"); setSelected([]); }}>{partnerView ? "POS ဘက် ကြည့်မည်" : "Partner ဘက် ကြည့်မည်"}</Button>}
         {canEdit && !partnerView && (filter === "အားလုံး" || filter === "ပြင်ရန်") && <>
-          <Button size="sm" variant="secondary" onClick={() => setPartnerDraft({ name: "", contact: "" })}>Partner အသစ်</Button>
-          {partner && <Button size="sm" onClick={() => startEditor("intake")}>ဖုန်းလက်ခံမည်</Button>}
+          <Button size="sm" variant="secondary" className="min-h-8 px-2 py-1 text-xs" onClick={() => setPartnerDraft({ name: "", contact: "" })}>Partner အသစ်</Button>
+          {partner && <Button size="sm" className="min-h-8 px-2 py-1 text-xs" onClick={() => startEditor("intake")}>ဖုန်းလက်ခံမည်</Button>}
         </>}
-        {canEdit && partner && !partnerView && <Button size="sm" variant="secondary" disabled={portalBusy} onClick={openPartnerLink}>Partner Link</Button>}
-        {!partnerView && canExport && shopJobs.length > 0 && <Button size="sm" variant="secondary" disabled={exporting} onClick={exportRepairs}>Excel ထုတ်မည်</Button>}
-        {!partnerView && canViewFinance && filter === "ယူပြီး မရှင်းရသေး" && <Button size="sm" variant="secondary" onClick={() => {
+        {canEdit && partner && !partnerView && <Button size="sm" variant="secondary" className="min-h-8 px-2 py-1 text-xs" disabled={portalBusy} onClick={openPartnerLink}>Partner Link</Button>}
+        {!partnerView && canExport && shopJobs.length > 0 && <Button size="sm" variant="secondary" className="min-h-8 px-2 py-1 text-xs" disabled={exporting} onClick={exportRepairs}>Excel ထုတ်မည်</Button>}
+        {!partnerView && canViewFinance && filter === "ယူပြီး မရှင်းရသေး" && <Button size="sm" variant="secondary" className="min-h-8 px-2 py-1 text-xs" onClick={() => {
           setReportMonth(todayBusinessDate().slice(0, 7));
           setReportOpen(true);
         }}>Partner ငွေစာရင်း</Button>}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
-        <span><b className="text-sm text-gray-900 dark:text-gray-100">{shop}</b>{partner?.contact && <> · {partner.contact}</>}</span>
-        <span>ပြင်ရန် {sheetTotals.inRepair} ခု · ပြင်ပြီး မယူရသေး {sheetTotals.waitingPickup} ခု · မရှင်းရသေး {sheetTotals.dueCount} ခု · <b>{display(sheetTotals.dueAmount)}</b></span>
-      </div>
-      {shopJobs.length > 0 && <div className="flex max-w-lg items-center gap-1.5">
-        <div className="min-w-0 flex-1">
-          <Input type="search" aria-label="Search" placeholder="ဘောင်ချာ၊ ဖုန်းပိုင်ရှင် သို့မဟုတ် မော်ဒယ် ရှာရန်" value={query} onChange={(event) => setQuery(event.target.value)} className="min-h-9! px-2.5 py-1.5 text-sm [&::-webkit-search-cancel-button]:hidden" />
+      {shopJobs.length > 0 && <div className="flex flex-wrap items-center gap-1">
+        <div className="w-52 min-w-40">
+          <Input type="search" aria-label="Search" placeholder="ဘောင်ချာ၊ ပိုင်ရှင်၊ မော်ဒယ် ရှာရန်" value={query} onChange={(event) => setQuery(event.target.value)} className="min-h-8! px-2.5 py-1 text-[13px] [&::-webkit-search-cancel-button]:hidden" />
         </div>
-        {query && <Button size="sm" variant="ghost" onClick={() => setQuery("")}>ရှာထားတာ ဖျက်မည်</Button>}
-      </div>}
-      {shopJobs.length > 0 && <div className="flex flex-wrap gap-1">
+        {query && <Button size="sm" variant="ghost" className="min-h-8 px-2 py-1 text-xs" onClick={() => setQuery("")}>ရှာထားတာ ဖျက်မည်</Button>}
         {filters.map((value) => <Button size="sm" key={value} variant={filter === value ? "primary" : "secondary"} className="min-h-8 px-2 py-1 text-[12px]" onClick={() => { if (value !== filter) { setFilter(value); setSelected([]); } }}>{!partnerView && value === "အတည်ပြုရန်" ? "အဖြေစောင့်" : value}</Button>)}
       </div>}
       {selectingPayment && (visible.length > 0 || picked.length > 0) && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-950 dark:bg-blue-950 dark:text-blue-100">
@@ -649,10 +664,10 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
       </div>}
       {visible.length > 0 && <Table grid dense csv={false} headers={[
         "ရက်စွဲ", "Repair ID/Voucher", "ပိုင်ရှင်နာမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "ပြင်ဆင်မှုအခြေအနေ",
-        "ကုန်ကျစရိတ်", "ယူပြီး အခြေအနေ", "Customer ဈေး", "ဆရာအမည်", "လာယူချိန်", "ငွေရှင်း အခြေအနေ",
+        "ကုန်ကျစရိတ်", "ယူပြီး အခြေအနေ", "ငွေရှင်း အခြေအနေ",
         ...(showRowActions ? [""] : []),
-      ]} rightAlign={[6, 8]}>
-        {visible.map((job) => {
+      ]} rightAlign={[6]}>
+        {paged.map((job) => {
           const receipt = job.receipt ? receipts.find((entry) => entry.id === job.receipt) : undefined;
           const payment = partnerJobPayment(job);
           return (
@@ -674,18 +689,31 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
               {!partnerView && job.parts.length > 0 && <span className="text-xs text-gray-500">ထည့်သုံးပစ္စည်း {job.parts.length} လိုင်း</span>}
             </td>
             <td className="px-2 py-1.5">
-              {!partnerView && !job.deliveredAt ? (
+              {!partnerView && canEdit ? (
                 <>
-                  <button type="button" aria-label={`${job.no} ${statusLabel(job, partnerView)}`} className={cn(statusClass(job.status), "hover:underline")} onClick={() => setActiveJobNo(job.no)}>{statusLabel(job, partnerView)}</button>
+                  <select aria-label={`${job.no} ပြင်ဆင်မှုအခြေအနေ`} value={job.status}
+                    className={cn(statusClass(job.status), "cursor-pointer border-0 outline-none")}
+                    onChange={(event) => change(job, { status: event.target.value as Status })}>
+                    {(Object.keys(stateLabels) as Status[]).map((stage) => (
+                      <option key={stage} value={stage}>{stage === "WAITING" ? "Partner အဖြေစောင့်နေ" : stateLabels[stage]}</option>
+                    ))}
+                  </select>
                   {job.status === "WAITING" && job.quoteRequestedAt && <p className="text-[11px] text-gray-500 dark:text-gray-400">{fmtDateTime(job.quoteRequestedAt)}</p>}
                 </>
               ) : <span className={statusClass(job.status)}>{statusLabel(job, partnerView)}</span>}
             </td>
             <td className="px-2 py-1.5 text-right tabular-nums">{job.status === "CANNOT_REPAIR" ? display(0n) : showsQuote(job, partnerView) && job.quote ? display(toMinor(job.quote)) : "—"}</td>
-            <td className="whitespace-nowrap px-2 py-1.5">{job.deliveredAt ? "ယူပြီး" : "မယူရသေး"}</td>
-            <td className="px-2 py-1.5 text-right tabular-nums">{!partnerView && job.customerPrice ? display(toMinor(job.customerPrice)) : "—"}</td>
-            <td className="px-2 py-1.5">{!partnerView && job.technician ? job.technician.name : "—"}</td>
-            <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{job.deliveredAt ? fmtDateTime(job.deliveredAt) : "—"}</td>
+            <td className="whitespace-nowrap px-2 py-1.5">
+              {!partnerView && canEdit ? (
+                <select aria-label={`${job.no} ယူပြီး အခြေအနေ`} value={job.deliveredAt ? "collected" : "waiting"}
+                  disabled={Boolean(job.receipt || job.paidNote)}
+                  className="cursor-pointer rounded-md border border-gray-200 bg-transparent px-1.5 py-0.5 text-xs outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700"
+                  onChange={(event) => change(job, { deliveredAt: event.target.value === "collected" ? new Date().toISOString() : undefined })}>
+                  <option value="waiting">မယူရသေး</option>
+                  <option value="collected">ယူပြီး</option>
+                </select>
+              ) : job.deliveredAt ? "ယူပြီး" : "မယူရသေး"}
+            </td>
             <td className="px-2 py-1.5">
               {payment === "paid" && receipt ? <>ရှင်းပြီး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{fmtDate(receipt.paidAt)} · {display(BigInt(receipt.lines.find((line) => line.no === job.no)?.amount ?? receipt.amount))}</div></>
                 : payment === "paid" ? <>ရှင်းပြီး{job.paidNote && <div className="text-[11px] text-gray-500 dark:text-gray-400">{job.paidNote}</div>}</>
@@ -697,6 +725,14 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           );
         })}
       </Table>}
+      {visible.length > pageSize && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
+        <span>{(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, visible.length)} / {visible.length} ခု</span>
+        <span className="flex items-center gap-1.5">
+          <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>အရင်စာမျက်နှာ</Button>
+          <span className="tabular-nums">စာမျက်နှာ {safePage} / {pageCount}</span>
+          <Button size="sm" variant="secondary" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>နောက်စာမျက်နှာ</Button>
+        </span>
+      </div>}
       {visible.length === 0 && <p className="py-4 text-center text-sm text-gray-500">{searching ? "ရှာထားတဲ့ စာသားနဲ့ ကိုက်ညီတဲ့စာရင်း မတွေ့ပါ။" : "စာရင်းမရှိသေးပါ။"}</p>}
       {filter === "History" && receipts.filter((receipt) => receipt.shop === shop && (!searching || visible.some((job) => job.receipt === receipt.id))).map((receipt) => (
         <Card key={receipt.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -718,7 +754,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
       </Modal>
       <Modal open={portalOpen} onClose={() => setPortalOpen(false)} title={shop + " · Partner Link"}
         footer={<>
-          <Button size="sm" variant="secondary" disabled={portalBusy} onClick={revokePartnerLink}>Link ပိတ်မည်</Button>
+          <Button size="sm" variant="secondary" className="min-h-8 px-2 py-1 text-xs" disabled={portalBusy} onClick={revokePartnerLink}>Link ပိတ်မည်</Button>
           <Button size="sm" disabled={portalBusy} onClick={() => void navigator.clipboard.writeText(portalUrl).then(
             () => push("Link ကူးပြီးပါပြီ"), () => push("Link ကို ရွေးပြီး ကူးယူပါ။", "error"),
           )}>Link ကူးမည်</Button>
@@ -752,9 +788,10 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           <p><span className={statusClass(activeJob.status)}>{statusLabel(activeJob, partnerView)}</span></p>
           <dl className="grid grid-cols-2 gap-1 text-xs">
             <dt>လာအပ်ရက်</dt><dd>{fmtDateTime(activeJob.receivedAt)}</dd>
-            <dt>လာယူရက်</dt><dd>{activeJob.deliveredAt ? fmtDateTime(activeJob.deliveredAt) : "မယူရသေး"}</dd>
+            <dt>လာယူချိန်</dt><dd>{activeJob.deliveredAt ? fmtDateTime(activeJob.deliveredAt) : "မယူရသေး"}</dd>
             <dt>ယူပြီး အခြေအနေ</dt><dd>{activeJob.deliveredAt ? "ယူပြီး" : "မယူရသေး"}</dd>
-            {!partnerView && activeJob.customerPrice && <><dt>Customer ဈေး</dt><dd>{display(toMinor(activeJob.customerPrice))}</dd></>}
+            {!partnerView && <><dt>Customer ဈေး</dt><dd>{activeJob.customerPrice ? display(toMinor(activeJob.customerPrice)) : "—"}</dd></>}
+            {!partnerView && <><dt>ဆရာအမည်</dt><dd>{techName(activeJob) || "—"}</dd></>}
             <dt>ငွေရှင်း အခြေအနေ</dt><dd>{partnerJobPayment(activeJob) === "paid" ? "ရှင်းပြီး" : partnerJobPayment(activeJob) === "due" ? `မရှင်းရသေး · ${display(toMinor(activeJob.quote))}` : activeJob.deliveredAt ? "ရှင်းရန်မရှိ" : "—"}</dd>
             {activeJob.paidNote && <><dt>ငွေရှင်း မှတ်ချက်</dt><dd>{activeJob.paidNote}</dd></>}
             {activeJob.quoteRequestedAt && <><dt>အတည်ပြုချက် တောင်းချိန်</dt><dd>{fmtDateTime(activeJob.quoteRequestedAt)}</dd></>}
@@ -769,7 +806,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
             <p>{approvalLabels[activeJob.approval.method]} · {activeJob.approval.contact} · {fmtDateTime(activeJob.approval.at)}</p>
             {activeJob.approval.note && <p>{activeJob.approval.note}</p>}
           </div>}
-          {!partnerView && activeJob.technician && <p className="text-xs text-gray-600 dark:text-gray-300">Service Tech · {activeJob.technician.name}</p>}
+          {!partnerView && techName(activeJob) && <p className="text-xs text-gray-600 dark:text-gray-300">Service Tech · {techName(activeJob)}</p>}
           {!partnerView && activeJob.notes && <p className="whitespace-pre-wrap text-xs text-gray-600 dark:text-gray-300">{activeJob.notes}</p>}
           {!!activeJob.partnerComments?.length && <section className="space-y-1 border-t border-gray-200 pt-2 dark:border-gray-800">
             <h3 className="text-xs font-semibold">Partner မှတ်ချက်များ</h3>
