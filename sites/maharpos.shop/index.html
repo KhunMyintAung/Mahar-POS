@@ -187,7 +187,58 @@ footer{background:#06241b;color:#a9c3b8;font-size:14px;padding:28px 0}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
 footer a{color:#d5e6de}
 footer nav{display:flex;flex-wrap:wrap;gap:6px 18px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* smoothness */
+html{scroll-padding-top:72px}
+.top{transition:box-shadow .3s ease,background-color .3s ease}
+.top.scrolled{background:rgba(11,61,46,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(6,36,27,.28)}
+.btn{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,border-color .18s ease}
+.btn:active{transform:scale(.98)}
+.lang button,.nav a,.top .login,footer a{transition:color .18s ease,background-color .18s ease}
+.card,.shot,.shop,.price,details{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+@media (hover:hover){
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(245,154,12,.35)}
+  .btn-light:hover,.btn-line:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(6,36,27,.14)}
+  .card:hover,.shot:hover,.price:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(16,35,28,.10);border-color:#cfe0d6}
+  .shop:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,35,28,.08)}
+  details:hover{border-color:#cfe0d6}
+  summary:hover{background:#f2f7f3;border-radius:12px}
+}
+@keyframes hero-in{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes phone-in{from{opacity:0;transform:translateY(44px)}to{opacity:1;transform:none}}
+@keyframes phone-back-in{from{opacity:0;transform:translateY(70px)}to{opacity:.92;transform:translateY(34px)}}
+.hero-text>*{animation:hero-in .7s cubic-bezier(.22,.61,.36,1) both}
+.hero-text>*:nth-child(2){animation-delay:.08s}
+.hero-text>*:nth-child(3){animation-delay:.16s}
+.hero-text>*:nth-child(4){animation-delay:.24s}
+.hero-text>*:nth-child(5){animation-delay:.32s}
+.phones .phone{animation:phone-in .85s cubic-bezier(.22,.61,.36,1) .18s both}
+.phones .phone.back{animation-name:phone-back-in;animation-delay:.05s}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.22,.61,.36,1)}
+.rv.in{opacity:1;transform:none}
+@media (hover:hover){.card.rv.in:hover,.shot.rv.in:hover,.price.rv.in:hover{transform:translateY(-3px)}}
+.fade-img{opacity:0;transition:opacity .5s ease}
+.fade-img.loaded{opacity:1}
+.shots{scroll-behavior:smooth;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#bcd2c6 transparent}
+.shots::-webkit-scrollbar{height:6px}
+.shots::-webkit-scrollbar-thumb{background:#bcd2c6;border-radius:999px}
+@keyframes shop-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.shop{animation:shop-in .4s ease both}
+.shop:nth-child(2){animation-delay:.04s}.shop:nth-child(3){animation-delay:.08s}
+.shop:nth-child(4){animation-delay:.12s}.shop:nth-child(5){animation-delay:.16s}
+.shop:nth-child(6){animation-delay:.2s}.shop:nth-child(n+7){animation-delay:.24s}
+@keyframes dot-pulse{0%,100%{box-shadow:0 0 0 4px rgba(18,144,95,.18)}50%{box-shadow:0 0 0 7px rgba(18,144,95,.05)}}
+.dot{animation:dot-pulse 2.4s ease-in-out infinite}
+summary{transition:background-color .18s ease}
+summary::after{transition:transform .25s ease}
+details[open] summary::after{transform:translateY(-50%) rotate(180deg)}
+.shop-tools input,.shop-tools select{transition:border-color .18s ease,box-shadow .18s ease}
+.shop-tools input:focus,.shop-tools select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(18,144,95,.18)}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv,.fade-img{opacity:1;transform:none}
+  .phone.back{transform:translateY(34px)}
+}
 </style>
 </head>
 <body>
@@ -695,6 +746,84 @@ footer nav{display:flex;flex-wrap:wrap;gap:6px 18px}
   setLang(detect(), false);
   load();
   setInterval(function () { if (!document.hidden) load(); }, 60000);
+})();
+</script>
+
+<script>
+(function () {
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* header shadow/blur on scroll */
+  var top = document.querySelector(".top"), ticking = false;
+  function onScroll() {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(function () {
+        top.classList.toggle("scrolled", window.scrollY > 8);
+        ticking = false;
+      });
+    }
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* image fade-in */
+  document.querySelectorAll(".phone img, .shot img").forEach(function (img) {
+    if (img.complete && img.naturalWidth) return;
+    img.classList.add("fade-img");
+    img.addEventListener("load", function () { img.classList.add("loaded"); }, { once: true });
+    img.addEventListener("error", function () { img.classList.add("loaded"); }, { once: true });
+  });
+
+  if (reduced || !("IntersectionObserver" in window)) return;
+
+  /* scroll reveal with stagger inside grids */
+  var targets = document.querySelectorAll(".sec-head, .card, .shot, .price, details, .fig, .final .wrap > *");
+  targets.forEach(function (el) {
+    el.classList.add("rv");
+    var parent = el.parentElement;
+    if (parent && (parent.classList.contains("grid") || parent.classList.contains("shots") || parent.classList.contains("wrap"))) {
+      var idx = Array.prototype.indexOf.call(parent.children, el);
+      if (idx > 0) el.style.transitionDelay = Math.min(idx, 8) * 70 + "ms";
+    }
+  });
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        e.target.classList.add("in");
+        io.unobserve(e.target);
+        setTimeout(function () { e.target.style.transitionDelay = ""; }, 900);
+      }
+    });
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  targets.forEach(function (el) { io.observe(el); });
+
+  /* FAQ smooth open/close */
+  document.querySelectorAll("details").forEach(function (d) {
+    var summary = d.querySelector("summary"), body = d.querySelector("p");
+    if (!summary || !body || !body.animate) return;
+    summary.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      if (d.dataset.animating) return;
+      d.dataset.animating = "1";
+      var done = function () { delete d.dataset.animating; body.style.overflow = ""; };
+      body.style.overflow = "hidden";
+      if (!d.open) {
+        d.open = true;
+        var h = body.scrollHeight;
+        body.animate(
+          [{ height: "0px", opacity: 0 }, { height: h + "px", opacity: 1 }],
+          { duration: 280, easing: "cubic-bezier(.22,.61,.36,1)" }
+        ).onfinish = done;
+      } else {
+        var h2 = body.scrollHeight;
+        body.animate(
+          [{ height: h2 + "px", opacity: 1 }, { height: "0px", opacity: 0 }],
+          { duration: 240, easing: "ease" }
+        ).onfinish = function () { d.open = false; done(); };
+      }
+    });
+  });
 })();
 </script>
 </body>
