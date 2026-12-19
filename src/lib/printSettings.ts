@@ -30,12 +30,6 @@ export function getPaperWidth(): typeof ROLL_MM {
   return ROLL_MM;
 }
 
-/** The roll the slip comes out on. Cloud Print uses the same 80mm counter roll. */
-export function targetPaperWidth(): typeof ROLL_MM {
-  forgetLegacyPaperWidth();
-  return ROLL_MM;
-}
-
 /** The slip fills the roll. It is not inset as a scaled 58mm page. */
 export function printableMm(): number {
   return ROLL_MM;

@@ -21,10 +21,6 @@ export function setCloudPrintAllowed(allowed: boolean) {
   allowedForShop = allowed;
 }
 
-export function cloudPrintAllowed(): boolean {
-  return allowedForShop;
-}
-
 /** A touch screen with no mouse: a phone or tablet, not a till PC (even a touch-screen one,
  *  which also has a mouse and so hovers). */
 export function isPhoneDevice(): boolean {

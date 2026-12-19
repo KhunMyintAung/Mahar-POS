@@ -50,12 +50,6 @@ export function percentOf(minor: bigint, pct: string): bigint {
   return BigInt(d.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
 }
 
-/** Convert an amount between currencies with a decimal-string rate
- *  (rate = units of target currency per 1 unit of source currency). */
-export function convertMinor(minor: bigint, rate: string): bigint {
-  return mulMinor(minor, rate);
-}
-
 export function isValidDecimalString(s: string): boolean {
   return /^-?\d+(\.\d+)?$/.test(s.replace(/,/g, "").trim());
 }

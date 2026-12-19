@@ -117,9 +117,3 @@ export async function isAdminRequest(): Promise<boolean> {
   if (await hasUnlockCookie()) return true;
   return isAdminIdentityRequest();
 }
-
-/** Whether the portal is gated at all. Used by the page to decide between showing an
- *  unlock form and saying that no passcode has been configured. */
-export function adminGateConfigured(): boolean {
-  return adminPasscode() !== null || adminUsers().length > 0;
-}

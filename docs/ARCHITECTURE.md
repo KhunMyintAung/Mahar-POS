@@ -27,7 +27,6 @@ mahar-mini-pos/
   docs/                  Developer/platform documentation
   sites/                 Public/marketing site source
   apps-script/           Google Apps Script integration source
-  marketing/             Marketing assets
   docker/                Docker/Nginx development/deployment examples
   .github/workflows/     GitHub verification and Linux artifact builds
   build/windows/         Generated desktop EXE (not committed)

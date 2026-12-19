@@ -102,14 +102,6 @@ export interface ReplyKeyboard {
   is_persistent: true;
 }
 
-export function persistentKeyboard(rows: string[][]): ReplyKeyboard {
-  return {
-    keyboard: rows.map((row) => row.map((text) => ({ text }))),
-    resize_keyboard: true,
-    is_persistent: true,
-  };
-}
-
 export async function sendMessage(
   chatId: string,
   text: string,

@@ -67,11 +67,6 @@ export async function deviceFetch(method: string, path: string, body?: unknown):
   return new Response(r.text ?? "", { status: r.status ?? 500, headers: { "content-type": "application/json" } });
 }
 
-/** Whether this device already holds a shop (opens the database, running any new migrations). */
-export async function deviceHasShop(): Promise<boolean> {
-  return Boolean((await send({ type: "status" })).hasShop);
-}
-
 export type DeviceShopInput = { businessName: string; ownerName: string; phone?: string; businessCategory?: string };
 
 /** Creates the shop on this device: its books, cash wallet, categories and the owner. */
@@ -97,16 +92,6 @@ export async function deviceLastBackup(): Promise<number | null> {
   const at = r.lastBackupAt ?? null;
   try { localStorage.setItem(LAST_BACKUP_KEY, String(at ?? "")); } catch {}
   return at;
-}
-
-/** The last backup as last seen, without waking the engine (for reminders). */
-export function lastBackupSeen(): number | null {
-  try {
-    const v = Number(localStorage.getItem(LAST_BACKUP_KEY));
-    return v > 0 ? v : null;
-  } catch {
-    return null;
-  }
 }
 
 /** The shop's books as one file (a compressed copy of the whole database), named for the shop

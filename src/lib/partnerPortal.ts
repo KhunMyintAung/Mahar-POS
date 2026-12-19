@@ -41,12 +41,6 @@ const portalReceiptSchema = z.object({
 });
 const portalReceipts = z.array(portalReceiptSchema).max(2000).optional();
 
-export const portalOperation = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), partner: shortText, currency: z.string().regex(/^[A-Z]{3}$/), rows: z.array(portalRowSchema).max(2000), receipts: portalReceipts }),
-  z.object({ action: z.literal("sync"), id: portalIdSchema, rows: z.array(portalRowSchema).max(2000), receipts: portalReceipts }),
-  z.object({ action: z.literal("revoke"), id: portalIdSchema }),
-]);
-
 const portalIntakeSchema = z.object({
   requestId: portalIdSchema, model: shortText, owner: z.string().trim().max(160), issue: z.string().trim().max(800),
   customerPrice: minor.optional(), comment: note.optional(),

@@ -129,8 +129,3 @@ export async function sendSlipToPhone(
     return false;
   }
 }
-
-/** Older callers that only have text. The picture is drawn from that text when no preview was passed. */
-export async function sendToPrintApp(title: string, text: string, app?: ThirdPartyApp): Promise<boolean> {
-  return sendSlipToPhone(title, { text }, app);
-}

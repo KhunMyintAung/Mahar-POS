@@ -9,8 +9,6 @@ const eslintConfig = defineConfig([
   {
     files: [
       "electron/**/*.js", "electron/**/*.cjs", "scripts/**/*.cjs",
-      // Legacy Node generators retain their existing .js entry-point names.
-      "marketing/deck-src/build-deck.js", "marketing/deck-src/hybrid-tail.js", "marketing/posts/make-posts.js",
     ],
     languageOptions: { sourceType: "commonjs" },
     rules: { "@typescript-eslint/no-require-imports": "off" },
