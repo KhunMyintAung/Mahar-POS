@@ -12,7 +12,6 @@ import { ImeiAdjustFields } from "@/components/ImeiTools";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { MOVEMENT_LABELS, STOCK_REASONS, type StockReason } from "@/lib/stockReasons";
 import { partModelCodes, repairFitsPart } from "@/lib/partMatch";
-import { useLanguage } from "@/components/LanguageProvider";
 
 /** Stock tools for the Items page (the Stock page merged into it): the Adjust form — what
  *  happened, how many, IMEIs for a tracked phone, the repair job or walk-in a part went to —
@@ -144,35 +143,53 @@ const shopDay = (iso: string) =>
  *  the item's cost price now. In minor units. */
 const costOf = (m: Movement) => BigInt(Math.abs(m.quantity)) * BigInt(m.bought?.unitCost ?? m.item.costPrice ?? "0");
 
-/** Adjust one item's stock. Open it with the item; it closes itself, and calls onDone after a change. */
+/** Adjust one item's stock, simply: current quantity big, type/step the new quantity,
+ *  the difference is worked out, pick a reason, save. Open it with the item; it closes
+ *  itself, and calls onDone after a change. Payload to /api/v1/stock is unchanged:
+ *  signed quantity = new − current, same reasonType/reason/repairJobId/imeis. */
 export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { target: StockLevel | null; onClose: () => void; onDone: () => void }) {
-  const blankAdjust = { quantity: "", reason: "", reasonType: "REPAIR_USE" as StockReason, repairJobId: "", walkIn: null as WalkIn | null };
   const { hasPerm, branches, defaultBranchId, featureEnabled } = useAuth();
   // Without item.manage (a Service Tech) a part only leaves for a repair; the server holds
   // the same line.
   const repairOnly = !hasPerm("item.manage");
-  // They can also bring an unused part back from a repair.
   // A shop without repairs (a mini mart) is never offered "Used for repair".
   const repairs = featureEnabled("repair");
-  const reasons = repairOnly ? STOCK_REASONS.filter((r) => r.key === "REPAIR_USE" || r.key === "RETURN_IN")
-    : repairs ? STOCK_REASONS : STOCK_REASONS.filter((r) => r.key !== "REPAIR_USE");
-  const startOf = (l: StockLevel | null) => ({
-    // Spare parts mostly leave for repairs; anything else starts on a correction.
-    ...blankAdjust, reasonType: (repairOnly || (repairs && /spare|part|lcd|battery|အပို/i.test(l?.category ?? "")) ? "REPAIR_USE" : "CORRECTION") as StockReason,
-  });
-  const [adjust, setAdjust] = useState(() => startOf(adjustTarget));
+  const [adjustBranchId, setAdjustBranchId] = useState(() => defaultBranchId || branches[0]?.id || "");
+  const current = adjustTarget?.byBranch.find((level) => level.branchId === adjustBranchId)?.quantity ?? 0;
+  // Reason choices in plain Burmese, each mapped to the existing reasonType. The label is
+  // sent as the reason text when no note is typed (the API requires words for corrections).
+  const reasonOptions = useMemo(() => {
+    const all: { value: string; label: string; reasonType: StockReason }[] = [
+      { value: "count", label: "အရေအတွက်မှား ပြင်ဆင်ခြင်း", reasonType: "CORRECTION" },
+      { value: "opening", label: "အစလက်ကျန်", reasonType: "CORRECTION" },
+      { value: "damage", label: "ပျက်စီး", reasonType: "DAMAGE" },
+      { value: "lost", label: "ပျောက်ဆုံး", reasonType: "CORRECTION" },
+      { value: "repair", label: "ပြင်ဆင်မှုတွင် သုံးခြင်း", reasonType: "REPAIR_USE" },
+      { value: "returnOut", label: "ပစ္စည်းပေးသူ ပြန်ပို့ခြင်း", reasonType: "RETURN_OUT" },
+      { value: "returnIn", label: "လက်ကျန် ပြန်ဝင်ခြင်း", reasonType: "RETURN_IN" },
+      { value: "other", label: "အခြား", reasonType: "ADJUSTMENT" },
+    ];
+    if (repairOnly) return all.filter((o) => o.reasonType === "REPAIR_USE" || o.reasonType === "RETURN_IN");
+    return repairs ? all : all.filter((o) => o.reasonType !== "REPAIR_USE");
+  }, [repairOnly, repairs]);
+  const [reasonValue, setReasonValue] = useState(() =>
+    repairOnly || (repairs && /spare|part|lcd|battery|အပို/i.test(adjustTarget?.category ?? "")) ? "repair" : "count");
+  const reasonOption = reasonOptions.find((o) => o.value === reasonValue) ?? reasonOptions[0];
+  const reasonType = reasonOption.reasonType;
+  const direction = STOCK_REASONS.find((r) => r.key === reasonType)?.direction ?? "either";
+  const [newQty, setNewQty] = useState(() => String(current));
+  const [note, setNote] = useState("");
+  const [showNote, setShowNote] = useState(false);
+  const [repairJobId, setRepairJobId] = useState("");
+  const [walkIn, setWalkIn] = useState<WalkIn | null>(null);
   // A tracked phone moves by IMEI: the units picked or typed, and for a +/− correction which way.
   const [adjustImeis, setAdjustImeis] = useState<string[]>([]);
   const [adjustWay, setAdjustWay] = useState<"in" | "out">("out");
-  // Every job not yet handed back: a part goes into one still being repaired, and can come
-  // back from any of them (a cancelled one too).
   const [jobs, setJobs] = useState<RepairJobOption[]>([]);
   const openJobs = useMemo(() => jobs.filter((j) => STILL_REPAIRING.has(j.status)), [jobs]);
-  const [adjustBranchId, setAdjustBranchId] = useState(() => defaultBranchId || branches[0]?.id || "");
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
   const canLinkRepairs = featureEnabled("repair") && hasPerm("repair.view");
-  const language = useLanguage();
 
   // Jobs a part can still go into: anything not yet handed back or cancelled.
   useEffect(() => {
@@ -184,15 +201,23 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
       .catch(() => {});
   }, [adjustTarget, canLinkRepairs]);
 
-  /** The signed quantity for a tracked phone: one per IMEI, in or out. */
-  function imeiQuantity(): number {
-    const direction = STOCK_REASONS.find((r) => r.key === adjust.reasonType)?.direction ?? "either";
+  const parsed = /^\d+$/.test(newQty.trim()) ? parseInt(newQty.trim(), 10) : NaN;
+  const diff = Number.isNaN(parsed) ? 0 : parsed - current;
+  /** The signed quantity sent to the API: new − current, or one per IMEI for a tracked phone. */
+  function signedQty(): number {
+    if (!adjustTarget?.trackSerial) return diff;
     const way = direction === "either" ? adjustWay : direction;
     return way === "out" ? -adjustImeis.length : adjustImeis.length;
   }
+  const qty = signedQty();
+  // An out-only reason (damaged, repair…) cannot raise stock, and vice versa.
+  const wrongWay = !adjustTarget?.trackSerial && diff !== 0 &&
+    ((direction === "out" && diff > 0) || (direction === "in" && diff < 0));
+  const invalid = Number.isNaN(parsed) && !adjustTarget?.trackSerial;
+  const canSave = !busy && !!adjustBranchId && qty !== 0 && !wrongWay && !invalid;
 
   async function doAdjust() {
-    if (!adjustTarget) return;
+    if (!adjustTarget || !canSave) return;
     setBusy(true);
     try {
       await api("/api/v1/stock", {
@@ -200,19 +225,19 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
         body: {
           itemId: adjustTarget.itemId,
           branchId: adjustBranchId,
-          quantity: adjustTarget.trackSerial ? imeiQuantity() : parseInt(adjust.quantity),
+          quantity: qty,
           imeis: adjustTarget.trackSerial ? adjustImeis : undefined,
-          reasonType: adjust.reasonType,
+          reasonType,
           reason: [
-            adjust.reasonType === "REPAIR_USE" && adjust.walkIn
-              ? ["Walk-in", adjust.walkIn.name.trim(), adjust.walkIn.phone.trim(), adjust.walkIn.device.trim()].filter(Boolean).join(" · ")
+            reasonType === "REPAIR_USE" && walkIn
+              ? ["Walk-in", walkIn.name.trim(), walkIn.phone.trim(), walkIn.device.trim()].filter(Boolean).join(" · ")
               : "",
-            adjust.reason.trim(),
+            note.trim() || reasonOption.label,
           ].filter(Boolean).join(" — "),
-          repairJobId: (adjust.reasonType === "REPAIR_USE" || adjust.reasonType === "RETURN_IN") && adjust.repairJobId && !adjust.walkIn ? adjust.repairJobId : undefined,
+          repairJobId: (reasonType === "REPAIR_USE" || reasonType === "RETURN_IN") && repairJobId && !walkIn ? repairJobId : undefined,
         },
       });
-      push("Stock adjusted");
+      push("လက်ကျန် ညှိပြီးပါပြီ");
       onClose();
       onDone();
     } catch (e) {
@@ -222,118 +247,123 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
     }
   }
 
-  const reason = STOCK_REASONS.find((r) => r.key === adjust.reasonType)!;
-  const qty = adjustTarget?.trackSerial ? imeiQuantity() : parseInt(adjust.quantity);
-  const needsWords = reason.key === "CORRECTION" || reason.key === "ADJUSTMENT";
-  // English says Save; Myanmar says which way the stock goes.
-  const way = reason.direction === "either" ? (adjustTarget?.trackSerial ? adjustWay : qty < 0 ? "out" : "in") : reason.direction;
-  const saveLabel = language !== "mm" ? "Save" : way === "out" ? "အထွက်မှတ်မည်" : "အဝင်မှတ်မည်";
+  const step = (by: number) => setNewQty(String(Math.max(0, (Number.isNaN(parsed) ? current : parsed) + by)));
+  const diffLabel = qty === 0 ? "မပြောင်းပါ" : qty > 0 ? `+${qty} ခု တိုးမည်` : `${qty} ခု လျော့မည်`;
 
   return (
     <Modal
       open={!!adjustTarget}
       onClose={onClose}
-      title={`Adjust ${adjustTarget?.name}`}
+      title={`လက်ကျန်ညှိမည် · ${adjustTarget?.name ?? ""}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button
-            variant={reason.direction === "in" ? "primary" : "danger"}
-            onClick={doAdjust}
-            disabled={busy || !adjustBranchId || !qty || (needsWords && !adjust.reason.trim())}
-          >
-            {busy ? "Saving…" : saveLabel}
+          <span className={cn("mr-auto self-center text-sm font-medium tabular-nums", qty > 0 ? "text-green-600" : qty < 0 ? "text-red-600" : "text-gray-400")}>
+            {diffLabel}
+          </span>
+          <Button variant="secondary" className="min-h-11 px-4" onClick={onClose}>မလုပ်တော့ပါ</Button>
+          <Button className="min-h-11 px-6" onClick={doAdjust} disabled={!canSave}>
+            {busy ? "သိမ်းနေသည်…" : "သိမ်းမည်"}
           </Button>
         </>
       }
     >
-      <div className="space-y-3">
-        <Select label="Branch" value={adjustBranchId} onChange={(e) => setAdjustBranchId(e.target.value)}>
-          {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-        </Select>
-        <p className="text-sm">
-          Current quantity in this branch:{" "}
-          <b>{adjustTarget?.byBranch.find((level) => level.branchId === adjustBranchId)?.quantity ?? 0}</b>
-        </p>
-        <div>
-          <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">What happened</span>
-          <div className="flex flex-wrap gap-1.5">
-            {reasons.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => { setAdjust({ ...adjust, reasonType: r.key }); setAdjustImeis([]); }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-sm",
-                  adjust.reasonType === r.key
-                    ? "border-brand-600 bg-brand-600 text-white"
-                    : "border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-200"
-                )}
-              >
-                {/* Sign and label are separate nodes so the label can be translated. */}
-                <span className="mr-1">{r.direction === "out" ? "−" : r.direction === "in" ? "+" : "±"}</span>
-                <span>{r.label}</span>
-              </button>
-            ))}
-          </div>
+      <div className="space-y-4">
+        {branches.length > 1 && (
+          <Select label="ဆိုင်ခွဲ" value={adjustBranchId} onChange={(e) => {
+            setAdjustBranchId(e.target.value);
+            setNewQty(String(adjustTarget?.byBranch.find((level) => level.branchId === e.target.value)?.quantity ?? 0));
+            setAdjustImeis([]);
+          }}>
+            {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+          </Select>
+        )}
+
+        <div className="flex items-end justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3 dark:bg-gray-800/60">
+          <span className="text-sm text-gray-500 dark:text-gray-400">လက်ရှိ လက်ကျန်</span>
+          <span className="text-3xl font-bold tabular-nums text-gray-900 dark:text-gray-100">
+            {current.toLocaleString()}{adjustTarget?.unit ? <span className="ml-1 text-sm font-medium text-gray-500">{adjustTarget.unit}</span> : null}
+          </span>
         </div>
-            <>
-              {adjustTarget?.trackSerial ? (
-                <>
-                  {reason.direction === "either" && (
-                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-gray-800">
-                      {(["out", "in"] as const).map((w) => (
-                        <button key={w} type="button" onClick={() => { setAdjustWay(w); setAdjustImeis([]); }} className={cn("rounded-md py-1.5 font-medium", adjustWay === w ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
-                          {w === "out" ? "Remove phones" : "Add phones"}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <ImeiAdjustFields
-                    key={`${adjust.reasonType}-${adjustWay}`}
-                    itemId={adjustTarget.itemId}
-                    branchId={adjustBranchId}
-                    direction={reason.direction === "either" ? adjustWay : reason.direction}
-                    value={adjustImeis}
-                    onChange={setAdjustImeis}
-                  />
-                </>
-              ) : (
-              <Input
-                label={reason.direction === "either" ? "Quantity (+ to add, − to remove)" : reason.direction === "out" ? "Quantity taken out" : "Quantity put back"}
-                value={adjust.quantity}
+
+        {adjustTarget?.trackSerial ? (
+          <>
+            {direction === "either" && (
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-gray-800">
+                {(["out", "in"] as const).map((w) => (
+                  <button key={w} type="button" onClick={() => { setAdjustWay(w); setAdjustImeis([]); }} className={cn("min-h-10 rounded-md font-medium", adjustWay === w ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
+                    {w === "out" ? "ဖုန်း ထုတ်မည်" : "ဖုန်း ထည့်မည်"}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ImeiAdjustFields
+              key={`${reasonType}-${adjustWay}-${adjustBranchId}`}
+              itemId={adjustTarget.itemId}
+              branchId={adjustBranchId}
+              direction={direction === "either" ? adjustWay : direction}
+              value={adjustImeis}
+              onChange={setAdjustImeis}
+            />
+          </>
+        ) : (
+          <div>
+            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">အသစ် လက်ကျန်</span>
+            <div className="flex items-stretch gap-2">
+              <button type="button" aria-label="တစ်ခု လျော့မည်" onClick={() => step(-1)}
+                className="min-h-12 w-12 shrink-0 rounded-lg border border-gray-300 text-xl font-bold text-gray-700 active:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:active:bg-gray-800">−</button>
+              <input
+                aria-label="အသစ် လက်ကျန်"
+                value={newQty}
                 inputMode="numeric"
-                onChange={(e) => setAdjust({ ...adjust, quantity: e.target.value })}
-                placeholder={reason.direction === "either" ? "-5 or 10" : "1"}
+                pattern="[0-9]*"
+                onChange={(e) => setNewQty(e.target.value.replace(/[^\d]/g, ""))}
+                onFocus={(e) => e.target.select()}
+                className="min-h-12 w-full min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-center text-2xl font-bold tabular-nums text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100"
               />
-              )}
-              {reason.key === "RETURN_IN" && canLinkRepairs && (
-                <RepairJobPicker
-                  returning
-                  partName={adjustTarget?.name}
-                  jobs={jobs}
-                  value={adjust.repairJobId}
-                  onChange={(id) => setAdjust({ ...adjust, repairJobId: id, walkIn: null })}
-                  walkIn={null}
-                  onWalkIn={() => {}}
-                />
-              )}
-              {reason.key === "REPAIR_USE" && (
-                <RepairJobPicker
-                  partName={adjustTarget?.name}
-                  jobs={canLinkRepairs ? openJobs : []}
-                  value={adjust.repairJobId}
-                  onChange={(id) => setAdjust({ ...adjust, repairJobId: id, walkIn: null })}
-                  walkIn={adjust.walkIn}
-                  onWalkIn={(walkIn) => setAdjust({ ...adjust, walkIn, repairJobId: walkIn ? "" : adjust.repairJobId })}
-                />
-              )}
-              <Input
-                label={needsWords ? "Reason (required)" : "Note (optional)"}
-                value={adjust.reason}
-                onChange={(e) => setAdjust({ ...adjust, reason: e.target.value })}
-              />
-            </>
+              <button type="button" aria-label="တစ်ခု တိုးမည်" onClick={() => step(1)}
+                className="min-h-12 w-12 shrink-0 rounded-lg border border-gray-300 text-xl font-bold text-gray-700 active:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:active:bg-gray-800">+</button>
+            </div>
+            {invalid
+              ? <p className="mt-1 text-sm text-red-600">အရေအတွက် ထည့်ပါ (၀ နှင့်အထက်)</p>
+              : wrongWay
+                ? <p className="mt-1 text-sm text-red-600">{direction === "out" ? "ဒီအကြောင်းရင်းနဲ့ လက်ကျန် တိုးလို့ မရပါ" : "ဒီအကြောင်းရင်းနဲ့ လက်ကျန် လျော့လို့ မရပါ"}</p>
+                : diff !== 0 && <p className={cn("mt-1 text-sm font-medium tabular-nums", diff > 0 ? "text-green-600" : "text-red-600")}>{diffLabel}</p>}
+          </div>
+        )}
+
+        <Select label="အကြောင်းရင်း" value={reasonValue} onChange={(e) => { setReasonValue(e.target.value); setAdjustImeis([]); }}>
+          {reasonOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
+
+        {reasonType === "RETURN_IN" && canLinkRepairs && (
+          <RepairJobPicker
+            returning
+            partName={adjustTarget?.name}
+            jobs={jobs}
+            value={repairJobId}
+            onChange={(id) => { setRepairJobId(id); setWalkIn(null); }}
+            walkIn={null}
+            onWalkIn={() => {}}
+          />
+        )}
+        {reasonType === "REPAIR_USE" && (
+          <RepairJobPicker
+            partName={adjustTarget?.name}
+            jobs={canLinkRepairs ? openJobs : []}
+            value={repairJobId}
+            onChange={(id) => { setRepairJobId(id); setWalkIn(null); }}
+            walkIn={walkIn}
+            onWalkIn={(w) => { setWalkIn(w); if (w) setRepairJobId(""); }}
+          />
+        )}
+
+        {showNote ? (
+          <Input label="မှတ်ချက် (မထည့်လည်း ရသည်)" value={note} autoFocus onChange={(e) => setNote(e.target.value)} />
+        ) : (
+          <button type="button" onClick={() => setShowNote(true)} className="min-h-9 text-sm font-medium text-brand-600 dark:text-brand-400">
+            မှတ်ချက် ထည့်မည်
+          </button>
+        )}
       </div>
     </Modal>
   );
