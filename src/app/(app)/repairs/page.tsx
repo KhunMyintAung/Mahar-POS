@@ -130,6 +130,11 @@ function progressFace(job: Pick<Job, "status" | "cannotRepair">): { label: strin
   return { label: "To repair", tone: "bg-orange-200 text-orange-900 dark:bg-orange-500/10 dark:text-orange-300" };
 }
 
+/** Every control in a list row — status pill, collect pill, icon and pay buttons — is the
+ *  same height, font size and weight, so rows line up instead of each control sizing itself. */
+const ROW_CONTROL = "inline-flex h-9 items-center justify-center whitespace-nowrap px-2.5 text-xs font-medium leading-tight sm:h-8";
+const ROW_PILL = ROW_CONTROL + " min-w-[5.25rem] rounded-full";
+
 const REPAIR_FORM = "space-y-2 sm:space-y-3 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-9! max-sm:[&_input]:text-sm! max-sm:[&_select]:min-h-9! max-sm:[&_select]:text-sm! max-sm:[&_label>span:first-child]:text-xs";
 
 /** The status pill, which opens a small list of the moves allowed from here.
@@ -175,7 +180,7 @@ function StatusMenu({ status, options, disabled, onPick, label, tone }: {
         }}
         title={REPAIR_STATUS_LABELS[status as RepairStatus] ?? status}
         className={cn(
-          "inline-flex items-center gap-1 whitespace-nowrap rounded-full py-0.5 pl-2 pr-1 text-[11px] font-semibold disabled:opacity-60",
+          ROW_PILL + " gap-1 disabled:opacity-60",
           tone ?? STATUS_TONE[status] ?? STATUS_TONE.CANCELLED,
         )}
       >
@@ -197,7 +202,7 @@ function StatusMenu({ status, options, disabled, onPick, label, tone }: {
                 type="button"
                 role="menuitem"
                 onClick={() => { setAt(null); onPick(s); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-zinc-800"
+                className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-medium hover:bg-gray-100 dark:hover:bg-zinc-800"
               >
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_TONE[s]?.split(" ")[0])} />
                 {REPAIR_STATUS_LABELS[s]}
@@ -715,13 +720,13 @@ export default function RepairsPage() {
           <button
             type="button"
             onClick={() => setStatus(status === "UNPAID" ? "" : "UNPAID")}
-            className={cn("inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 dark:text-red-400 dark:border-red-500/30", status === "UNPAID" && "bg-red-50 dark:bg-red-500/10")}
+            className={cn(ROW_PILL, "gap-1 border border-red-200 text-red-600 dark:text-red-400 dark:border-red-500/30", status === "UNPAID" && "bg-red-50 dark:bg-red-500/10")}
           >
             <Banknote size={13} />{summary.unpaid} Not paid
           </button>
         )}
         {status !== "" && (
-          <button type="button" onClick={() => setStatus("")} className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-3 py-1 text-xs font-medium text-gray-600 dark:border-white/15 dark:text-zinc-300">
+          <button type="button" onClick={() => setStatus("")} className={ROW_PILL + " gap-1 border border-gray-300 text-gray-600 dark:border-white/15 dark:text-zinc-300"}>
             <X size={12} />Show all
           </button>
         )}
@@ -773,7 +778,7 @@ export default function RepairsPage() {
                       onPick={(s) => quickStatus(job, s)}
                     />
                   ) : (
-                    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold", face.tone)} title={REPAIR_STATUS_LABELS[job.status as RepairStatus] ?? job.status}>
+                    <span className={cn(ROW_PILL, face.tone)} title={REPAIR_STATUS_LABELS[job.status as RepairStatus] ?? job.status}>
                       {face.label}
                     </span>
                   )}
@@ -783,7 +788,7 @@ export default function RepairsPage() {
                 </td>
                 <td className="whitespace-nowrap px-1.5 py-1">
                   {job.status === "DELIVERED" ? (
-                    <span className="inline-flex items-center rounded-full bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <span className={ROW_PILL + " bg-green-600 text-white"}>
                       Collected
                     </span>
                   ) : canCollect ? (
@@ -792,29 +797,29 @@ export default function RepairsPage() {
                       title="Delivered"
                       disabled={quickSaving === job.id}
                       onClick={() => quickStatus(job, "DELIVERED")}
-                      className="inline-flex h-6 items-center rounded-md border border-gray-300 bg-white px-2 text-[11px] font-medium text-gray-600 hover:border-gray-400 dark:border-white/20 dark:bg-zinc-900 dark:text-zinc-300"
+                      className={ROW_PILL + " border border-gray-300 bg-white text-gray-600 hover:border-gray-400 dark:border-white/20 dark:bg-zinc-900 dark:text-zinc-300"}
                     >
                       Collect
                     </button>
                   ) : (
-                    <span className="text-xs text-gray-300 dark:text-zinc-600">—</span>
+                    <span className={ROW_PILL + " text-gray-300 dark:text-zinc-600"}>—</span>
                   )}
                 </td>
                 <td className="px-1 py-1 text-right">
                   <div className="flex justify-end gap-0.5">
-                    <Button variant="ghost" size="sm" onClick={() => openVoucher(job)} title="Voucher" aria-label="Voucher">
+                    <Button variant="ghost" size="sm" className="h-9 w-9 px-0 sm:h-8 sm:min-h-8 sm:w-8" onClick={() => openVoucher(job)} title="Voucher" aria-label="Voucher">
                       <Printer size={15} aria-hidden />
                     </Button>
                     {canEdit && (
-                      <Button variant="ghost" size="sm" onClick={() => startEdit(job)} title="Edit" aria-label="Edit">
+                      <Button variant="ghost" size="sm" className="h-9 w-9 px-0 sm:h-8 sm:min-h-8 sm:w-8" onClick={() => startEdit(job)} title="Edit" aria-label="Edit">
                         <Pencil size={15} aria-hidden />
                       </Button>
                     )}
                     {job.serialId && job.status !== "DELIVERED" && (
-                      <Link href="/purchases?tab=tradein" className="inline-flex items-center rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700">Trade-in</Link>
+                      <Link href="/purchases?tab=tradein" className={ROW_CONTROL + " rounded-lg bg-brand-600 text-white hover:bg-brand-700"}>Trade-in</Link>
                     )}
                     {canTakeMoney && hasPerm("repair.update") && job.status !== "CANCELLED" && !settled(job) && !job.serialId && (
-                      <Button size="sm" onClick={() => startPay(job)}>Mark as paid</Button>
+                      <Button size="sm" className="h-9 px-3 sm:h-8 sm:min-h-8" onClick={() => startPay(job)}>Mark as paid</Button>
                     )}
                   </div>
                 </td>

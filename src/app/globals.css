@@ -72,6 +72,10 @@
   unicode-range: U+B2-B3, U+B9, U+2070, U+2074-2079;
 }
 
+/* Buttons and fields take the page font (Myanmar stack included) instead of the
+   browser's own, which rendered Burmese button labels in a different face/size. */
+button, input, select, textarea { font-family: inherit; }
+
 body {
   background: var(--background);
   color: var(--foreground);
