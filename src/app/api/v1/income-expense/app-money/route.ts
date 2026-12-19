@@ -1,4 +1,5 @@
 import { withAuth, json, ApiError } from "@/lib/api";
+import { PARTNER_REPAIR_PAYMENT } from "@/lib/partnerWorkspace";
 import { prisma } from "@/lib/prisma";
 import { branchScope } from "@/lib/auth";
 import { dateRangeUtc, isValidBusinessDate } from "@/lib/dates";
@@ -14,7 +15,7 @@ export const GET = withAuth("income_expense.create", async ({ req, user }) => {
   const main = await businessCurrency(user.businessId);
   const [repair, sales, keyed] = await Promise.all([
     prisma.walletLedgerEntry.findMany({
-      where: { ...where, createdAt: dateRangeUtc(date), refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, wallet: { currency: main } },
+      where: { ...where, createdAt: dateRangeUtc(date), refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT", PARTNER_REPAIR_PAYMENT] }, wallet: { currency: main } },
       select: { direction: true, amount: true, refId: true },
     }),
     prisma.sale.aggregate({ where: { ...where, deletedAt: null, status: "COMPLETED", date }, _sum: { total: true }, _count: true }),

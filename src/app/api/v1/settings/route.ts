@@ -2,13 +2,16 @@ import { z } from "zod";
 import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
-import { moduleSettingFromFeatures, parseModuleAccess } from "@/lib/modules";
+import { isPhoneShop, moduleSettingFromFeatures, parseModuleAccess } from "@/lib/modules";
 import { TELEGRAM_REPORTS_KEY } from "@/lib/telegramReports";
 import { GSHEET_KEY } from "@/lib/gsheetBackup";
 import { ONLINE_SHOP_COVER_KEY } from "@/lib/onlineShop";
 import { VPN_PAYMENT_KEY } from "@/lib/vpnShop";
 import { parseSettingValue, settingsRecord } from "@/lib/settingJson";
 import { PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
+import { PARTNER_SHOP_SETTINGS_KEY, partnerShopSettingsSchema } from "@/lib/partnerShopSettings";
+import { PARTNER_WORKSPACE_PREFIX } from "@/lib/partnerWorkspace";
+import { PARTNER_PORTAL_KEY_PREFIX } from "@/lib/partnerPortal";
 
 // Keys with secrets in them, read and written only by their own owner-only routes; and the
 // shop cover photo, too big to send with every settings read, which has its own route.
@@ -24,7 +27,11 @@ export const GET = withAuth(null, async ({ req, user }) => {
   const [business, settings] = await Promise.all([
     key ? null : prisma.business.findUnique({ where: { id: user.businessId } }),
     prisma.systemSetting.findMany({
-      where: { businessId: user.businessId, key: key ? { equals: key, notIn: PRIVATE_KEYS } : { notIn: PRIVATE_KEYS } },
+      where: {
+        businessId: user.businessId,
+        key: key ? { equals: key, notIn: PRIVATE_KEYS } : { notIn: PRIVATE_KEYS },
+        NOT: [PARTNER_PORTAL_KEY_PREFIX, PARTNER_WORKSPACE_PREFIX].map((prefix) => ({ key: { startsWith: prefix } })),
+      },
     }),
   ]);
   return json({
@@ -42,20 +49,30 @@ const schema = z.object({
 
 export const PUT = withAuth("settings.manage", async ({ req, user }) => {
   const body = await parseBody(req, schema);
-  if (PRIVATE_KEYS.includes(body.key)) throw new ApiError(422, "This setting has its own page");
-  const stored = body.key === "modules"
+  if (PRIVATE_KEYS.includes(body.key) || [PARTNER_PORTAL_KEY_PREFIX, PARTNER_WORKSPACE_PREFIX].some((prefix) => body.key.startsWith(prefix))) {
+    throw new ApiError(422, "This setting has its own page");
+  }
+  const partnerShopSetting = body.key === PARTNER_SHOP_SETTINGS_KEY;
+  const stored = body.key === "modules" || partnerShopSetting
     ? await prisma.systemSetting.findUnique({
         where: { businessId_key: { businessId: user.businessId, key: "modules" } },
         select: { value: true },
       })
     : null;
   // Saving the menu keeps the shop's type; only the switches change.
-  const value = body.key === "modules"
+  let value = body.key === "modules"
     ? moduleSettingFromFeatures(
         parseModuleAccess(body.value).features,
         stored ? parseModuleAccess(parseSettingValue(stored.value)).category : "CUSTOM",
       )
     : body.value;
+  if (partnerShopSetting) {
+    const access = parseModuleAccess(stored ? parseSettingValue(stored.value) : { miniMartEnabled: true });
+    if (!isPhoneShop(access) || !access.features.repair) throw new ApiError(403, "Partner Shops requires phone shop repairs");
+    const result = partnerShopSettingsSchema.safeParse(body.value);
+    if (!result.success) throw new ApiError(422, "Invalid Partner Shops settings");
+    value = result.data;
+  }
   const setting = await prisma.$transaction(async (tx) => {
     const before = await tx.systemSetting.findUnique({
       where: { businessId_key: { businessId: user.businessId, key: body.key } },

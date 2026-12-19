@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { MaharLogo } from "@/components/MaharLogo";
 import Link from "next/link";
 import { CloudOff, HardDrive, Lock, ShieldAlert, Upload, Wifi, type LucideIcon } from "lucide-react";
 import { Button, Card, Input, ProgressBar, Select, cn } from "@/components/ui";
@@ -84,7 +84,7 @@ export default function DeviceSetupPage() {
       <Card className="w-full max-w-md">
         <div className="mb-5 flex flex-col items-center gap-2 pt-2 text-center">
           <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
-            <Image src="/mahar-pos-logo.svg" alt="Mahar Mini POS" width={48} height={48} />
+            <MaharLogo size={48} />
           </div>
           <h1 className="flex items-center gap-2 text-xl font-bold"><HardDrive size={20} />{"This device only"}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">{"For a shop with no internet: no account, every screen works offline."}</p>

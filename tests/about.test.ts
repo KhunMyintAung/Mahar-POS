@@ -76,7 +76,8 @@ describe("about content", () => {
     expect(DEFAULT_ABOUT).not.toHaveProperty("developerPhoto");
     expect(DEFAULT_ABOUT).not.toHaveProperty("developerPhotoSource");
     expect(DEFAULT_ABOUT).not.toHaveProperty("location");
-    expect(page).toContain('src="/mahar-pos-official-logo.png"');
+    expect(page).toContain("<MaharLogo ");
+    expect(readFileSync("src/components/MaharLogo.tsx", "utf8")).toContain('"/mahar-pos-logo.png"');
     expect(page).not.toContain("mahar-pos-logo.svg");
   });
 

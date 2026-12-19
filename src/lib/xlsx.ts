@@ -12,6 +12,10 @@ export interface Sheet {
   boldRows?: number[];
   /** Display numeric cells to two decimal places. */
   decimalNumbers?: boolean;
+  /** Date columns (0-based) contain ISO calendar dates. */
+  dateColumns?: number[];
+  blueHeader?: boolean;
+  autoFilter?: boolean;
 }
 
 const esc = (s: string) =>
@@ -40,14 +44,22 @@ function sheetNames(sheets: Sheet[]): string[] {
 function sheetXml(sheet: Sheet): string {
   const bold = new Set([0, ...(sheet.boldRows ?? [])]);
   const numberStyle = sheet.decimalNumbers ? 3 : 2;
+  const dateColumns = new Set(sheet.dateColumns);
   const widths: number[] = [];
   const rows = sheet.rows.map((row, r) => {
     const cells = row.map((v, c) => {
       if (v === null || v === undefined || v === "") return "";
       const ref = `${colName(c)}${r + 1}`;
-      const style = bold.has(r) ? ` s="1"` : typeof v === "number" ? ` s="${numberStyle}"` : "";
+      const style = r === 0 && sheet.blueHeader ? ' s="4"' : bold.has(r) ? ' s="1"' : typeof v === "number" ? ` s="${numberStyle}"` : "";
       const len = typeof v === "number" ? v.toLocaleString("en-US").length : Math.max(...String(v).split("\n").map((l) => l.length));
       widths[c] = Math.max(widths[c] ?? 6, Math.min(len + 2, 60));
+      if (r !== 0 && dateColumns.has(c) && typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+        const date = new Date(`${v}T00:00:00Z`);
+        if (date.getTime() >= Date.UTC(1900, 2, 1) && date.toISOString().slice(0, 10) === v) {
+          const serial = (date.getTime() - Date.UTC(1899, 11, 30)) / 86_400_000;
+          return `<c r="${ref}" s="5"><v>${serial}</v></c>`;
+        }
+      }
       if (typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}"${style}><v>${v}</v></c>`;
       return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
     }).join("");
@@ -56,12 +68,20 @@ function sheetXml(sheet: Sheet): string {
   const cols = widths.length
     ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w ?? 8}" customWidth="1"/>`).join("")}</cols>`
     : "";
+  const filter = sheet.autoFilter && sheet.rows[0]?.length
+    ? `<autoFilter ref="A1:${colName(sheet.rows[0].length - 1)}${sheet.rows.length}"/>`
+    : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${rows}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${rows}</sheetData>${filter}</worksheet>`;
 }
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" numFmtId="164" applyFont="1" applyNumberFormat="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B4665"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>
+<cellXfs count="6"><xf/><xf fontId="1" numFmtId="164" applyFont="1" applyNumberFormat="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/><xf fontId="2" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="165" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
 /** Zip (deflate) of the given files, as Excel expects. */
 function zip(files: { name: string; data: Buffer }[]): Buffer {

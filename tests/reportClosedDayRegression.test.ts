@@ -104,7 +104,7 @@ describe("pure operating-activity facts (synthetic, not production assertions)",
     expect(reportActivityDays({ repairJobs: [{ deliveredAt: at, status: "DELIVERED", deletedAt: at }, { receivedAt: at, status: "CANCELLED" }] }, jobMode).size).toBe(0);
   });
 
-  it.each(["REPAIR_DEPOSIT", "REPAIR_PAYMENT"])("real %s money remains activity after switching to record-only, including refund days", (refType) => {
+  it.each(["REPAIR_DEPOSIT", "REPAIR_PAYMENT", "PARTNER_REPAIR_PAYMENT"])("real %s money remains activity after switching to record-only, including refund days", (refType) => {
     expect(reportActivityDays({ ledger: [{ createdAt: at, refType, amount: 15_000_00n }] }, options)).toEqual(new Set([date]));
     expect(reportActivityDays({ ledger: [{ createdAt: at, refType, amount: 0n }] }, options).size).toBe(0);
   });
@@ -147,7 +147,7 @@ describe("tenant/branch-scoped off-day service", () => {
     }
     expect(db.billerTxn.findMany.mock.calls[0][0].where).toMatchObject({ businessId: "shop-1", branchId: { in: ["branch-1"] }, voidedAt: null, kind: { in: ["TOPUP", "SALE"] } });
     expect(db.moneyService.findMany.mock.calls[0][0].where).toMatchObject({ businessId: "shop-1", branchId: { in: ["branch-1"] }, voidedAt: null, kind: { in: ["TRANSFER", "CASHOUT"] } });
-    expect(db.walletLedgerEntry.findMany.mock.calls[0][0].where).toMatchObject({ businessId: "shop-1", branchId: { in: ["branch-1"] }, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT"] }, amount: { gt: 0n } });
+    expect(db.walletLedgerEntry.findMany.mock.calls[0][0].where).toMatchObject({ businessId: "shop-1", branchId: { in: ["branch-1"] }, refType: { in: ["REPAIR_DEPOSIT", "REPAIR_PAYMENT", "PARTNER_REPAIR_PAYMENT"] }, amount: { gt: 0n } });
     expect(db.receivablePayment.findMany.mock.calls[0][0].where.receivable).toMatchObject({ businessId: "shop-1", branchId: { in: ["branch-1"] }, deletedAt: null });
     expect(db.payablePayment.findMany.mock.calls[0][0].where.payable).toMatchObject({ businessId: "shop-1", branchId: { in: ["branch-1"] }, deletedAt: null });
   });

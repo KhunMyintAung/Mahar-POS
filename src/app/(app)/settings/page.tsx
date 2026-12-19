@@ -31,6 +31,7 @@ import {
 import { PageHeader } from "@/components/PageHeader";
 import { ProUpgradeCard } from "@/components/ProUpgradeCard";
 import { PawnSettingsCard } from "@/components/PawnSettingsCard";
+import { PartnerShopSettingsCard } from "@/components/PartnerShopSettingsCard";
 interface SettingsData {
   business: { id: string; name: string; logoUrl?: string | null; phone?: string; address?: string; telegram?: string; website?: string; websiteLabel?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null; currency: string; timezone: string };
   settings: Record<string, Record<string, unknown>>;
@@ -68,7 +69,7 @@ export default function SettingsPage() {
     window.history.replaceState(null, "", `#${key}`);
   }
   const { push } = useToast();
-  const { refreshAuth, me, featureEnabled, phoneShop } = useAuth();
+  const { refreshAuth, me, featureEnabled, phoneShop, hasPerm } = useAuth();
 
   async function deleteBusiness() {
     setDeleting(true);
@@ -355,6 +356,8 @@ export default function SettingsPage() {
         </Button>
       </Card>
       {phoneShop && !deviceShop && me?.user.roleName === "Owner" && <PawnSettingsCard />}
+      {phoneShop && !deviceShop && featureEnabled("repair") &&
+        hasPerm("settings.manage") && <PartnerShopSettingsCard />}
       </>}
 
       {current === "account" && <>
