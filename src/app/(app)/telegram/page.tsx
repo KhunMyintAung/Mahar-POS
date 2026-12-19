@@ -151,7 +151,7 @@ function CopyChip({ text, copyLabel, copiedLabel, onError }: { text: string; cop
   }
   return (
     <span className="inline-flex max-w-full items-center gap-1 align-middle">
-      <code className="min-w-0 truncate rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[13px] text-gray-800 dark:bg-gray-800 dark:text-gray-100">{text}</code>
+      <code className="min-w-0 truncate rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[13px] text-gray-800 dark:bg-zinc-800 dark:text-zinc-100">{text}</code>
       <button
         type="button"
         onClick={copy}
@@ -159,8 +159,8 @@ function CopyChip({ text, copyLabel, copiedLabel, onError }: { text: string; cop
         className={cn(
           "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition sm:min-h-8",
           done
-            ? "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300"
-            : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700",
+            ? "border-green-300 bg-green-50 text-green-700 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300"
+            : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700",
         )}
       >
         {done ? <Check size={14} /> : <Copy size={14} />}
@@ -261,7 +261,7 @@ export default function TelegramPage() {
         {steps.map((s, i) => (
           <li key={i} className="flex items-start gap-2.5">
             <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
-            <span className="min-w-0 flex-1 text-sm leading-relaxed text-gray-700 dark:text-gray-200">
+            <span className="min-w-0 flex-1 text-sm leading-relaxed text-gray-700 dark:text-zinc-200">
               {s.text}
               {s.chip && <span className="mt-1 flex">{chip(s.chip)}</span>}
             </span>
@@ -272,7 +272,7 @@ export default function TelegramPage() {
         href="https://t.me/BotFather"
         target="_blank"
         rel="noreferrer"
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
       >
         <ExternalLink size={15} />
         {t("openBotFather")}
@@ -295,33 +295,33 @@ export default function TelegramPage() {
         className={cn(
           "space-y-2.5",
           linked
-            ? "border-green-200 bg-green-50/70 dark:border-green-900 dark:bg-green-950/25"
+            ? "border-green-200 bg-green-50/70 dark:border-green-500/30 dark:bg-green-500/10"
             : configured
-              ? "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/25"
+              ? "border-amber-200 bg-amber-50/70 dark:border-amber-500/30 dark:bg-amber-500/10"
               : "",
         )}
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full", linked ? "bg-green-600" : configured ? "bg-amber-500" : "bg-gray-400")} />
-          <span className={cn("text-[15px] font-semibold", linked ? "text-green-800 dark:text-green-200" : configured ? "text-amber-800 dark:text-amber-200" : "text-gray-800 dark:text-gray-100")}>
+          <span className={cn("text-[15px] font-semibold", linked ? "text-green-800 dark:text-green-300" : configured ? "text-amber-800 dark:text-amber-300" : "text-gray-800 dark:text-zinc-100")}>
             {linked ? t("statusReady") : configured ? t("statusHalf") : t("statusNone")}
           </span>
           {username && chip(`@${username}`)}
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           {checklist.map((c) => (
-            <li key={c.label} className={cn("flex items-center gap-1.5", c.done ? "font-medium text-green-700 dark:text-green-300" : "text-gray-500 dark:text-gray-400")}>
-              <span aria-hidden className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border", c.done ? "border-green-600 bg-green-600 text-white" : "border-gray-300 dark:border-gray-600")}>
+            <li key={c.label} className={cn("flex items-center gap-1.5", c.done ? "font-medium text-green-700 dark:text-green-300" : "text-gray-500 dark:text-zinc-400")}>
+              <span aria-hidden className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border", c.done ? "border-green-600 bg-green-600 text-white" : "border-gray-300 dark:border-white/20")}>
                 {c.done && <Check size={11} strokeWidth={3} />}
               </span>
               {c.label}
             </li>
           ))}
         </ul>
-        <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+        <p className="text-sm leading-relaxed text-gray-600 dark:text-zinc-300">
           {linked ? t("nextReady") : configured ? t("nextHalf") : t("nextNone")}
         </p>
-        <p className="border-t border-gray-200/70 pt-2 text-[13px] leading-relaxed text-gray-500 dark:border-gray-700/60 dark:text-gray-400">
+        <p className="border-t border-gray-200/70 pt-2 text-[13px] leading-relaxed text-gray-500 dark:border-white/15 dark:text-zinc-400">
           {t("oneBot")}
           {hasPerm("settings.manage") && <> {t("reportsOptional")}</>}
         </p>
@@ -338,7 +338,7 @@ export default function TelegramPage() {
             <a
               key={href}
               href={href}
-              className="inline-flex min-h-9 items-center rounded-full border border-gray-300 bg-white px-3 text-[13px] font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+              className="inline-flex min-h-9 items-center rounded-full border border-gray-300 bg-white px-3 text-[13px] font-medium text-gray-700 hover:bg-gray-50 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
             >
               {label}
             </a>
@@ -349,15 +349,15 @@ export default function TelegramPage() {
       <section id="tg-my-bot" className="scroll-mt-20 space-y-3">
         <h2 className="pt-1 font-semibold">{t("myBot")}</h2>
         <Card className="space-y-3">
-          <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-            {t("recordWhat")} <b className="text-gray-800 dark:text-gray-100">{entryTypes}</b>
+          <p className="text-sm leading-relaxed text-gray-600 dark:text-zinc-300">
+            {t("recordWhat")} <b className="text-gray-800 dark:text-zinc-100">{entryTypes}</b>
           </p>
 
           {!configured ? (
             <>
               <h3 className="text-sm font-semibold">{t("setupTitle")}</h3>
               {setupSteps}
-              <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+              <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-white/10">
                 <Input
                   label={t("tokenLabel")}
                   type="password"
@@ -369,7 +369,7 @@ export default function TelegramPage() {
                   autoCorrect="off"
                   spellCheck={false}
                 />
-                <p className={cn("text-xs leading-relaxed", token.trim().length > 0 && token.trim().length < 20 ? "text-amber-700 dark:text-amber-300" : "text-gray-500 dark:text-gray-400")}>
+                <p className={cn("text-xs leading-relaxed", token.trim().length > 0 && token.trim().length < 20 ? "text-amber-700 dark:text-amber-300" : "text-gray-500 dark:text-zinc-400")}>
                   {token.trim().length > 0 && token.trim().length < 20 ? t("tokenShort") : t("tokenHelp")}
                 </p>
                 <Button className="min-h-11 w-full sm:w-auto" disabled={busy || token.trim().length < 20} onClick={saveToken}>
@@ -379,7 +379,7 @@ export default function TelegramPage() {
             </>
           ) : (
             <>
-              <p className="flex flex-wrap items-center gap-2 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+              <p className="flex flex-wrap items-center gap-2 text-sm leading-relaxed text-gray-600 dark:text-zinc-300">
                 {linked ? t("nextReady") : t("nextHalf")}
                 {chip(linked ? "/menu" : "/start")}
               </p>
@@ -399,12 +399,12 @@ export default function TelegramPage() {
                   <RefreshCw size={15} className={cn("mr-1.5 inline", checking && "animate-spin")} />
                   {checking ? t("checking") : t("check")}
                 </Button>
-                <Button variant="ghost" className="min-h-11 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 sm:min-h-10" disabled={busy} onClick={() => setConfirmOff(true)}>
+                <Button variant="ghost" className="min-h-11 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10 sm:min-h-10" disabled={busy} onClick={() => setConfirmOff(true)}>
                   {t("disconnect")}
                 </Button>
               </div>
               {/* Already set up, so the guide folds away but stays reachable. */}
-              <details className="border-t border-gray-100 pt-2 dark:border-gray-800">
+              <details className="border-t border-gray-100 pt-2 dark:border-white/10">
                 <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium text-brand-700 dark:text-brand-300">
                   {t("setupAgain")}
                 </summary>

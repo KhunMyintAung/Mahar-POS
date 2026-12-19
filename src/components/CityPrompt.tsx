@@ -41,7 +41,7 @@ export function CityPrompt() {
         <MapPin size={18} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">Which city is your shop in?</div>
-          <p className="text-xs text-gray-600 dark:text-gray-400">It is shown next to your shop name in the public list of shops using Mahar POS.</p>
+          <p className="text-xs text-gray-600 dark:text-zinc-400">It is shown next to your shop name in the public list of shops using Mahar POS.</p>
           <div className="mt-2 flex gap-2">
             <div className="min-w-0 flex-1">
               <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City / Town" maxLength={80} autoComplete="address-level2" aria-label="City / Town" />

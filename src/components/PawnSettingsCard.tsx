@@ -75,7 +75,7 @@ export function PawnSettingsCard() {
         {showTerms ? "Hide details" : "Details"}
       </button>}
     </CardTitle>
-    {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+    {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
     {!form && error && <Button className="mt-3" variant="secondary" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Try again</Button>}
     {form && <form className="mt-3 space-y-3" onSubmit={save}>
       <div className="flex items-center justify-between gap-3">
@@ -87,7 +87,7 @@ export function PawnSettingsCard() {
         }} />
       </div>
       {form.enabled && showTerms && <>
-        <p className="text-sm text-gray-500">Changes apply to new pawns. Existing vouchers keep their original terms.</p>
+        <p className="text-sm text-gray-500 dark:text-zinc-400">Changes apply to new pawns. Existing vouchers keep their original terms.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Input label="Early interest (%)" type="number" step="0.01" min="0" max="100" required value={form.earlyRate} onChange={(e) => setForm({ ...form, earlyRate: e.target.value })} />
           <Input label="Monthly interest (%)" type="number" step="0.01" min="0" max="100" required value={form.monthlyRate} onChange={(e) => setForm({ ...form, monthlyRate: e.target.value })} />
@@ -103,7 +103,7 @@ export function PawnSettingsCard() {
         </div>
         <label className="block text-sm font-medium">
           <span>Additional voucher terms</span>
-          <textarea maxLength={1000} rows={3} value={form.termsNote} onChange={(e) => setForm({ ...form, termsNote: e.target.value })} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+          <textarea maxLength={1000} rows={3} value={form.termsNote} onChange={(e) => setForm({ ...form, termsNote: e.target.value })} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-night-700 dark:bg-night-850" />
         </label>
       </>}
       {((form.enabled && showTerms) || form.enabled !== savedSettings?.enabled) && <Button type="submit" disabled={saving}>Save pawn settings</Button>}

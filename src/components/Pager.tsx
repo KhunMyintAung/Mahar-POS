@@ -46,26 +46,26 @@ export function Pager<T>({ paged }: { paged: Paged<T> }) {
   const btn = "flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium tabular-nums";
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-      <span className="text-xs text-gray-500 tabular-nums">
+      <span className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">
         {(page - 1) * size + 1}–{Math.min(page * size, total)} / {total}
       </span>
       <div className="flex items-center gap-1">
-        <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)} className={cn(btn, "border-gray-200 disabled:opacity-40 dark:border-gray-700")}>
+        <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)} className={cn(btn, "border-gray-200 disabled:opacity-40 dark:border-night-700")}>
           <ChevronLeft size={16} />
         </button>
         {shown.map((p, i) => (
           <span key={p} className="flex items-center gap-1">
-            {i > 0 && p - shown[i - 1] > 1 && <span className="px-0.5 text-gray-400">…</span>}
+            {i > 0 && p - shown[i - 1] > 1 && <span className="px-0.5 text-gray-400 dark:text-zinc-500">…</span>}
             <button
               type="button"
               onClick={() => go(p)}
-              className={cn(btn, p === page ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800")}
+              className={cn(btn, p === page ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 hover:bg-gray-50 dark:border-night-700 dark:hover:bg-night-800")}
             >
               {p}
             </button>
           </span>
         ))}
-        <button type="button" aria-label="Next page" disabled={page >= pages} onClick={() => go(page + 1)} className={cn(btn, "border-gray-200 disabled:opacity-40 dark:border-gray-700")}>
+        <button type="button" aria-label="Next page" disabled={page >= pages} onClick={() => go(page + 1)} className={cn(btn, "border-gray-200 disabled:opacity-40 dark:border-night-700")}>
           <ChevronRight size={16} />
         </button>
       </div>

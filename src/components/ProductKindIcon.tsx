@@ -18,14 +18,14 @@ const LOOK: Record<ProductKind, { Icon: LucideIcon; label: string; tone: string 
   speaker: { Icon: Speaker, label: "Speaker", tone: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" },
   watch: { Icon: Watch, label: "Watch", tone: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300" },
   tablet: { Icon: Tablet, label: "Tablet", tone: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300" },
-  computer: { Icon: Laptop, label: "Computer", tone: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  computer: { Icon: Laptop, label: "Computer", tone: "bg-slate-200 text-slate-700 dark:bg-night-800 dark:text-zinc-300" },
   storage: { Icon: HardDrive, label: "Storage", tone: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" },
-  mouse: { Icon: Mouse, label: "Mouse / Keyboard", tone: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  mouse: { Icon: Mouse, label: "Mouse / Keyboard", tone: "bg-slate-200 text-slate-700 dark:bg-night-800 dark:text-zinc-300" },
   camera: { Icon: Camera, label: "Camera", tone: "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300" },
   gaming: { Icon: Gamepad2, label: "Gaming", tone: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" },
   repair: { Icon: Wrench, label: "Repair part", tone: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" },
   accessory: { Icon: ShoppingBag, label: "Gadget", tone: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" },
-  product: { Icon: Package, label: "Product", tone: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400" },
+  product: { Icon: Package, label: "Product", tone: "bg-gray-100 text-gray-500 dark:bg-night-800 dark:text-zinc-400" },
 };
 
 /** A picture for a product, picked from its name and category. The pictures are a phone

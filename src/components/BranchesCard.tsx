@@ -53,18 +53,18 @@ export function BranchesCard({ usersOn, onShowUsers }: { usersOn: boolean; onSho
     <Card className="space-y-4">
       <CardTitle icon={Store} title="Branches and staff" hint="Run more than one shop under this account, and give each person their own login." />
 
-      <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+      <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-700">
         {branches.map((b) => (
           <div key={b.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-            <Store size={16} className="shrink-0 text-brand-600" />
+            <Store size={16} className="shrink-0 text-brand-600 dark:text-brand-400" />
             <span className="min-w-0 flex-1 truncate font-medium">{b.name}</span>
-            <span className="font-mono text-xs text-gray-400">{b.code}</span>
+            <span className="font-mono text-xs text-gray-400 dark:text-zinc-500">{b.code}</span>
           </div>
         ))}
       </div>
 
       {form ? (
-        <div className="space-y-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-800/60">
+        <div className="space-y-3 rounded-lg bg-gray-50 p-3 dark:bg-night-800/60">
           <Input label="Branch name" value={form.name} autoFocus placeholder="Mahar Shwe 2" onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Phone" value={form.phone} inputMode="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
@@ -81,7 +81,7 @@ export function BranchesCard({ usersOn, onShowUsers }: { usersOn: boolean; onSho
             <Plus size={16} className="mr-1 inline" />Add branch
           </Button>
           {usersOn ? (
-            <Link href="/users" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">
+            <Link href="/users" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:hover:bg-night-800">
               <UserCog size={16} />Users & Roles
             </Link>
           ) : (
@@ -91,7 +91,7 @@ export function BranchesCard({ usersOn, onShowUsers }: { usersOn: boolean; onSho
           )}
         </div>
       )}
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-gray-500 dark:text-zinc-400">
         In Users &amp; Roles you add staff logins, choose their role (Admin, Cashier, Accountant, Viewer or your own), and the branches each one may use.
       </p>
     </Card>

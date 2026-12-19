@@ -31,7 +31,7 @@ export function WarrantyCardDialog({ receipt, onClose, settings }: { receipt: Re
     <Modal open={Boolean(receipt)} onClose={onClose} title="Warranty card">
       {receipt && (
         <div className="space-y-3">
-          <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
+          <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-night-800">
             <div ref={slip} className="mx-auto w-[80mm] max-w-full bg-white py-2 shadow">
               <WarrantyCardSlip receipt={receipt} terms={cardTerms} />
             </div>

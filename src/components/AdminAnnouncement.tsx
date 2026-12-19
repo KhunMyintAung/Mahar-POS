@@ -5,7 +5,7 @@ import { Megaphone } from "lucide-react";
 import { Button, cn } from "@/components/ui";
 import { AnnouncementBar, type AnnouncementView } from "@/components/AnnouncementBanner";
 
-const input = "min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm";
+const input = "min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm";
 
 /** Edits the notice every shop sees at the top of the app. */
 export function AdminAnnouncement() {
@@ -36,13 +36,13 @@ export function AdminAnnouncement() {
   }
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+    <section className="max-w-3xl space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
       <div className="flex items-center gap-2">
-        <Megaphone size={18} className="text-brand-600" />
+        <Megaphone size={18} className="text-brand-600 dark:text-brand-400" />
         <h2 className="text-sm font-semibold">Announcement banner</h2>
-        <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold", a.enabled ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600")}>{a.enabled ? "Live" : "Off"}</span>
+        <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold", a.enabled ? "bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300" : "bg-gray-100 dark:bg-night-800 text-gray-600 dark:text-zinc-300")}>{a.enabled ? "Live" : "Off"}</span>
       </div>
-      <p className="text-xs text-gray-500">Shown at the top of the app for every signed-in shop, for news, maintenance or offers. People can close it; it comes back when you change it.</p>
+      <p className="text-xs text-gray-500 dark:text-zinc-400">Shown at the top of the app for every signed-in shop, for news, maintenance or offers. People can close it; it comes back when you change it.</p>
       <textarea value={a.text} onChange={(e) => setA({ ...a, text: e.target.value })} rows={3} maxLength={500} placeholder="ဥပမာ — ယနေ့ ည ၁၀ နာရီ ၁၀ မိနစ်ခန့် System Update လုပ်ပါမည်။" className={cn(input, "py-2")} />
       <div className="grid gap-3 sm:grid-cols-3">
         <select value={a.tone} onChange={(e) => setA({ ...a, tone: e.target.value as AnnouncementView["tone"] })} className={input}>
@@ -55,14 +55,14 @@ export function AdminAnnouncement() {
       </div>
       {a.text.trim() && (
         <div>
-          <div className="mb-1 text-xs font-medium text-gray-500">Preview</div>
+          <div className="mb-1 text-xs font-medium text-gray-500 dark:text-zinc-400">Preview</div>
           <AnnouncementBar a={{ ...a, version: "preview" }} />
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={busy || !a.text.trim()} onClick={() => save(true)}>{a.enabled ? "Update" : "Publish"}</Button>
         {a.enabled && <Button variant="secondary" disabled={busy} onClick={() => save(false)}>Hide</Button>}
-        {msg && <span className="text-sm text-gray-600 dark:text-gray-300">{msg}</span>}
+        {msg && <span className="text-sm text-gray-600 dark:text-zinc-300">{msg}</span>}
       </div>
     </section>
   );

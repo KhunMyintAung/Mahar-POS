@@ -75,10 +75,10 @@ const costForMargin = (selling: string | number, pct: string | number) => {
  *  plain, and plenty is green. */
 function qtyTone(qty: number, minStock: number) {
   const low = Math.max(minStock, 2);
-  if (qty <= 0) return "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300";
-  if (qty <= low) return "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
-  if (qty < low * 3) return "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200";
-  return "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
+  if (qty <= 0) return "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300";
+  if (qty <= low) return "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300";
+  if (qty < low * 3) return "bg-gray-100 text-gray-700 dark:bg-zinc-800 dark:text-zinc-200";
+  return "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300";
 }
 const QtyPill = ({ qty, minStock }: { qty: number; minStock: number }) => (
   <span className={cn("inline-block min-w-8 rounded-md px-1.5 py-0.5 text-center", qtyTone(qty, minStock))}>{qty}</span>
@@ -91,7 +91,7 @@ const minStockBox = (n: number) => (n === 0 ? "" : String(n));
 const minStockValue = (box: string) => Math.max(0, parseInt(box) || 0);
 
 const UnlimitedPill = () => (
-  <span className="inline-block rounded-md bg-brand-50 px-1.5 py-0.5 text-center text-xs text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">Unlimited</span>
+  <span className="inline-block rounded-md bg-brand-50 px-1.5 py-0.5 text-center text-xs text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">Unlimited</span>
 );
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: shopZone() }).format(new Date());
@@ -100,7 +100,7 @@ const ExpiryPill = ({ expiresAt }: { expiresAt: string }) => {
   const days = daysLeft(expiresAt, today());
   if (days > EXPIRY_WARN_DAYS) return null;
   return (
-    <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold", days < 0 ? "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300" : "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300")}>
+    <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold", days < 0 ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")}>
       {days < 0 ? "Expired" : days === 0 ? "Expires today" : `${days}d left`}
     </span>
   );
@@ -392,27 +392,27 @@ export default function ItemsPage() {
               </Select>
             )}
             {view === "items" && (
-              <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-brand-500 max-md:focus:text-[16px]! sm:h-9 dark:border-gray-700 dark:bg-gray-800" />
+              <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-brand-500 max-md:focus:text-[16px]! sm:h-9 dark:border-white/15 dark:bg-zinc-800" />
             )}
             {view === "items" && (canStock || lowCount > 0 || expiringCount > 0) && (
-              <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-500 sm:gap-2.5 sm:text-xs">
+              <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-500 dark:text-zinc-400 sm:gap-2.5 sm:text-xs">
                 {canStock && showCost && (
                   <span className="whitespace-nowrap">
-                    <span className="hidden sm:inline">Value: </span><b className="tabular-nums text-gray-800 dark:text-gray-200"><span className="sm:hidden">{fmtMoney(stockValue.toString(), "MMK").replace(/\s*MMK$/, "")}</span><span className="hidden sm:inline">{fmtMoney(stockValue.toString(), "MMK")}</span></b>
+                    <span className="hidden sm:inline">Value: </span><b className="tabular-nums text-gray-800 dark:text-zinc-200"><span className="sm:hidden">{fmtMoney(stockValue.toString(), "MMK").replace(/\s*MMK$/, "")}</span><span className="hidden sm:inline">{fmtMoney(stockValue.toString(), "MMK")}</span></b>
                   </span>
                 )}
                 {canStock && (
                   <span className="whitespace-nowrap">
-                    <span className="hidden sm:inline">Stock Qty: </span><b className="tabular-nums text-gray-800 dark:text-gray-200">{stockQty.toLocaleString("en-US")}</b>
+                    <span className="hidden sm:inline">Stock Qty: </span><b className="tabular-nums text-gray-800 dark:text-zinc-200">{stockQty.toLocaleString("en-US")}</b>
                   </span>
                 )}
                 {lowCount > 0 && (
-                  <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
+                  <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300")}>
                     {`${lowCount} low stock`}
                   </button>
                 )}
                 {expiringCount > 0 && (
-                  <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")}>
+                  <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300")}>
                     {`${expiringCount} expiring`}
                   </button>
                 )}
@@ -462,16 +462,16 @@ export default function ItemsPage() {
                 "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
                 (c === "ALL" ? category === "ALL" : openMain === c)
                   ? "border-brand-600 bg-brand-600 text-white"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-brand-400 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
               )}
             >
               {c === "ALL" ? "All" : c === NONE ? "No category" : c}
-              <span className={cn("rounded-full px-1 text-[11px]", (c === "ALL" ? category === "ALL" : openMain === c) ? "bg-white/20" : "bg-gray-100 dark:bg-gray-800")}>
+              <span className={cn("rounded-full px-1 text-[11px]", (c === "ALL" ? category === "ALL" : openMain === c) ? "bg-white/20" : "bg-gray-100 dark:bg-zinc-800")}>
                 {c === "ALL" ? items.length : items.filter((it) => mainOf(it) === c).length}
               </span>
             </button>
           ))}
-          {openMain && subChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-gray-700" />}
+          {openMain && subChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-zinc-700" />}
           {openMain && subChips.length > 0 && [openMain, ...subChips].map((c) => (
             <button
               key={`sub-${c}`}
@@ -480,8 +480,8 @@ export default function ItemsPage() {
               className={cn(
                 "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
                 category === c
-                  ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/40 dark:text-brand-200"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-300"
               )}
             >
               {c === openMain ? "All" : c.split(CATEGORY_SEP)[1]}
@@ -490,7 +490,7 @@ export default function ItemsPage() {
               </span>
             </button>
           ))}
-          {openMid && thirdChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-gray-700" />}
+          {openMid && thirdChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-zinc-700" />}
           {openMid && thirdChips.length > 0 && [openMid, ...thirdChips].map((c) => (
             <button
               key={`third-${c}`}
@@ -499,8 +499,8 @@ export default function ItemsPage() {
               className={cn(
                 "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
                 category === c
-                  ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/40 dark:text-brand-200"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-300"
               )}
             >
               {c === openMid ? "All" : c.split(CATEGORY_SEP)[2]}
@@ -518,8 +518,8 @@ export default function ItemsPage() {
         <div className={cn(
           "sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 sm:text-sm",
           selected.size > 0
-            ? "border-brand-300 bg-brand-50 dark:border-brand-800 dark:bg-brand-900/30"
-            : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+            ? "border-brand-300 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10"
+            : "border-gray-200 bg-white dark:border-white/10 dark:bg-zinc-900"
         )}>
           <label className="flex items-center gap-2 font-medium">
             <input
@@ -536,7 +536,7 @@ export default function ItemsPage() {
               })}
             />
             {category === "ALL" ? "Select all" : `Select all in ${category === NONE ? "No category" : category}`}
-            {selected.size > 0 && <span className="text-brand-600">· {selected.size} selected</span>}
+            {selected.size > 0 && <span className="text-brand-600 dark:text-brand-300">· {selected.size} selected</span>}
           </label>
           {selected.size > 0 && (
             <div className="ml-auto flex gap-2">
@@ -577,7 +577,7 @@ export default function ItemsPage() {
                 <td className="w-8 px-2 py-1.5" />
                 <td className="max-w-[18rem] truncate px-2 py-1.5 font-semibold" title={g.model ?? undefined}>
                   {g.model}
-                  <span className="ml-2 text-xs font-normal text-gray-500">{`${g.items.length} variants`}</span>
+                  <span className="ml-2 text-xs font-normal text-gray-500 dark:text-zinc-400">{`${g.items.length} variants`}</span>
                 </td>
                 <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{g.items.every((it) => it.trackStock === false) ? <UnlimitedPill /> : <QtyPill qty={stockAll} minStock={Math.max(...g.items.map((it) => it.minStock))} />}</td>
                 <td className="px-2 py-1.5 text-xs">{catLabel(g.items[0].categoryId, g.items[0].category?.name) ?? "—"}</td>
@@ -599,7 +599,7 @@ export default function ItemsPage() {
             const inGroup = g.items.length > 1;
             const stockLevel = levels.get(it.id);
             return [(
-              <tr key={it.id} className={cn(!it.active && "opacity-50", inGroup && "bg-gray-50/70 dark:bg-gray-800/40", isLow(it) && "bg-red-50 dark:bg-red-900/10", selected.has(it.id) && "bg-brand-50 dark:bg-brand-900/20")}>
+              <tr key={it.id} className={cn(!it.active && "opacity-50", inGroup && "bg-gray-50/70 dark:bg-zinc-800/40", isLow(it) && "bg-red-50 dark:bg-red-500/10", selected.has(it.id) && "bg-brand-50 dark:bg-brand-500/10")}>
                 <td className="w-8 px-2 py-1.5">
                   {hasPerm("item.manage") && (
                     <input type="checkbox" className="h-4 w-4" aria-label={`Select ${it.name}`} checked={selected.has(it.id)} onChange={() => toggle(it.id)} />
@@ -611,16 +611,16 @@ export default function ItemsPage() {
                     aria-expanded={detailId === it.id}
                     title={it.name}
                     onClick={() => setDetailId((id) => (id === it.id ? null : it.id))}
-                    className="flex max-w-[18rem] items-center gap-1.5 text-left hover:text-brand-600"
+                    className="flex max-w-[18rem] items-center gap-1.5 text-left hover:text-brand-600 dark:hover:text-brand-300"
                   >
                     <span className="min-w-0 truncate">{inGroup ? <><span className="text-gray-400">└ </span>{variantLabel(it)}</> : it.name}</span>
                     {it.expiresAt && <ExpiryPill expiresAt={it.expiresAt} />}
-                    {!miniMart && it.trackSerial && <span className="shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">IMEI</span>}
+                    {!miniMart && it.trackSerial && <span className="shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">IMEI</span>}
                   </button>
-                  {!miniMart && conditionText(it) && <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>{conditionText(it)}</div>}
+                  {!miniMart && conditionText(it) && <div className={cn("text-xs font-normal text-gray-500 dark:text-zinc-400", inGroup && "pl-3")}>{conditionText(it)}</div>}
                   {!miniMart && it.fitsModel && <div className={cn("text-xs font-normal text-brand-600 dark:text-brand-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
                   {!miniMart && isStickerCategory(categoryPath(it.categoryId, it)) && (it.labelName || (it.compatibleModels && it.compatibleModels.length > 0)) && (
-                    <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>
+                    <div className={cn("text-xs font-normal text-gray-500 dark:text-zinc-400", inGroup && "pl-3")}>
                       {it.labelName && <div className="truncate">{it.labelName}</div>}
                       {it.compatibleModels && it.compatibleModels.length > 0 && <div className="truncate">{it.compatibleModels.join(" · ")}</div>}
                     </div>
@@ -634,7 +634,7 @@ export default function ItemsPage() {
                 <td className="px-2 py-1.5 text-xs">{it.unit?.name ?? "—"}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{purchasePriceText(it)}</td>
                 <td className="px-2 py-1.5 text-right font-medium tabular-nums">{fmtMoney(it.sellingPrice)}</td>
-                <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500">{it.sku}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{it.sku}</td>
                 <td className="whitespace-nowrap px-2 py-1.5 text-right">
                   <ActionsMenu compact options={[
                     { value: "history", label: "History" },
@@ -693,11 +693,11 @@ export default function ItemsPage() {
                 </td>
               </tr>
             ), ...(detailId === it.id ? [(
-              <tr key={`${it.id}-detail`} className="bg-brand-50/40 dark:bg-brand-950/20">
+              <tr key={`${it.id}-detail`} className="bg-brand-50/40 dark:bg-brand-500/10">
                 <td />
                 <td colSpan={8} className="px-3 pb-3 pt-1 text-sm">
                   <div className="whitespace-normal break-words font-medium">{it.name}</div>
-                  <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+                  <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 dark:text-zinc-400">
                     <span>{`SKU ${it.sku}`}</span>
                     {it.barcode && <span>{`Barcode ${it.barcode}`}</span>}
                     <span>{`Category ${catLabel(it.categoryId, it.category?.name) ?? "—"}`}</span>
@@ -707,8 +707,8 @@ export default function ItemsPage() {
                     {it.stockLevels.length > 1 && it.stockLevels.map((l) => (
                       <span key={l.branchId}>{`${branches.find((b) => b.id === l.branchId)?.name ?? "Branch"}: ${l.quantity}`}</span>
                     ))}
-                    <Link href={`/items/${it.id}`} className="font-medium text-brand-600 hover:underline">Stock Movement History</Link>
-                    <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "item", itemId: it.id }); }}>Print label</button>
+                    <Link href={`/items/${it.id}`} className="font-medium text-brand-600 dark:text-brand-300 hover:underline">Stock Movement History</Link>
+                    <button type="button" className="font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "item", itemId: it.id }); }}>Print label</button>
                   </div>
                 </td>
               </tr>
@@ -842,7 +842,7 @@ export default function ItemsPage() {
                 </Select>
               </div>
               {newCat && (
-                <div className="flex items-end gap-2 rounded-lg border border-brand-200 bg-brand-50/50 p-2 dark:border-brand-900 dark:bg-brand-900/10">
+                <div className="flex items-end gap-2 rounded-lg border border-brand-200 bg-brand-50/50 p-2 dark:border-brand-500/30 dark:bg-brand-500/10">
                   <div className="min-w-0 flex-1">
                     <Input
                       autoFocus
@@ -933,7 +933,7 @@ export default function ItemsPage() {
           {(!phoneShop || form.expiresAt) && (
             <Input label="Expiry date (optional)" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
           )}
-          <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+          <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-white/15">
             <input
               type="checkbox"
               className="mt-0.5 h-4 w-4"
@@ -942,19 +942,19 @@ export default function ItemsPage() {
             />
             <span>
               <span className="font-medium">No track stock</span>
-              <span className="block text-xs text-gray-500">Unlimited quantity: it can always be sold, and no stock is counted. For services, fees and the like.</span>
+              <span className="block text-xs text-gray-500 dark:text-zinc-400">Unlimited quantity: it can always be sold, and no stock is counted. For services, fees and the like.</span>
             </span>
           </label>
-          {!miniMart && form.trackStock && (phoneShop || form.trackSerial) && <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+          {!miniMart && form.trackStock && (phoneShop || form.trackSerial) && <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-white/15">
             <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.trackSerial} onChange={(e) => setForm({ ...form, trackSerial: e.target.checked })} />
             <span>
               <span className="font-medium">Track IMEI / serial</span>
-              <span className="block text-xs text-gray-500">Each phone has its own IMEI: entered when bought, picked when sold, and searchable.</span>
+              <span className="block text-xs text-gray-500 dark:text-zinc-400">Each phone has its own IMEI: entered when bought, picked when sold, and searchable.</span>
             </span>
           </label>}
           {/* Optional: an SKU is made from the name when left empty. */}
-          <div className="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-700">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Optional</p>
+          <div className="space-y-2 border-t border-gray-200 pt-3 dark:border-white/15">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">Optional</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 label="SKU"
@@ -977,21 +977,21 @@ export default function ItemsPage() {
                   placeholder="Oppo F19 / Reno 4 (TL BLACK TFT)"
                   onChange={(e) => setForm({ ...form, labelName: e.target.value })}
                 />
-                <p className="-mt-1 text-xs text-gray-500">Printed on the barcode sticker instead of the long name.</p>
+                <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">Printed on the barcode sticker instead of the long name.</p>
                 <Input
                   label="Compatible models"
                   value={form.compatibleModels}
                   placeholder="Oppo F19, F19S, F21 Pro 5G, Reno 4, Realme 8 Pro"
                   onChange={(e) => setForm({ ...form, compatibleModels: e.target.value })}
                 />
-                <p className="-mt-1 text-xs text-gray-500">Search for any of these and this item comes up, with its stock.</p>
+                <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">Search for any of these and this item comes up, with its stock.</p>
                 <Input
                   label="More barcodes"
                   value={form.extraBarcodes}
                   placeholder="Old sticker barcodes, separated by commas"
                   onChange={(e) => setForm({ ...form, extraBarcodes: e.target.value })}
                 />
-                <p className="-mt-1 text-xs text-gray-500">Other barcodes that belong to this same item. Scanning any of them takes this stock.</p>
+                <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">Other barcodes that belong to this same item. Scanning any of them takes this stock.</p>
               </>
             )}
           </div>
@@ -1004,11 +1004,11 @@ export default function ItemsPage() {
 
       <Modal open={bulk === "delete"} onClose={() => setBulk(null)} title={`Delete ${selected.size} item(s)`}>
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">
+          <p className="text-sm text-gray-600 dark:text-zinc-300">
             These items will be removed from the item list and the POS. Past sales and purchases keep them. This is logged.
           </p>
           {chosenWithStock.length > 0 && (
-            <div className="space-y-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+            <div className="space-y-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
               <p>
                 {`${chosenWithStock.length} item(s) still have stock and cannot be deleted. Sell them or adjust their stock to 0 first.`}
               </p>
@@ -1031,7 +1031,7 @@ export default function ItemsPage() {
               return (
                 <li key={it.id} className="flex justify-between gap-3">
                   <span className={cn(qty > 0 && "text-gray-400 line-through")}>{it.name}</span>
-                  {qty > 0 && <span className="shrink-0 text-xs font-medium text-amber-600">stock {qty}</span>}
+                  {qty > 0 && <span className="shrink-0 text-xs font-medium text-amber-600 dark:text-amber-400">stock {qty}</span>}
                 </li>
               );
             })}
@@ -1075,7 +1075,7 @@ export default function ItemsPage() {
             </Select>
           </div>
           {ruleProblem ? (
-            <p className="text-sm text-gray-500">{ruleProblem}</p>
+            <p className="text-sm text-gray-500 dark:text-zinc-400">{ruleProblem}</p>
           ) : (
             (() => {
               const rows = items.filter((it) => selected.has(it.id)).map((it) => {
@@ -1086,7 +1086,7 @@ export default function ItemsPage() {
               return (
                 <>
                   {below > 0 && (
-                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                       {`${below} item(s) would sell below cost.`}
                     </p>
                   )}
@@ -1095,9 +1095,9 @@ export default function ItemsPage() {
                       {rows.map(({ it, next, belowCost }) => (
                         <tr key={it.id}>
                           <td className="px-3 py-1.5">{it.name}</td>
-                          <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">{fmtMoney(it.costPrice)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums text-gray-500 dark:text-zinc-400">{fmtMoney(it.costPrice)}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(it.sellingPrice)}</td>
-                          <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", belowCost ? "text-red-600" : "text-brand-600")}>
+                          <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", belowCost ? "text-red-600 dark:text-red-400" : "text-brand-600 dark:text-brand-300")}>
                             {fmtMoney(next.toString())}
                           </td>
                         </tr>
@@ -1153,7 +1153,7 @@ export default function ItemsPage() {
           >
             <div className="space-y-3">
               <p className="text-sm font-medium">{where}</p>
-              <p className="text-sm text-gray-500">{`${batch.length} item(s) · ${total} label(s)`}</p>
+              <p className="text-sm text-gray-500 dark:text-zinc-400">{`${batch.length} item(s) · ${total} label(s)`}</p>
               <Select label="Label size" value={labelSizeId} onChange={(e) => setLabelSizeId(e.target.value)}>
                 {LABEL_SIZES.map((s) => (
                   <option key={s.id} value={s.id}>{`${s.widthMm} × ${s.heightMm} mm`}</option>
@@ -1168,7 +1168,7 @@ export default function ItemsPage() {
                 value={labelQty}
                 onChange={(e) => setLabelQty(e.target.value.replace(/\D/g, "").slice(0, 2))}
               />
-              <p className="text-xs text-gray-500">Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name. The roll is 80mm.</p>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name. The roll is 80mm.</p>
             </div>
           </Modal>
         );

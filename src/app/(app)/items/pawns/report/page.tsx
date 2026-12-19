@@ -12,10 +12,10 @@ import type { PawnReport } from "@/services/pawnReportService";
 
 function MoneyLines({ lines, currency }: { lines: [string, string][]; currency: string }) {
   return (
-    <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+    <dl className="divide-y divide-slate-100 dark:divide-white/10">
       {lines.map(([label, amount]) => (
         <div key={label} className="flex items-baseline justify-between gap-4 py-2 text-sm">
-          <dt className="text-slate-600 dark:text-slate-300">{label}</dt>
+          <dt className="text-slate-600 dark:text-zinc-300">{label}</dt>
           <dd className="shrink-0 text-right font-medium tabular-nums">{fmtMoneyPlain(amount, currency)}</dd>
         </div>
       ))}
@@ -64,13 +64,13 @@ export default function PawnReportPage() {
           </Select>
         )}
       </>}>
-        {me?.user.roleName === "Owner" && <Link href="/items/pawns/import" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Import CSV</Link>}
-        <Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn items</Link>
+        {me?.user.roleName === "Owner" && <Link href="/items/pawns/import" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Import CSV</Link>}
+        <Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Pawn items</Link>
       </PageHeader>
 
       {!current && <Spinner />}
       {current?.error && <Card>
-        <p role="alert" className="mb-2 text-sm text-red-600">{current.error}</p>
+        <p role="alert" className="mb-2 text-sm text-red-600 dark:text-red-400">{current.error}</p>
         <Button variant="secondary" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </Card>}
 
@@ -81,13 +81,13 @@ export default function PawnReportPage() {
             <Card>
               <div className="mb-3">
                 <h2 className="font-semibold">Current pawn balances</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{fmtBusinessDay(report.today)}</p>
+                <p className="text-sm text-slate-500 dark:text-zinc-400">{fmtBusinessDay(report.today)}</p>
               </div>
               <dl className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
                 <div className="flex gap-2"><dt>Active pawns</dt><dd className="font-semibold tabular-nums">{summary.activeCount}</dd></div>
                 <div className="flex gap-2"><dt>Overdue</dt><dd className="font-semibold tabular-nums">{summary.overdueCount}</dd></div>
               </dl>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Total receivable</p>
+              <p className="text-sm text-slate-500 dark:text-zinc-400">Total receivable</p>
               <p className="mb-2 text-2xl font-semibold tabular-nums">{fmtMoneyPlain(summary.receivable, summary.currency)}</p>
               <MoneyLines currency={summary.currency} lines={[
                 ["Pawn collateral value", summary.marketValue],
@@ -95,14 +95,14 @@ export default function PawnReportPage() {
                 ["Remaining interest", summary.interestDue],
                 ["Prepaid interest held", summary.prepaidHeld],
               ]} />
-              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Collateral uses the market value recorded at intake. Receivable uses the remaining principal and scheduled interest.</p>
+              <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400">Collateral uses the market value recorded at intake. Receivable uses the remaining principal and scheduled interest.</p>
             </Card>
             <Card>
               <div className="mb-3">
                 <h2 className="font-semibold">Monthly pawn activity</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{report.month}</p>
+                <p className="text-sm text-slate-500 dark:text-zinc-400">{report.month}</p>
               </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Net pawn interest income</p>
+              <p className="text-sm text-slate-500 dark:text-zinc-400">Net pawn interest income</p>
               <p className="mb-2 text-2xl font-semibold tabular-nums">{fmtMoneyPlain(summary.interestIncome, summary.currency)}</p>
               <MoneyLines currency={summary.currency} lines={[
                 ["Pawn advances paid out", summary.advanced],
@@ -113,7 +113,7 @@ export default function PawnReportPage() {
                 ["Interest refunds paid", summary.refunds],
                 ["Net pawn cash movement", summary.cashNet],
               ]} />
-              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Net interest includes applied prepayments and deducts refunds of previously recognized interest. Pawn profit also needs shop costs and proceeds from forfeited items.</p>
+              <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400">Net interest includes applied prepayments and deducts refunds of previously recognized interest. Pawn profit also needs shop costs and proceeds from forfeited items.</p>
             </Card>
           </div>
         </section>

@@ -11,7 +11,7 @@ export function OtherDayConfirm({ date, busy, onCancel, onConfirm }: { date: str
           <p className="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             {`Record this for ${date}, not today?`}
           </p>
-          <p className="text-sm text-gray-600 dark:text-gray-300">{"That day's totals and reports will change. Make sure the date is right."}</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">{"That day's totals and reports will change. Make sure the date is right."}</p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onCancel}>Cancel</Button>
             <Button onClick={onConfirm} disabled={busy}>Yes, record it</Button>

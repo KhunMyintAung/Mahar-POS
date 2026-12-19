@@ -46,22 +46,22 @@ export function ItemHistory({ data, showCost, canViewPurchase = false, initialTa
   return (
     <div className="mx-auto max-w-6xl space-y-3">
       <PageHeader title={<>{item.name}</>}>
-        <Link href="/items" className="text-sm font-medium text-brand-600 hover:underline">Items</Link>
+        <Link href="/items" className="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline">Items</Link>
       </PageHeader>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-zinc-400">
         <span>{`SKU ${item.sku}`}</span>
         {item.barcode && <span>{`Barcode ${item.barcode}`}</span>}
         {item.category && <span>{item.category}</span>}
         {item.unit && <span>{item.unit}</span>}
         <span>
           <span>Stock</span>{" "}
-          <b className="tabular-nums text-gray-800 dark:text-gray-200">{item.trackStock ? item.totalQty.toLocaleString("en-US") : "Unlimited"}</b>
+          <b className="tabular-nums text-gray-800 dark:text-zinc-200">{item.trackStock ? item.totalQty.toLocaleString("en-US") : "Unlimited"}</b>
         </span>
         {showCost && <span><span>Last purchase price</span> {fmtMoney(lastPurchasePrice)}</span>}
         <span><span>Selling price</span> {fmtMoney(item.sellingPrice)}</span>
       </p>
 
-      <div role="tablist" className="flex w-full gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800 sm:w-auto">
+      <div role="tablist" className="flex w-full gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-night-800 sm:w-auto">
         {TABS.map(([key, label]) => (
           <button
             key={key}
@@ -69,7 +69,7 @@ export function ItemHistory({ data, showCost, canViewPurchase = false, initialTa
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={cn("flex-1 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium sm:flex-none sm:py-1", tab === key ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}
+            className={cn("flex-1 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium sm:flex-none sm:py-1", tab === key ? "bg-white shadow dark:bg-night-750" : "text-gray-500 dark:text-zinc-400")}
           >
             {label}
           </button>
@@ -106,11 +106,11 @@ function LedgerTable({ rows, trackStock, showBranch, canViewPurchase }: { rows: 
               onClick={() => setKind(key)}
               className={cn(
                 "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium",
-                kind === key ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200",
+                kind === key ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200",
               )}
             >
               {key === "ALL" ? "All" : rows.find((row) => row.kind === key)?.kindLabel}
-              <span className={cn("rounded-full px-1.5 text-xs", kind === key ? "bg-white/20" : "bg-gray-100 dark:bg-gray-800")}>
+              <span className={cn("rounded-full px-1.5 text-xs", kind === key ? "bg-white/20" : "bg-gray-100 dark:bg-night-800")}>
                 {key === "ALL" ? rows.length : rows.filter((row) => row.kind === key).length}
               </span>
             </button>
@@ -122,19 +122,19 @@ function LedgerTable({ rows, trackStock, showBranch, canViewPurchase }: { rows: 
           <Table headers={headers} rightAlign={[2, balanceAt]}>
             {page.map((row) => (
               <tr key={row.id}>
-                <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500">{fmtDateTime(row.createdAt)}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(row.createdAt)}</td>
                 <td className="px-3 py-2 text-sm">
                   <div>{row.kindLabel}</div>
-                  {row.detail && <div className="text-xs text-gray-500">{row.detail}</div>}
+                  {row.detail && <div className="text-xs text-gray-500 dark:text-zinc-400">{row.detail}</div>}
                 </td>
-                <td className={cn("px-3 py-2 text-right font-medium tabular-nums", row.quantity > 0 ? "text-green-600" : "text-red-600")}>{row.quantityChange}</td>
-                {showBranch && <td className="px-3 py-2 text-xs text-gray-500">{row.branchName ?? "—"}</td>}
+                <td className={cn("px-3 py-2 text-right font-medium tabular-nums", row.quantity > 0 ? "text-green-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>{row.quantityChange}</td>
+                {showBranch && <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{row.branchName ?? "—"}</td>}
                 <td className="px-3 py-2 text-right font-medium tabular-nums">{row.balanceAfter}</td>
                 <td className="px-3 py-2 text-sm">
                   {row.purchaseId && row.reference && canViewPurchase ? (
                     <Link href={`/purchases?purchase=${encodeURIComponent(row.purchaseId)}`} className="font-medium text-brand-600 hover:underline dark:text-brand-300">{row.reference}</Link>
                   ) : <div>{row.reference ?? "—"}</div>}
-                  {row.notes && <div className="text-xs text-gray-500">{row.notes}</div>}
+                  {row.notes && <div className="text-xs text-gray-500 dark:text-zinc-400">{row.notes}</div>}
                 </td>
                 <td className="px-3 py-2 text-sm">{row.staffName ?? "—"}</td>
               </tr>
@@ -142,7 +142,7 @@ function LedgerTable({ rows, trackStock, showBranch, canViewPurchase }: { rows: 
           </Table>
         )}</Paginated>
       )}
-      {showBranch && <p className="text-xs text-gray-500">Balance after is the stock left at that branch.</p>}
+      {showBranch && <p className="text-xs text-gray-500 dark:text-zinc-400">Balance after is the stock left at that branch.</p>}
     </div>
   );
 }
@@ -158,7 +158,7 @@ function PriceTable({ rows, showCost }: { rows: PriceRow[]; showCost: boolean })
             <td className="whitespace-nowrap px-3 py-2 text-sm">
               <div>{fmtBusinessDay(row.date)}</div>
               {row.txnNo && (
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-gray-500 dark:text-zinc-400">
                   {row.txnNo}
                   {row.cancelled && <span className="ml-1"><Badge status="CANCELLED" /></span>}
                 </div>

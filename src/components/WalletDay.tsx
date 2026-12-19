@@ -63,11 +63,11 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{isToday ? "Today" : fmtBusinessDay(date)} — money in &amp; out</h2>
         <div className="flex items-center gap-1">
-          <button type="button" aria-label="Previous day" onClick={() => setDate(shiftDay(date, -1))} className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"><ChevronLeft size={18} /></button>
+          <button type="button" aria-label="Previous day" onClick={() => setDate(shiftDay(date, -1))} className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-night-800"><ChevronLeft size={18} /></button>
           <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm" />
-          <button type="button" aria-label="Next day" disabled={isToday} onClick={() => setDate(shiftDay(date, 1))} className="rounded-lg p-2 hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-800"><ChevronRight size={18} /></button>
-          {!isToday && <button type="button" onClick={() => setDate(today())} className="ml-1 text-sm text-brand-600">Today</button>}
+            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm" />
+          <button type="button" aria-label="Next day" disabled={isToday} onClick={() => setDate(shiftDay(date, 1))} className="rounded-lg p-2 hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-night-800"><ChevronRight size={18} /></button>
+          {!isToday && <button type="button" onClick={() => setDate(today())} className="ml-1 text-sm text-brand-600 dark:text-brand-400">Today</button>}
         </div>
       </div>
 
@@ -85,7 +85,7 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
       {(BigInt(mmk?.transfers ?? "0") > 0n || BigInt(mmk?.withdrawals ?? "0") > 0n) && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {BigInt(mmk?.transfers ?? "0") > 0n && (
-            <button type="button" onClick={() => setFilter("transfer")} className="text-gray-600 hover:underline dark:text-gray-300">
+            <button type="button" onClick={() => setFilter("transfer")} className="text-gray-600 hover:underline dark:text-zinc-300">
               {"Transfers"} <b className="tabular-nums">{fmtMoney(mmk!.transfers, cur)}</b>
             </button>
           )}
@@ -97,7 +97,7 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
         </div>
       )}
       {others.map(([cur, t]) => (
-        <p key={cur} className="text-xs text-gray-500">{cur}: in {fmtMoney(t.moneyIn, cur)} · out {fmtMoney(t.moneyOut, cur)}</p>
+        <p key={cur} className="text-xs text-gray-500 dark:text-zinc-400">{cur}: in {fmtMoney(t.moneyIn, cur)} · out {fmtMoney(t.moneyOut, cur)}</p>
       ))}
 
       <Card className="space-y-3">
@@ -105,31 +105,31 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
           {/* A filter with nothing in it is left out (All always stays). */}
           {FILTERS.filter(([k, , f]) => k === "all" || k === filter || (day?.entries ?? []).some(f)).map(([k, label, f]) => (
             <button key={k} type="button" onClick={() => setFilter(k)}
-              className={cn("shrink-0 rounded-full border px-3 py-1 text-sm", filter === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 dark:border-gray-700")}>
+              className={cn("shrink-0 rounded-full border px-3 py-1 text-sm", filter === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 dark:border-night-700")}>
               {label} <span className="opacity-70">{(day?.entries ?? []).filter(f).length}</span>
             </button>
           ))}
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {day && rows.length === 0 && <p className="py-6 text-center text-sm text-gray-400">No wallet movements {isToday ? "today" : "on this day"}</p>}
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {day && rows.length === 0 && <p className="py-6 text-center text-sm text-gray-400 dark:text-zinc-500">No wallet movements {isToday ? "today" : "on this day"}</p>}
         {rows.length > 0 && (
           <Paginated rows={rows} resetKey={[date, filter]}>{(pageRows) => (
-            <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            <div className="divide-y divide-gray-100 dark:divide-night-800">
               {pageRows.map((e) => (
                 <div key={e.id} className="flex items-start gap-3 py-2.5 text-sm">
-                  <span className="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-gray-500">{new Date(e.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{new Date(e.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2">
                       <span className="font-medium">{KIND[e.refType] ?? e.refType}</span>
-                      <span className="text-xs text-gray-500">{e.walletName}</span>
+                      <span className="text-xs text-gray-500 dark:text-zinc-400">{e.walletName}</span>
                     </div>
-                    {e.description && <div className="truncate text-xs text-gray-500">{e.description}</div>}
+                    {e.description && <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{e.description}</div>}
                   </div>
                   <div className="shrink-0 text-right">
                     <div className={cn("font-semibold tabular-nums", e.direction === "DEBIT" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400")}>
                       {e.direction === "DEBIT" ? "+" : "−"}{fmtMoney(e.amount)}
                     </div>
-                    <div className="text-[11px] tabular-nums text-gray-400">{`bal ${fmtMoney(e.balanceAfter)}`}</div>
+                    <div className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{`bal ${fmtMoney(e.balanceAfter)}`}</div>
                   </div>
                 </div>
               ))}

@@ -119,11 +119,11 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
         </Link>
         <div className="min-w-0">
           <PageHeader title={<>{data.wallet.name}</>} />
-          <p className="text-xs text-gray-500">ငွေဝင်ထွက်မှတ်တမ်း · {data.wallet.code} · စုစုပေါင်း {data.total} ခု</p>
+          <p className="text-xs text-gray-500 dark:text-zinc-400">ငွေဝင်ထွက်မှတ်တမ်း · {data.wallet.code} · စုစုပေါင်း {data.total} ခု</p>
         </div>
         <div className="ml-auto text-right">
-          <div className="text-[11px] text-gray-500">Current balance</div>
-          <div className={`text-xl font-bold tabular-nums sm:text-2xl ${BigInt(data.wallet.currentBalance) < 0n ? "text-red-600" : ""}`}>{fmtMoney(data.wallet.currentBalance)} <span className="text-sm font-medium text-gray-500">{data.wallet.currency}</span></div>
+          <div className="text-[11px] text-gray-500 dark:text-zinc-400">Current balance</div>
+          <div className={`text-xl font-bold tabular-nums sm:text-2xl ${BigInt(data.wallet.currentBalance) < 0n ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(data.wallet.currentBalance)} <span className="text-sm font-medium text-gray-500 dark:text-zinc-400">{data.wallet.currency}</span></div>
         </div>
       </div>
 
@@ -134,18 +134,18 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
           {/* Phone: one card per entry, newest first (the API already orders so). */}
           <div className="space-y-2 sm:hidden">
             {data.entries.map((e) => (
-              <div key={e.id} className={`rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900 ${e.reversed ? "opacity-60" : ""}`}>
+              <div key={e.id} className={`rounded-xl border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900 ${e.reversed ? "opacity-60" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{refLabel(e.refType)}{e.reversed && <span className="ml-1 text-xs font-normal text-gray-400">(voided)</span>}</div>
-                    <div className="truncate text-xs text-gray-500">{description(e)}</div>
+                    <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{description(e)}</div>
                     <div className="text-[11px] text-gray-400">{fmtDateTime(e.createdAt)}</div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className={`text-base font-bold tabular-nums ${e.direction === "DEBIT" ? "text-green-600" : "text-red-600"}`}>
+                    <div className={`text-base font-bold tabular-nums ${e.direction === "DEBIT" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                       {e.direction === "DEBIT" ? "+" : "−"}{fmtMoney(e.amount)}
                     </div>
-                    <div className="text-[11px] tabular-nums text-gray-500">လက်ကျန် {fmtMoney(e.balanceAfter)}</div>
+                    <div className="text-[11px] tabular-nums text-gray-500 dark:text-zinc-400">လက်ကျန် {fmtMoney(e.balanceAfter)}</div>
                   </div>
                 </div>
                 {canVoidEntry(e) && (
@@ -159,14 +159,14 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
             <Table headers={["Date", "Type", "Description", "In", "Out", "Balance", ""]} rightAlign={[3, 4, 5]}>
               {data.entries.map((e) => (
                 <tr key={e.id} className={e.reversed ? "opacity-60" : ""}>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500">{fmtDateTime(e.createdAt)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(e.createdAt)}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs">
                     {refLabel(e.refType)}
                     {e.reversed && <span className="ml-1 text-gray-400">(voided)</span>}
                   </td>
                   <td className="px-3 py-2 text-xs">{description(e)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-green-600">{e.direction === "DEBIT" ? fmtMoney(e.amount) : ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-red-600">{e.direction === "CREDIT" ? fmtMoney(e.amount) : ""}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-green-600 dark:text-green-400">{e.direction === "DEBIT" ? fmtMoney(e.amount) : ""}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{e.direction === "CREDIT" ? fmtMoney(e.amount) : ""}</td>
                   <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(e.balanceAfter)}</td>
                   <td className="px-1 py-2 text-right">
                     {canVoidEntry(e) && (
@@ -181,7 +181,7 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
       )}
 
       {pages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-zinc-300">
           <span className="tabular-nums">{(page - 1) * data.pageSize + 1}–{Math.min(page * data.pageSize, data.total)} / {data.total} ခု</span>
           <span className="flex items-center gap-1.5">
             <Button variant="secondary" size="sm" className="min-h-9 sm:min-h-8" disabled={page <= 1} onClick={() => setPage(page - 1)}>အရင်စာမျက်နှာ</Button>
@@ -196,7 +196,7 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
           <Button variant="danger" className="min-h-9" onClick={confirmVoid} disabled={busy || voidReason.trim().length < 3}>Void</Button>
         </>}>
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">
+          <p className="text-sm text-gray-600 dark:text-zinc-300">
             {voidEntry && (voidEntry.refType === "TRANSFER_OUT" || voidEntry.refType === "TRANSFER_IN")
               ? "Both wallet movements of this transfer will be reversed."
               : voidEntry && (voidEntry.refType === "EXCHANGE_OUT" || voidEntry.refType === "EXCHANGE_IN")

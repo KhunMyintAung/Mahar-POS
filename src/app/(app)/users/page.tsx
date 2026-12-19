@@ -334,7 +334,7 @@ export default function UsersPage() {
     u.allBranches ? "ဆိုင်ခွဲအားလုံး" : u.branches.map((b) => b.branch.name).join(", ");
 
   const statusBadge = (u: User) => (
-    <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", u.active ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400")}>
+    <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", u.active ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300" : "bg-gray-100 text-gray-500 dark:bg-zinc-800 dark:text-zinc-400")}>
       {u.active ? "Active" : "ပိတ်ထား"}
     </span>
   );
@@ -347,7 +347,7 @@ export default function UsersPage() {
       value={u.role.id}
       disabled={busyUserId === u.id}
       onChange={(e) => { if (e.target.value !== u.role.id) setPendingRole({ user: u, roleId: e.target.value }); }}
-      className={cn("min-h-9 max-w-full cursor-pointer truncate rounded-lg border border-gray-200 bg-transparent px-1.5 py-0.5 text-[13px] outline-none focus:border-brand-500 disabled:opacity-50 dark:border-gray-700 sm:min-h-8", className)}
+      className={cn("min-h-9 max-w-full cursor-pointer truncate rounded-lg border border-gray-200 bg-transparent px-1.5 py-0.5 text-[13px] outline-none focus:border-brand-500 disabled:opacity-50 dark:border-white/15 sm:min-h-8", className)}
     >
       {roles.map((r) => <option key={r.id} value={r.id}>{roleLabel(r.name)}</option>)}
     </select>
@@ -357,10 +357,10 @@ export default function UsersPage() {
     <div className={cn("flex gap-1", className)}>
       <Button size="sm" variant="secondary" className="min-h-9 flex-1 sm:min-h-8 sm:flex-none" onClick={() => openEdit(u)}>Edit</Button>
       {u.active ? (
-        <Button size="sm" variant="ghost" className="min-h-9 flex-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 sm:min-h-8 sm:flex-none"
+        <Button size="sm" variant="ghost" className="min-h-9 flex-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10 sm:min-h-8 sm:flex-none"
           disabled={busyUserId === u.id} onClick={() => setConfirmDisable(u)}>Disable</Button>
       ) : (
-        <Button size="sm" variant="ghost" className="min-h-9 flex-1 text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-950/40 sm:min-h-8 sm:flex-none"
+        <Button size="sm" variant="ghost" className="min-h-9 flex-1 text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-500/10 sm:min-h-8 sm:flex-none"
           disabled={busyUserId === u.id} onClick={() => toggleActive(u)}>ပြန်ဖွင့်မည်</Button>
       )}
     </div>
@@ -370,28 +370,28 @@ export default function UsersPage() {
   const userForm = (isEdit: boolean) => (
     <div className="space-y-4">
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">အခြေခံအချက်အလက်</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">အခြေခံအချက်အလက်</h3>
         <Input label="Full name" value={uform.name} onChange={(e) => setUform({ ...uform, name: e.target.value })} />
         <div className="grid gap-3 sm:grid-cols-2">
           {!isEdit && (
             <div>
               <Input label="Username" autoCapitalize="none" autoCorrect="off" value={uform.username} onChange={(e) => setUform({ ...uform, username: e.target.value })} />
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">ဝင်ရန်အမည် — အင်္ဂလိပ်စာလုံး၊ ဂဏန်း၊ . - _ သာ သုံးပါ</p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">ဝင်ရန်အမည် — အင်္ဂလိပ်စာလုံး၊ ဂဏန်း၊ . - _ သာ သုံးပါ</p>
             </div>
           )}
           <Input label="Phone" type="tel" inputMode="tel" value={uform.phone} onChange={(e) => setUform({ ...uform, phone: e.target.value })} />
         </div>
-        {isEdit && <p className="text-xs text-gray-500 dark:text-gray-400">ဝင်ရန်အမည် (username) ကို ပြောင်းလို့မရပါ — {uform.username}</p>}
+        {isEdit && <p className="text-xs text-gray-500 dark:text-zinc-400">ဝင်ရန်အမည် (username) ကို ပြောင်းလို့မရပါ — {uform.username}</p>}
       </div>
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">ဝင်ခွင့်နှင့် အခန်းကဏ္ဍ</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">ဝင်ခွင့်နှင့် အခန်းကဏ္ဍ</h3>
         <div>
           <Select label="Role" value={uform.roleId} onChange={(e) => setUform({ ...uform, roleId: e.target.value })}>
             <option value="">Select…</option>
             {roles.map((r) => <option key={r.id} value={r.id}>{roleLabel(r.name)}</option>)}
           </Select>
           {pickedRole && (
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
               ခွင့်ပြုချက် {pickedRole.permissions.length} ခု — {groupedPerms(pickedRole.permissions).map((g) => g.heading).join("၊ ")}
             </p>
           )}
@@ -402,7 +402,7 @@ export default function UsersPage() {
         )}
       </div>
       <div className="space-y-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">ဆိုင်ခွဲ ဝင်ခွင့်</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">ဆိုင်ခွဲ ဝင်ခွင့်</h3>
         <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
           <input type="checkbox" className="size-5 shrink-0 sm:size-4" checked={uform.allBranches} onChange={(e) => setUform({ ...uform, allBranches: e.target.checked })} />
           ဆိုင်ခွဲအားလုံး ဝင်ခွင့်ရမည်
@@ -413,7 +413,7 @@ export default function UsersPage() {
               {branches.map((b) => {
                 const checked = uform.branchIds.includes(b.id);
                 return (
-                  <label key={b.id} className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm", checked ? "border-brand-300 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/40" : "border-gray-200 dark:border-gray-700")}>
+                  <label key={b.id} className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm", checked ? "border-brand-300 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10" : "border-gray-200 dark:border-white/15")}>
                     <input
                       type="checkbox"
                       className="size-5 shrink-0 sm:size-4"
@@ -433,7 +433,7 @@ export default function UsersPage() {
               })}
             </div>
             {uform.branchIds.length === 0 && (
-              <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
                 ဆိုင်ခွဲတစ်ခုမှ မရွေးထားပါ — ဒီအသုံးပြုသူ ဘယ်ဆိုင်ခွဲမှာမှ အလုပ်လုပ်လို့ ရမှာ မဟုတ်ပါ။
               </p>
             )}
@@ -485,13 +485,13 @@ export default function UsersPage() {
       <PageHeader
         title={<>Users & Roles</>}
         lead={
-          <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800" role="tablist" aria-label="အသုံးပြုသူနှင့် အခန်းကဏ္ဍ">
+          <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-800" role="tablist" aria-label="အသုံးပြုသူနှင့် အခန်းကဏ္ဍ">
             {([
               ["users", "အသုံးပြုသူများ", users.length],
               ["roles", "အခန်းကဏ္ဍများ", roles.length],
             ] as const).map(([t, label, count]) => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                className={cn("min-h-9 rounded-md px-3 py-1 text-sm font-medium sm:min-h-8", tab === t ? "bg-white shadow dark:bg-gray-700" : "text-gray-500 dark:text-gray-400")}>
+                className={cn("min-h-9 rounded-md px-3 py-1 text-sm font-medium sm:min-h-8", tab === t ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>
                 {label} <span className="tabular-nums text-xs text-gray-400">{count}</span>
               </button>
             ))}
@@ -506,11 +506,11 @@ export default function UsersPage() {
         {tab === "users" && filteredUsers.length > 0 && <Button size="sm" variant="secondary" className="min-h-9 shrink-0 px-2.5 py-1 text-xs sm:min-h-8" onClick={exportUsersCsv}>Export CSV</Button>}
       </PageHeader>
 
-      <p className="text-xs text-gray-600 dark:text-gray-300">
-        အသုံးပြုသူ <b className="tabular-nums text-gray-900 dark:text-gray-100">{users.length}</b> ဦး
+      <p className="text-xs text-gray-600 dark:text-zinc-300">
+        အသုံးပြုသူ <b className="tabular-nums text-gray-900 dark:text-zinc-100">{users.length}</b> ဦး
         {" · "}အသုံးပြုနေ <b className="tabular-nums text-green-700 dark:text-green-400">{activeCount}</b>
         {" · "}ပိတ်ထား <b className="tabular-nums">{users.length - activeCount}</b>
-        {" · "}အခန်းကဏ္ဍ <b className="tabular-nums text-gray-900 dark:text-gray-100">{roles.length}</b> ခု
+        {" · "}အခန်းကဏ္ဍ <b className="tabular-nums text-gray-900 dark:text-zinc-100">{roles.length}</b> ခု
       </p>
 
       {tab === "users" ? (
@@ -536,7 +536,7 @@ export default function UsersPage() {
                     className={cn("min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-medium sm:min-h-8",
                       statusFilter === value
                         ? "border-brand-600 bg-brand-600 text-white"
-                        : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800")}>
+                        : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-zinc-800")}>
                     {label} <span className="tabular-nums opacity-75">{count}</span>
                   </button>
                 ))}
@@ -564,14 +564,14 @@ export default function UsersPage() {
               {/* Phone: one card per user, so nothing scrolls sideways or gets clipped. */}
               <div className="space-y-2 sm:hidden">
                 {pagedUsers.rows.map((u) => (
-                  <div key={u.id} className="rounded-lg border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900">
+                  <div key={u.id} className="rounded-lg border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900">
                     <div className={cn("flex items-start justify-between gap-2", !u.active && "opacity-60")}>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">{u.name}</p>
-                        <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                        <p className="truncate text-xs text-gray-500 dark:text-zinc-400">
                           {u.username}{u.phone ? ` · ${u.phone}` : ""}
                         </p>
-                        <p className={cn("truncate text-xs", branchText(u) ? "text-gray-500 dark:text-gray-400" : "font-medium text-amber-600 dark:text-amber-400")}>
+                        <p className={cn("truncate text-xs", branchText(u) ? "text-gray-500 dark:text-zinc-400" : "font-medium text-amber-600 dark:text-amber-400")}>
                           {branchText(u) || "ဆိုင်ခွဲ မသတ်မှတ်ရသေး"}
                         </p>
                       </div>
@@ -591,7 +591,7 @@ export default function UsersPage() {
                       <td className="px-3 py-2.5 font-medium">{u.name}</td>
                       <td className="px-3 py-2.5 text-xs">
                         {u.username}
-                        {u.phone && <span className="block text-gray-500 dark:text-gray-400">{u.phone}</span>}
+                        {u.phone && <span className="block text-gray-500 dark:text-zinc-400">{u.phone}</span>}
                       </td>
                       <td className="px-3 py-2.5">{roleSelect(u, "max-w-48")}</td>
                       <td className={cn("px-3 py-2.5 text-xs", !branchText(u) && "font-medium text-amber-600 dark:text-amber-400")}>
@@ -643,30 +643,30 @@ export default function UsersPage() {
                         <h3 className="min-w-0 font-semibold">{roleLabel(r.name)}</h3>
                         <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium",
                           r.isSystem
-                            ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                            : "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300")}>
+                            ? "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
+                            : "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300")}>
                           {r.isSystem ? "စနစ်ပါ အခန်းကဏ္ဍ" : "ကိုယ်ပိုင် အခန်းကဏ္ဍ"}
                         </span>
-                        <span className="ml-auto whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
+                        <span className="ml-auto whitespace-nowrap text-xs text-gray-500 dark:text-zinc-400">
                           အသုံးပြုသူ <b className="tabular-nums">{r._count.users}</b> ဦး
                         </span>
                       </div>
                       {(r.description || ROLE_DESCRIPTION_GLOSS[r.name]) && (
-                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
                           {(r.description && ROLE_DESCRIPTION_GLOSS[r.description]) || r.description}
                         </p>
                       )}
-                      <p className="mt-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+                      <p className="mt-2 text-xs font-medium text-gray-600 dark:text-zinc-300">
                         ခွင့်ပြုချက် {r.permissions.length} ခု
                       </p>
                       {expanded ? (
                         <div className="mt-1 space-y-2">
                           {groupedPerms(r.permissions).map((g) => (
                             <div key={g.heading}>
-                              <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">{g.heading}</p>
+                              <p className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400">{g.heading}</p>
                               <div className="mt-0.5 flex flex-wrap gap-1">
                                 {g.perms.map(([key, label]) => (
-                                  <span key={key} title={key} className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700 dark:bg-gray-800 dark:text-gray-200">{label}</span>
+                                  <span key={key} title={key} className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">{label}</span>
                                 ))}
                               </div>
                             </div>
@@ -675,7 +675,7 @@ export default function UsersPage() {
                       ) : (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {shown.map((p) => (
-                            <span key={p} title={p} className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700 dark:bg-gray-800 dark:text-gray-200">{permLabel(p)}</span>
+                            <span key={p} title={p} className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">{permLabel(p)}</span>
                           ))}
                         </div>
                       )}
@@ -742,9 +742,9 @@ export default function UsersPage() {
                   value={permQuery} onChange={(e) => setPermQuery(e.target.value)} className={searchInputClass} />
               </div>
             </div>
-            <div className="max-h-[50dvh] space-y-3 overflow-y-auto rounded-lg border border-gray-200 p-2.5 dark:border-gray-700 sm:max-h-80 sm:p-3">
+            <div className="max-h-[50dvh] space-y-3 overflow-y-auto rounded-lg border border-gray-200 p-2.5 dark:border-white/15 sm:max-h-80 sm:p-3">
               {permGroups.length === 0 && (
-                <p className="py-3 text-center text-sm text-gray-500 dark:text-gray-400">ရှာထားတဲ့ စာသားနဲ့ ကိုက်ညီတဲ့ ခွင့်ပြုချက် မတွေ့ပါ။</p>
+                <p className="py-3 text-center text-sm text-gray-500 dark:text-zinc-400">ရှာထားတဲ့ စာသားနဲ့ ကိုက်ညီတဲ့ ခွင့်ပြုချက် မတွေ့ပါ။</p>
               )}
               {permGroups.map((g) => {
                 const keys = g.perms.map(([key]) => key);
@@ -753,7 +753,7 @@ export default function UsersPage() {
                 return (
                   <div key={g.heading}>
                     <div className="flex items-center gap-2">
-                      <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-200">{g.heading}</h4>
+                      <h4 className="text-xs font-semibold text-gray-700 dark:text-zinc-200">{g.heading}</h4>
                       <span className="text-[11px] tabular-nums text-gray-400">{picked}/{keys.length}</span>
                       <button type="button" onClick={() => toggleGroup(keys, !allPicked)}
                         className="ml-auto flex min-h-9 items-center px-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-300 sm:min-h-8">
@@ -766,7 +766,7 @@ export default function UsersPage() {
                         return (
                           <label key={key} title={key}
                             className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-[13px] leading-snug",
-                              checked ? "border-brand-300 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/40" : "border-gray-200 dark:border-gray-700")}>
+                              checked ? "border-brand-300 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10" : "border-gray-200 dark:border-white/15")}>
                             <input
                               type="checkbox"
                               className="size-5 shrink-0 sm:size-4"

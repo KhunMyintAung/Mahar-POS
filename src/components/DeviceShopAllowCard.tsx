@@ -18,12 +18,12 @@ export function DeviceShopAllowCard() {
         hint={"Shows \"No internet at the shop?\" on this device's sign-in page, to keep a shop on this device with no account. Other devices do not show it."}
       />
       {installed ? (
-        <div className="mt-3 flex min-h-10 items-center justify-between gap-4 rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+        <div className="mt-3 flex min-h-10 items-center justify-between gap-4 rounded-lg border border-gray-200 px-3 py-2 dark:border-night-700">
           <span className="text-sm font-medium">{"Allow on this device"}</span>
           <Switch on={allowed} label="Allow on this device" onChange={setDeviceShopAllowed} />
         </div>
       ) : (
-        <p className="mt-3 text-xs text-amber-600">{"Only in the installed app (phone or computer app, or the Android app). Open the app, then turn it on here."}</p>
+        <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">{"Only in the installed app (phone or computer app, or the Android app). Open the app, then turn it on here."}</p>
       )}
     </Card>
   );

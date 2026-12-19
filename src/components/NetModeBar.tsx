@@ -76,11 +76,11 @@ export function NetModeCard() {
             onClick={() => { setNetMode(m.value); push(m.label); }}
             className={cn(
               "rounded-lg border-2 px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50",
-              mode === m.value ? "border-brand-600 bg-brand-50 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
+              mode === m.value ? "border-brand-600 bg-brand-50 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700"
             )}
           >
-            <span className="block text-sm font-semibold">{m.label}{m.value === "online" && <span className="ml-1 text-xs font-normal text-gray-500">{"(default)"}</span>}</span>
-            <span className="mt-1 block text-xs text-gray-500">{m.hint}</span>
+            <span className="block text-sm font-semibold">{m.label}{m.value === "online" && <span className="ml-1 text-xs font-normal text-gray-500 dark:text-zinc-400">{"(default)"}</span>}</span>
+            <span className="mt-1 block text-xs text-gray-500 dark:text-zinc-400">{m.hint}</span>
           </button>
         ))}
       </div>
@@ -88,13 +88,13 @@ export function NetModeCard() {
         <p className="text-xs text-amber-700 dark:text-amber-400">{"Sync later and Offline work in the installed app only: the app on the phone's home screen, the app installed on the computer, or the Android app. A browser tab is always Online only."}</p>
       )}
 
-      <div className="space-y-2 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800/60">
+      <div className="space-y-2 rounded-lg bg-gray-50 p-3 text-sm dark:bg-night-800/60">
         <p className={cn("flex items-center gap-1 font-medium", online ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400")}>
           {online ? <Wifi size={16} /> : <CloudOff size={16} />}{online ? "Connected" : "No internet"}
         </p>
         {mode !== "online" && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-gray-600 dark:text-gray-300">
+            <span className="text-xs text-gray-600 dark:text-zinc-300">
               {readyAt ? <>{"Ready offline since"} {new Date(readyAt).toLocaleString()}</> : "Not ready offline yet: press Get ready while connected."}
             </span>
             <Button size="sm" variant="secondary" className="ml-auto" onClick={prepare} disabled={preparing || !online}>
@@ -103,7 +103,7 @@ export function NetModeCard() {
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-gray-600 dark:text-gray-300">
+          <span className="text-xs text-gray-600 dark:text-zinc-300">
             {queued.length === 0 ? "Every sale has been sent." : <>{queued.length} {"sales on this device not sent yet"}</>}
             {repairOps.length > 0 && <>{" · "}{repairOps.length} {"repair changes not sent yet"}</>}
           </span>
@@ -115,7 +115,7 @@ export function NetModeCard() {
         </div>
       </div>
       {mode !== "online" && (
-        <p className="text-xs text-gray-500">{"Offline works for selling at the POS, taking in and updating repairs, and looking up items and stock. Purchases, reports and settings need the internet."}</p>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">{"Offline works for selling at the POS, taking in and updating repairs, and looking up items and stock. Purchases, reports and settings need the internet."}</p>
       )}
     </Card>
   );
@@ -180,13 +180,13 @@ export function PushNotifyCard() {
           {"On iPhone and iPad, notifications work only in the app added to the Home Screen (iOS 16.4 or later). In Safari press Share, then Add to Home Screen, open Mahar POS from the Home Screen and turn notifications on here."}
         </p>
       ) : state === "unsupported" ? (
-        <p className="text-sm text-gray-600 dark:text-gray-300">{"This browser cannot show notifications. Use Chrome, Edge, Safari or Firefox, or the installed app."}</p>
+        <p className="text-sm text-gray-600 dark:text-zinc-300">{"This browser cannot show notifications. Use Chrome, Edge, Safari or Firefox, or the installed app."}</p>
       ) : serverReady === false ? (
-        <p className="text-sm text-gray-600 dark:text-gray-300">{"Notifications are not set up on this server yet"}</p>
+        <p className="text-sm text-gray-600 dark:text-zinc-300">{"Notifications are not set up on this server yet"}</p>
       ) : (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cn("text-sm font-medium", state === "on" ? "text-green-700 dark:text-green-400" : "text-gray-600 dark:text-gray-300")}>
+            <span className={cn("text-sm font-medium", state === "on" ? "text-green-700 dark:text-green-400" : "text-gray-600 dark:text-zinc-300")}>
               {state === "on" ? "On for this device" : "Off for this device"}
             </span>
             <span className="ml-auto flex gap-2">
@@ -199,7 +199,7 @@ export function PushNotifyCard() {
           {state === "denied" && (
             <p className="text-xs text-amber-700 dark:text-amber-400">{"Notifications are blocked for this site. Allow them in the browser's site settings (the icon beside the address), then press Turn on notifications."}</p>
           )}
-          <p className="text-xs text-gray-500">{"Each person turns it on on their own devices. Signing out turns it off on this device."}</p>
+          <p className="text-xs text-gray-500 dark:text-zinc-400">{"Each person turns it on on their own devices. Signing out turns it off on this device."}</p>
         </div>
       )}
     </Card>
@@ -246,13 +246,13 @@ export function NetModeBar() {
         {online ? <Wifi size={16} /> : <CloudOff size={16} />}
         {online ? "Connected" : "No internet"}
       </span>
-      <span className="text-xs text-gray-600 dark:text-gray-300">{current.label}</span>
+      <span className="text-xs text-gray-600 dark:text-zinc-300">{current.label}</span>
       {queued.length > 0 && (
         <span className="ml-auto flex items-center gap-2">
           <button type="button" onClick={() => setListOpen(true)} className="text-xs font-medium text-amber-700 underline dark:text-amber-400">
             {pending > 0 && <>{pending} {"waiting to send"}</>}
             {pending > 0 && failed > 0 && " · "}
-            {failed > 0 && <span className="text-red-600">{failed} {"need checking"}</span>}
+            {failed > 0 && <span className="text-red-600 dark:text-red-400">{failed} {"need checking"}</span>}
           </button>
           <Button size="sm" variant="secondary" onClick={syncNow} disabled={syncing}>
             <RefreshCw size={14} className={cn("mr-1 inline", syncing && "animate-spin")} />{"Sync now"}
@@ -261,25 +261,25 @@ export function NetModeBar() {
       )}
 
       <Modal open={listOpen} onClose={() => setListOpen(false)} title="Sales on this device" wide>
-        <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
+        <p className="mb-3 text-sm text-gray-600 dark:text-zinc-300">
           {"These sales were made without the internet. They are not in the shop's books, stock or wallets until they are sent."}
         </p>
-        <ul className="divide-y divide-gray-100 rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+        <ul className="divide-y divide-gray-100 rounded-md border border-gray-200 dark:divide-night-800 dark:border-night-750">
           {queued.map((s) => (
             <li key={s.clientRef} className="flex flex-wrap items-center gap-2 p-2 text-sm">
               <span className="font-mono">{s.receipt.txnNo}</span>
-              <span className="text-gray-500">{new Date(s.at).toLocaleString()}</span>
+              <span className="text-gray-500 dark:text-zinc-400">{new Date(s.at).toLocaleString()}</span>
               <span className="font-medium">{fmtMoney(s.total)} MMK</span>
               <span className={cn("rounded px-1.5 text-xs", s.status === "failed" ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200")}>
                 {s.status === "failed" ? "Not accepted" : "Waiting"}
               </span>
-              {s.error && <span className="w-full text-xs text-red-600">{s.error}</span>}
+              {s.error && <span className="w-full text-xs text-red-600 dark:text-red-400">{s.error}</span>}
               {s.status === "failed" && (
-                <Button size="sm" variant="ghost" className="ml-auto text-red-600" onClick={() => setRemoving(s)}>{"Remove"}</Button>
+                <Button size="sm" variant="ghost" className="ml-auto text-red-600 dark:text-red-400" onClick={() => setRemoving(s)}>{"Remove"}</Button>
               )}
             </li>
           ))}
-          {queued.length === 0 && <li className="p-3 text-sm text-gray-500">{"Nothing waiting. Every sale has been sent."}</li>}
+          {queued.length === 0 && <li className="p-3 text-sm text-gray-500 dark:text-zinc-400">{"Nothing waiting. Every sale has been sent."}</li>}
         </ul>
         <div className="mt-3 flex justify-end">
           <Button onClick={syncNow} disabled={syncing || queued.length === 0}>
@@ -337,13 +337,13 @@ export function RepairSyncBar() {
         {online ? <Wifi size={16} /> : <CloudOff size={16} />}
         {online ? "Connected" : "No internet"}
       </span>
-      <span className="text-xs text-gray-600 dark:text-gray-300">{MODES.find((m) => m.value === mode)?.label}</span>
+      <span className="text-xs text-gray-600 dark:text-zinc-300">{MODES.find((m) => m.value === mode)?.label}</span>
       {ops.length > 0 && (
         <span className="ml-auto flex items-center gap-2">
           <button type="button" onClick={() => setListOpen(true)} className="text-xs font-medium text-amber-700 underline dark:text-amber-400">
             {pending > 0 && <>{pending} {"waiting to send"}</>}
             {pending > 0 && failed.length > 0 && " · "}
-            {failed.length > 0 && <span className="text-red-600">{failed.length} {"need checking"}</span>}
+            {failed.length > 0 && <span className="text-red-600 dark:text-red-400">{failed.length} {"need checking"}</span>}
           </button>
           <Button size="sm" variant="secondary" onClick={syncNow} disabled={syncing}>
             <RefreshCw size={14} className={cn("mr-1 inline", syncing && "animate-spin")} />{"Sync now"}
@@ -351,26 +351,26 @@ export function RepairSyncBar() {
         </span>
       )}
       <Modal open={listOpen} onClose={() => setListOpen(false)} title="Repair changes on this device" wide>
-        <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
+        <p className="mb-3 text-sm text-gray-600 dark:text-zinc-300">
           {"Made without the internet. They are not in the shop's books or wallets until they are sent; each is dated when it was made."}
         </p>
-        <ul className="divide-y divide-gray-100 rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+        <ul className="divide-y divide-gray-100 rounded-md border border-gray-200 dark:divide-night-800 dark:border-night-750">
           {ops.map((o) => (
             <li key={o.clientRef} className="flex flex-wrap items-center gap-2 p-2 text-sm">
               <span className="font-medium">{KIND[o.kind]}</span>
               {o.job && <span className="font-mono">{o.job.jobNo}</span>}
               {o.kind === "status" && <span>{String(o.body.status)}</span>}
-              <span className="text-gray-500">{new Date(o.at).toLocaleString()}</span>
+              <span className="text-gray-500 dark:text-zinc-400">{new Date(o.at).toLocaleString()}</span>
               <span className={cn("rounded px-1.5 text-xs", o.status === "failed" ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200")}>
                 {o.status === "failed" ? "Not accepted" : "Waiting"}
               </span>
-              {o.error && <span className="w-full text-xs text-red-600">{o.error}</span>}
+              {o.error && <span className="w-full text-xs text-red-600 dark:text-red-400">{o.error}</span>}
               {o.status === "failed" && userId && (
-                <Button size="sm" variant="ghost" className="ml-auto text-red-600" onClick={() => dropRepairOp(userId, o.clientRef)}>{"Remove"}</Button>
+                <Button size="sm" variant="ghost" className="ml-auto text-red-600 dark:text-red-400" onClick={() => dropRepairOp(userId, o.clientRef)}>{"Remove"}</Button>
               )}
             </li>
           ))}
-          {ops.length === 0 && <li className="p-3 text-sm text-gray-500">{"Nothing waiting. Every repair change has been sent."}</li>}
+          {ops.length === 0 && <li className="p-3 text-sm text-gray-500 dark:text-zinc-400">{"Nothing waiting. Every repair change has been sent."}</li>}
         </ul>
         <div className="mt-3 flex justify-end">
           <Button onClick={syncNow} disabled={syncing || ops.length === 0}>

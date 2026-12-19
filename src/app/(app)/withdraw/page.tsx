@@ -114,9 +114,9 @@ export default function WithdrawPage() {
       <PageHeader
         title={<>Owner withdrawal</>}
         lead={totals.length > 0 && (
-          <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-gray-300">
+          <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-zinc-300">
             {totals.map((total) => (
-              <span key={total.currency} className="whitespace-nowrap"><span>{`Total withdrawn (${total.currency})`}</span>: <b className="tabular-nums text-red-600">{`${fmtMoney(total.amount)} ${total.currency}`}</b></span>
+              <span key={total.currency} className="whitespace-nowrap"><span>{`Total withdrawn (${total.currency})`}</span>: <b className="tabular-nums text-red-600 dark:text-red-400">{`${fmtMoney(total.amount)} ${total.currency}`}</b></span>
             ))}
           </span>
         )}
@@ -137,7 +137,7 @@ export default function WithdrawPage() {
               <td className="px-3 py-2 text-xs">{item.date}</td>
               <td className="px-3 py-2 text-xs">{walletName(item.walletId)}</td>
               <td className="px-3 py-2 text-xs">{item.description ?? "-"}</td>
-              <td className="px-3 py-2 text-right font-medium tabular-nums text-red-600">
+              <td className="px-3 py-2 text-right font-medium tabular-nums text-red-600 dark:text-red-400">
                 -{fmtMoney(item.amount)} {item.currency}
               </td>
               <td className="px-3 py-2">
@@ -198,7 +198,7 @@ export default function WithdrawPage() {
 
       <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Void withdrawal">
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">The withdrawn amount will be returned to the wallet. This action is logged.</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">The withdrawn amount will be returned to the wallet. This action is logged.</p>
           <Input label="Reason (required)" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setReverseId(null)}>Cancel</Button>

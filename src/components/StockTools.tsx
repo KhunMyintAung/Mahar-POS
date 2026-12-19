@@ -55,11 +55,11 @@ function RepairJobPicker({ jobs, value, onChange, walkIn, onWalkIn, partName, re
 }) {
   const [q, setQ] = useState("");
   const picked = jobs.find((j) => j.id === value);
-  const field = "min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm";
+  const field = "min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm";
   if (walkIn) {
     return (
       <div>
-        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Walk-in (no repair voucher)</span>
+        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">Walk-in (no repair voucher)</span>
         <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2 dark:border-amber-800 dark:bg-amber-950/30">
           <div className="grid grid-cols-2 gap-2">
             <input value={walkIn.name} onChange={(e) => onWalkIn({ ...walkIn, name: e.target.value })} placeholder="Customer" className={field} />
@@ -67,8 +67,8 @@ function RepairJobPicker({ jobs, value, onChange, walkIn, onWalkIn, partName, re
           </div>
           <input value={walkIn.device} onChange={(e) => onWalkIn({ ...walkIn, device: e.target.value })} placeholder="Device, e.g. Vivo Y17s" className={field} />
           <div className="flex items-center justify-between text-xs">
-            <span className="text-gray-500">All optional — kept on the stock record.</span>
-            <button type="button" className="text-brand-600" onClick={() => onWalkIn(null)}>Change</button>
+            <span className="text-gray-500 dark:text-zinc-400">All optional — kept on the stock record.</span>
+            <button type="button" className="text-brand-600 dark:text-brand-400" onClick={() => onWalkIn(null)}>Change</button>
           </div>
         </div>
       </div>
@@ -87,29 +87,29 @@ function RepairJobPicker({ jobs, value, onChange, walkIn, onWalkIn, partName, re
     .slice(0, 5);
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{returning ? "Back from repair job (optional, takes the part cost off it)" : "Repair ID (မရွေးလည်း ရသည် — ရွေးရင် ပြင်ခ ထဲ ပေါင်းပါမည်)"}</span>
+      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">{returning ? "Back from repair job (optional, takes the part cost off it)" : "Repair ID (မရွေးလည်း ရသည် — ရွေးရင် ပြင်ခ ထဲ ပေါင်းပါမည်)"}</span>
       {picked ? (
         <div className="flex items-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-sm dark:border-brand-800 dark:bg-brand-950/40">
           <span className="min-w-0 flex-1 truncate"><b>{picked.jobNo}</b> · {picked.deviceBrand} {picked.deviceModel}{picked.customerName ? ` · ${picked.customerName}` : ""}</span>
-          <button type="button" className="shrink-0 text-xs text-brand-600" onClick={() => onChange("")}>Change</button>
+          <button type="button" className="shrink-0 text-xs text-brand-600 dark:text-brand-400" onClick={() => onChange("")}>Change</button>
         </div>
       ) : (
         <>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no or model, e.g. MS1215 or A17K"
-            className="min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm" />
-          {(matches.length > 0 || needle) && <div className="mt-1 divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+            className="min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm" />
+          {(matches.length > 0 || needle) && <div className="mt-1 divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-700">
             {matches.map((j) => (
               <button key={j.id} type="button" onClick={() => { onChange(j.id); setQ(""); }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800">
-                <span className="min-w-0 flex-1 truncate"><b>{j.deviceBrand} {j.deviceModel}</b>{j.customerName ? ` · ${j.customerName}` : ""} <span className="text-xs text-gray-400">{j.jobNo}</span></span>
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-night-800">
+                <span className="min-w-0 flex-1 truncate"><b>{j.deviceBrand} {j.deviceModel}</b>{j.customerName ? ` · ${j.customerName}` : ""} <span className="text-xs text-gray-400 dark:text-zinc-500">{j.jobNo}</span></span>
                 {fits(j) && <span className="shrink-0 rounded bg-green-100 px-1.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Suggested</span>}
-                <span className="shrink-0 text-xs text-gray-500">{JOB_STATUS_LABEL[j.status] ?? j.status}</span>
+                <span className="shrink-0 text-xs text-gray-500 dark:text-zinc-400">{JOB_STATUS_LABEL[j.status] ?? j.status}</span>
               </button>
             ))}
-            {matches.length === 0 && <p className="px-3 py-2 text-xs text-gray-400">{jobs.length ? "No repair matches" : "No repairs waiting"}</p>}
+            {matches.length === 0 && <p className="px-3 py-2 text-xs text-gray-400 dark:text-zinc-500">{jobs.length ? "No repair matches" : "No repairs waiting"}</p>}
           </div>}
           <div className="mt-1.5 flex items-center justify-between gap-2">
-            <p className="text-xs text-gray-500">Type the voucher no or model to find the repair.</p>
+            <p className="text-xs text-gray-500 dark:text-zinc-400">Type the voucher no or model to find the repair.</p>
             {!returning && <button type="button" onClick={() => { onChange(""); onWalkIn({ name: "", phone: "", device: "" }); }} className="shrink-0 rounded-md border border-amber-300 px-2 py-1 text-xs font-medium text-amber-800 dark:border-amber-800 dark:text-amber-300">
               Walk-in (no voucher)
             </button>}
@@ -258,7 +258,7 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
       title={`လက်ကျန်ညှိမည် · ${adjustTarget?.name ?? ""}`}
       footer={
         <>
-          <span className={cn("mr-auto self-center text-sm font-medium tabular-nums", qty > 0 ? "text-green-600" : qty < 0 ? "text-red-600" : "text-gray-400")}>
+          <span className={cn("mr-auto self-center text-sm font-medium tabular-nums", qty > 0 ? "text-green-600 dark:text-emerald-400" : qty < 0 ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-zinc-500")}>
             {diffLabel}
           </span>
           <Button variant="secondary" className="min-h-11 px-4" onClick={onClose}>မလုပ်တော့ပါ</Button>
@@ -279,19 +279,19 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
           </Select>
         )}
 
-        <div className="flex items-end justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3 dark:bg-gray-800/60">
-          <span className="text-sm text-gray-500 dark:text-gray-400">လက်ရှိ လက်ကျန်</span>
-          <span className="text-3xl font-bold tabular-nums text-gray-900 dark:text-gray-100">
-            {current.toLocaleString()}{adjustTarget?.unit ? <span className="ml-1 text-sm font-medium text-gray-500">{adjustTarget.unit}</span> : null}
+        <div className="flex items-end justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3 dark:bg-night-800/60">
+          <span className="text-sm text-gray-500 dark:text-zinc-400">လက်ရှိ လက်ကျန်</span>
+          <span className="text-3xl font-bold tabular-nums text-gray-900 dark:text-zinc-100">
+            {current.toLocaleString()}{adjustTarget?.unit ? <span className="ml-1 text-sm font-medium text-gray-500 dark:text-zinc-400">{adjustTarget.unit}</span> : null}
           </span>
         </div>
 
         {adjustTarget?.trackSerial ? (
           <>
             {direction === "either" && (
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-gray-800">
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">
                 {(["out", "in"] as const).map((w) => (
-                  <button key={w} type="button" onClick={() => { setAdjustWay(w); setAdjustImeis([]); }} className={cn("min-h-10 rounded-md font-medium", adjustWay === w ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
+                  <button key={w} type="button" onClick={() => { setAdjustWay(w); setAdjustImeis([]); }} className={cn("min-h-10 rounded-md font-medium", adjustWay === w ? "bg-white shadow dark:bg-night-750" : "text-gray-500 dark:text-zinc-400")}>
                     {w === "out" ? "ဖုန်း ထုတ်မည်" : "ဖုန်း ထည့်မည်"}
                   </button>
                 ))}
@@ -308,10 +308,10 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
           </>
         ) : (
           <div>
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">အသစ် လက်ကျန်</span>
+            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">အသစ် လက်ကျန်</span>
             <div className="flex items-stretch gap-2">
               <button type="button" aria-label="တစ်ခု လျော့မည်" onClick={() => step(-1)}
-                className="min-h-12 w-12 shrink-0 rounded-lg border border-gray-300 text-xl font-bold text-gray-700 active:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:active:bg-gray-800">−</button>
+                className="min-h-12 w-12 shrink-0 rounded-lg border border-gray-300 text-xl font-bold text-gray-700 active:bg-gray-100 dark:border-night-700 dark:text-zinc-200 dark:active:bg-night-800">−</button>
               <input
                 aria-label="အသစ် လက်ကျန်"
                 value={newQty}
@@ -319,16 +319,16 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
                 pattern="[0-9]*"
                 onChange={(e) => setNewQty(e.target.value.replace(/[^\d]/g, ""))}
                 onFocus={(e) => e.target.select()}
-                className="min-h-12 w-full min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-center text-2xl font-bold tabular-nums text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100"
+                className="min-h-12 w-full min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-center text-2xl font-bold tabular-nums text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800/80 dark:text-zinc-100"
               />
               <button type="button" aria-label="တစ်ခု တိုးမည်" onClick={() => step(1)}
-                className="min-h-12 w-12 shrink-0 rounded-lg border border-gray-300 text-xl font-bold text-gray-700 active:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:active:bg-gray-800">+</button>
+                className="min-h-12 w-12 shrink-0 rounded-lg border border-gray-300 text-xl font-bold text-gray-700 active:bg-gray-100 dark:border-night-700 dark:text-zinc-200 dark:active:bg-night-800">+</button>
             </div>
             {invalid
-              ? <p className="mt-1 text-sm text-red-600">အရေအတွက် ထည့်ပါ (၀ နှင့်အထက်)</p>
+              ? <p className="mt-1 text-sm text-red-600 dark:text-red-400">အရေအတွက် ထည့်ပါ (၀ နှင့်အထက်)</p>
               : wrongWay
-                ? <p className="mt-1 text-sm text-red-600">{direction === "out" ? "ဒီအကြောင်းရင်းနဲ့ လက်ကျန် တိုးလို့ မရပါ" : "ဒီအကြောင်းရင်းနဲ့ လက်ကျန် လျော့လို့ မရပါ"}</p>
-                : diff !== 0 && <p className={cn("mt-1 text-sm font-medium tabular-nums", diff > 0 ? "text-green-600" : "text-red-600")}>{diffLabel}</p>}
+                ? <p className="mt-1 text-sm text-red-600 dark:text-red-400">{direction === "out" ? "ဒီအကြောင်းရင်းနဲ့ လက်ကျန် တိုးလို့ မရပါ" : "ဒီအကြောင်းရင်းနဲ့ လက်ကျန် လျော့လို့ မရပါ"}</p>
+                : diff !== 0 && <p className={cn("mt-1 text-sm font-medium tabular-nums", diff > 0 ? "text-green-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>{diffLabel}</p>}
           </div>
         )}
 
@@ -425,13 +425,13 @@ export function StockMovements() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-gray-800">
+        <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">
           {(["day", "month"] as const).map((k) => (
             <button
               key={k}
               type="button"
               onClick={() => choosePeriodKind(k)}
-              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-brand-600 text-white shadow" : "text-gray-500")}
+              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-brand-600 text-white shadow" : "text-gray-500 dark:text-zinc-400")}
             >
               {k === "day" ? "Day" : "Month"}
             </button>
@@ -444,7 +444,7 @@ export function StockMovements() {
             value={period}
             max={periodKind === "month" ? today().slice(0, 7) : today()}
             onChange={(e) => { if (e.target.value) { setMoveType("ALL"); setPeriod(e.target.value); } }}
-            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-night-700 dark:bg-night-800"
           />
           <Button
             size="sm"
@@ -464,7 +464,7 @@ export function StockMovements() {
             aria-label="Category"
             value={category}
             onChange={(e) => { setCategory(e.target.value); setMoveType("ALL"); }}
-            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-night-700 dark:bg-night-800"
           >
             <option value="ALL">All categories</option>
             {category !== "ALL" && !categories.includes(category) && <option value={category}>{category}</option>}
@@ -488,22 +488,22 @@ export function StockMovements() {
         <Card className="space-y-2 p-0">
           <button type="button" onClick={() => setShowDays(!showDays)} className="flex w-full items-center justify-between px-4 pt-3 text-sm font-medium">
             <span>{"Day by day"}</span>
-            <span className="text-xs text-brand-600">{showDays ? "Hide" : "Show"}</span>
+            <span className="text-xs text-brand-600 dark:text-brand-400">{showDays ? "Hide" : "Show"}</span>
           </button>
           {showDays && (
             <Table headers={seeCost ? ["Day", "In", "Out", "In value", "Out value"] : ["Day", "In", "Out"]} rightAlign={seeCost ? [1, 2, 3, 4] : [1, 2]}>
               {byDay.map(([d, r]) => (
                 <tr key={d}>
                   <td className="px-3 py-2 text-sm tabular-nums">{d}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-green-600">{r.stockIn ? `+${r.stockIn.toLocaleString()}` : "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-red-600">{r.stockOut ? `−${r.stockOut.toLocaleString()}` : "—"}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-green-600 dark:text-emerald-400">{r.stockIn ? `+${r.stockIn.toLocaleString()}` : "—"}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{r.stockOut ? `−${r.stockOut.toLocaleString()}` : "—"}</td>
                   {seeCost && <td className="px-3 py-2 text-right tabular-nums">{r.inValue ? fmtMoney(r.inValue.toString(), cur) : "—"}</td>}
                   {seeCost && <td className="px-3 py-2 text-right tabular-nums">{r.outValue ? fmtMoney(r.outValue.toString(), cur) : "—"}</td>}
                 </tr>
               ))}
             </Table>
           )}
-          {seeCost && <p className="px-4 pb-3 text-xs text-gray-500">{"Purchases are valued at the price paid; everything else at the item’s cost price now."}</p>}
+          {seeCost && <p className="px-4 pb-3 text-xs text-gray-500 dark:text-zinc-400">{"Purchases are valued at the price paid; everything else at the item’s cost price now."}</p>}
         </Card>
       )}
       {/* Filter by what happened: every part used in repairs, everything damaged… */}
@@ -517,11 +517,11 @@ export function StockMovements() {
               "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium",
               moveType === t
                 ? "border-brand-600 bg-brand-600 text-white"
-                : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+                : "border-gray-200 bg-white text-gray-700 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200"
             )}
           >
             {t === "ALL" ? "All" : MOVEMENT_LABELS[t] ?? t.replace(/_/g, " ")}
-            <span className={cn("rounded-full px-1.5 text-xs", moveType === t ? "bg-white/20" : "bg-gray-100 dark:bg-gray-800")}>
+            <span className={cn("rounded-full px-1.5 text-xs", moveType === t ? "bg-white/20" : "bg-gray-100 dark:bg-night-800")}>
               {t === "ALL" ? movements.length : movements.filter((m) => m.type === t).length}
             </span>
           </button>
@@ -531,22 +531,22 @@ export function StockMovements() {
       <Table headers={seeCost ? ["Date", "Item", "Type", "Qty", "Bought at", "After", "Notes"] : ["Date", "Item", "Type", "Qty", "After", "Notes"]} rightAlign={seeCost ? [3, 4, 5] : [3, 4]}>
         {pageRows.map((m) => (
           <tr key={m.id}>
-            <td className="px-3 py-2 text-xs text-gray-500">{fmtDateTime(m.createdAt)}</td>
+            <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(m.createdAt)}</td>
             <td className="px-3 py-2">{m.item.name}</td>
             <td className="px-3 py-2 text-xs">{MOVEMENT_LABELS[m.type] ?? m.type.replace(/_/g, " ")}</td>
-            <td className={cn("px-3 py-2 text-right font-medium tabular-nums", m.quantity > 0 ? "text-green-600" : "text-red-600")}>
+            <td className={cn("px-3 py-2 text-right font-medium tabular-nums", m.quantity > 0 ? "text-green-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>
               {m.quantity > 0 ? "+" : ""}{m.quantity}
             </td>
             {seeCost && (
               <td className="px-3 py-2 text-right tabular-nums">
                 {m.bought ? <>
                   <div className="font-medium">{fmtMoney(m.bought.unitCost, cur)}</div>
-                  <div className="text-xs text-gray-500">{m.bought.txnNo}{m.bought.supplier ? ` · ${m.bought.supplier}` : ""}</div>
-                </> : <span className="text-gray-400">—</span>}
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">{m.bought.txnNo}{m.bought.supplier ? ` · ${m.bought.supplier}` : ""}</div>
+                </> : <span className="text-gray-400 dark:text-zinc-500">—</span>}
               </td>
             )}
             <td className="px-3 py-2 text-right tabular-nums">{m.qtyAfter}</td>
-            <td className="px-3 py-2 text-xs text-gray-500">{m.notes ?? ""}</td>
+            <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{m.notes ?? ""}</td>
           </tr>
         ))}
       </Table>

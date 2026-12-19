@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<ImeiUnit["status"], string> = { IN_STOCK: "In stock",
 const STATUS_TONE: Record<ImeiUnit["status"], string> = {
   IN_STOCK: "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300",
   SOLD: "bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300",
-  REMOVED: "bg-gray-100 text-gray-500 dark:bg-gray-800",
+  REMOVED: "bg-gray-100 text-gray-500 dark:text-zinc-400 dark:bg-night-800",
 };
 
 function StatusTag({ status }: { status: ImeiUnit["status"] }) {
@@ -81,9 +81,9 @@ export function ImeiListModal({ item, branchId, stockQty, canAdjust, onClose, on
     <Modal open onClose={onClose} title={`IMEIs · ${item.name}`} wide>
       <div className="space-y-4">
         <div className="grid grid-cols-3 gap-2 text-center text-sm">
-          <div className="rounded-lg bg-gray-50 p-2 dark:bg-gray-800/60"><div className="text-xs text-gray-500">In stock</div><b className="tabular-nums">{stockQty}</b></div>
-          <div className="rounded-lg bg-gray-50 p-2 dark:bg-gray-800/60"><div className="text-xs text-gray-500">With IMEI</div><b className="tabular-nums">{inStock}</b></div>
-          <div className={cn("rounded-lg p-2", room > 0 ? "bg-amber-50 dark:bg-amber-950/30" : "bg-gray-50 dark:bg-gray-800/60")}><div className="text-xs text-gray-500">Without IMEI</div><b className="tabular-nums">{room}</b></div>
+          <div className="rounded-lg bg-gray-50 p-2 dark:bg-night-800/60"><div className="text-xs text-gray-500 dark:text-zinc-400">In stock</div><b className="tabular-nums">{stockQty}</b></div>
+          <div className="rounded-lg bg-gray-50 p-2 dark:bg-night-800/60"><div className="text-xs text-gray-500 dark:text-zinc-400">With IMEI</div><b className="tabular-nums">{inStock}</b></div>
+          <div className={cn("rounded-lg p-2", room > 0 ? "bg-amber-50 dark:bg-amber-950/30" : "bg-gray-50 dark:bg-night-800/60")}><div className="text-xs text-gray-500 dark:text-zinc-400">Without IMEI</div><b className="tabular-nums">{room}</b></div>
         </div>
 
         {canAdjust && room > 0 && (
@@ -94,10 +94,10 @@ export function ImeiListModal({ item, branchId, stockQty, canAdjust, onClose, on
               onChange={(e) => setText(e.target.value)}
               rows={4}
               placeholder="Scan or type IMEIs, one per line"
-              className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-gray-700 dark:bg-gray-800"
+              className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-night-700 dark:bg-night-800"
             />
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className={cn(typed.length > room || dup ? "text-red-600" : "text-gray-500")}>
+              <span className={cn(typed.length > room || dup ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-zinc-400")}>
                 {dup ? `IMEI ${dup} is entered twice` : `${typed.length} of ${room} entered`}
               </span>
               <Button size="sm" disabled={busy || typed.length === 0 || typed.length > room || Boolean(dup)} onClick={register}>Record</Button>
@@ -105,15 +105,15 @@ export function ImeiListModal({ item, branchId, stockQty, canAdjust, onClose, on
           </div>
         )}
 
-        {units === null ? <p className="text-sm text-gray-500">Loading…</p> : units.length === 0 ? (
-          <p className="text-sm text-gray-500">No IMEIs recorded for this item yet.</p>
+        {units === null ? <p className="text-sm text-gray-500 dark:text-zinc-400">Loading…</p> : units.length === 0 ? (
+          <p className="text-sm text-gray-500 dark:text-zinc-400">No IMEIs recorded for this item yet.</p>
         ) : (
-          <div className="max-h-[45vh] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+          <div className="max-h-[45vh] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-700">
             {units.map((u) => (
               <div key={u.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <span className="font-mono">{u.imei}</span>
                 <StatusTag status={u.status} />
-                <span className="ml-auto text-xs text-gray-500">{whereNow(u)}</span>
+                <span className="ml-auto text-xs text-gray-500 dark:text-zinc-400">{whereNow(u)}</span>
               </div>
             ))}
           </div>
@@ -144,14 +144,14 @@ export function ImeiMatches({ query }: { query: string }) {
 
   if (!isImei || !found || found.needle !== needle || found.units.length === 0) return null;
   return (
-    <div className="divide-y divide-gray-100 rounded-lg border border-brand-200 bg-brand-50/40 dark:divide-gray-800 dark:border-brand-900 dark:bg-brand-950/20">
+    <div className="divide-y divide-gray-100 rounded-lg border border-brand-200 bg-brand-50/40 dark:divide-night-800 dark:border-brand-900 dark:bg-brand-950/20">
       <div className="px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300">IMEI match</div>
       {found.units.map((u) => (
         <div key={u.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
           <span className="font-mono">{u.imei}</span>
           <span className="font-medium">{u.itemName}</span>
           <StatusTag status={u.status} />
-          <span className="ml-auto text-xs text-gray-500">{whereNow(u)}</span>
+          <span className="ml-auto text-xs text-gray-500 dark:text-zinc-400">{whereNow(u)}</span>
         </div>
       ))}
     </div>
@@ -188,19 +188,19 @@ export function ImeiAdjustFields({ itemId, branchId, direction, value, onChange 
           onChange={(e) => { setText(e.target.value); onChange(splitImeis(e.target.value)); }}
           rows={3}
           placeholder="Scan or type IMEIs, one per line"
-          className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-gray-700 dark:bg-gray-800"
+          className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-night-700 dark:bg-night-800"
         />
-        <span className="text-xs text-gray-500">{value.length} phone(s)</span>
+        <span className="text-xs text-gray-500 dark:text-zinc-400">{value.length} phone(s)</span>
       </div>
     );
   }
   return (
     <div className="space-y-1">
       <span className="text-sm font-medium">Which phones?</span>
-      {inStock === null ? <p className="text-xs text-gray-500">Loading…</p> : inStock.length === 0 ? (
-        <p className="text-xs text-amber-700">No IMEIs recorded in stock here. Record them first with the IMEIs button.</p>
+      {inStock === null ? <p className="text-xs text-gray-500 dark:text-zinc-400">Loading…</p> : inStock.length === 0 ? (
+        <p className="text-xs text-amber-700 dark:text-amber-300">No IMEIs recorded in stock here. Record them first with the IMEIs button.</p>
       ) : (
-        <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+        <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-night-700">
           {inStock.map((imei) => (
             <label key={imei} className="flex items-center gap-2 font-mono text-sm">
               <input
@@ -213,7 +213,7 @@ export function ImeiAdjustFields({ itemId, branchId, direction, value, onChange 
           ))}
         </div>
       )}
-      <span className="text-xs text-gray-500">{value.length} phone(s) selected</span>
+      <span className="text-xs text-gray-500 dark:text-zinc-400">{value.length} phone(s) selected</span>
     </div>
   );
 }

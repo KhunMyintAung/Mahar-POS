@@ -42,7 +42,7 @@ function DonationCard({ item }: { item: Donation }) {
   }, [item.payload]);
 
   return (
-    <article className="overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-950">
+    <article className="overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-white/10 dark:bg-zinc-950">
       <div className="relative grid aspect-square place-items-center bg-white p-3 dark:bg-gray-100">
         {qr ? (
           <Image src={qr} alt={`${item.title} QR code`} fill unoptimized className="object-contain p-3" />
@@ -53,10 +53,10 @@ function DonationCard({ item }: { item: Donation }) {
           </div>
         )}
       </div>
-      <div className="border-t border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-        <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">{item.subtitle}</span>
+      <div className="border-t border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
+        <span className="text-xs font-semibold text-teal-700 dark:text-brand-300">{item.subtitle}</span>
         <h3 className="mt-1 text-base font-bold">{item.title}</h3>
-        <p className="mt-2 break-all text-xs leading-5 text-gray-600 dark:text-gray-300">{item.name}</p>
+        <p className="mt-2 break-all text-xs leading-5 text-gray-600 dark:text-zinc-300">{item.name}</p>
       </div>
     </article>
   );
@@ -69,18 +69,18 @@ interface ShownFeedback { id: string; shopName: string; userName: string; rating
 function TopDonations({ list }: { list: GivenDonation[] }) {
   if (list.length === 0) return null;
   return (
-    <div className="border-t border-gray-200 p-4 dark:border-gray-800">
+    <div className="border-t border-gray-200 p-4 dark:border-white/10">
       <h3 className="flex items-center gap-2 text-sm font-bold"><Trophy size={16} className="text-amber-500" />Top Donations</h3>
-      <p className="mt-0.5 text-xs text-gray-500">Thank you for supporting Mahar Mini POS.</p>
-      <ol className="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+      <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">Thank you for supporting Mahar Mini POS.</p>
+      <ol className="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/10">
         {list.map((d, i) => (
-          <li key={d.id} className={cn("flex items-center gap-3 px-3 py-2 text-sm", i === 0 && "bg-amber-50/70 dark:bg-amber-900/10")}>
+          <li key={d.id} className={cn("flex items-center gap-3 px-3 py-2 text-sm", i === 0 && "bg-amber-50/70 dark:bg-amber-500/10")}>
             <span className="w-6 text-center text-xs font-semibold text-gray-400">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <div className="break-words font-semibold">{d.name}</div>
-              <div className="text-xs text-gray-500">{[d.method, d.date && d.date.split("-").reverse().join(".")].filter(Boolean).join(" · ")}</div>
+              <div className="text-xs text-gray-500 dark:text-zinc-400">{[d.method, d.date && d.date.split("-").reverse().join(".")].filter(Boolean).join(" · ")}</div>
             </div>
-            <b className="whitespace-nowrap tabular-nums text-teal-700 dark:text-teal-400">{`${d.amount.toLocaleString("en-US")} Ks`}</b>
+            <b className="whitespace-nowrap tabular-nums text-teal-700 dark:text-brand-300">{`${d.amount.toLocaleString("en-US")} Ks`}</b>
           </li>
         ))}
       </ol>
@@ -111,29 +111,29 @@ function UserFeedback({ list }: { list: ShownFeedback[] }) {
   }
 
   return (
-    <section className="border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-      <header className="flex items-start justify-between gap-4 border-b border-gray-200 p-4 dark:border-gray-800">
+    <section className="border border-gray-200 bg-white dark:border-white/10 dark:bg-zinc-900">
+      <header className="flex items-start justify-between gap-4 border-b border-gray-200 p-4 dark:border-white/10">
         <div><span className="text-xs font-bold text-brand-700 dark:text-brand-400">USER FEEDBACK</span>
           <h2 className="mt-1 text-lg font-bold">What shops say</h2>
-          <p className="mt-1 text-sm text-gray-500">Tell us what works, what is hard, or what you want next.</p></div>
+          <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">Tell us what works, what is hard, or what you want next.</p></div>
         <MessageSquareHeart className="text-brand-700 dark:text-brand-400" size={28} />
       </header>
       <div className="grid gap-4 p-4 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-2">
-          {list.length === 0 && <p className="text-sm text-gray-500">No feedback shown yet. Be the first!</p>}
+          {list.length === 0 && <p className="text-sm text-gray-500 dark:text-zinc-400">No feedback shown yet. Be the first!</p>}
           {list.map((f) => (
-            <article key={f.id} className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-950">
+            <article key={f.id} className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-white/10 dark:bg-zinc-950">
               <div className="flex flex-wrap items-center gap-x-2 text-sm">
                 <b>{f.shopName}</b>
-                <span className="text-xs text-gray-500">{f.userName}</span>
-                {f.rating && <span className="text-xs text-amber-500">{"★".repeat(f.rating)}<span className="text-gray-300 dark:text-gray-600">{"★".repeat(5 - f.rating)}</span></span>}
+                <span className="text-xs text-gray-500 dark:text-zinc-400">{f.userName}</span>
+                {f.rating && <span className="text-xs text-amber-500">{"★".repeat(f.rating)}<span className="text-gray-300 dark:text-zinc-600">{"★".repeat(5 - f.rating)}</span></span>}
                 <span className="ml-auto text-[11px] text-gray-400">{fmtDateTime(f.createdAt)}</span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-gray-300">{f.message}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-zinc-300">{f.message}</p>
             </article>
           ))}
         </div>
-        <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-800">
+        <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-white/10">
           <h3 className="text-sm font-semibold">Send your feedback</h3>
           {sent ? (
             <div className="space-y-2">
@@ -145,14 +145,14 @@ function UserFeedback({ list }: { list: ShownFeedback[] }) {
               <div className="flex gap-1" role="radiogroup" aria-label="Rating">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" aria-label={`${n} stars`} onClick={() => setRating(rating === n ? null : n)}
-                    className={cn("rounded p-0.5", rating && n <= rating ? "text-amber-500" : "text-gray-300 dark:text-gray-600")}>
+                    className={cn("rounded p-0.5", rating && n <= rating ? "text-amber-500" : "text-gray-300 dark:text-zinc-600")}>
                     <Star size={22} fill="currentColor" />
                   </button>
                 ))}
               </div>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={1000}
                 placeholder="Write your feedback…"
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm" />
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base outline-none focus:border-brand-500 dark:border-white/15 dark:bg-zinc-800 sm:text-sm" />
               <Button size="sm" disabled={busy || message.trim().length < 3} onClick={send}>Send feedback</Button>
             </>
           )}
@@ -191,33 +191,33 @@ export default function AboutPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <section className="bg-teal-950 px-5 py-8 text-white sm:px-8">
-        <span className="text-xs font-bold uppercase tracking-wide text-teal-200">About Us</span>
+      <section className="bg-teal-950 px-5 py-8 text-white dark:bg-zinc-900 dark:ring-1 dark:ring-white/10 sm:px-8">
+        <span className="text-xs font-bold uppercase tracking-wide text-teal-200 dark:text-brand-300">About Us</span>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <MaharLogo size={148} className="rounded-xl bg-white" />
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{about.appName}</h1>
-            <p className="mt-1 text-sm text-teal-100">Version {about.version}</p>
+            <p className="mt-1 text-sm text-teal-100 dark:text-zinc-400">Version {about.version}</p>
           </div>
         </div>
-        <p className="mt-5 max-w-2xl text-sm leading-6 text-teal-50">{about.description}</p>
-        <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-teal-100">
+        <p className="mt-5 max-w-2xl text-sm leading-6 text-teal-50 dark:text-zinc-300">{about.description}</p>
+        <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-teal-100 dark:text-zinc-300">
           <ShieldCheck size={15} /> Private business workspace
         </p>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <article className="border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <header className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-800">
-            <div><span className="text-xs font-bold text-teal-700 dark:text-teal-400">FOR SUPPORT</span>
+        <article className="border border-gray-200 bg-white dark:border-white/10 dark:bg-zinc-900">
+          <header className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-white/10">
+            <div><span className="text-xs font-bold text-teal-700 dark:text-brand-300">FOR SUPPORT</span>
               <h2 className="mt-1 text-lg font-bold">Contact &amp; Community</h2></div>
-            <MessageCircle className="text-teal-700 dark:text-teal-400" size={24} />
+            <MessageCircle className="text-teal-700 dark:text-brand-300" size={24} />
           </header>
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="divide-y divide-gray-100 dark:divide-white/10">
             {links.map((link) => (
               <a href={link.href} target="_blank" rel="noreferrer" key={link.label}
-                className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">
-                <span className="whitespace-nowrap text-xs font-semibold text-gray-500">{link.label}</span>
+                className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-zinc-800">
+                <span className="whitespace-nowrap text-xs font-semibold text-gray-500 dark:text-zinc-400">{link.label}</span>
                 <b className="min-w-0 truncate">{link.value}</b>
                 <ExternalLink size={16} />
               </a>
@@ -225,13 +225,13 @@ export default function AboutPage() {
           </div>
         </article>
 
-        <article className="flex flex-col border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <header className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-800">
+        <article className="flex flex-col border border-gray-200 bg-white dark:border-white/10 dark:bg-zinc-900">
+          <header className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-white/10">
             <div><span className="text-xs font-bold text-brand-700 dark:text-brand-400">CUSTOMER LIVE</span>
               <h2 className="mt-1 text-lg font-bold">Show our customer live</h2></div>
             <Smartphone className="text-brand-700 dark:text-brand-400" size={24} />
           </header>
-          <p className="p-4 pb-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
+          <p className="p-4 pb-3 text-sm leading-6 text-gray-600 dark:text-zinc-300">
             Shops using Mahar POS right now. Latest updates, customer service and support are on our website.
           </p>
           <CustomerLive />
@@ -245,12 +245,12 @@ export default function AboutPage() {
       </section>
 
       {donations.length > 0 && (
-        <section className="border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <header className="flex items-start justify-between gap-4 border-b border-gray-200 p-4 dark:border-gray-800">
-            <div><span className="text-xs font-bold text-teal-700 dark:text-teal-400">PLEASE DONATE</span>
+        <section className="border border-gray-200 bg-white dark:border-white/10 dark:bg-zinc-900">
+          <header className="flex items-start justify-between gap-4 border-b border-gray-200 p-4 dark:border-white/10">
+            <div><span className="text-xs font-bold text-teal-700 dark:text-brand-300">PLEASE DONATE</span>
               <h2 className="mt-1 text-lg font-bold">Support {about.appName}</h2>
-              <p className="mt-1 text-sm text-gray-500">Choose a local, worldwide, or Thailand donation method.</p></div>
-            <HeartHandshake className="text-teal-700 dark:text-teal-400" size={28} />
+              <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">Choose a local, worldwide, or Thailand donation method.</p></div>
+            <HeartHandshake className="text-teal-700 dark:text-brand-300" size={28} />
           </header>
           <div className="grid gap-4 p-4 md:grid-cols-3">
             {donations.map((item) => <DonationCard item={item} key={item.title} />)}

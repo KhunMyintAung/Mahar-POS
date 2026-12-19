@@ -98,26 +98,26 @@ export function RepairVoucherSettingsCard() {
           <Input label="Digits" type="number" min={1} max={8} value={form.digits} onChange={(e) => setForm({ ...form, digits: e.target.value })} />
           <Input label="Next number" type="number" min={1} value={form.nextNumber} onChange={(e) => setForm({ ...form, nextNumber: e.target.value })} />
         </div>
-        <p className="text-xs text-gray-500">
-          Next voucher: <b className="font-mono text-gray-800 dark:text-gray-200">{preview}</b>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">
+          Next voucher: <b className="font-mono text-gray-800 dark:text-zinc-200">{preview}</b>
           {" "}— leave the prefix empty to use {autoPrefix}, from your shop name.
         </p>
         <Select label="Voucher language" value={form.language} onChange={(e) => pickLanguage(e.target.value as VoucherLanguageChoice)}>
           <option value="auto">{`Auto · ${currency} · ${LANGUAGE_NAMES[voucherLanguage("auto", currency)]}`}</option>
           {(Object.keys(LANGUAGE_NAMES) as AppLanguage[]).map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
         </Select>
-        <p className="text-xs text-gray-500">{"The voucher and the customer's status page are written in this language, whatever language the app is shown in."}</p>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">{"The voucher and the customer's status page are written in this language, whatever language the app is shown in."}</p>
         <Input label="Line under shop name" value={form.tagline} placeholder={printLanguage === "mm" ? "ဖုန်းပြင်ဆိုင်နှင့် အရောင်းဆိုင်" : undefined} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
         <label className="block">
-          <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Warnings (one per line)</span>
+          <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">Warnings (one per line)</span>
           <textarea
             rows={6}
             value={form.terms}
             onChange={(e) => setForm({ ...form, terms: e.target.value })}
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-night-700 dark:bg-night-800"
           />
         </label>
-        <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => setForm({ ...form, terms: defaultRepairTerms(printLanguage).join("\n") })}>
+        <button type="button" className="text-xs text-brand-600 dark:text-brand-400 hover:underline" onClick={() => setForm({ ...form, terms: defaultRepairTerms(printLanguage).join("\n") })}>
           Reset warnings to default
         </button>
         <Input label="Text under QR" value={form.qrCaption} onChange={(e) => setForm({ ...form, qrCaption: e.target.value })} />

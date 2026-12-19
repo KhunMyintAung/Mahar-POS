@@ -48,7 +48,7 @@ function PurchasePaid({ money }: { money: AppMoney }) {
   const list = money.purchases ?? [];
   if (list.length === 0) return null;
   return (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
       <p className="font-medium">{"Purchases paid this day:"}</p>
       <ul className="mt-1 space-y-0.5 tabular-nums">
         {list.map((p) => (
@@ -69,7 +69,7 @@ function AlreadyCounted({ money, kind }: { money: AppMoney; kind: "DAILY_SERVICE
   const entered = BigInt(part.entered);
   if (fromApp === 0n && entered === 0n) return null;
   return (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
       <p className="font-medium">{"This day already has:"}</p>
       <ul className="mt-1 space-y-0.5 tabular-nums">
         {fromApp !== 0n && (
@@ -363,7 +363,7 @@ export default function IncomeExpensePage() {
         ) : (
           <Table headers={["Txn", "Date", "Type", "Category", "Amount", "Cancelled", "Reason"]} rightAlign={[4]}>
             {shownCancelled.map((it) => (
-              <tr key={it.id} className="text-gray-500">
+              <tr key={it.id} className="text-gray-500 dark:text-zinc-400">
                 <td className="px-3 py-2 text-xs">{it.txnNo}</td>
                 <td className="px-3 py-2 text-xs">{it.date}</td>
                 <td className="px-3 py-2 text-xs font-bold">{it.type}</td>
@@ -371,7 +371,7 @@ export default function IncomeExpensePage() {
                 <td className="px-3 py-2 text-right tabular-nums line-through">{fmtMoney(it.amount)} {it.currency}</td>
                 <td className="px-3 py-2 text-xs">
                   {it.cancelledAt ? new Date(it.cancelledAt).toLocaleString() : "—"}
-                  {it.cancelledBy && <div className="font-semibold text-gray-700 dark:text-gray-200">{it.cancelledBy}</div>}
+                  {it.cancelledBy && <div className="font-semibold text-gray-700 dark:text-zinc-200">{it.cancelledBy}</div>}
                 </td>
                 <td className="px-3 py-2 text-xs">{it.cancelReason ?? "—"}</td>
               </tr>
@@ -381,8 +381,8 @@ export default function IncomeExpensePage() {
       ) : (<>
       {typeFilter && (
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-gray-600 dark:text-gray-300">Showing {typeFilter === "INCOME" ? "income" : typeFilter === "EXPENSE" ? "expense" : "withdrawals"} only</span>
-          <button type="button" className="text-brand-600" onClick={() => { setTypeFilter(""); setSearchPage(1); }}>Show all</button>
+          <span className="text-gray-600 dark:text-zinc-300">Showing {typeFilter === "INCOME" ? "income" : typeFilter === "EXPENSE" ? "expense" : "withdrawals"} only</span>
+          <button type="button" className="text-brand-600 dark:text-brand-300" onClick={() => { setTypeFilter(""); setSearchPage(1); }}>Show all</button>
         </div>
       )}
 
@@ -395,17 +395,17 @@ export default function IncomeExpensePage() {
               <td className="px-3 py-2 text-xs">{it.txnNo}</td>
               <td className="px-3 py-2 text-xs">{it.date}</td>
               <td className="px-3 py-2">
-                <span className={`text-xs font-bold ${it.type === "INCOME" ? "text-green-600" : "text-red-600"}`}>{it.type}</span>
+                <span className={`text-xs font-bold ${it.type === "INCOME" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>{it.type}</span>
               </td>
               <td className="px-3 py-2">{it.categoryName ?? "—"}</td>
               <td className="px-3 py-2 text-xs">
-                {it.supplierName && <span className="font-semibold text-gray-700 dark:text-gray-200">{it.supplierName}</span>}
+                {it.supplierName && <span className="font-semibold text-gray-700 dark:text-zinc-200">{it.supplierName}</span>}
                 {it.supplierName && it.description && " · "}
                 {(it.purchaseId || it.fromPurchaseId) && hasPerm("purchase.view")
-                  ? <button type="button" className="text-left text-brand-600 hover:underline" onClick={() => setVoucherFor((it.purchaseId || it.fromPurchaseId)!)}>{it.description ?? "Purchase voucher"}</button>
+                  ? <button type="button" className="text-left text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setVoucherFor((it.purchaseId || it.fromPurchaseId)!)}>{it.description ?? "Purchase voucher"}</button>
                   : it.description ?? (it.supplierName ? "" : "—")}
               </td>
-              <td className={`px-3 py-2 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-green-600" : "text-red-600"}`}>
+              <td className={`px-3 py-2 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                 {it.type === "INCOME" ? "+" : "-"}{fmtMoney(it.amount)} {it.currency}
               </td>
               <td className="px-3 py-2">
@@ -434,13 +434,13 @@ export default function IncomeExpensePage() {
             const list = categories.filter((c) => c.type === type);
             return (
               <div key={type}>
-                <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">
+                <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-zinc-400">
                   {type === "INCOME" ? "Income" : "Expense"}
                 </h4>
                 {list.length === 0 ? (
-                  <p className="text-sm text-gray-500">None yet.</p>
+                  <p className="text-sm text-gray-500 dark:text-zinc-400">None yet.</p>
                 ) : (
-                  <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+                  <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/15">
                     {list.map((category) => (
                       <div key={category.id} className="flex min-h-12 items-center justify-between gap-2 px-3 py-2">
                         {renaming?.id === category.id ? (
@@ -450,7 +450,7 @@ export default function IncomeExpensePage() {
                               value={renaming.name}
                               onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
                               onKeyDown={(e) => { if (e.key === "Enter") renameCategory(); if (e.key === "Escape") setRenaming(null); }}
-                              className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+                              className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800"
                             />
                             <Button size="sm" disabled={busy || !renaming.name.trim()} onClick={renameCategory}>Save</Button>
                             <Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>Cancel</Button>
@@ -483,7 +483,7 @@ export default function IncomeExpensePage() {
                     onChange={(e) => setAdding((a) => ({ ...a, [type]: e.target.value }))}
                     onKeyDown={(e) => { if (e.key === "Enter") addCategory(type); }}
                     placeholder={type === "INCOME" ? "New income category" : "New expense category"}
-                    className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+                    className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800"
                   />
                   <Button size="sm" variant="secondary" disabled={busy || !adding[type].trim()} onClick={() => addCategory(type)}>
                     <Plus size={14} className="mr-1 inline" />Add
@@ -492,7 +492,7 @@ export default function IncomeExpensePage() {
               </div>
             );
           })}
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-gray-500 dark:text-zinc-400">
             The eight standard daily categories can be renamed but not deleted. Renaming moves past entries to the new name. A deleted category&apos;s past entries keep its name.
           </p>
         </div>
@@ -582,7 +582,7 @@ export default function IncomeExpensePage() {
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Select>
               {hasPerm("customer.manage") && (
-                <button type="button" onClick={() => setNewSupplier(true)} className="mt-1 text-xs font-semibold text-brand-600 hover:underline">
+                <button type="button" onClick={() => setNewSupplier(true)} className="mt-1 text-xs font-semibold text-brand-600 dark:text-brand-300 hover:underline">
                   + New supplier
                 </button>
               )}
@@ -614,7 +614,7 @@ export default function IncomeExpensePage() {
 
       <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Cancel entry">
         <div className="space-y-3">
-          <div className="rounded-lg border-2 border-red-500 bg-red-50 p-3 dark:bg-red-950/40">
+          <div className="rounded-lg border-2 border-red-500 bg-red-50 p-3 dark:bg-red-500/10">
             <div className="text-sm font-bold text-red-700 dark:text-red-300">Danger zone — owner only</div>
             <p className="mt-1 text-sm text-red-700 dark:text-red-300">This cancels the entry and puts its money back in the wallet. It cannot be undone; it stays in the cancelled history with your reason.</p>
           </div>

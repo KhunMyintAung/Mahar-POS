@@ -372,9 +372,9 @@ export default function PurchasesPage() {
       <PageHeader
         title={<>Purchases</>}
         lead={(canSuppliers || phoneShop) && (
-          <div className="flex shrink-0 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
+          <div className="flex shrink-0 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-800">
             {pageTabs.map(([k, label]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={cn("min-h-9 rounded-md px-2.5 py-1 text-sm font-medium sm:px-3", tab === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
+              <button key={k} type="button" onClick={() => setTab(k)} className={cn("min-h-9 rounded-md px-2.5 py-1 text-sm font-medium sm:px-3", tab === k ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>
                 {label}
                 {k === "suppliers" && <span className="ml-1.5 text-xs tabular-nums text-gray-400">{suppliers.length}</span>}
               </button>
@@ -402,13 +402,13 @@ export default function PurchasesPage() {
             <input
               type="search" value={listQuery} onChange={(e) => setListQuery(e.target.value)}
               placeholder="ဘောင်ချာ၊ ကုန်သွင်းသူ၊ ပစ္စည်း ရှာရန်" aria-label="အဝယ် ရှာရန်"
-              className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-2 text-sm dark:border-gray-700 dark:bg-gray-800 [&::-webkit-search-cancel-button]:hidden"
+              className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-2 text-sm dark:border-white/15 dark:bg-zinc-800 [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
           {suppliers.length > 0 && (
             <select
               value={supplierFilterId} onChange={(e) => setSupplierFilterId(e.target.value)} aria-label="ကုန်သွင်းသူ ရွေးရန်"
-              className="min-h-9 max-w-40 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+              className="min-h-9 max-w-40 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800"
             >
               <option value="">ကုန်သွင်းသူ အားလုံး</option>
               {suppliers.map((sup) => <option key={sup.id} value={sup.id}>{sup.name}</option>)}
@@ -423,8 +423,8 @@ export default function PurchasesPage() {
             ))}
           </div>
           {/* What is on screen, in one line: count, bought, paid, and what is still owed. */}
-          <span className="basis-full text-xs tabular-nums text-gray-500 dark:text-gray-400 sm:ml-auto sm:basis-auto">
-            {summary.count} ခု · စုစုပေါင်း <b className="text-sm text-gray-900 dark:text-gray-100">{fmtMoney(summary.total)}</b>
+          <span className="basis-full text-xs tabular-nums text-gray-500 dark:text-zinc-400 sm:ml-auto sm:basis-auto">
+            {summary.count} ခု · စုစုပေါင်း <b className="text-sm text-gray-900 dark:text-zinc-100">{fmtMoney(summary.total)}</b>
             {" "}· ရှင်းပြီး {fmtMoney(summary.paidSum)}
             {summary.due > 0n && (
               <> · <button type="button" onClick={() => setPayFilter("due")} className="min-h-9 font-semibold text-amber-700 hover:underline dark:text-amber-400 sm:min-h-0">
@@ -455,10 +455,10 @@ export default function PurchasesPage() {
           {(() => {
             const t = supplierTotals.get(supplierFilter.id);
             return t && (
-              <span className="text-gray-500">
+              <span className="text-gray-500 dark:text-zinc-400">
                 {`Bought ${fmtMoney(t.total.toString())}`}
                 {t.expense > 0n && ` · ${`Expense ${fmtMoney(t.expense.toString())}`}`}
-                {t.unpaid > 0n && <> · <b className="text-amber-600">{`Unpaid ${fmtMoney(t.unpaid.toString())}`}</b></>}
+                {t.unpaid > 0n && <> · <b className="text-amber-600 dark:text-amber-400">{`Unpaid ${fmtMoney(t.unpaid.toString())}`}</b></>}
               </span>
             );
           })()}
@@ -476,22 +476,22 @@ export default function PurchasesPage() {
         {/* Phone: one card per purchase — supplier and total first, what is still owed in amber. */}
         <div className="space-y-2 sm:hidden">
           {pageRows.map((p) => (
-            <div key={p.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900", p.status === "CANCELLED" && "opacity-50")}>
+            <div key={p.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900", p.status === "CANCELLED" && "opacity-50")}>
               <div className="flex items-start justify-between gap-2">
                 <button type="button" className="min-h-9 min-w-0 text-left" onClick={() => setVoucherFor(p.id)}>
                   <span className="block truncate text-sm font-semibold">{p.supplierName ?? "ကုန်သွင်းသူ မရှိ"}</span>
-                  <span className="block text-xs tabular-nums text-gray-500">{p.txnNo} · {fmtDateTime(p.createdAt)}</span>
+                  <span className="block text-xs tabular-nums text-gray-500 dark:text-zinc-400">{p.txnNo} · {fmtDateTime(p.createdAt)}</span>
                 </button>
                 <span className="shrink-0 text-right">
                   <span className="block text-sm font-bold tabular-nums">{fmtMoney(p.total)}</span>
-                  <span className="block text-xs tabular-nums text-gray-500">ရှင်းပြီး {fmtMoney(p.paidAmount)}</span>
+                  <span className="block text-xs tabular-nums text-gray-500 dark:text-zinc-400">ရှင်းပြီး {fmtMoney(p.paidAmount)}</span>
                 </span>
               </div>
-              <p className="mt-1 line-clamp-2 text-xs text-gray-600 dark:text-gray-300">{itemNames(p).join(", ")}</p>
+              <p className="mt-1 line-clamp-2 text-xs text-gray-600 dark:text-zinc-300">{itemNames(p).join(", ")}</p>
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
                 <span className="flex items-center gap-1.5">
                   {statusCell(p)}
-                  {p.tradeIn && <span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Trade-in</span>}
+                  {p.tradeIn && <span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Trade-in</span>}
                 </span>
                 {rowActions(p)}
               </div>
@@ -503,13 +503,13 @@ export default function PurchasesPage() {
           {pageRows.map((p) => (
             <tr key={p.id} className={p.status === "CANCELLED" ? "opacity-50" : ""}>
               <td className="px-3 py-2 text-xs">
-                <button type="button" className="whitespace-nowrap font-medium text-brand-600 hover:underline" onClick={() => setVoucherFor(p.id)}>{p.txnNo}</button>
-                {p.tradeIn && <div className="mt-0.5"><span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Trade-in</span></div>}
+                <button type="button" className="whitespace-nowrap font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setVoucherFor(p.id)}>{p.txnNo}</button>
+                {p.tradeIn && <div className="mt-0.5"><span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Trade-in</span></div>}
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-xs">{fmtDateTime(p.createdAt)}</td>
               <td className="px-3 py-2">
                 {p.supplierId && p.supplierName ? (
-                  <button type="button" className="text-left text-brand-600 hover:underline" onClick={() => setSupplierFilterId(p.supplierId!)}>{p.supplierName}</button>
+                  <button type="button" className="text-left text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setSupplierFilterId(p.supplierId!)}>{p.supplierName}</button>
                 ) : (p.supplierName ?? "—")}
               </td>
               <td className="max-w-md px-3 py-2 text-xs">
@@ -521,7 +521,7 @@ export default function PurchasesPage() {
                     <>
                       <span className={open ? "" : "line-clamp-2"}>{shown.join(", ")}</span>
                       {names.length > 2 && (
-                        <button type="button" className="ml-1 min-h-9 px-1 font-medium text-brand-600 sm:min-h-0"
+                        <button type="button" className="ml-1 min-h-9 px-1 font-medium text-brand-600 dark:text-brand-300 sm:min-h-0"
                           onClick={() => setOpenLines((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}>
                           {open ? "less" : `+${names.length - 2} more`}
                         </button>
@@ -568,7 +568,7 @@ export default function PurchasesPage() {
       <Modal open={showNew} onClose={() => { if (!askPurpose) setShowNew(false); }} title="New purchase" wide
         footer={<>
           <span className="mr-auto min-w-0">
-            <span className="block text-[11px] leading-tight text-gray-500">စုစုပေါင်း{unpaid > 0 ? ` · ကျန် ${unpaid.toLocaleString()}` : ""}</span>
+            <span className="block text-[11px] leading-tight text-gray-500 dark:text-zinc-400">စုစုပေါင်း{unpaid > 0 ? ` · ကျန် ${unpaid.toLocaleString()}` : ""}</span>
             <span className="block text-base font-bold leading-tight tabular-nums">{total.toLocaleString()} MMK</span>
             {problem && <span className="block text-[11px] leading-tight text-amber-700 dark:text-amber-400">{problem}</span>}
           </span>
@@ -579,13 +579,13 @@ export default function PurchasesPage() {
         </>}>
         <div className="space-y-4">
           <div>
-            <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">၁။ ကုန်သွင်းသူ</p>
+            <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-zinc-400">၁။ ကုန်သွင်းသူ</p>
             <Select label="Supplier" value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })}>
               <option value="">No supplier</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
             {hasPerm("customer.manage") && (
-              <button type="button" onClick={() => setNewSupplier(true)} className="inline-flex min-h-9 items-center text-xs font-semibold text-brand-600 hover:underline sm:min-h-0">
+              <button type="button" onClick={() => setNewSupplier(true)} className="inline-flex min-h-9 items-center text-xs font-semibold text-brand-600 dark:text-brand-300 hover:underline sm:min-h-0">
                 + New supplier
               </button>
             )}
@@ -593,7 +593,7 @@ export default function PurchasesPage() {
 
           {/* Type or scan to find an item; picking it puts it on the list straight away. */}
           <div>
-          <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">၂။ ပစ္စည်းများ{lines.length > 0 && <span className="ml-1.5 tabular-nums">({lines.length} မျိုး)</span>}</p>
+          <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-zinc-400">၂။ ပစ္စည်းများ{lines.length > 0 && <span className="ml-1.5 tabular-nums">({lines.length} မျိုး)</span>}</p>
           <div className="relative">
             <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-gray-400" />
             <input
@@ -602,18 +602,18 @@ export default function PurchasesPage() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); addItem(matches[0]); } }}
               placeholder="Search or scan an item to add"
-              className="min-h-11 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm dark:border-gray-700 dark:bg-gray-800"
+              className="min-h-11 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm dark:border-white/15 dark:bg-zinc-800"
             />
             {query.trim() && (
-              <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
-                {matches.length === 0 && <div className="px-3 py-2.5 text-sm text-gray-500">No items found</div>}
+              <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-white/15 dark:bg-zinc-900">
+                {matches.length === 0 && <div className="px-3 py-2.5 text-sm text-gray-500 dark:text-zinc-400">No items found</div>}
                 {canMakeItems && (
                   <button
                     type="button"
                     onClick={() => setQuickItem(query.trim())}
-                    className="flex w-full items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-left text-sm font-medium text-brand-600 hover:bg-brand-50 dark:border-gray-800 dark:hover:bg-gray-800"
+                    className="flex w-full items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-left text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-zinc-800"
                   >
-                    <Plus size={14} /><span>{"New item"}</span><span className="min-w-0 truncate font-normal text-gray-500">“{query.trim()}”</span>
+                    <Plus size={14} /><span>{"New item"}</span><span className="min-w-0 truncate font-normal text-gray-500 dark:text-zinc-400">“{query.trim()}”</span>
                   </button>
                 )}
                 {matches.map((it) => (
@@ -621,13 +621,13 @@ export default function PurchasesPage() {
                     key={it.id}
                     type="button"
                     onClick={() => addItem(it)}
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-brand-50 dark:hover:bg-gray-800"
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-brand-50 dark:hover:bg-zinc-800"
                   >
                     <span className="min-w-0 truncate">
                       <span className="font-medium">{it.name}</span>
                       <span className="ml-2 text-xs text-gray-400">{it.sku}</span>
                     </span>
-                    <span className="shrink-0 tabular-nums text-xs text-gray-500">{fmtMoney(it.costPrice)}</span>
+                    <span className="shrink-0 tabular-nums text-xs text-gray-500 dark:text-zinc-400">{fmtMoney(it.costPrice)}</span>
                   </button>
                 ))}
               </div>
@@ -636,24 +636,24 @@ export default function PurchasesPage() {
           </div>
 
           {lines.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-gray-300 px-3 py-6 text-center text-sm text-gray-400 dark:border-gray-700">
+            <div className="rounded-lg border border-dashed border-gray-300 px-3 py-6 text-center text-sm text-gray-400 dark:border-white/15">
               Items you add appear here
             </div>
           ) : (
-            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/10">
               {lines.map((l, i) => {
                 const it = itemById.get(l.itemId);
                 return (
                   <div key={l.itemId} className="flex flex-wrap items-center gap-2 px-3 py-2">
                     <div className="min-w-0 flex-1 basis-40">
                       <div className="truncate text-sm font-medium">{it?.name ?? "—"}</div>
-                      <div className="text-xs tabular-nums text-gray-500">{(l.quantity * num(l.unitPrice)).toLocaleString()} MMK</div>
+                      <div className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{(l.quantity * num(l.unitPrice)).toLocaleString()} MMK</div>
                     </div>
                     {l.imeiText !== undefined ? (
-                      <span className="rounded-lg bg-brand-50 px-2.5 py-2 text-sm font-medium tabular-nums text-brand-700 dark:bg-brand-950 dark:text-brand-300">{l.quantity} phone{l.quantity === 1 ? "" : "s"}</span>
+                      <span className="rounded-lg bg-brand-50 px-2.5 py-2 text-sm font-medium tabular-nums text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{l.quantity} phone{l.quantity === 1 ? "" : "s"}</span>
                     ) : (
-                    <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-700">
-                      <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 hover:text-gray-900 disabled:opacity-30" disabled={l.quantity <= 1} onClick={() => setLine(i, { quantity: l.quantity - 1 })} aria-label="Less">
+                    <div className="flex items-center rounded-lg border border-gray-300 dark:border-white/15">
+                      <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-zinc-100 disabled:opacity-30" disabled={l.quantity <= 1} onClick={() => setLine(i, { quantity: l.quantity - 1 })} aria-label="Less">
                         <Minus size={14} />
                       </button>
                       <input
@@ -663,7 +663,7 @@ export default function PurchasesPage() {
                         className="w-12 bg-transparent text-center text-sm tabular-nums outline-none"
                         aria-label="Qty"
                       />
-                      <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 hover:text-gray-900" onClick={() => setLine(i, { quantity: l.quantity + 1 })} aria-label="More">
+                      <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-zinc-100" onClick={() => setLine(i, { quantity: l.quantity + 1 })} aria-label="More">
                         <Plus size={14} />
                       </button>
                     </div>
@@ -676,10 +676,10 @@ export default function PurchasesPage() {
                       onChange={(e) => setLine(i, { unitPrice: e.target.value })}
                       placeholder="Unit cost"
                       title="Unit cost"
-                      className="min-h-9 w-24 rounded-lg border border-gray-300 bg-white px-2 py-2 text-right text-sm tabular-nums disabled:bg-gray-100 sm:w-28 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:disabled:bg-gray-900"
+                      className="min-h-9 w-24 rounded-lg border border-gray-300 bg-white px-2 py-2 text-right text-sm tabular-nums disabled:bg-gray-100 sm:w-28 disabled:text-gray-400 dark:border-white/15 dark:bg-zinc-800 dark:disabled:bg-gray-900"
                     />
                     {/* Free with the order: the stock comes in, nothing is paid for it. */}
-                    <label className={cn("flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold", l.foc ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300" : "border-gray-300 text-gray-500 dark:border-gray-700")}>
+                    <label className={cn("flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold", l.foc ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300" : "border-gray-300 text-gray-500 dark:text-zinc-400 dark:border-white/15")}>
                       <input
                         type="checkbox"
                         className="h-3.5 w-3.5"
@@ -695,10 +695,10 @@ export default function PurchasesPage() {
                         onChange={(e) => setLine(i, { expiresAt: e.target.value })}
                         title="Expiry date (optional)"
                         aria-label="Expiry date"
-                        className="min-h-9 min-w-36 flex-1 rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 sm:w-36 sm:flex-none"
+                        className="min-h-9 min-w-36 flex-1 rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm dark:border-white/15 dark:bg-zinc-800 sm:w-36 sm:flex-none"
                       />
                     )}
-                    <button type="button" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="grid min-h-9 min-w-9 place-items-center text-gray-400 hover:text-red-500" aria-label="Remove">
+                    <button type="button" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="grid min-h-9 min-w-9 place-items-center text-gray-400 hover:text-red-500 dark:hover:text-red-400" aria-label="Remove">
                       <Trash2 size={15} />
                     </button>
                     {l.imeiText !== undefined && (
@@ -707,7 +707,7 @@ export default function PurchasesPage() {
                         onChange={(e) => setImeis(i, e.target.value)}
                         rows={Math.min(6, Math.max(2, l.quantity + 1))}
                         placeholder="Scan or type IMEIs, one per line"
-                        className="w-full basis-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-gray-700 dark:bg-gray-800"
+                        className="w-full basis-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-white/15 dark:bg-zinc-800"
                       />
                     )}
                   </div>
@@ -716,23 +716,23 @@ export default function PurchasesPage() {
             </div>
           )}
 
-          <div className="space-y-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-800/60">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">၃။ ငွေပေးချေမှု</p>
+          <div className="space-y-3 rounded-lg bg-gray-50 p-3 dark:bg-zinc-800/60">
+            <p className="text-xs font-semibold text-gray-500 dark:text-zinc-400">၃။ ငွေပေးချေမှု</p>
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-gray-500">Subtotal</span>
+              <span className="text-gray-500 dark:text-zinc-400">Subtotal</span>
               <span className="tabular-nums">{subtotal.toLocaleString()}</span>
             </div>
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-gray-500">Discount</span>
+              <span className="text-gray-500 dark:text-zinc-400">Discount</span>
               <input
                 value={form.discount}
                 inputMode="decimal"
                 placeholder="0"
                 onChange={(e) => setForm({ ...form, discount: e.target.value })}
-                className="min-h-9 w-28 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums dark:border-gray-700 dark:bg-gray-800"
+                className="min-h-9 w-28 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums dark:border-white/15 dark:bg-zinc-800"
               />
             </div>
-            <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-2 dark:border-gray-700">
+            <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-2 dark:border-white/15">
               <span className="font-semibold">Total</span>
               <span className="text-lg font-bold tabular-nums">{total.toLocaleString()} MMK</span>
             </div>
@@ -741,14 +741,14 @@ export default function PurchasesPage() {
                 keep the choice here, where it already was. */}
             {purposeAsk === "inline" && (
             <div className="space-y-1">
-              <p className="text-xs font-medium text-gray-600 dark:text-gray-300">Bought for</p>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-gray-900">
+              <p className="text-xs font-medium text-gray-600 dark:text-zinc-300">Bought for</p>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-zinc-900">
                 {([["SALE", "Sale"], ["SERVICE", "Service"]] as const).map(([v, label]) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => setForLine(v)}
-                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", forLine === v ? "bg-brand-600 text-white shadow" : "text-gray-600 dark:text-gray-400")}
+                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", forLine === v ? "bg-brand-600 text-white shadow" : "text-gray-600 dark:text-zinc-400")}
                   >
                     {label}
                   </button>
@@ -759,14 +759,14 @@ export default function PurchasesPage() {
 
             {/* Paid or on credit: the first thing asked about the money. */}
             <div className="space-y-1">
-              <p className="text-xs font-medium text-gray-600 dark:text-gray-300">Payment</p>
-              <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-gray-900">
+              <p className="text-xs font-medium text-gray-600 dark:text-zinc-300">Payment</p>
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-zinc-900">
                 {([["full", "Paid", "bg-emerald-600 text-white"], ["part", "Part paid", "bg-brand-600 text-white"], ["none", "Credit", "bg-amber-600 text-white"]] as const).map(([mode, label, on]) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setPayMode(mode)}
-                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-gray-400")}
+                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-zinc-400")}
                   >
                     {label}
                   </button>
@@ -803,15 +803,15 @@ export default function PurchasesPage() {
 
       <Modal open={askPurpose} onClose={() => { void create("SALE"); }} title="Bought for">
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">Closing this records it as Daily Sale Expense.</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">Closing this records it as Daily Sale Expense.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={() => void create("SALE")} className="rounded-lg bg-brand-600 px-3 py-3 text-left text-white">
               <span className="block text-sm font-semibold">Sale</span>
               <span className="block text-xs text-brand-100">Daily Sale Expense</span>
             </button>
-            <button type="button" onClick={() => void create("SERVICE")} className="rounded-lg border border-gray-300 px-3 py-3 text-left dark:border-gray-600">
+            <button type="button" onClick={() => void create("SERVICE")} className="rounded-lg border border-gray-300 px-3 py-3 text-left dark:border-white/20">
               <span className="block text-sm font-semibold">Service</span>
-              <span className="block text-xs text-gray-500">Daily Service Expense</span>
+              <span className="block text-xs text-gray-500 dark:text-zinc-400">Daily Service Expense</span>
             </button>
           </div>
           <div className="flex justify-end">
@@ -822,7 +822,7 @@ export default function PurchasesPage() {
 
       <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title={`Cancel ${cancelTarget?.txnNo}`}>
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">Stock and wallet payment are reversed. Logged in the audit trail.</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">Stock and wallet payment are reversed. Logged in the audit trail.</p>
           <Input label="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setCancelTarget(null)}>Close</Button>
@@ -834,7 +834,7 @@ export default function PurchasesPage() {
       <Modal open={!!voidExpense} onClose={() => setVoidExpense(null)} title="Void expense">
         <div className="space-y-3">
           <p className="text-sm font-medium">{voidExpense?.txnNo}</p>
-          <p className="text-sm text-gray-600 dark:text-gray-300">Only the expense record is taken out. The purchase, its stock and the wallet stay as they are. Logged in the audit trail.</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">Only the expense record is taken out. The purchase, its stock and the wallet stay as they are. Logged in the audit trail.</p>
           <Input label="Reason (required)" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setVoidExpense(null)}>Close</Button>

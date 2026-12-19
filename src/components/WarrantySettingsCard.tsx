@@ -20,12 +20,12 @@ const toOptions = (rows: Row[]): WarrantyOption[] =>
 function OptionList({ title, hint, rows, onChange }: {
   title: string; hint: string; rows: Row[]; onChange: (rows: Row[]) => void;
 }) {
-  const input = "min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800";
+  const input = "min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-night-700 dark:bg-night-800";
   return (
     <div className="space-y-2">
       <div>
         <div className="text-sm font-medium">{title}</div>
-        <div className="text-xs text-gray-500">{hint}</div>
+        <div className="text-xs text-gray-500 dark:text-zinc-400">{hint}</div>
       </div>
       {rows.map((row, i) => (
         <div key={i} className="flex items-center gap-2">
@@ -43,13 +43,13 @@ function OptionList({ title, hint, rows, onChange }: {
             aria-label="Days"
             onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, days: e.target.value } : r)))}
           />
-          <span className="text-xs text-gray-500">days</span>
-          <button type="button" aria-label="Remove" className="p-1 text-gray-400 hover:text-red-500" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+          <span className="text-xs text-gray-500 dark:text-zinc-400">days</span>
+          <button type="button" aria-label="Remove" className="p-1 text-gray-400 dark:text-zinc-500 hover:text-red-500" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <X size={16} />
           </button>
         </div>
       ))}
-      <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600" onClick={() => onChange([...rows, { label: "", days: "0" }])}>
+      <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 dark:text-brand-400" onClick={() => onChange([...rows, { label: "", days: "0" }])}>
         <Plus size={14} />Add option
       </button>
     </div>
@@ -120,9 +120,9 @@ export function WarrantySettingsCard() {
               rows={10}
               value={value}
               onChange={(e) => set(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-night-700 dark:bg-night-800"
             />
-            <span className="text-xs text-gray-500">The first line prints as the heading.</span>
+            <span className="text-xs text-gray-500 dark:text-zinc-400">The first line prints as the heading.</span>
           </label>
         ))}
       </div>

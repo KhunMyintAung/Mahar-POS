@@ -67,7 +67,7 @@ export function QuickItemModal({ name: startName, onClose, onMade }: { name: str
           {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </Select>
         <Input label="Selling price" value={sellingPrice} placeholder="0" inputMode="decimal" onChange={(e) => setSellingPrice(e.target.value)} />
-        <p className="text-xs text-gray-500">{"The cost comes from this purchase. More details can be added later in Items."}</p>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">{"The cost comes from this purchase. More details can be added later in Items."}</p>
       </div>
     </Modal>
   );

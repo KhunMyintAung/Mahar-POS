@@ -11,7 +11,7 @@ export interface MetaUnit { id: string; name: string; itemCount?: number }
 
 type Kind = "category" | "unit";
 const smallField =
-  "h-8 rounded-md border border-gray-300 bg-white px-2 text-[13px]! leading-normal text-gray-900 focus:border-brand-500 focus:outline-none max-md:focus:text-[16px]! dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100";
+  "h-8 rounded-md border border-gray-300 bg-white px-2 text-[13px]! leading-normal text-gray-900 focus:border-brand-500 focus:outline-none max-md:focus:text-[16px]! dark:border-zinc-600 dark:bg-night-850 dark:text-zinc-100";
 const smallButton = "min-h-8 px-2 py-1 text-xs";
 interface Open { kind: Kind; id: string; name: string; moveTo: string; confirm: boolean }
 
@@ -92,14 +92,14 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
       ? categories.filter((c) => c.id !== o.id && c.parentId !== o.id).map((c) => ({ id: c.id, label: label(c) })).sort((a, b) => a.label.localeCompare(b.label))
       : units.filter((u) => u.id !== o.id).map((u) => ({ id: u.id, label: u.name }));
     return (
-      <div className="space-y-2 rounded-b-lg border border-t-0 border-gray-200 bg-gray-50 p-2.5 text-xs dark:border-gray-700 dark:bg-gray-800/60">
+      <div className="space-y-2 rounded-b-lg border border-t-0 border-gray-200 bg-gray-50 p-2.5 text-xs dark:border-night-700 dark:bg-night-800/60">
         <div className="flex items-center gap-1.5">
           <input value={o.name} onChange={(e) => setEditing({ ...o, name: e.target.value })} aria-label="Name" className={smallField + " min-w-0 flex-1"} />
           <Button variant="secondary" size="sm" className={smallButton} disabled={busy || !o.name.trim() || o.name.trim() === original} onClick={() => void rename(o)}>Save name</Button>
         </div>
-        <div className="space-y-2 border-t border-gray-200 pt-2 dark:border-gray-700">
+        <div className="space-y-2 border-t border-gray-200 pt-2 dark:border-night-700">
           {count > 0 ? (
-            <label className="flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+            <label className="flex items-center gap-1.5 text-gray-600 dark:text-zinc-300">
               <span className="shrink-0">{`Its ${count} item(s) go to`}</span>
               <select value={o.moveTo} onChange={(e) => setEditing({ ...o, moveTo: e.target.value, confirm: false })} className={smallField + " min-w-0 flex-1"}>
                 <option value="">{o.kind === "category" ? "— (no category)" : "— (no unit)"}</option>
@@ -107,7 +107,7 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
               </select>
             </label>
           ) : (
-            <p className="text-xs text-gray-500">No item uses it.</p>
+            <p className="text-xs text-gray-500 dark:text-zinc-400">No item uses it.</p>
           )}
           {hasSubs && <p className="text-xs text-amber-700 dark:text-amber-300">Its sub-categories are deleted with it.</p>}
           {o.confirm ? (
@@ -137,15 +137,15 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           onClick={() => toggle(kind, item.id, item.name)}
           className={cn(
             "flex min-h-8 w-full items-center gap-1.5 border px-2 py-1 text-left text-xs",
-            sub ? "text-gray-600 dark:text-gray-300" : "font-semibold",
-            isOpen ? "rounded-t-lg border-brand-300 bg-brand-50/60 dark:border-brand-700 dark:bg-brand-900/20" : "rounded-lg border-gray-200 hover:border-brand-300 dark:border-gray-700"
+            sub ? "text-gray-600 dark:text-zinc-300" : "font-semibold",
+            isOpen ? "rounded-t-lg border-brand-300 bg-brand-50/60 dark:border-brand-700 dark:bg-brand-900/20" : "rounded-lg border-gray-200 hover:border-brand-300 dark:hover:border-brand-500/40 dark:border-night-700"
           )}
         >
           <span className="min-w-0 flex-1 truncate">{item.name}</span>
-          <span className={cn("rounded-full px-1.5 text-[11px] font-normal", count ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" : "text-gray-400")}>
+          <span className={cn("rounded-full px-1.5 text-[11px] font-normal", count ? "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300" : "text-gray-400 dark:text-zinc-500")}>
             {count}
           </span>
-          {isOpen ? <ChevronDown size={13} className="text-brand-500" /> : <Pencil size={11} className="text-gray-400" />}
+          {isOpen ? <ChevronDown size={13} className="text-brand-500" /> : <Pencil size={11} className="text-gray-400 dark:text-zinc-500" />}
         </button>
         {isOpen && editing && panel(editing, count, item.name, hasSubs)}
       </div>
@@ -157,7 +157,7 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
     const subs = subsOf(parent.id);
     const adding = subFor?.id === parent.id;
     return (
-      <div className="ml-3 space-y-0.5 border-l-2 border-gray-200 pl-2 dark:border-gray-700">
+      <div className="ml-3 space-y-0.5 border-l-2 border-gray-200 pl-2 dark:border-night-700">
         {subs.map((x) => (
           <div key={x.id} className="space-y-0.5">
             {row("category", x, (x.itemCount ?? 0) + subsOf(x.id).reduce((n, y) => n + (y.itemCount ?? 0), 0), { sub: true, hasSubs: subsOf(x.id).length > 0 })}
@@ -191,10 +191,10 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
   return (
     <Modal open={open} onClose={onClose} title="Categories & Units" compact>
       <div className="space-y-2.5">
-        <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
+        <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-night-800">
           {([["category", `Categories (${categories.length})`], ["unit", `Units (${units.length})`]] as const).map(([k, text]) => (
             <button key={k} type="button" onClick={() => { setTab(k); setEditing(null); }}
-              className={cn("flex-1 rounded-md px-3 py-1 text-xs font-medium", tab === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
+              className={cn("flex-1 rounded-md px-3 py-1 text-xs font-medium", tab === k ? "bg-white shadow dark:bg-night-750" : "text-gray-500 dark:text-zinc-400")}>
               {text}
             </button>
           ))}
@@ -213,13 +213,13 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           <Button size="sm" className={smallButton} onClick={() => void add()} disabled={busy || !name.trim()}><Plus size={12} className="mr-0.5 inline" />Add</Button>
         </div>
 
-        <p className="text-xs text-gray-500">{tab === "category"
+        <p className="text-xs text-gray-500 dark:text-zinc-400">{tab === "category"
           ? "Add a main category first, then its sub-categories under it. Tap one to rename or delete it; the number is how many items use it."
           : "Tap one to rename or delete it. The number is how many items use it."}</p>
 
         {tab === "category" ? (
           <div className="space-y-1.5">
-            {mains.length === 0 && <p className="text-xs text-gray-500">No categories yet</p>}
+            {mains.length === 0 && <p className="text-xs text-gray-500 dark:text-zinc-400">No categories yet</p>}
             {mains.map((c) => {
               const subs = subsOf(c.id);
               const total = (c.itemCount ?? 0) + subs.reduce((n, x) => n + (x.itemCount ?? 0) + subsOf(x.id).reduce((m, y) => m + (y.itemCount ?? 0), 0), 0);
@@ -233,11 +233,11 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           </div>
         ) : (
           <div className="space-y-1">
-            {units.length === 0 && <p className="text-xs text-gray-500">No units yet</p>}
+            {units.length === 0 && <p className="text-xs text-gray-500 dark:text-zinc-400">No units yet</p>}
             {units.map((u) => row("unit", u, u.itemCount ?? 0))}
           </div>
         )}
-        <p className="text-xs text-gray-500">Old sales and reports stay as they are after a delete. Adding the same name again brings it back.</p>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">Old sales and reports stay as they are after a delete. Adding the same name again brings it back.</p>
       </div>
     </Modal>
   );

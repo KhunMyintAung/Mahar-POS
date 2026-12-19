@@ -116,7 +116,7 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
               <Download size={15} className="mr-1 inline" />Template
             </Button>
           </div>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-gray-500 dark:text-zinc-400">
             Columns: name, sku, barcode, category, sub category, unit, cost, price, stock, min stock, expiry. Only
             the name is required — a SKU is made from the name when the column is empty, and a
             category or unit (pcs, box…) that does not exist yet is created; a new item with no
@@ -125,24 +125,24 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
             31/12/2026), empty for none.
           </p>
 
-          {busy && !preview && <p className="text-sm text-gray-500">Reading {fileName}…</p>}
+          {busy && !preview && <p className="text-sm text-gray-500 dark:text-zinc-400">Reading {fileName}…</p>}
 
           {preview && (
             <>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <Card className="py-2">
-                  <div className="text-lg font-bold text-green-600">{preview.willCreate}</div>
-                  <div className="text-xs text-gray-500">new</div>
+                  <div className="text-lg font-bold text-green-600 dark:text-emerald-400">{preview.willCreate}</div>
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">new</div>
                 </Card>
                 <Card className="py-2">
-                  <div className="text-lg font-bold text-brand-600">{preview.willUpdate}</div>
-                  <div className="text-xs text-gray-500">updated</div>
+                  <div className="text-lg font-bold text-brand-600 dark:text-brand-400">{preview.willUpdate}</div>
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">updated</div>
                 </Card>
                 <Card className="py-2">
-                  <div className={`text-lg font-bold ${preview.rejected.length ? "text-red-600" : "text-gray-400"}`}>
+                  <div className={`text-lg font-bold ${preview.rejected.length ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-zinc-500"}`}>
                     {preview.rejected.length}
                   </div>
-                  <div className="text-xs text-gray-500">skipped</div>
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">skipped</div>
                 </Card>
               </div>
 
@@ -154,15 +154,15 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
               )}
 
               {preview.categories && preview.categories.length > 0 && (
-                <div className="rounded-lg border border-gray-200 px-3 py-2 text-xs dark:border-gray-700">
+                <div className="rounded-lg border border-gray-200 px-3 py-2 text-xs dark:border-night-700">
                   <h3 className="mb-1 text-sm font-semibold">Categories</h3>
                   <ul className="space-y-0.5">
                     {preview.categories.map((c) => (
                       <li key={c.file}>
                         {c.file.toLowerCase() !== c.to.toLowerCase() ? (
                           <>
-                            <span className="text-gray-500 line-through">{c.file}</span>{" → "}<b>{c.to}</b>
-                            {!c.isNew && <span className="text-gray-500">{" (already on file)"}</span>}
+                            <span className="text-gray-500 dark:text-zinc-400 line-through">{c.file}</span>{" → "}<b>{c.to}</b>
+                            {!c.isNew && <span className="text-gray-500 dark:text-zinc-400">{" (already on file)"}</span>}
                           </>
                         ) : (
                           <b>{c.to}</b>
@@ -171,20 +171,20 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1 text-gray-500">A name spelled a little differently goes to the category you already have, so no second one is made.</p>
+                  <p className="mt-1 text-gray-500 dark:text-zinc-400">A name spelled a little differently goes to the category you already have, so no second one is made.</p>
                 </div>
               )}
 
               {preview.rejected.length > 0 && (
                 <div>
-                  <h3 className="mb-1 text-sm font-semibold text-red-600">Rows that will be skipped</h3>
+                  <h3 className="mb-1 text-sm font-semibold text-red-600 dark:text-red-400">Rows that will be skipped</h3>
                   <div className="max-h-40 overflow-y-auto">
                     <Table headers={["Line", "Why", "Content"]} csv={false}>
                       {preview.rejected.map((row) => (
                         <tr key={row.row}>
                           <td className="px-3 py-1.5 tabular-nums">{row.row}</td>
-                          <td className="px-3 py-1.5 text-red-600">{row.reason}</td>
-                          <td className="max-w-[16rem] truncate px-3 py-1.5 font-mono text-xs text-gray-500">{row.raw}</td>
+                          <td className="px-3 py-1.5 text-red-600 dark:text-red-400">{row.reason}</td>
+                          <td className="max-w-[16rem] truncate px-3 py-1.5 font-mono text-xs text-gray-500 dark:text-zinc-400">{row.raw}</td>
                         </tr>
                       ))}
                     </Table>
@@ -199,17 +199,17 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
                     <Table headers={["Line", "Product", "SKU", "Price", "Stock", ""]} rightAlign={[3, 4]} csv={false}>
                       {preview.planned.map((row) => (
                         <tr key={row.row}>
-                          <td className="px-3 py-1.5 tabular-nums text-gray-500">{row.row}</td>
+                          <td className="px-3 py-1.5 tabular-nums text-gray-500 dark:text-zinc-400">{row.row}</td>
                           <td className="px-3 py-1.5">{row.name}</td>
-                          <td className="px-3 py-1.5 font-mono text-xs text-gray-500">{row.sku}</td>
-                          <td className="px-3 py-1.5 text-right tabular-nums">{row.sellingPrice || <span className="text-gray-400">unchanged</span>}</td>
+                          <td className="px-3 py-1.5 font-mono text-xs text-gray-500 dark:text-zinc-400">{row.sku}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{row.sellingPrice || <span className="text-gray-400 dark:text-zinc-500">unchanged</span>}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums">
                             {row.action === "UPDATE" && row.quantity !== row.currentStock ? (
-                              <span><span className="text-gray-400">{row.currentStock} → </span><b>{row.quantity}</b></span>
+                              <span><span className="text-gray-400 dark:text-zinc-500">{row.currentStock} → </span><b>{row.quantity}</b></span>
                             ) : row.quantity}
                           </td>
                           <td className="px-3 py-1.5">
-                            <span className={`text-xs font-medium ${row.action === "CREATE" ? "text-green-600" : "text-brand-600"}`}>
+                            <span className={`text-xs font-medium ${row.action === "CREATE" ? "text-green-600 dark:text-emerald-400" : "text-brand-600 dark:text-brand-400"}`}>
                               {row.action === "CREATE" ? "new" : "update"}
                             </span>
                           </td>

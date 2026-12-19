@@ -42,14 +42,14 @@ export default function PawnTransactionsPage({ params }: { params: Promise<{ id:
       <PageHeader title="Transaction history" lead={history && (
         <div className="min-w-0">
           <p className="font-semibold">{history.pawn.txnNo} · {history.pawn.itemName}</p>
-          <p className="text-sm text-gray-500">{history.pawn.customerName} · {history.pawn.branchName}</p>
+          <p className="text-sm text-gray-500 dark:text-zinc-400">{history.pawn.customerName} · {history.pawn.branchName}</p>
         </div>
       )}>
-        <Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn items</Link>
+        <Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Pawn items</Link>
       </PageHeader>
       {!current && <Spinner />}
       {current?.error && <Card>
-        <p role="alert" className="mb-2 text-sm text-red-600">{current.error}</p>
+        <p role="alert" className="mb-2 text-sm text-red-600 dark:text-red-400">{current.error}</p>
         <Button variant="secondary" onClick={() => setRetry(retry + 1)}>Try again</Button>
       </Card>}
       {history && (history.rows.length > 0 ? (

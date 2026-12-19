@@ -71,11 +71,11 @@ function RowMenu({ items }: { items: { label: string; icon: ReactNode; danger?: 
           <div
             role="menu"
             style={{ left: at.left, top: at.top, bottom: at.bottom, width: MENU_WIDTH }}
-            className={`fixed z-50 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-left shadow-lg animate-menu-in dark:border-gray-700 dark:bg-gray-900 ${at.bottom !== undefined ? "origin-bottom-right" : "origin-top-right"}`}
+            className={`fixed z-50 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-left shadow-lg animate-menu-in dark:border-white/15 dark:bg-zinc-900 ${at.bottom !== undefined ? "origin-bottom-right" : "origin-top-right"}`}
           >
             {items.map((it) => (
               <button key={it.label} type="button" role="menuitem" onClick={() => { setAt(null); it.onClick(); }}
-                className={`flex min-h-10 w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${it.danger ? "text-red-600" : ""}`}>
+                className={`flex min-h-10 w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-zinc-800 ${it.danger ? "text-red-600 dark:text-red-400" : ""}`}>
                 {it.icon}{it.label}
               </button>
             ))}
@@ -102,7 +102,7 @@ function walletCode(name: string) {
 
 /** Small heading that groups a long form into scannable parts on a phone. */
 function FormSection({ title }: { title: string }) {
-  return <div className="pt-1 text-xs font-semibold text-gray-500 dark:text-gray-400">{title}</div>;
+  return <div className="pt-1 text-xs font-semibold text-gray-500 dark:text-zinc-400">{title}</div>;
 }
 
 /** Negative, or under the alert level the owner set: say so in words, not colour alone. */
@@ -221,12 +221,12 @@ export default function WalletsPage() {
       </PageHeader>
 
       {wallets.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
-          <span>ငွေစာရင်း <b className="text-gray-900 dark:text-gray-100">{wallets.length}</b> ခု</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-zinc-300">
+          <span>ငွေစာရင်း <b className="text-gray-900 dark:text-zinc-100">{wallets.length}</b> ခု</span>
           {currencies.map((c) => (
-            <span key={c}>စုစုပေါင်း {c} <b className={`tabular-nums ${(totals.get(c) ?? 0n) < 0n ? "text-red-600" : "text-gray-900 dark:text-gray-100"}`}>{fmtMoney((totals.get(c) ?? 0n).toString())}</b></span>
+            <span key={c}>စုစုပေါင်း {c} <b className={`tabular-nums ${(totals.get(c) ?? 0n) < 0n ? "text-red-600 dark:text-red-400" : "text-gray-900 dark:text-zinc-100"}`}>{fmtMoney((totals.get(c) ?? 0n).toString())}</b></span>
           ))}
-          {lowCount > 0 && <span className="font-medium text-red-600">လက်ကျန်နည်း {lowCount} ခု</span>}
+          {lowCount > 0 && <span className="font-medium text-red-600 dark:text-red-400">လက်ကျန်နည်း {lowCount} ခု</span>}
           {(currencies.length > 1 || lowCount > 0) && (
             <span className="ml-auto flex flex-wrap items-center gap-1">
               {currencies.length > 1 && ["", ...currencies].map((c) => (
@@ -256,21 +256,21 @@ export default function WalletsPage() {
             {visible.map((w) => {
               const warn = balanceWarning(w);
               return (
-                <div key={w.id} className={`rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900 ${w.active ? "" : "opacity-60"}`}>
+                <div key={w.id} className={`rounded-xl border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900 ${w.active ? "" : "opacity-60"}`}>
                   <div className="flex items-start gap-2">
                     <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left" onClick={() => router.push(`/wallets/${w.id}`)}>
                       <BrandChip name={w.name} logo={w.logoUrl} color={w.color} />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-brand-700 dark:text-brand-300">{w.name}</span>
-                        <span className="block truncate text-xs text-gray-500">
+                        <span className="block truncate text-xs text-gray-500 dark:text-zinc-400">
                           {walletSubtitle({ code: w.code, type: w.type, currency: w.currency, typeLabel: TYPE_LABELS[w.type] ?? w.type })}
                           {branchName(w) ? ` · ${branchName(w)}` : ""}{w.active ? "" : " · Inactive"}
                         </span>
                       </span>
                     </button>
                     <div className="shrink-0 text-right">
-                      <div className={`text-base font-bold tabular-nums ${warn ? "text-red-600" : ""}`}>{fmtMoney(w.currentBalance)}</div>
-                      <div className="text-[11px] text-gray-500">{warn ?? w.currency}</div>
+                      <div className={`text-base font-bold tabular-nums ${warn ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(w.currentBalance)}</div>
+                      <div className="text-[11px] text-gray-500 dark:text-zinc-400">{warn ?? w.currency}</div>
                     </div>
                     <RowMenu items={menuItems(w)} />
                   </div>
@@ -300,13 +300,13 @@ export default function WalletsPage() {
               {visible.map((w) => {
                 const warn = balanceWarning(w);
                 return (
-                  <tr key={w.id} className={`cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 ${w.active ? "" : "opacity-60"}`} onClick={() => router.push(`/wallets/${w.id}`)}>
+                  <tr key={w.id} className={`cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50 ${w.active ? "" : "opacity-60"}`} onClick={() => router.push(`/wallets/${w.id}`)}>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         <BrandChip name={w.name} logo={w.logoUrl} color={w.color} />
                         <div className="min-w-0">
-                          <div className="font-medium text-brand-600">{w.name}{w.active ? "" : <span className="ml-1.5 text-xs font-normal text-gray-500">Inactive</span>}</div>
-                          <div className="text-xs text-gray-500">
+                          <div className="font-medium text-brand-600 dark:text-brand-300">{w.name}{w.active ? "" : <span className="ml-1.5 text-xs font-normal text-gray-500 dark:text-zinc-400">Inactive</span>}</div>
+                          <div className="text-xs text-gray-500 dark:text-zinc-400">
                             {walletSubtitle({ code: w.code, type: w.type, currency: w.currency, typeLabel: TYPE_LABELS[w.type] ?? w.type })}
                             {branchName(w) ? ` · ${branchName(w)}` : ""}
                           </div>
@@ -314,8 +314,8 @@ export default function WalletsPage() {
                       </div>
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <div className={`font-semibold tabular-nums ${warn ? "text-red-600" : ""}`}>{fmtMoney(w.currentBalance)} <span className="text-xs font-normal text-gray-500">{w.currency}</span></div>
-                      {warn && <div className="text-[11px] font-medium text-red-600">{warn}</div>}
+                      <div className={`font-semibold tabular-nums ${warn ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(w.currentBalance)} <span className="text-xs font-normal text-gray-500 dark:text-zinc-400">{w.currency}</span></div>
+                      {warn && <div className="text-[11px] font-medium text-red-600 dark:text-red-400">{warn}</div>}
                     </td>
                     <td className="w-px whitespace-nowrap px-1 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                       {hasPerm("wallet.transfer") && wallets.length > 1 && (
@@ -335,7 +335,7 @@ export default function WalletsPage() {
               })}
             </Table>
           </div>
-          {filtering && <p className="text-xs text-gray-500">{visible.length} / {wallets.length} ခု ပြထားပါတယ်</p>}
+          {filtering && <p className="text-xs text-gray-500 dark:text-zinc-400">{visible.length} / {wallets.length} ခု ပြထားပါတယ်</p>}
         </>
       )}
 
@@ -463,7 +463,7 @@ export default function WalletsPage() {
           {showAdjust && adjust.amount.trim() !== "" && (() => {
             let next: bigint;
             try { next = BigInt(showAdjust.currentBalance) + (adjust.direction === "DEBIT" ? toMinor(adjust.amount) : -toMinor(adjust.amount)); } catch { return null; }
-            return <p className="text-sm text-gray-600 dark:text-gray-300">ပြင်ပြီးလက်ကျန်: <b className={`tabular-nums ${next < 0n ? "text-red-600" : ""}`}>{fmtMoney(next.toString())} {showAdjust.currency}</b></p>;
+            return <p className="text-sm text-gray-600 dark:text-zinc-300">ပြင်ပြီးလက်ကျန်: <b className={`tabular-nums ${next < 0n ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(next.toString())} {showAdjust.currency}</b></p>;
           })()}
           <Input label="Reason (required)" value={adjust.reason} onChange={(e) => setAdjust({ ...adjust, reason: e.target.value })} />
         </div>
@@ -488,7 +488,7 @@ export default function WalletsPage() {
             let diff: bigint;
             try { diff = toMinor(reconcile.countedBalance) - BigInt(showReconcile.currentBalance); } catch { return null; }
             return (
-              <div className={`rounded-lg px-3 py-2 text-sm ${diff === 0n ? "bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-300" : "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"}`}>
+              <div className={`rounded-lg px-3 py-2 text-sm ${diff === 0n ? "bg-green-50 text-green-800 dark:bg-green-500/10 dark:text-green-300" : "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-300"}`}>
                 {diff === 0n ? "Matches: the counted amount equals the system balance." : (
                   <>Difference: <b className="tabular-nums">{diff > 0n ? "+" : ""}{fmtMoney(diff.toString())} {showReconcile.currency}</b> {diff > 0n ? "(more than the system shows)" : "(less than the system shows)"}</>
                 )}
@@ -503,14 +503,14 @@ export default function WalletsPage() {
           })()}
           <Input label="Notes" value={reconcile.notes} onChange={(e) => setReconcile({ ...reconcile, notes: e.target.value })} />
           {recHistory && recHistory.length > 0 && (
-            <div className="border-t border-gray-100 pt-2 dark:border-gray-800">
-              <div className="mb-1 text-xs font-semibold text-gray-500">Earlier counts</div>
+            <div className="border-t border-gray-100 pt-2 dark:border-white/10">
+              <div className="mb-1 text-xs font-semibold text-gray-500 dark:text-zinc-400">Earlier counts</div>
               <ul className="space-y-1 text-xs">
                 {recHistory.map((r) => (
                   <li key={r.id} className="flex justify-between gap-2 tabular-nums">
                     <span>{r.date}</span>
                     <span>{fmtMoney(r.countedBalance)}</span>
-                    <span className={BigInt(r.difference) === 0n ? "text-green-600" : "text-amber-600"}>{BigInt(r.difference) > 0n ? "+" : ""}{fmtMoney(r.difference)}</span>
+                    <span className={BigInt(r.difference) === 0n ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}>{BigInt(r.difference) > 0n ? "+" : ""}{fmtMoney(r.difference)}</span>
                   </li>
                 ))}
               </ul>
@@ -551,7 +551,7 @@ export default function WalletsPage() {
             <input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} />
             Active
           </label>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-gray-500 dark:text-zinc-400">
             Balance and currency are not editable here — the balance comes from the ledger, so use
             Adjust to change it and keep the history in step.
           </p>
@@ -572,7 +572,7 @@ export default function WalletsPage() {
           >Delete wallet</Button>
         </>}>
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">
+          <p className="text-sm text-gray-600 dark:text-zinc-300">
             This wallet is removed from the app. Its past entries stay in the ledger and in any
             record that used it, so your history keeps adding up.
           </p>

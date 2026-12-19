@@ -180,7 +180,7 @@ function owedRow(r: DebtRecord) {
       <td className="whitespace-nowrap px-2 py-1.5 text-xs">{v.date}</td>
       <td className="px-2 py-1.5 text-xs">
         <div className="font-medium">{v.ref}</div>
-        {v.what && <div className="text-gray-500">{v.what}</div>}
+        {v.what && <div className="text-gray-500 dark:text-zinc-400">{v.what}</div>}
       </td>
       <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtMoney(v.left.toString())}</td>
     </tr>
@@ -190,21 +190,21 @@ function owedRow(r: DebtRecord) {
 function billRows(r: DebtRecord) {
   const v = billView(r);
   return [
-    <tr key={`d-${r.id}`} className="bg-gray-50/80 dark:bg-gray-800/40">
+    <tr key={`d-${r.id}`} className="bg-gray-50/80 dark:bg-night-800/40">
       <td className="whitespace-nowrap px-2 py-1.5 text-xs">{v.date}</td>
       <td className="px-2 py-1.5 text-xs">
         <div className="font-medium">{v.ref}</div>
-        {v.what && <div className="text-gray-500">{v.what}</div>}
+        {v.what && <div className="text-gray-500 dark:text-zinc-400">{v.what}</div>}
       </td>
       <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums">{fmtMoney(v.took.toString())}</td>
       <td className="px-2 py-1.5" />
-      <td className={cn("whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums", v.left > 0n ? "text-amber-700 dark:text-amber-300" : "text-gray-400")}>
+      <td className={cn("whitespace-nowrap px-2 py-1.5 text-right text-xs font-semibold tabular-nums", v.left > 0n ? "text-amber-700 dark:text-amber-300" : "text-gray-400 dark:text-zinc-500")}>
         {v.left > 0n ? fmtMoney(v.left.toString()) : "Paid off"}
       </td>
     </tr>,
     ...v.payments.map((p) => (
       <tr key={`p-${p.id}`}>
-        <td className="whitespace-nowrap px-2 py-1 pl-4 text-xs text-gray-500">{p.date}</td>
+        <td className="whitespace-nowrap px-2 py-1 pl-4 text-xs text-gray-500 dark:text-zinc-400">{p.date}</td>
         <td className="px-2 py-1 text-xs text-green-700 dark:text-green-300">{p.notes?.trim() || "Payment"}</td>
         <td className="px-2 py-1" />
         <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums text-green-700 dark:text-green-300">{fmtMoney(p.amount)}</td>
@@ -268,7 +268,7 @@ export function DebtStatement({ kind, person, onClose }: {
                         <li key={r.id} className="flex items-baseline justify-between gap-3 text-sm">
                           <span className="min-w-0 truncate">
                             <span className="font-medium">{v.ref}</span>
-                            {v.what && <span className="text-gray-600 dark:text-gray-300">{` · ${v.what}`}</span>}
+                            {v.what && <span className="text-gray-600 dark:text-zinc-300">{` · ${v.what}`}</span>}
                           </span>
                           <b className="shrink-0 tabular-nums text-amber-800 dark:text-amber-200">{fmtMoney(r.remainingAmount)}</b>
                         </li>
@@ -281,14 +281,14 @@ export function DebtStatement({ kind, person, onClose }: {
               {openBills.length > 0 && (
                 <Table headers={["Date", "Bill", "Still owed"]} rightAlign={[2]} dense>
                   {openBills.map((r) => owedRow(r))}
-                  <tr className="border-t-2 border-gray-300 font-semibold dark:border-gray-600">
+                  <tr className="border-t-2 border-gray-300 font-semibold dark:border-zinc-600">
                     <td className="px-2 py-2" colSpan={2}>Total</td>
                     <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(s.owed.toString())}</td>
                   </tr>
                 </Table>
               )}
               {hasDetail && (
-                <button type="button" onClick={() => { if (person) setShowPaidFor(showPaid ? null : person.id); }} className="text-sm font-medium text-brand-600 hover:underline">
+                <button type="button" onClick={() => { if (person) setShowPaidFor(showPaid ? null : person.id); }} className="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline">
                   {showPaid ? "Hide details" : "Details"}
                 </button>
               )}
@@ -296,10 +296,10 @@ export function DebtStatement({ kind, person, onClose }: {
                 <Table headers={["Date", "Bill", "Took", "Paid", "Left"]} rightAlign={[2, 3, 4]} dense>
                   {paid.payments.map((p) => (
                     <tr key={p.id}>
-                      <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500">{p.date}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{p.date}</td>
                       <td className="px-2 py-1.5 text-xs">
                         <span className="font-medium">{p.bill}</span>
-                        {p.what && <span className="text-gray-500">{` · ${p.what}`}</span>}
+                        {p.what && <span className="text-gray-500 dark:text-zinc-400">{` · ${p.what}`}</span>}
                         <div className="text-green-700 dark:text-green-300">{p.notes}</div>
                       </td>
                       <td className="px-2 py-1.5" />

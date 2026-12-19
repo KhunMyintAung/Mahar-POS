@@ -5,16 +5,23 @@
 :root {
   --background: #f4f7fb;
   --foreground: #182235;
+  color-scheme: light;
 }
 
+/* Dark palette (neutral zinc family; brand green is the only accent):
+   page #09090b · shell/sidebar/header #101012 · card/table/modal #18181b
+   raised/input/hover #1f1f22 · border #26262b · border-strong/track #333338
+   text #f4f4f5 · body #e4e4e7 · muted #a1a1aa · brand accent #12a150 / #8ad9ae */
 .dark {
-  --background: #0a0f18;
-  --foreground: #e6eaf2;
+  --background: #09090b;
+  --foreground: #f4f4f5;
+  color-scheme: dark;
 }
 
 /* Mahar brand from the logo (public/mahar-pos-logo.svg): green #12A150 with
    dark #0C7A3B and light #8AD9AE, orange #F7941D as the secondary accent.
-   Navy stays only as a dark surface color. */
+   Navy is a light-mode text/surface color only — dark surfaces use the
+   neutral night scale below, never navy, so dark mode stays clean. */
 @theme {
   --color-navy-950: #09131f;
   --color-navy-900: #0e1b2c;
@@ -35,6 +42,13 @@
   --color-gold-400: #f7941d;
   --color-gold-500: #d97a0a;
   --color-gold-600: #b86408;
+  /* Neutral dark surfaces (zinc family). See the palette note at .dark above. */
+  --color-night-950: #09090b;
+  --color-night-900: #101012;
+  --color-night-850: #18181b;
+  --color-night-800: #1f1f22;
+  --color-night-750: #26262b;
+  --color-night-700: #333338;
 }
 
 @theme inline {
@@ -186,8 +200,8 @@ html[lang="my"] {
     max-width: 100%;
   }
   .rtable tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-gray-100) 55%, transparent); }
-  .dark .rtable thead th, .dark .rtable tbody > tr > td { border-color: var(--color-gray-800); }
-  .dark .rtable tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-gray-800) 35%, transparent); }
+  .dark .rtable thead th, .dark .rtable tbody > tr > td { border-color: var(--color-night-750); }
+  .dark .rtable tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-night-800) 45%, transparent); }
   /* The buttons column keeps its controls; it is not clipped to a short cell. */
   .rtable.has-actions tbody > tr > td:last-child,
   .rtable.has-actions tbody > tr > td:last-child :is(div, span, p, b) {
@@ -234,9 +248,9 @@ html[lang="my"] {
 /* A table kept as rows and columns on a phone (Table grid): cell lines like a spreadsheet. */
 .grid-table th, .grid-table td { border-right: 1px solid var(--color-gray-200); }
 .grid-table th:last-child, .grid-table td:last-child { border-right: 0; }
-.dark .grid-table th, .dark .grid-table td { border-color: var(--color-gray-800); }
+.dark .grid-table th, .dark .grid-table td { border-color: var(--color-night-750); }
 .grid-table tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-gray-100) 55%, transparent); }
-.dark .grid-table tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-gray-800) 35%, transparent); }
+.dark .grid-table tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--color-night-800) 45%, transparent); }
 
 @media (max-width: 767px) {
   /* Keep the voucher and settlement checkbox in view when swiping to the other columns. */
@@ -247,7 +261,7 @@ html[lang="my"] {
     background: var(--color-gray-50);
   }
   .dark .partner-shops .grid-table :is(th, td):first-child {
-    background: var(--color-gray-900);
+    background: var(--color-night-850);
   }
   .partner-shops :is(input, select):not(:focus) {
     font-size: 13px !important;
@@ -300,7 +314,7 @@ main > * { animation: page-in 0.18s ease-out; }
   background-color: color-mix(in srgb, var(--color-brand-50) 65%, transparent);
 }
 .dark :where(.rtable, .grid-table) tbody > tr:hover {
-  background-color: color-mix(in srgb, var(--color-brand-900) 35%, transparent);
+  background-color: color-mix(in srgb, var(--color-night-800) 70%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -315,4 +329,27 @@ main > * { animation: page-in 0.18s ease-out; }
 }
 @media print {
   main > * { animation: none !important; }
+}
+
+/* Dark-mode defaults for things utilities don't reach: text selection, the
+   scrollbar, and native form controls (date/time pickers, select dropdowns,
+   placeholders, autofill) which otherwise render light on a dark page.
+   color-scheme: dark (set on .dark above) does most of the native work. */
+.dark ::selection { background: var(--color-brand-800); color: #f4f4f5; }
+.dark { scrollbar-color: var(--color-night-700) transparent; }
+.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+.dark ::-webkit-scrollbar-thumb {
+  background: var(--color-night-700);
+  border-radius: 8px;
+  border: 2px solid var(--background);
+}
+.dark ::-webkit-scrollbar-thumb:hover { background: #45454d; }
+.dark ::-webkit-scrollbar-track { background: transparent; }
+.dark :where(input, select, textarea) { caret-color: var(--color-brand-400); }
+.dark :where(input, textarea)::placeholder { color: #8b8b93; opacity: 1; }
+.dark select option { background-color: var(--color-night-850); color: #f4f4f5; }
+.dark input:-webkit-autofill {
+  -webkit-text-fill-color: #f4f4f5;
+  -webkit-box-shadow: 0 0 0 40px var(--color-night-800) inset;
+  caret-color: #f4f4f5;
 }

@@ -30,25 +30,25 @@ function DebtFor({ it, onReprint }: { it: Item; onReprint?: (saleNo: string) => 
   const [open, setOpen] = useState(false);
   const note = it.sale ? "" : it.reference || (it.notes?.startsWith("Auto-created") ? "" : it.notes) || "";
   return (
-    <div className="mt-0.5 space-y-1 text-xs text-gray-500">
+    <div className="mt-0.5 space-y-1 text-xs text-gray-500 dark:text-zinc-400">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span>{it.creditDate ?? it.payableDate}</span>
         {it.customer?.address && <span>{it.customer.address}</span>}
       </div>
       {it.sale && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => setOpen(!open)} className="inline-flex items-center gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-2 py-1 font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-300">
+          <button type="button" onClick={() => setOpen(!open)} className="inline-flex items-center gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-2 py-1 font-medium text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
             {it.sale.saleNo} <ChevronDown size={12} className={cn("transition", open && "rotate-180")} />
           </button>
           {onReprint && (
-            <button type="button" onClick={() => onReprint(it.sale!.saleNo)} className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 font-medium text-gray-700 dark:border-gray-700 dark:text-gray-200">
+            <button type="button" onClick={() => onReprint(it.sale!.saleNo)} className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 font-medium text-gray-700 dark:border-white/15 dark:text-zinc-200">
               <Printer size={12} />Reprint
             </button>
           )}
         </div>
       )}
       {open && it.sale && (
-        <ul className="rounded-md bg-gray-50 px-2 py-1.5 text-gray-700 dark:bg-gray-800/60 dark:text-gray-300">
+        <ul className="rounded-md bg-gray-50 px-2 py-1.5 text-gray-700 dark:bg-zinc-800/60 dark:text-zinc-300">
           {it.sale.items.map((l, i) => (
             <li key={i} className="flex justify-between gap-3">
               <span className="min-w-0">{l.name} ×{l.quantity}</span>
@@ -57,7 +57,7 @@ function DebtFor({ it, onReprint }: { it: Item; onReprint?: (saleNo: string) => 
           ))}
         </ul>
       )}
-      {note && <div className="text-gray-700 dark:text-gray-300">{note}</div>}
+      {note && <div className="text-gray-700 dark:text-zinc-300">{note}</div>}
     </div>
   );
 }
@@ -183,7 +183,7 @@ function CreditContent() {
     const who = personOf(it);
     const name = (isRec ? it.customer : it.supplier)?.name;
     return who
-      ? <button type="button" onClick={() => setStatementFor(who)} className={cn("text-left text-brand-600 hover:underline", className)}>{name}</button>
+      ? <button type="button" onClick={() => setStatementFor(who)} className={cn("text-left text-brand-600 dark:text-brand-300 hover:underline", className)}>{name}</button>
       : <span className={className}>{name}</span>;
   };
   const people = everyRecord ? peopleStillOwing(debtsByPerson(everyRecord, isRec ? "receivable" : "payable")) : null;
@@ -198,19 +198,19 @@ function CreditContent() {
         title={<>Credit & Payable</>}
         lead={
           <>
-            <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
+            <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-800">
               {(["receivable", "payable"] as const).map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={cn("whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium", tab === t ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}
+                  className={cn("whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium", tab === t ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}
                 >
                   {t === "receivable" ? "Customers owe us" : "We owe suppliers"}
                 </button>
               ))}
             </div>
-            <span className="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
-              <span>Total outstanding:</span> <b className="tabular-nums text-gray-900 dark:text-gray-100">{fmtMoney(outstanding)} MMK</b>
+            <span className="whitespace-nowrap text-sm text-gray-600 dark:text-zinc-300">
+              <span>Total outstanding:</span> <b className="tabular-nums text-gray-900 dark:text-zinc-100">{fmtMoney(outstanding)} MMK</b>
             </span>
           </>
         }
@@ -222,9 +222,9 @@ function CreditContent() {
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
+        <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-800">
           {([["records", "Records"], ["people", "By person"]] as const).map(([v, label]) => (
-            <button key={v} type="button" onClick={() => setView(v)} className={cn("whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium", view === v ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>{label}</button>
+            <button key={v} type="button" onClick={() => setView(v)} className={cn("whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium", view === v ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>{label}</button>
           ))}
         </div>
         {view === "records" && <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
@@ -235,12 +235,12 @@ function CreditContent() {
       ) : (
         <Table headers={[isRec ? "Customer" : "Supplier", "Still owed", "Records", "Took", "Paid"]} rightAlign={[1, 2, 3, 4]}>
           {people.map((p) => (
-            <tr key={p.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => setStatementFor({ id: p.id, name: p.name })}>
-              <td className="px-3 py-2.5 font-medium text-brand-600">{p.name}</td>
+            <tr key={p.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50" onClick={() => setStatementFor({ id: p.id, name: p.name })}>
+              <td className="px-3 py-2.5 font-medium text-brand-600 dark:text-brand-300">{p.name}</td>
               <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtMoney(p.owed.toString())}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{p.count}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(p.took.toString())}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums text-green-600">{fmtMoney(p.paid.toString())}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums text-green-600 dark:text-green-400">{fmtMoney(p.paid.toString())}</td>
             </tr>
           ))}
         </Table>
@@ -263,7 +263,7 @@ function CreditContent() {
                     <ul className="space-y-0.5">
                       {stillOwedLines([it]).map((l) => (
                         <li key={l.id} className="flex justify-between gap-3">
-                          <span className="text-gray-500">{l.date}</span>
+                          <span className="text-gray-500 dark:text-zinc-400">{l.date}</span>
                           <span>{l.ref}</span>
                           <span className="tabular-nums">{fmtMoney(l.left.toString())}</span>
                         </li>
@@ -289,9 +289,9 @@ function CreditContent() {
       <Modal open={showNew} onClose={() => setShowNew(false)} title={isRec ? (form.loan ? "Record a cash loan" : "Record customer debt") : "New business payable"}>
         <div className="space-y-3">
           {isRec && (
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-gray-800">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-zinc-800">
               {([[true, "Cash loan"], [false, "Owes for goods"]] as const).map(([loan, label]) => (
-                <button key={label} type="button" onClick={() => setForm({ ...form, loan })} className={cn("rounded-md px-2 py-1.5 font-medium", form.loan === loan ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>{label}</button>
+                <button key={label} type="button" onClick={() => setForm({ ...form, loan })} className={cn("rounded-md px-2 py-1.5 font-medium", form.loan === loan ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>{label}</button>
               ))}
             </div>
           )}
@@ -353,7 +353,7 @@ function CreditContent() {
               <option key={w.id} value={w.id}>{isRec ? w.name : `${w.name} (${fmtMoney(w.currentBalance)})`}</option>
             ))}
           </Select>
-          {isRec && <p className="text-xs text-gray-500">The customer&apos;s payment will be added to this wallet. The wallet does not need an existing balance.</p>}
+          {isRec && <p className="text-xs text-gray-500 dark:text-zinc-400">The customer&apos;s payment will be added to this wallet. The wallet does not need an existing balance.</p>}
           <Input label="Notes" value={pay.notes} onChange={(e) => setPay({ ...pay, notes: e.target.value })} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setPayItem(null)}>Cancel</Button>
@@ -383,7 +383,7 @@ function CreditContent() {
                   <ul className="space-y-0.5">
                     {debtTransactions(it).map((t, i) => (
                       <li key={`${t.kind}-${t.date}-${i}`} className="flex justify-between gap-3">
-                        <span className="text-gray-500">{t.date}</span>
+                        <span className="text-gray-500 dark:text-zinc-400">{t.date}</span>
                         <span className={t.kind === "paid" ? "text-green-700 dark:text-green-300" : ""}>{t.note}</span>
                         <span className="tabular-nums">{fmtMoney(t.amount.toString())}</span>
                       </li>

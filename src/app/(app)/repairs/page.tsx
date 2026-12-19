@@ -42,11 +42,11 @@ function TechnicianPicker({ techs, value, onChange, canAddUser }: {
   if (techs && techs.length === 0 && !value) {
     return (
       <div>
-        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Technician</span>
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-500 dark:border-gray-700">
+        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">Technician</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-500 dark:text-zinc-400 dark:border-white/15">
           <span>No Service Tech user yet.</span>
           {canAddUser ? (
-            <Link href="/users?new=1&role=Service%20Tech" className="font-medium text-brand-600 hover:underline">+ Add a Service Tech</Link>
+            <Link href="/users?new=1&role=Service%20Tech" className="font-medium text-brand-600 dark:text-brand-300 hover:underline">+ Add a Service Tech</Link>
           ) : (
             <span>Ask the owner to add one.</span>
           )}
@@ -95,14 +95,14 @@ interface Summary { total: number; inWorkflow: number; completed: number; cannot
 interface Suggestions { brands: string[]; pairs: { brand: string; model: string }[] }
 
 const STATUS_TONE: Record<string, string> = {
-  RECEIVED: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  CHECKING: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300",
-  IN_PROGRESS: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  WAITING_PARTS: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
-  DONE: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  CANNOT_REPAIR: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-  DELIVERED: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  CANCELLED: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
+  RECEIVED: "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300",
+  CHECKING: "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300",
+  IN_PROGRESS: "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
+  WAITING_PARTS: "bg-orange-100 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300",
+  DONE: "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300",
+  CANNOT_REPAIR: "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300",
+  DELIVERED: "bg-purple-100 text-purple-700 dark:bg-purple-500/10 dark:text-purple-300",
+  CANCELLED: "bg-gray-100 text-gray-500 dark:bg-zinc-800 dark:text-zinc-400",
 };
 
 /** A charge is set and all of it has been taken. */
@@ -124,10 +124,10 @@ function listAmount(job: Pick<Job, "finalCost" | "estimatedCost">): string {
  *  Work still on the bench is "To repair", finished work is "Completed" or "Cannot repair". */
 function progressFace(job: Pick<Job, "status" | "cannotRepair">): { label: string; tone: string } {
   const failed = job.status === "CANNOT_REPAIR" || (job.status === "DELIVERED" && job.cannotRepair);
-  if (job.status === "CANCELLED") return { label: "Cancelled", tone: "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200" };
+  if (job.status === "CANCELLED") return { label: "Cancelled", tone: "bg-gray-200 text-gray-600 dark:bg-zinc-700 dark:text-zinc-200" };
   if (failed) return { label: "Cannot repair", tone: "bg-gray-400 text-white" };
   if (job.status === "DONE" || job.status === "DELIVERED") return { label: "Completed", tone: "bg-green-600 text-white" };
-  return { label: "To repair", tone: "bg-orange-200 text-orange-900 dark:bg-orange-900/50 dark:text-orange-50" };
+  return { label: "To repair", tone: "bg-orange-200 text-orange-900 dark:bg-orange-500/10 dark:text-orange-300" };
 }
 
 const REPAIR_FORM = "space-y-2 sm:space-y-3 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-9! max-sm:[&_input]:text-sm! max-sm:[&_select]:min-h-9! max-sm:[&_select]:text-sm! max-sm:[&_label>span:first-child]:text-xs";
@@ -188,7 +188,7 @@ function StatusMenu({ status, options, disabled, onPick, label, tone }: {
           <div
             ref={menuRef}
             role="menu"
-            className="fixed z-50 w-44 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+            className="fixed z-50 w-44 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-white/15 dark:bg-zinc-900"
             style={{ top: at.top, bottom: at.bottom, left: at.left, maxHeight: "calc(100dvh - 16px)" }}
           >
             {options.map((s) => (
@@ -197,7 +197,7 @@ function StatusMenu({ status, options, disabled, onPick, label, tone }: {
                 type="button"
                 role="menuitem"
                 onClick={() => { setAt(null); onPick(s); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-zinc-800"
               >
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_TONE[s]?.split(" ")[0])} />
                 {REPAIR_STATUS_LABELS[s]}
@@ -229,7 +229,7 @@ function correctedDevice(f: { deviceBrand: string; deviceModel: string }) {
 /** Under the money of a record-only job: where its money is counted instead. */
 function RecordOnlyNote() {
   return (
-    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
       {"Record only: no money goes into a wallet. Type the day's repair money as Daily Service Income."}
     </p>
   );
@@ -659,9 +659,9 @@ export default function RepairsPage() {
           <>
             <label className="relative min-w-0 basis-full sm:flex-1 sm:basis-auto">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no, customer, phone, brand, model or IMEI" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pr-3 pl-9 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no, customer, phone, brand, model or IMEI" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pr-3 pl-9 text-sm outline-none focus:border-brand-500 dark:border-white/15 dark:bg-zinc-800" />
             </label>
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800 flex-1 sm:w-40 sm:flex-none">
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800 flex-1 sm:w-40 sm:flex-none">
               <option value="">All statuses</option>
               <option value="WORKING">Working (all in work)</option>
               <option value="UNPAID">Not paid</option>
@@ -678,25 +678,25 @@ export default function RepairsPage() {
       {canSeeProfit && <RepairDailyProfit open={showDaily} onClose={() => setShowDaily(false)} />}
 
       {/* One slim strip: the month's counts and the month they are for, side by side. */}
-      <div className="flex items-stretch overflow-hidden rounded-lg border border-gray-200 bg-white text-center dark:border-gray-800 dark:bg-gray-900">
+      <div className="flex items-stretch overflow-hidden rounded-lg border border-gray-200 bg-white text-center dark:border-white/10 dark:bg-zinc-900">
         {[
-          { label: "Total", value: summary.total, icon: Wrench, tone: "text-brand-600", status: "" },
+          { label: "Total", value: summary.total, icon: Wrench, tone: "text-brand-600 dark:text-brand-300", status: "" },
           { label: "Working", value: summary.inWorkflow, icon: Clock3, tone: "text-amber-500", status: "WORKING" },
-          { label: "Done", value: summary.completed, icon: CheckCircle2, tone: "text-green-600", status: "DONE" },
+          { label: "Done", value: summary.completed, icon: CheckCircle2, tone: "text-green-600 dark:text-green-400", status: "DONE" },
           // Could not be repaired and still in the shop: shown once there is one, so it is not forgotten.
-          ...(summary.cannotRepair ? [{ label: "Cannot Repair", value: summary.cannotRepair, icon: Ban, tone: "text-red-600", status: "CANNOT_REPAIR" }] : []),
-          { label: "Delivered", value: summary.delivered, icon: PackageCheck, tone: "text-purple-600", status: "DELIVERED" },
+          ...(summary.cannotRepair ? [{ label: "Cannot Repair", value: summary.cannotRepair, icon: Ban, tone: "text-red-600 dark:text-red-400", status: "CANNOT_REPAIR" }] : []),
+          { label: "Delivered", value: summary.delivered, icon: PackageCheck, tone: "text-purple-600 dark:text-purple-400", status: "DELIVERED" },
         ].map(({ label, value, icon: Icon, tone, status: to }) => (
           <button
             key={label}
             type="button"
             onClick={() => setStatus(to)}
-            className={cn("min-h-11 min-w-0 flex-1 border-r border-gray-200 px-0.5 py-1.5 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800 sm:min-h-0 sm:px-1", status === to && to !== "" && "bg-gray-100 dark:bg-gray-800")}
+            className={cn("min-h-11 min-w-0 flex-1 border-r border-gray-200 px-0.5 py-1.5 hover:bg-gray-50 dark:border-white/10 dark:hover:bg-zinc-800 sm:min-h-0 sm:px-1", status === to && to !== "" && "bg-gray-100 dark:bg-zinc-800")}
           >
             <div className={cn("flex items-center justify-center gap-1 text-sm font-semibold tabular-nums sm:text-base", tone)}>
               <Icon size={14} />{value}
             </div>
-            <div className="truncate text-[11px] text-gray-500">{label}</div>
+            <div className="truncate text-[11px] text-gray-500 dark:text-zinc-400">{label}</div>
           </button>
         ))}
         <input
@@ -715,13 +715,13 @@ export default function RepairsPage() {
           <button
             type="button"
             onClick={() => setStatus(status === "UNPAID" ? "" : "UNPAID")}
-            className={cn("inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 dark:border-red-900", status === "UNPAID" && "bg-red-50 dark:bg-red-950")}
+            className={cn("inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 dark:text-red-400 dark:border-red-500/30", status === "UNPAID" && "bg-red-50 dark:bg-red-500/10")}
           >
             <Banknote size={13} />{summary.unpaid} Not paid
           </button>
         )}
         {status !== "" && (
-          <button type="button" onClick={() => setStatus("")} className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-3 py-1 text-xs font-medium text-gray-600 dark:border-gray-700 dark:text-gray-300">
+          <button type="button" onClick={() => setStatus("")} className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-3 py-1 text-xs font-medium text-gray-600 dark:border-white/15 dark:text-zinc-300">
             <X size={12} />Show all
           </button>
         )}
@@ -750,8 +750,8 @@ export default function RepairsPage() {
                 <td className="whitespace-nowrap px-1.5 py-1 text-xs tabular-nums">{listDate(job.receivedAt)}</td>
                 <td className="whitespace-nowrap px-1.5 py-1 font-mono text-xs font-medium" title={[job.priority !== "NORMAL" ? job.priority : "", job.offline === "pending" ? "Not sent yet" : "", job.offlineError].filter(Boolean).join(" · ")}>
                   {job.jobNo}
-                  {job.offline === "pending" && <span className="ml-1 text-amber-600">·</span>}
-                  {job.offline === "failed" && <span className="ml-1 text-red-600" title={job.offlineError}>·</span>}
+                  {job.offline === "pending" && <span className="ml-1 text-amber-600 dark:text-amber-400">·</span>}
+                  {job.offline === "failed" && <span className="ml-1 text-red-600 dark:text-red-400" title={job.offlineError}>·</span>}
                 </td>
                 <td className="max-w-[9rem] truncate px-1.5 py-1 text-xs" title={[job.customerName, job.customerPhone, job.serialId ? "Shop phone" : ""].filter(Boolean).join(" · ")}>
                   {job.customerName || "—"}
@@ -792,12 +792,12 @@ export default function RepairsPage() {
                       title="Delivered"
                       disabled={quickSaving === job.id}
                       onClick={() => quickStatus(job, "DELIVERED")}
-                      className="inline-flex h-6 items-center rounded-md border border-gray-300 bg-white px-2 text-[11px] font-medium text-gray-600 hover:border-gray-400 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-300"
+                      className="inline-flex h-6 items-center rounded-md border border-gray-300 bg-white px-2 text-[11px] font-medium text-gray-600 hover:border-gray-400 dark:border-white/20 dark:bg-zinc-900 dark:text-zinc-300"
                     >
                       Collect
                     </button>
                   ) : (
-                    <span className="text-xs text-gray-300 dark:text-gray-600">—</span>
+                    <span className="text-xs text-gray-300 dark:text-zinc-600">—</span>
                   )}
                 </td>
                 <td className="px-1 py-1 text-right">
@@ -867,7 +867,7 @@ export default function RepairsPage() {
             </Select>
           )}
 
-          <button type="button" className="text-sm font-medium text-brand-600 hover:underline" onClick={() => setShowOptional((v) => !v)}>
+          <button type="button" className="text-sm font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setShowOptional((v) => !v)}>
             {showOptional ? "Hide optional details" : "Add optional details"}
           </button>
           {showOptional && (
@@ -886,7 +886,7 @@ export default function RepairsPage() {
                 onChange={(e) => setForm({ ...form, accessories: e.target.value })}
                 placeholder="Case, SIM, memory card"
               />
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 dark:text-zinc-400">
                 Write down what came with the device. It is the answer if anyone asks later.
               </p>
               <Input label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
@@ -927,16 +927,16 @@ export default function RepairsPage() {
               {/* What the repair cost the shop, one part per line, so the next one is added. */}
               {(!recordOnly || hasParts) && <RepairCostLines lines={payLines} onChange={setPayLines} />}
               {charge > 0 && !recordOnly && (
-                <div className="flex justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm dark:bg-emerald-900/20">
+                <div className="flex justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm dark:bg-emerald-500/10">
                   <span>Profit</span>
-                  <b className={cn("tabular-nums", charge - cost < 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-300")}>{fmtMoney(String(charge - cost))}</b>
+                  <b className={cn("tabular-nums", charge - cost < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-300")}>{fmtMoney(String(charge - cost))}</b>
                 </div>
               )}
-              <Card className="space-y-1 bg-gray-50 text-sm dark:bg-gray-800/50">
+              <Card className="space-y-1 bg-gray-50 text-sm dark:bg-zinc-800/50">
                 <div className="flex justify-between"><span>Already paid (deposit)</span><b className="tabular-nums">{fmtMoney(paying.paidAmount)}</b></div>
-                <div className="flex justify-between border-t border-gray-200 pt-1 dark:border-gray-700">
+                <div className="flex justify-between border-t border-gray-200 pt-1 dark:border-white/15">
                   <span>To collect now</span>
-                  <b className="tabular-nums text-green-600">{fmtMoney(String(toCollect))}</b>
+                  <b className="tabular-nums text-green-600 dark:text-green-400">{fmtMoney(String(toCollect))}</b>
                 </div>
               </Card>
               {recordOnly && <RecordOnlyNote />}
@@ -949,7 +949,7 @@ export default function RepairsPage() {
                     ))}
                   </Select>
                   {(() => { const w = wallets.find((x) => x.id === pay.walletId); return w ? (
-                    <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300"><BrandChip name={w.name} logo={w.logoUrl} color={w.color} size="sm" /><span className="font-medium">{w.name}</span></div>
+                    <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-zinc-300"><BrandChip name={w.name} logo={w.logoUrl} color={w.color} size="sm" /><span className="font-medium">{w.name}</span></div>
                   ) : null; })()}
                 </div>
               )}
@@ -1013,9 +1013,9 @@ export default function RepairsPage() {
         {calling && (
           <div className="space-y-4">
             <p className="text-sm">Call the customer to come and collect it?</p>
-            <div className="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">
+            <div className="rounded-lg bg-gray-50 p-3 text-sm dark:bg-zinc-800">
               {calling.name && <div className="font-medium">{calling.name}</div>}
-              <div className="tabular-nums text-gray-600 dark:text-gray-300">{calling.phone}</div>
+              <div className="tabular-nums text-gray-600 dark:text-zinc-300">{calling.phone}</div>
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setCalling(null)}>Not now</Button>
@@ -1048,12 +1048,12 @@ export default function RepairsPage() {
 
             {move.status === "DELIVERED" && (
               <>
-                <Card className="space-y-1 bg-gray-50 text-sm dark:bg-gray-800/50">
+                <Card className="space-y-1 bg-gray-50 text-sm dark:bg-zinc-800/50">
                   <div className="flex justify-between"><span>Final charge</span><b className="tabular-nums">{fmtMoney(String(Math.round(Number(move.finalCost || 0) * 100)))}</b></div>
                   <div className="flex justify-between"><span>Already paid (deposit)</span><b className="tabular-nums">{fmtMoney(working.paidAmount)}</b></div>
-                  <div className="flex justify-between border-t border-gray-200 pt-1 dark:border-gray-700">
+                  <div className="flex justify-between border-t border-gray-200 pt-1 dark:border-white/15">
                     <span>To collect now</span>
-                    <b className="tabular-nums text-green-600">{fmtMoney(String(Math.round(balance * 100)))}</b>
+                    <b className="tabular-nums text-green-600 dark:text-green-400">{fmtMoney(String(Math.round(balance * 100)))}</b>
                   </div>
                 </Card>
                 {recordOnly && <RecordOnlyNote />}
@@ -1066,7 +1066,7 @@ export default function RepairsPage() {
                       ))}
                     </Select>
                     {(() => { const w = wallets.find((x) => x.id === move.walletId); return w ? (
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300"><BrandChip name={w.name} logo={w.logoUrl} color={w.color} size="sm" /><span className="font-medium">{w.name}</span></div>
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-zinc-300"><BrandChip name={w.name} logo={w.logoUrl} color={w.color} size="sm" /><span className="font-medium">{w.name}</span></div>
                     ) : null; })()}
                   </div>
                 )}
@@ -1082,9 +1082,9 @@ export default function RepairsPage() {
         {deleting && (
           <div className="space-y-3">
             <p className="text-sm">{deleting.deviceBrand} {deleting.deviceModel}{deleting.customerName ? ` · ${deleting.customerName}` : ""}</p>
-            <p className="text-sm text-gray-600 dark:text-gray-300">The repair disappears from the list and reports. The audit log keeps a record.</p>
+            <p className="text-sm text-gray-600 dark:text-zinc-300">The repair disappears from the list and reports. The audit log keeps a record.</p>
             {Number(deleting.paidAmount) > 0 && (
-              <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                 Money taken on it comes back out of the wallet: {fmtMoney(deleting.paidAmount)}
               </p>
             )}
@@ -1102,7 +1102,7 @@ export default function RepairsPage() {
         {voucher && (
           <div className="space-y-3">
             {/* What will print, on a paper-white strip the width of the roll. */}
-            <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
+            <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-zinc-800">
               <div className="mx-auto w-[80mm] max-w-full bg-white py-2 shadow">
                 <RepairVoucherSlip data={voucher} />
               </div>

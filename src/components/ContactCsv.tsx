@@ -75,7 +75,7 @@ export function ContactCsvTools({ type, label, onDone }: { type: "CUSTOMER" | "S
               <Download size={15} className="mr-1 inline" />Template
             </Button>
           </div>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-gray-500 dark:text-zinc-400">
             Columns: Name, Phone, Type (Customer / Supplier), Telegram, Address, Notes, Credit limit. Only the name is required.
             A row whose phone matches an existing contact of the same type updates it; any other row is added.
           </p>
@@ -83,8 +83,8 @@ export function ContactCsvTools({ type, label, onDone }: { type: "CUSTOMER" | "S
           {result && (
             <div className="space-y-1 text-sm">
               <p>{`${result.created} new, ${result.updated} updated, ${result.rejected.length} skipped`}</p>
-              {result.unknownColumns.length > 0 && <p className="text-xs text-amber-700">{`Columns not used: ${result.unknownColumns.join(", ")}`}</p>}
-              {result.rejected.map((r) => <p key={r.row} className="text-xs text-red-600">{`Row ${r.row}: ${r.reason}`}</p>)}
+              {result.unknownColumns.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">{`Columns not used: ${result.unknownColumns.join(", ")}`}</p>}
+              {result.rejected.map((r) => <p key={r.row} className="text-xs text-red-600 dark:text-red-400">{`Row ${r.row}: ${r.reason}`}</p>)}
             </div>
           )}
         </div>

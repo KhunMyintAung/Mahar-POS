@@ -354,7 +354,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="font-medium">{"The shop on this device could not open."}</p>
-        <p className="max-w-sm text-sm text-gray-500">{deviceError}</p>
+        <p className="max-w-sm text-sm text-gray-500 dark:text-zinc-400">{deviceError}</p>
         <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white">{"Try again"}</button>
       </div>
     );
@@ -363,7 +363,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (loading || !me) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gold-500" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gold-500 dark:border-night-700 dark:border-t-brand-500" />
       </div>
     );
   }
@@ -429,7 +429,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     sub ? "px-3 py-1.5 text-[13px]" : "px-3 py-2 text-sm font-medium",
     active
       ? "bg-brand-50 text-brand-700 shadow-[inset_3px_0_0_var(--color-brand-500)] [&>svg]:text-brand-600 dark:bg-brand-500/15 dark:text-brand-200 dark:shadow-[inset_3px_0_0_var(--color-brand-400)] dark:[&>svg]:text-brand-300"
-      : sub ? "text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white"
+      : sub ? "text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50"
   );
   const navLink = (n: NavItem) => {
     const extra = subsOf(n);
@@ -452,11 +452,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setOpenGroups((g) => ({ ...g, [n.label]: !open }))}
           aria-expanded={open}
-          className={cn(linkClass(false, false), "w-full text-left", inGroup && !open && "text-brand-700 dark:text-white")}
+          className={cn(linkClass(false, false), "w-full text-left", inGroup && !open && "text-brand-700 dark:text-zinc-50")}
         >
           <n.icon size={17} className={inGroup ? "text-brand-600 dark:text-brand-300" : undefined} />
           <span className="flex-1">{own?.group ?? n.label}</span>
-          <ChevronDown size={14} className={cn("text-gray-400 transition-transform dark:text-slate-500", open && "rotate-180")} />
+          <ChevronDown size={14} className={cn("text-gray-400 transition-transform dark:text-zinc-500", open && "rotate-180")} />
         </button>
         {open && (
           <div className="mt-0.5 space-y-0.5 pl-7">
@@ -478,20 +478,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (top.length === 0) return null;
         return (
           <div key={section} className="mb-2">
-            <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400 dark:text-slate-500">{section}</p>
+            <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400 dark:text-zinc-400">{section}</p>
             {top.map((n) => navLink(n))}
           </div>
         );
       })}
       {deviceShop ? (
-        <p className="mt-2 flex items-center gap-3 border-t border-gray-200 px-3 py-2 text-xs text-gray-500 dark:border-white/10 dark:text-slate-400">
+        <p className="mt-2 flex items-center gap-3 border-t border-gray-200 px-3 py-2 text-xs text-gray-500 dark:border-night-750 dark:text-zinc-400">
           <HardDrive size={16} />{"This device only"}
         </p>
       ) : (
       <button
         type="button"
         onClick={logout}
-        className="mt-2 flex items-center gap-3 rounded-lg border-t border-gray-200 px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
+        className="mt-2 flex items-center gap-3 rounded-lg border-t border-gray-200 px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:border-night-750 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50"
       >
         <LogOut size={18} />Sign out
       </button>
@@ -501,12 +501,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sidebarBrand = (
     <div className="flex min-w-0 items-center gap-2.5">
-      <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-brand-500/40 dark:ring-gold-500/60">
+      <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-brand-500/40 dark:ring-brand-500/50">
         <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} />
       </div>
       <div className="min-w-0">
-        <div className="font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-gold-400">Mini POS</span></div>
-        <div className="truncate text-xs text-gray-500 dark:text-slate-400">{me.user.name} · {me.user.roleName}</div>
+        <div className="font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-brand-400">Mini POS</span></div>
+        <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{me.user.name} · {me.user.roleName}</div>
       </div>
     </div>
   );
@@ -533,23 +533,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Desktop sidebar */}
           {/* Pinned to the screen and scrolled on its own, so the last items (Settings,
               Telegram) are reachable however many menu items a shop has turned on. */}
-          <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-gray-200 bg-white text-gray-900 dark:border-white/5 dark:bg-navy-900 dark:text-white", !sidebarHidden && "lg:block")}>
-            <div className="border-b border-gray-200 p-4 dark:border-white/10">{sidebarBrand}</div>
+          <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-gray-200 bg-white text-gray-900 dark:border-night-750 dark:bg-night-900 dark:text-zinc-100", !sidebarHidden && "lg:block")}>
+            <div className="border-b border-gray-200 p-4 dark:border-night-750">{sidebarBrand}</div>
             {sidebar}
           </aside>
 
           {/* Mobile drawer */}
           {drawer && (
-            <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setDrawer(false)}>
-              <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-navy-900 dark:text-white" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-white/10">
+            <div className="fixed inset-0 z-40 bg-black/50 dark:bg-black/70 lg:hidden" onClick={() => setDrawer(false)}>
+              <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-night-900 dark:text-zinc-100" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-night-750">
                   {sidebarBrand}
-                  <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="shrink-0 rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10"><X size={20} /></button>
+                  <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="shrink-0 rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"><X size={20} /></button>
                 </div>
                 {/* Someone without the Dashboard (a technician) has no top bar with these on a
                     phone, so they sit at the top of the menu instead. */}
                 {homeHref !== "/" && (
-                  <div className="flex items-center gap-1 border-b border-gray-200 bg-white dark:border-white/10 px-3 py-2 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
+                  <div className="flex items-center gap-1 border-b border-gray-200 bg-white dark:border-night-750 px-3 py-2 text-gray-900 dark:bg-night-900 dark:text-zinc-100">
                     <LanguageSwitch className="mr-1" />
                     <SoundToggle />
                     <ThemeToggle />
@@ -562,13 +562,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Top bar */}
-            <header className="no-print relative z-30 flex min-h-11 items-center justify-between border-b border-gray-200 bg-white/90 px-3 py-1 backdrop-blur dark:border-gray-800 dark:bg-gray-900/90 sm:px-4">
+            <header className="no-print relative z-30 flex min-h-11 items-center justify-between border-b border-gray-200 bg-white/90 px-3 py-1 backdrop-blur dark:border-night-750 dark:bg-night-900/90 sm:px-4">
               <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <button type="button" aria-label="Open menu" className="rounded-lg p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 lg:hidden" onClick={() => setDrawer(true)}>
+                <button type="button" aria-label="Open menu" className="rounded-lg p-1.5 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50 lg:hidden" onClick={() => setDrawer(true)}>
                   <Menu size={20} />
                 </button>
                 <button
-                  className="hidden rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 lg:inline-flex"
+                  className="hidden rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-50 lg:inline-flex"
                   onClick={() => setSidebarPref({ path: pathname, hidden: !sidebarHidden })}
                   title={sidebarHidden ? "Show menu" : "Hide menu"}
                   aria-label={sidebarHidden ? "Show menu" : "Hide menu"}
@@ -579,7 +579,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {/* The page's name. A page with a <PageHeader> puts its own here (a
                     customer's name, say), and the menu name steps aside for it. */}
                 <div ref={setTitleSlot} className="flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden">
-                  <span className="menu-title truncate text-base font-bold text-gray-900 dark:text-gray-100">{pageName}</span>
+                  <span className="menu-title truncate text-base font-bold text-gray-900 dark:text-zinc-100">{pageName}</span>
                 </div>
               </div>
               {/* Language, sound, theme and sign out live on the first page only; other pages
@@ -595,7 +595,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <SoundToggle />
                 <ThemeToggle />
                 {!deviceShop && (
-                  <button onClick={logout} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800" title={`Sign out (${me.user.name} · ${me.user.roleName})`}>
+                  <button onClick={logout} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-50" title={`Sign out (${me.user.name} · ${me.user.roleName})`}>
                     <LogOut size={18} />
                   </button>
                 )}
@@ -607,14 +607,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <main className="min-w-0 flex-1 px-3 pb-24 pt-2 sm:px-4 sm:pt-2.5 lg:pb-6">
               {blockedModulePath ? (
                 <div className="flex min-h-40 items-center justify-center">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gold-500" />
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gold-500 dark:border-night-700 dark:border-t-brand-500" />
                 </div>
               ) : (
                 <>
                   <div className="mx-auto max-w-6xl"><AnnouncementBanner /></div>
                   {deviceShop && pathname === "/" && <div className="mx-auto max-w-6xl"><DeviceBackupReminder /></div>}
                   {groupTabs && groupTabs.length > 1 && (
-                    <div className="no-print mx-auto mb-2.5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+                    <div className="no-print mx-auto mb-2.5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-night-850">
                       {groupTabs.map((t) => {
                         const on = navPathActive(t, pathname);
                         return (
@@ -623,7 +623,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                             href={t.href}
                             className={cn(
                               "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition",
-                              on ? "bg-navy-800 text-white shadow dark:bg-navy-900 dark:text-gold-300" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                              on ? "bg-navy-800 text-white shadow dark:bg-brand-500/15 dark:text-brand-200 dark:shadow-none" : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-50"
                             )}
                           >
                             <t.icon size={16} />{t.label}
@@ -639,7 +639,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </main>
 
             {/* Mobile bottom nav */}
-            <nav className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-gray-800 dark:bg-gray-900 lg:hidden">
+            <nav className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-night-750 dark:bg-night-900 lg:hidden">
               {mobileNav.map((n) => {
                 const active = isActive(n);
                 return (
@@ -648,10 +648,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={n.href}
                     className={cn(
                       "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium",
-                      active ? "text-brand-600 dark:text-brand-400" : "text-gray-500 dark:text-gray-400"
+                      active ? "text-brand-600 dark:text-brand-300" : "text-gray-500 dark:text-zinc-400"
                     )}
                   >
-                    {active && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gold-500" />}
+                    {active && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gold-500 dark:bg-brand-400" />}
                     <n.icon size={20} />
                     <span className="max-w-full truncate">{("short" in n && n.short) || n.label.split(" ")[0]}</span>
                   </Link>
@@ -667,7 +667,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href={`${createAction.section}?new=1`}
                 onClick={() => window.dispatchEvent(new Event(NEW_EVENT))}
-                className="no-print fixed bottom-16 right-4 z-30 rounded-full bg-brand-600 p-3.5 text-white shadow-lg shadow-brand-600/30 ring-4 ring-white dark:ring-gray-950 lg:hidden"
+                className="no-print fixed bottom-16 right-4 z-30 rounded-full bg-brand-600 p-3.5 text-white shadow-lg shadow-brand-600/30 ring-4 ring-white dark:ring-night-950 lg:hidden"
                 title={createAction.label}
                 aria-label={createAction.label}
               >

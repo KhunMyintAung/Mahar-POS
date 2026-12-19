@@ -56,18 +56,18 @@ export function DeviceShopCard() {
     <>
       <Card className="space-y-3">
         <CardTitle icon={HardDrive} title="This device only" hint="This shop has no account. Its books are kept in this phone or computer only, and every screen works without the internet." />
-        <dl className="grid gap-1 rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800/60">
-          <div className="flex justify-between gap-2"><dt className="text-gray-500">{"App kept on this device"}</dt><dd>{readyAt ? new Date(readyAt).toLocaleString() : "-"}</dd></div>
-          {usage && <div className="flex justify-between gap-2"><dt className="text-gray-500">{"Space used"}</dt><dd>{(usage.used / 1024 / 1024).toFixed(1)} MB</dd></div>}
+        <dl className="grid gap-1 rounded-lg bg-gray-50 p-3 text-xs dark:bg-night-800/60">
+          <div className="flex justify-between gap-2"><dt className="text-gray-500 dark:text-zinc-400">{"App kept on this device"}</dt><dd>{readyAt ? new Date(readyAt).toLocaleString() : "-"}</dd></div>
+          {usage && <div className="flex justify-between gap-2"><dt className="text-gray-500 dark:text-zinc-400">{"Space used"}</dt><dd>{(usage.used / 1024 / 1024).toFixed(1)} MB</dd></div>}
           {usage && (
             <div className="flex justify-between gap-2">
-              <dt className="text-gray-500">{"Kept by the browser"}</dt>
+              <dt className="text-gray-500 dark:text-zinc-400">{"Kept by the browser"}</dt>
               <dd className={usage.persisted ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}>{usage.persisted ? "Yes, permanently" : "Until space runs low"}</dd>
             </div>
           )}
         </dl>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-gray-500">{online ? "With the internet, get the newest version of the app. The shop's books stay as they are." : "Updating the app needs the internet."}</span>
+          <span className="text-xs text-gray-500 dark:text-zinc-400">{online ? "With the internet, get the newest version of the app. The shop's books stay as they are." : "Updating the app needs the internet."}</span>
           <Button size="sm" variant="secondary" className="ml-auto" onClick={update} disabled={updating || !online}>
             <RefreshCw size={14} className={updating ? "mr-1 inline animate-spin" : "mr-1 inline"} />{updating ? "Updating..." : "Update app"}
           </Button>
@@ -125,7 +125,7 @@ function MoveToAccountCard() {
           <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" disabled={busy} />
           <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={160} autoComplete="email" disabled={busy} />
           <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} maxLength={72} autoComplete="new-password" disabled={busy} />
-          <ul className="space-y-1 rounded-lg bg-gray-50 p-3 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+          <ul className="space-y-1 rounded-lg bg-gray-50 p-3 text-xs text-gray-600 dark:bg-night-800/60 dark:text-zinc-300">
             <li>{"You sign in with this username and password from now on, on any device."}</li>
             <li>{"Keep the internet on until it is done. If it stops, nothing is changed: try again."}</li>
             <li>{"Make a backup first. The books on this device are kept, but the app works with the account from then on."}</li>
@@ -133,7 +133,7 @@ function MoveToAccountCard() {
           {busy && (
             <ProgressBar value={({ update: 0.05, pack: 0.15, send: 0.2 + step.done * 0.7, finish: 0.95 })[step.step]} label={MOVE_STEPS[step.step]} />
           )}
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setError(""); }} disabled={busy}>{"Cancel"}</Button>
             <Button size="sm" type="submit" className="ml-auto" disabled={busy || !online}>
@@ -214,8 +214,8 @@ function DeviceBackupCard() {
   return (
     <Card className="space-y-3">
       <CardTitle icon={DatabaseBackup} title="Backup" hint="The shop's books are only on this device. A backup is one file with all of them: keep it somewhere else (Telegram, Google Drive, a computer). On a new phone, set up This device only and restore it." />
-      <div className="flex justify-between gap-2 rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800/60">
-        <span className="text-gray-500">{"Last backup"}</span>
+      <div className="flex justify-between gap-2 rounded-lg bg-gray-50 p-3 text-xs dark:bg-night-800/60">
+        <span className="text-gray-500 dark:text-zinc-400">{"Last backup"}</span>
         <span className={overdue ? "font-medium text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"}>
           {lastAt === undefined ? "-" : lastAt === null ? "Never" : new Date(lastAt).toLocaleString()}
         </span>
@@ -228,7 +228,7 @@ function DeviceBackupCard() {
       {!installed ? (
         <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{"Backups are made and restored in the installed app only. Open Mahar POS from the phone's home screen, the computer's apps or the Android app."}</p>
       ) : (
-      <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+      <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-night-750">
         {shareable && (
           <Button size="sm" onClick={() => backup("share")} disabled={Boolean(busy)}>
             <Share2 size={14} className="mr-1 inline" />{busy === "share" ? "Making backup..." : "Share backup"}
@@ -255,7 +255,7 @@ function DeviceBackupCard() {
       )}
       {made && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-gray-500">{"The backup is made."}</span>
+          <span className="text-gray-500 dark:text-zinc-400">{"The backup is made."}</span>
           <Button size="sm" variant="secondary" onClick={() => { saveFile(made); setMade(null); }}>
             <Download size={14} className="mr-1 inline" />{"Save backup file"}
           </Button>

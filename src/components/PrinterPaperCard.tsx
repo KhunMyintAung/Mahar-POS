@@ -47,12 +47,12 @@ export function PrinterPaperCard() {
   return (
     <Card className="space-y-3">
       <CardTitle icon={Printer} title="Receipt printer paper" hint="Receipts, vouchers, pay slips and warranty cards print on an 80mm roll." />
-      <p className="text-sm text-gray-600 dark:text-gray-300">The roll is 80mm, for the counter printer and the M810. Slips are drawn at that width.</p>
+      <p className="text-sm text-gray-600 dark:text-zinc-300">The roll is 80mm, for the counter printer and the M810. Slips are drawn at that width.</p>
       <Select label="Invoice and quotation paper" value={documentPaper} onChange={(e) => chooseDocument(e.target.value === "a5" ? "a5" : "roll")}>
         <option value="roll">Receipt roll (80mm)</option>
         <option value="a5">A5 (148mm × 210mm)</option>
       </Select>
-      <p className="text-xs text-gray-500">Sale invoices and quotations use this paper. A5 is a cut sheet, 148mm × 210mm. The receipt roll stays 80mm.</p>
+      <p className="text-xs text-gray-500 dark:text-zinc-400">Sale invoices and quotations use this paper. A5 is a cut sheet, 148mm × 210mm. The receipt roll stays 80mm.</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={() => {
           printSaleReceipt({
@@ -67,14 +67,14 @@ export function PrinterPaperCard() {
         }}>
           <Printer size={16} className="mr-1 inline" />Test print
         </Button>
-        <p className="text-xs text-gray-500">In the print window choose the printer and keep Margins on Default and Scale on 100%. Allow pop-ups for this site if the print window does not open.</p>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">In the print window choose the printer and keep Margins on Default and Scale on 100%. Allow pop-ups for this site if the print window does not open.</p>
       </div>
 
       {cloudShop && phone && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 p-3 dark:border-night-700">
           <div>
             <div className="text-sm font-semibold">Counter printer (Cloud Print)</div>
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
               {cloudOn
                 ? "On: Print sends the slip to the shop's XP-80C (80mm). ဖုန်းကနေ Print နှိပ်ရင် ဆိုင်ရဲ့ printer ကနေ ထွက်ပါမယ်။"
                 : "Off: slips print on this phone's own printer, at the paper size above."}
@@ -84,8 +84,8 @@ export function PrinterPaperCard() {
         </div>
       )}
       {cloudShop && !phone && hasPerm("settings.manage") && (
-        <p className="text-xs text-gray-500">
-          Phones print on the counter printer through the <Link href="/print-station" className="font-medium text-brand-600 hover:underline">print station</Link>. Keep it open on the PC the printer is attached to.
+        <p className="text-xs text-gray-500 dark:text-zinc-400">
+          Phones print on the counter printer through the <Link href="/print-station" className="font-medium text-brand-600 dark:text-brand-400 hover:underline">print station</Link>. Keep it open on the PC the printer is attached to.
         </p>
       )}
 

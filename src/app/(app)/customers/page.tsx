@@ -81,8 +81,8 @@ export default function CustomersPage() {
         title={<>Customers & Contacts</>}
         lead={
           <>
-            <input placeholder="Search name or phone…" value={q} onChange={(e) => setQ(e.target.value)} className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm min-w-0 flex-1 sm:max-w-xs" />
-            <select value={type} onChange={(e) => setType(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800">
+            <input placeholder="Search name or phone…" value={q} onChange={(e) => setQ(e.target.value)} className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-white/15 dark:bg-zinc-800 sm:text-sm min-w-0 flex-1 sm:max-w-xs" />
+            <select value={type} onChange={(e) => setType(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800">
               <option value="">All types</option>
               {CONTACT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
@@ -108,17 +108,17 @@ export default function CustomersPage() {
         <Table headers={["Name", "Phone", "Type", "Sold / bought", ...(showRec ? ["They owe us"] : []), ...(showPay ? ["We owe them"] : []), "Notes"]}
           rightAlign={[3, 4, ...(showRec && showPay ? [5] : [])]}>
           {shown.map((c) => (
-            <tr key={c.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => router.push(`/customers/${c.id}`)}>
-              <td className="px-3 py-2.5 font-medium text-brand-600">{c.name}</td>
+            <tr key={c.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50" onClick={() => router.push(`/customers/${c.id}`)}>
+              <td className="px-3 py-2.5 font-medium text-brand-600 dark:text-brand-300">{c.name}</td>
               <td className="px-3 py-2.5">{c.phone ?? "—"}</td>
               <td className="px-3 py-2.5 text-xs">{c.type}</td>
               <td className="px-3 py-2.5 text-right text-xs tabular-nums">
                 {BigInt(c.sold) > 0n && <div>{fmtMoney(c.sold)}</div>}
-                {BigInt(c.bought) > 0n && <div className="text-gray-500">{fmtMoney(c.bought)}</div>}
+                {BigInt(c.bought) > 0n && <div className="text-gray-500 dark:text-zinc-400">{fmtMoney(c.bought)}</div>}
               </td>
               {showRec && <td className="px-3 py-2.5 text-right tabular-nums">{c.theyOwe && BigInt(c.theyOwe) > 0n ? <b className="text-amber-700 dark:text-amber-400">{fmtMoney(c.theyOwe)}</b> : "—"}</td>}
-              {showPay && <td className="px-3 py-2.5 text-right tabular-nums">{c.weOwe && BigInt(c.weOwe) > 0n ? <b className="text-red-600">{fmtMoney(c.weOwe)}</b> : "—"}</td>}
-              <td className="px-3 py-2.5 text-xs text-gray-500">{c.notes ?? ""}</td>
+              {showPay && <td className="px-3 py-2.5 text-right tabular-nums">{c.weOwe && BigInt(c.weOwe) > 0n ? <b className="text-red-600 dark:text-red-400">{fmtMoney(c.weOwe)}</b> : "—"}</td>}
+              <td className="px-3 py-2.5 text-xs text-gray-500 dark:text-zinc-400">{c.notes ?? ""}</td>
             </tr>
           ))}
         </Table>

@@ -41,7 +41,7 @@ export function RepairFlowCard() {
   }
   if (!flow) return null;
   const choice = (selected: boolean) =>
-    cn("rounded-lg border p-3 text-left", selected ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20" : "border-gray-200 hover:border-gray-300 dark:border-gray-700");
+    cn("rounded-lg border p-3 text-left", selected ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700");
   return (
     <Card className="space-y-2 p-4">
       <CardTitle icon={Wrench} title="Repair parts" />
@@ -49,7 +49,7 @@ export function RepairFlowCard() {
         {PARTS.map((o) => (
           <button key={o.v} type="button" disabled={busy} onClick={() => void save({ ...flow, parts: o.v })} className={choice(flow.parts === o.v)}>
             <div className="text-sm font-semibold">{o.title}</div>
-            <p className="mt-1 text-xs text-gray-500">{o.body}</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{o.body}</p>
           </button>
         ))}
       </div>
@@ -58,7 +58,7 @@ export function RepairFlowCard() {
         {MONEY.map((o) => (
           <button key={o.v} type="button" disabled={busy} onClick={() => void save({ ...flow, money: o.v })} className={choice(flow.money === o.v)}>
             <div className="text-sm font-semibold">{o.title}</div>
-            <p className="mt-1 text-xs text-gray-500">{o.body}</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{o.body}</p>
           </button>
         ))}
       </div>

@@ -51,11 +51,11 @@ export default function WelcomePage() {
     <div className="mx-auto max-w-lg">
       <Card>
         <div className="mb-6 flex flex-col items-center gap-2 pt-2 text-center">
-          <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
+          <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-zinc-800">
             <MaharLogo size={44} />
           </div>
           <h1 className="text-xl font-bold">Welcome{me?.user.name ? `, ${me.user.name}` : ""}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-gray-500 dark:text-zinc-400">
             One question, so the app only shows what you use.
           </p>
         </div>
@@ -86,7 +86,7 @@ export default function WelcomePage() {
               </option>
             ))}
           </Select>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-gray-500 dark:text-zinc-400">
             You can change any of this later in Settings.
           </p>
 
@@ -96,7 +96,7 @@ export default function WelcomePage() {
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="w-full text-center text-sm text-gray-500 hover:text-brand-600 dark:text-gray-400"
+            className="w-full text-center text-sm text-gray-500 hover:text-brand-600 dark:hover:text-brand-300 dark:text-zinc-400"
           >
             Skip for now
           </button>

@@ -87,9 +87,9 @@ export function GoogleSignIn({ label = "Continue with Google" }: { label?: strin
   return (
     <>
       <div className="my-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
-        <span data-no-i18n className="text-xs text-gray-400">{signInSeparator(language)}</span>
-        <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
+        <span className="h-px flex-1 bg-gray-200 dark:bg-night-800" />
+        <span data-no-i18n className="text-xs text-gray-400 dark:text-zinc-500">{signInSeparator(language)}</span>
+        <span className="h-px flex-1 bg-gray-200 dark:bg-night-800" />
       </div>
       {clientId ? (
         <div ref={holder} data-no-i18n className="flex min-h-11 w-full justify-center" />
@@ -97,7 +97,7 @@ export function GoogleSignIn({ label = "Continue with Google" }: { label?: strin
         // A plain link, not fetch: this leaves the site for Google and comes back.
         <a
           href="/api/v1/auth/google/start"
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-night-700 dark:bg-night-800 dark:text-zinc-200 dark:hover:bg-night-750"
         >
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z" />
@@ -108,7 +108,7 @@ export function GoogleSignIn({ label = "Continue with Google" }: { label?: strin
           {label}
         </a>
       )}
-      {error && <p className="mt-2 text-center text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-center text-sm text-red-600 dark:text-red-400">{error}</p>}
     </>
   );
 }

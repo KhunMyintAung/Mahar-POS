@@ -133,8 +133,8 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
           {(current.customerName || current.customerPhone) && (
             <p>{[current.customerName, current.customerPhone].filter(Boolean).join(" · ")}</p>
           )}
-          <p className="text-gray-600 dark:text-gray-300">{current.problem}</p>
-          <p>Status: <b>{REPAIR_STATUS_LABELS[current.status as RepairStatus] ?? current.status}</b> {(voucherLang ?? currencyLanguage(cur)) === "mm" && <span className="text-gray-500">({REPAIR_STATUS_MM[current.status] ?? current.status})</span>}</p>
+          <p className="text-gray-600 dark:text-zinc-300">{current.problem}</p>
+          <p>Status: <b>{REPAIR_STATUS_LABELS[current.status as RepairStatus] ?? current.status}</b> {(voucherLang ?? currencyLanguage(cur)) === "mm" && <span className="text-gray-500 dark:text-zinc-400">({REPAIR_STATUS_MM[current.status] ?? current.status})</span>}</p>
         </div>
 
         {delivered ? (
@@ -154,7 +154,7 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
           </>
         ) : cancelled ? (
           <>
-            <p className="rounded-lg bg-gray-100 p-3 text-sm dark:bg-gray-800">This repair was cancelled. Hand it back from the Repairs page if needed.</p>
+            <p className="rounded-lg bg-gray-100 p-3 text-sm dark:bg-night-800">This repair was cancelled. Hand it back from the Repairs page if needed.</p>
             <div className="flex justify-end"><Button onClick={onClose}>Close</Button></div>
           </>
         ) : !canHandBack ? (

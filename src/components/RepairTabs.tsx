@@ -23,14 +23,14 @@ export function RepairTabs({ openOrders }: { openOrders?: number }) {
     { href: "/repairs/technicians", label: "Technicians", on: pathname.startsWith("/repairs/technicians") },
   ];
   return (
-    <span className="inline-flex gap-0.5 rounded-lg bg-gray-100 p-0.5 align-middle dark:bg-gray-800">
+    <span className="inline-flex gap-0.5 rounded-lg bg-gray-100 p-0.5 align-middle dark:bg-night-800">
       {tabs.map((t) => (
         <Link
           key={t.href}
           href={t.href}
           className={cn(
             "flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-semibold transition",
-            t.on ? "bg-white text-brand-600 shadow-sm dark:bg-gray-900" : "font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400"
+            t.on ? "bg-white text-brand-600 dark:text-brand-400 shadow-sm dark:bg-night-850" : "font-medium text-gray-500 hover:text-gray-900 dark:hover:text-zinc-100 dark:text-zinc-400"
           )}
         >
           {t.label}

@@ -200,7 +200,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-3">
       <PageHeader title={<>Settings</>} />
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-zinc-800">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -208,7 +208,7 @@ export default function SettingsPage() {
             onClick={() => selectTab(t.key)}
             className={cn(
               "flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:min-w-0 sm:flex-1",
-              current === t.key ? "bg-white text-brand-600 shadow dark:bg-gray-900" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+              current === t.key ? "bg-white text-brand-600 dark:text-brand-300 shadow dark:bg-zinc-700" : "text-gray-600 hover:text-gray-900 dark:hover:text-zinc-100 dark:text-zinc-300"
             )}
           >
             <t.icon size={16} />{t.label}
@@ -223,9 +223,9 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={() => { setShowUpgrade(true); setTimeout(() => document.getElementById("upgrade")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
-          className="flex w-full items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-left transition hover:bg-brand-50 dark:border-brand-900 dark:bg-brand-950/30 dark:hover:bg-brand-950/50"
+          className="flex w-full items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-left transition hover:bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10 dark:hover:bg-brand-500/10"
         >
-          <span className="flex items-center gap-2 font-medium text-brand-800 dark:text-brand-200">
+          <span className="flex items-center gap-2 font-medium text-brand-800 dark:text-brand-300">
             <Sparkles size={16} className="shrink-0" />Mahar POS Pro
           </span>
           <span className="flex items-center gap-1 text-sm text-brand-700 dark:text-brand-300">
@@ -252,13 +252,13 @@ export default function SettingsPage() {
             <Input label="City" value={biz.city} onChange={(e) => setBiz({ ...biz, city: e.target.value })} />
           </div>
 
-          <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+          <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-white/15">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin size={16} className="shrink-0 text-gray-400" />
                 <div>
                   <div className="text-sm font-medium">Shop location</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">
                     {biz.latitude != null && biz.longitude != null ? `${biz.latitude}, ${biz.longitude}` : "Not pinned yet"}
                   </div>
                 </div>
@@ -280,19 +280,19 @@ export default function SettingsPage() {
                 src={`https://www.openstreetmap.org/export/embed.html?bbox=${biz.longitude - 0.004},${biz.latitude - 0.003},${biz.longitude + 0.004},${biz.latitude + 0.003}&layer=mapnik&marker=${biz.latitude},${biz.longitude}`}
               />
             )}
-            <p className="text-xs text-gray-500">{phoneShop ? "Press the button while you are at the shop. The repair QR page's location button opens this spot." : "Press the button while you are at the shop. This is the spot shown for the shop."}</p>
+            <p className="text-xs text-gray-500 dark:text-zinc-400">{phoneShop ? "Press the button while you are at the shop. The repair QR page's location button opens this spot." : "Press the button while you are at the shop. This is the spot shown for the shop."}</p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Website" value={biz.website} placeholder="maharpos.shop" onChange={(e) => setBiz({ ...biz, website: e.target.value })} />
             <Input label="Website button text" value={biz.websiteLabel} placeholder="Online Shop" onChange={(e) => setBiz({ ...biz, websiteLabel: e.target.value })} />
           </div>
-          <p className="-mt-1 text-xs text-gray-500">
+          <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">
             {phoneShop
               ? "The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website."
               : "Shown where the shop links to its website, for example Visit our shop."}
           </p>
-          <p className="text-xs text-gray-500">{`Time zone: ${data.business.timezone}`}</p>
+          <p className="text-xs text-gray-500 dark:text-zinc-400">{`Time zone: ${data.business.timezone}`}</p>
           <Button disabled={busy} onClick={() => save(() => api("/api/v1/settings", { method: "PATCH", body: biz }))}>Save profile</Button>
         </div>
       </Card>
@@ -327,13 +327,13 @@ export default function SettingsPage() {
         <CardTitle icon={LayoutList} title="Sidebar functions" />
         {FEATURE_GROUPS.map((group) => (
           <div key={group} className="mt-4">
-            <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">{group}</h4>
-            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+            <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-zinc-400">{group}</h4>
+            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/15">
               {FEATURE_DEFINITIONS
                 .filter((item) => item.group === group)
                 .map((item) => (
                 <div key={item.key} className="flex min-h-12 items-center justify-between gap-4 px-3 py-2">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-200">{item.label}</span>
+                  <span className="text-sm font-medium text-gray-700 dark:text-zinc-200">{item.label}</span>
                   <Switch
                     on={features[item.key]}
                     label={item.label}
@@ -371,20 +371,20 @@ export default function SettingsPage() {
       {!deviceShop && <Card>
         <CardTitle icon={ShieldCheck} title="Privacy and account" />
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
-          <Link className="font-medium text-brand-600 hover:text-brand-700" href="/privacy">Privacy policy</Link>
-          <Link className="font-medium text-red-600 hover:text-red-700" href="/account-deletion">Request account deletion</Link>
+          <Link className="font-medium text-brand-600 dark:text-brand-300 hover:text-brand-700 dark:hover:text-brand-300" href="/privacy">Privacy policy</Link>
+          <Link className="font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-400" href="/account-deletion">Request account deletion</Link>
         </div>
       </Card>}
 
       {me?.user.roleName === "Owner" && !deviceShop && (
-        <Card className="border-red-300 dark:border-red-900">
+        <Card className="border-red-300 dark:border-red-500/30">
           <CardTitle icon={TriangleAlert} tone="red" title="Delete this business" />
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+          <p className="mt-2 text-sm text-gray-600 dark:text-zinc-300">
             Erases this business and everything in it — wallets and their history, credits,
             sales, purchases, stock, records, users and audit logs. It happens immediately
             and cannot be undone, and there is no copy afterwards.
           </p>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+          <p className="mt-2 text-sm text-gray-600 dark:text-zinc-300">
             {`Type ${data.business.name} to confirm.`}
           </p>
           <div className="mt-3 flex flex-wrap items-end gap-3">

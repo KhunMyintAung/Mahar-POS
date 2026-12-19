@@ -133,10 +133,10 @@ export default function TechniciansPage() {
         title={<RepairTabs />}
         lead={
           <>
-            <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800" />
+            <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800" />
             {!ownOnly && best && best.repaired > 0 && (
-              <span className="text-sm text-gray-600 dark:text-gray-300">
-                <span>Most repaired</span>: <b className="text-gray-900 dark:text-gray-100">{best.name}</b> · <span>{`${best.repaired} repaired`}</span>
+              <span className="text-sm text-gray-600 dark:text-zinc-300">
+                <span>Most repaired</span>: <b className="text-gray-900 dark:text-zinc-100">{best.name}</b> · <span>{`${best.repaired} repaired`}</span>
               </span>
             )}
           </>
@@ -153,18 +153,18 @@ export default function TechniciansPage() {
           rightAlign={[1, 2, 3, 4, 5, 6, 7, 8, 9]}
         >
           {rows.map((r) => (
-            <tr key={r.name || "—"} className={r.name ? "" : "text-gray-500"}>
+            <tr key={r.name || "—"} className={r.name ? "" : "text-gray-500 dark:text-zinc-400"}>
               <td className="px-3 py-2.5 font-medium">
                 {r.name ? r.name : "No technician"}
-                {canSet && r.userId && <div className="text-xs font-normal text-gray-500">{ruleLabel(r.rule)}</div>}
+                {canSet && r.userId && <div className="text-xs font-normal text-gray-500 dark:text-zinc-400">{ruleLabel(r.rule)}</div>}
               </td>
               <td className="px-3 py-2.5 text-right tabular-nums">{r.takenIn}</td>
-              <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-green-600">{r.repaired}</td>
+              <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-green-600 dark:text-green-400">{r.repaired}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{r.cannotRepair}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums text-amber-600">{r.working}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums text-amber-600 dark:text-amber-400">{r.working}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(r.charged)}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(r.parts)}</td>
-              <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${BigInt(r.profit) < 0n ? "text-red-600" : ""}`}>{fmtMoney(r.profit)}</td>
+              <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${BigInt(r.profit) < 0n ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(r.profit)}</td>
               <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-brand-700 dark:text-brand-300">{r.userId ? fmtMoney(r.commission) : "—"}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{r.avgDays ?? "—"}</td>
               {canSet && (
@@ -176,7 +176,7 @@ export default function TechniciansPage() {
           ))}
         </Table>
       )}
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-gray-500 dark:text-zinc-400">
         Repaired, charged, parts and commission count repairs finished (Done or Delivered) in the month. In work now is today&apos;s count. Put the technician on each repair when you take it in, or with Edit.
       </p>
 
@@ -204,7 +204,7 @@ export default function TechniciansPage() {
             </Select>
           )}
           <CommissionFields form={tech} onChange={(next) => setTech({ ...tech, ...next })} />
-          <p className="text-xs text-gray-500">They sign in with this username and password and see repairs only: no money, sales or reports.</p>
+          <p className="text-xs text-gray-500 dark:text-zinc-400">They sign in with this username and password and see repairs only: no money, sales or reports.</p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setAdding(false)}>Cancel</Button>
             <Button disabled={busy || !tech.name.trim() || tech.username.length < 3 || tech.password.length < 8} onClick={saveAdd}>

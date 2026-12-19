@@ -106,9 +106,9 @@ export default function TransfersPage() {
       <PageHeader
         title={<>Money Transfer</>}
         lead={todayTotal.length > 0 && (
-          <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-gray-300">
+          <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-zinc-300">
             {todayTotal.map((t) => (
-              <span key={t.currency} className="whitespace-nowrap"><span>{`Today's transfers (${t.currency})`}</span>: <b className="tabular-nums text-gray-900 dark:text-gray-100">{`${fmtMoney(t.amount)} ${t.currency}`}</b></span>
+              <span key={t.currency} className="whitespace-nowrap"><span>{`Today's transfers (${t.currency})`}</span>: <b className="tabular-nums text-gray-900 dark:text-zinc-100">{`${fmtMoney(t.amount)} ${t.currency}`}</b></span>
             ))}
           </span>
         )}
@@ -132,8 +132,8 @@ export default function TransfersPage() {
               <td className="px-3 py-2 text-right tabular-nums">
                 {fmtMoney(transfer.sourceAmount)} to {fmtMoney(transfer.destAmount)}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums text-gray-500">{fmtMoney(transfer.fee)}</td>
-              <td className="px-3 py-2 text-xs text-gray-500">{transfer.notes ?? "-"}</td>
+              <td className="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-zinc-400">{fmtMoney(transfer.fee)}</td>
+              <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{transfer.notes ?? "-"}</td>
               <td className="px-3 py-2"><Badge status={transfer.status} /></td>
               <td className="px-3 py-2">
                 {transfer.status === "COMPLETED" && hasPerm("wallet.reverse") && (
@@ -220,7 +220,7 @@ export default function TransfersPage() {
 
       <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Reverse transfer">
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">Both wallet movements will be reversed. This action is logged.</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">Both wallet movements will be reversed. This action is logged.</p>
           <Input label="Reason (required)" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setReverseId(null)}>Cancel</Button>

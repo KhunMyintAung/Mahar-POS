@@ -84,19 +84,19 @@ export default function SalesPage() {
           <>
             <label className="relative min-w-0 basis-full sm:max-w-sm sm:flex-1 sm:basis-auto">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by transaction no" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm pl-9" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by transaction no" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-white/15 dark:bg-zinc-800 sm:text-sm pl-9" />
             </label>
             <div className={`flex shrink-0 items-center gap-1 ${q.trim() ? "opacity-40" : ""}`} title={q.trim() ? "Searching every day" : undefined}>
-              <button type="button" aria-label="Day before" onClick={() => setDate((d) => addDays(d || todayBusinessDate(), -1))} className="flex h-9 w-8 items-center justify-center rounded-lg border border-gray-300 dark:border-gray-700"><ChevronLeft size={16} /></button>
-              <input type="date" aria-label="Day" value={date} max={todayBusinessDate()} onChange={(e) => setDate(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800" />
-              <button type="button" aria-label="Next day" disabled={date >= todayBusinessDate()} onClick={() => setDate((d) => addDays(d, 1))} className="flex h-9 w-8 items-center justify-center rounded-lg border border-gray-300 disabled:opacity-40 dark:border-gray-700"><ChevronRight size={16} /></button>
+              <button type="button" aria-label="Day before" onClick={() => setDate((d) => addDays(d || todayBusinessDate(), -1))} className="flex h-9 w-8 items-center justify-center rounded-lg border border-gray-300 dark:border-white/15"><ChevronLeft size={16} /></button>
+              <input type="date" aria-label="Day" value={date} max={todayBusinessDate()} onChange={(e) => setDate(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800" />
+              <button type="button" aria-label="Next day" disabled={date >= todayBusinessDate()} onClick={() => setDate((d) => addDays(d, 1))} className="flex h-9 w-8 items-center justify-center rounded-lg border border-gray-300 disabled:opacity-40 dark:border-white/15"><ChevronRight size={16} /></button>
               {date !== todayBusinessDate() && (
-                <button type="button" onClick={() => setDate(todayBusinessDate())} className="whitespace-nowrap rounded-lg px-2 text-sm font-medium text-brand-600 hover:underline">Today</button>
+                <button type="button" onClick={() => setDate(todayBusinessDate())} className="whitespace-nowrap rounded-lg px-2 text-sm font-medium text-brand-600 dark:text-brand-300 hover:underline">Today</button>
               )}
             </div>
-            <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-gray-300">
-              <span className="whitespace-nowrap"><span>Total sales</span>: <b className="tabular-nums text-gray-900 dark:text-gray-100">{fmtMoney(totals.amount, cur)}</b></span>
-              {showProfit && <span className="whitespace-nowrap"><span>Total profit</span>: <b className={`tabular-nums ${BigInt(totals.profit) >= 0n ? "text-green-600" : "text-red-600"}`}>{fmtMoney(totals.profit, cur)}</b></span>}
+            <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-zinc-300">
+              <span className="whitespace-nowrap"><span>Total sales</span>: <b className="tabular-nums text-gray-900 dark:text-zinc-100">{fmtMoney(totals.amount, cur)}</b></span>
+              {showProfit && <span className="whitespace-nowrap"><span>Total profit</span>: <b className={`tabular-nums ${BigInt(totals.profit) >= 0n ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>{fmtMoney(totals.profit, cur)}</b></span>}
             </span>
           </>
         }
@@ -113,15 +113,15 @@ export default function SalesPage() {
               <td className="px-3 py-2 text-xs">{fmtDateTime(s.createdAt)}</td>
               <td className="px-3 py-2">{s.customerName ?? "Walk-in"}</td>
               <td className="px-3 py-2 text-xs">
-                <button className="text-brand-600 hover:underline" onClick={() => setExpanded(expanded === s.id ? null : s.id)}>
+                <button className="text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setExpanded(expanded === s.id ? null : s.id)}>
                   {`${s.lines.length} item type${s.lines.length === 1 ? "" : "s"} · ${s.lines.reduce((n, l) => n + l.quantity, 0)} units`}
                 </button>
                 {expanded === s.id && (
-                  <ul className="mt-1 space-y-0.5 text-gray-500">
+                  <ul className="mt-1 space-y-0.5 text-gray-500 dark:text-zinc-400">
                     {s.lines.map((l) => (
                       <li key={l.id}>
-                        {l.item.name} × {l.quantity} {BigInt(l.unitPrice) === 0n ? <b className="text-pink-600">FOC</b> : <>@ {fmtMoney(l.unitPrice)}</>}
-                        {l.warranty && <span className="ml-1 text-green-600">· {l.warranty}</span>}
+                        {l.item.name} × {l.quantity} {BigInt(l.unitPrice) === 0n ? <b className="text-pink-600 dark:text-pink-400">FOC</b> : <>@ {fmtMoney(l.unitPrice)}</>}
+                        {l.warranty && <span className="ml-1 text-green-600 dark:text-green-400">· {l.warranty}</span>}
                         {l.note && <span className="ml-1 text-gray-400">· {l.note}</span>}
                       </li>
                     ))}
@@ -130,22 +130,22 @@ export default function SalesPage() {
               </td>
               <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(s.total)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(s.paidAmount)}</td>
-              <td className="px-3 py-2 text-right tabular-nums text-green-600">{showProfit ? fmtMoney(s.profit) : "—"}</td>
+              <td className="px-3 py-2 text-right tabular-nums text-green-600 dark:text-green-400">{showProfit ? fmtMoney(s.profit) : "—"}</td>
               <td className="px-3 py-2"><Badge status={s.status === "CANCELLED" ? "VOID" : s.paymentStatus} /></td>
               <td className="px-3 py-2">
                 <div className="flex justify-end gap-3 text-xs font-medium">
                   {s.status === "COMPLETED" && (
-                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-brand-700 dark:text-gray-300" onClick={() => openReprint(s)}>
+                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-brand-700 dark:hover:text-brand-300 dark:text-zinc-300" onClick={() => openReprint(s)}>
                       <Printer size={13} />Reprint
                     </button>
                   )}
                   {s.status === "COMPLETED" && s.lines.some((l) => l.warranty && l.warrantyDays > 0) && (
-                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-green-700 dark:text-gray-300" onClick={() => setCardFor(receiptFor(s))}>
+                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-green-700 dark:hover:text-green-400 dark:text-zinc-300" onClick={() => setCardFor(receiptFor(s))}>
                       <ShieldCheck size={13} />Warranty
                     </button>
                   )}
                   {s.status === "COMPLETED" && hasPerm("sale.cancel") && (
-                    <button type="button" className="text-red-600 hover:underline" onClick={() => setCancelTarget(s)}>Void</button>
+                    <button type="button" className="text-red-600 dark:text-red-400 hover:underline" onClick={() => setCancelTarget(s)}>Void</button>
                   )}
                 </div>
               </td>
@@ -157,7 +157,7 @@ export default function SalesPage() {
 
       <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title={`Void ${cancelTarget?.txnNo}`}>
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">
+          <p className="text-sm text-gray-600 dark:text-zinc-300">
             Stock returns to inventory and any wallet receipt is reversed. This is logged.
           </p>
           <Input label="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />

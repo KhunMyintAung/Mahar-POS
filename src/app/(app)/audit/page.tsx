@@ -78,12 +78,12 @@ export default function AuditPage() {
         <Table grid dense headers={["Time", "User", "Action", "Module", "Resource", "Reason", ""]}>
           {data.logs.map((l) => (
             <tr key={l.id}>
-              <td className="px-3 py-2 text-xs text-gray-500">{fmtDateTime(l.createdAt)}</td>
+              <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(l.createdAt)}</td>
               <td className="px-3 py-2 text-xs">{l.user?.name ?? "—"}</td>
               <td className="px-3 py-2 text-xs font-semibold">{l.action}</td>
               <td className="px-3 py-2 text-xs">{l.module}</td>
               <td className="px-3 py-2 text-xs">{l.resourceType ?? loginMethod(l) ?? ""}</td>
-              <td className="px-3 py-2 text-xs text-gray-500">{l.reason ?? ""}</td>
+              <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{l.reason ?? ""}</td>
               <td className="px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2">
                   {(l.before || l.after) && (
@@ -95,7 +95,7 @@ export default function AuditPage() {
                 {expanded === l.id && l.action === "IMPORT" && l.module === "item" && l.after ? (
                   <ImportDetails after={l.after} />
                 ) : expanded === l.id && (
-                  <pre className="mt-1 max-w-md overflow-x-auto rounded bg-gray-50 p-2 text-[10px] dark:bg-gray-800">
+                  <pre className="mt-1 max-w-md overflow-x-auto rounded bg-gray-50 p-2 text-[10px] dark:bg-zinc-800">
                     {l.before && `Before: ${l.before}\n`}
                     {l.after && `After: ${l.after}`}
                   </pre>
@@ -109,12 +109,12 @@ export default function AuditPage() {
       {pages > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span className="text-sm text-gray-500">Page {page} of {pages}</span>
+          <span className="text-sm text-gray-500 dark:text-zinc-400">Page {page} of {pages}</span>
           <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
       )}
       {owner && (
-        <details className="rounded-lg border border-red-200 bg-white px-3 py-2 dark:border-red-900 dark:bg-gray-900">
+        <details className="rounded-lg border border-red-200 bg-white px-3 py-2 dark:border-red-500/30 dark:bg-zinc-900">
           <summary className="cursor-pointer text-sm font-semibold text-red-700 dark:text-red-300">Danger zone — owner only</summary>
           {reversible.length ? (
             <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -130,7 +130,7 @@ export default function AuditPage() {
               </div>
               <Button size="sm" variant="danger" disabled={!selected || undoing} onClick={() => { if (selected) setUndoId(selected.id); }}>Undo</Button>
             </div>
-          ) : <p className="mt-2 text-xs text-gray-500">No reversible actions on this page</p>}
+          ) : <p className="mt-2 text-xs text-gray-500 dark:text-zinc-400">No reversible actions on this page</p>}
           <ConfirmDialog
             open={!!undoId}
             danger
@@ -165,12 +165,12 @@ function ImportDetails({ after }: { after: string }) {
   const value = (field: string, v: string) => (field === "price" || field === "cost" ? fmtMoney(v) : v);
   const fieldName: Record<string, string> = { price: "Price", cost: "Cost", stock: "Stock", category: "Category" };
   return (
-    <div className="mt-1 max-w-xl space-y-2 rounded bg-gray-50 p-2 text-xs dark:bg-gray-800">
+    <div className="mt-1 max-w-xl space-y-2 rounded bg-gray-50 p-2 text-xs dark:bg-zinc-800">
       <p>
         <span>{`${d.created ?? 0} new item(s)`}</span>
         {" · "}<span>{`${d.updated ?? 0} already on the list`}</span>
         {d.unchanged !== undefined && <>{" · "}<span>{`${d.unchanged} not changed`}</span></>}
-        {(d.rejected ?? 0) > 0 && <>{" · "}<span className="text-red-600">{`${d.rejected} row(s) skipped`}</span></>}
+        {(d.rejected ?? 0) > 0 && <>{" · "}<span className="text-red-600 dark:text-red-400">{`${d.rejected} row(s) skipped`}</span></>}
       </p>
       {d.newCategories && d.newCategories.length > 0 && (
         <p><span className="font-semibold">New categories</span>: {d.newCategories.join(", ")}</p>
@@ -183,7 +183,7 @@ function ImportDetails({ after }: { after: string }) {
               <li key={i}>
                 {c.name}:{" "}
                 {c.changes.map((x, j) => (
-                  <span key={j} className="mr-2 text-gray-600 dark:text-gray-300">
+                  <span key={j} className="mr-2 text-gray-600 dark:text-zinc-300">
                     <span>{fieldName[x.field] ?? x.field}</span> {value(x.field, x.from)} → <b>{value(x.field, x.to)}</b>
                   </span>
                 ))}
@@ -195,14 +195,14 @@ function ImportDetails({ after }: { after: string }) {
       {d.newItems && d.newItems.length > 0 && (
         <div>
           <p className="font-semibold">New items</p>
-          <p className="text-gray-600 dark:text-gray-300">{d.newItems.join(", ")}</p>
+          <p className="text-gray-600 dark:text-zinc-300">{d.newItems.join(", ")}</p>
         </div>
       )}
       {d.newItems === undefined && (d.updated ?? 0) > 0 && (
-        <p className="text-gray-500">This import was before item-by-item details were kept, so only the counts are known. Items already on the list are updated, not added again.</p>
+        <p className="text-gray-500 dark:text-zinc-400">This import was before item-by-item details were kept, so only the counts are known. Items already on the list are updated, not added again.</p>
       )}
       {d.unchanged !== undefined && (d.updated ?? 0) > 0 && d.unchanged === d.updated && (d.created ?? 0) === 0 && (
-        <p className="text-gray-500">The same file again: nothing changed.</p>
+        <p className="text-gray-500 dark:text-zinc-400">The same file again: nothing changed.</p>
       )}
     </div>
   );

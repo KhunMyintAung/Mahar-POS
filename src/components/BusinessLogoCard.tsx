@@ -108,7 +108,7 @@ export function BusinessLogoCard({ initial, onSaved }: { initial: string | null;
     <Card>
       <CardTitle icon={ImagePlus} title="Business logo" className="mb-3" hint={<><span>Printed at the top of every voucher and receipt.</span> <span>Square or wide logos both work (PNG, JPG, WebP, GIF, SVG).</span></>} />
       <div className="flex flex-wrap items-center gap-4">
-        <div className="flex h-24 w-48 max-w-full items-center justify-center p-2 overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white dark:border-gray-700">
+        <div className="flex h-24 w-48 max-w-full items-center justify-center p-2 overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white dark:bg-night-850 dark:border-night-700">
           {logo ? (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
             <img src={logo} alt="Business logo" className="max-h-full max-w-full object-contain" />

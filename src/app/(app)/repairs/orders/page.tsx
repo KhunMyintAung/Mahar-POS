@@ -24,7 +24,7 @@ interface PartOrder {
   createdAt: string; updatedAt: string;
 }
 
-const input = "min-h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100";
+const input = "min-h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 outline-none focus:border-brand-500 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-100";
 const asText = (list: PartOrder[]) => list.map((o) => `${o.item} ${o.quantity}`).join("\n");
 const daysFrom = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 86_400_000)) : 0);
 
@@ -145,7 +145,7 @@ export default function PartOrdersPage() {
       <PageHeader
         title={<RepairTabs openOrders={open} />}
         lead={
-          <button type="button" onClick={() => setHistory((h) => !h)} className="flex min-h-9 items-center gap-1 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+          <button type="button" onClick={() => setHistory((h) => !h)} className="flex min-h-9 items-center gap-1 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200">
             {history ? <><X size={13} />Close</> : <><History size={13} />Received</>}
           </button>
         }
@@ -154,14 +154,14 @@ export default function PartOrdersPage() {
       {history ? (
         !orders ? <Spinner /> : all.length === 0 ? <Empty message="Nothing received yet" /> : (
           <Section title={`Received · ${all.length}`}>
-            {all.map((o) => row(o, <Check size={18} className="shrink-0 text-green-600" />,
-              canEdit && <button type="button" onClick={() => change(o, { status: o.supplier ? "ORDERED" : "TODO" }, "Opened again")} className="shrink-0 rounded-md p-1 text-gray-400 hover:text-brand-600" title="Undo — not received" aria-label="Undo"><RotateCcw size={15} /></button>))}
+            {all.map((o) => row(o, <Check size={18} className="shrink-0 text-green-600 dark:text-green-400" />,
+              canEdit && <button type="button" onClick={() => change(o, { status: o.supplier ? "ORDERED" : "TODO" }, "Opened again")} className="shrink-0 rounded-md p-1 text-gray-400 hover:text-brand-600 dark:hover:text-brand-300" title="Undo — not received" aria-label="Undo"><RotateCcw size={15} /></button>))}
           </Section>
         )
       ) : (
         <>
           {canAdd && (
-            <div className="rounded-xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-gray-900">
+            <div className="rounded-xl border border-gray-200 bg-white p-2 dark:border-white/10 dark:bg-zinc-900">
               <textarea
                 value={text}
                 onChange={(e) => { setText(e.target.value); setLines(parseLines(e.target.value)); }}
@@ -171,14 +171,14 @@ export default function PartOrdersPage() {
               />
               {lines.length > 0 && (
                 <div className="mt-2 space-y-1.5">
-                  <div className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+                  <div className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-white/10 dark:border-white/10">
                     {lines.map((l, i) => (
                       <div key={i} className="flex items-center gap-2 px-2 py-1">
                         <input value={l.item} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, item: e.target.value } : x)))} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
                         <span className="text-xs text-gray-400">×</span>
                         <input value={l.quantity} inputMode="numeric" aria-label="Quantity"
                           onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: Math.max(1, Math.min(999, Number(e.target.value.replace(/\D/g, "")) || 1)) } : x)))}
-                          className="w-10 rounded border border-gray-200 bg-transparent text-center text-sm tabular-nums dark:border-gray-700" />
+                          className="w-10 rounded border border-gray-200 bg-transparent text-center text-sm tabular-nums dark:border-white/15" />
                       </div>
                     ))}
                   </div>
@@ -190,7 +190,7 @@ export default function PartOrdersPage() {
                     </div>
                   )}
                   <div className="flex items-center gap-2">
-                    {!who && <button type="button" onClick={() => setWho({ customerName: "", customerPhone: "", deposit: "" })} className="flex items-center gap-1 text-xs font-medium text-brand-600"><UserPlus size={14} />Customer / deposit</button>}
+                    {!who && <button type="button" onClick={() => setWho({ customerName: "", customerPhone: "", deposit: "" })} className="flex items-center gap-1 text-xs font-medium text-brand-600 dark:text-brand-300"><UserPlus size={14} />Customer / deposit</button>}
                     <span className="flex-1" />
                     <Button size="sm" variant="ghost" onClick={() => { setText(""); setLines([]); setWho(null); }}>Cancel</Button>
                     <Button size="sm" disabled={busy} onClick={add}>{lines.length === 1 ? "Add" : `Add ${lines.length}`}</Button>
@@ -209,7 +209,7 @@ export default function PartOrdersPage() {
                   tone="amber"
                   action={canEdit && (
                     <div className="flex items-center gap-1.5">
-                      <label className="flex items-center gap-1 text-xs text-gray-500">
+                      <label className="flex items-center gap-1 text-xs text-gray-500 dark:text-zinc-400">
                         <input type="checkbox" checked={pickedCount === todo.length} onChange={(e) => setPicked(e.target.checked ? new Set(todo.map((o) => o.id)) : new Set())} />
                         All
                       </label>
@@ -218,8 +218,8 @@ export default function PartOrdersPage() {
                   )}
                 >
                   {sendTo !== null && (
-                    <div className="flex flex-wrap items-center gap-1.5 bg-brand-50 px-2.5 py-2 dark:bg-brand-950/40">
-                      <Store size={15} className="text-brand-600" />
+                    <div className="flex flex-wrap items-center gap-1.5 bg-brand-50 px-2.5 py-2 dark:bg-brand-500/10">
+                      <Store size={15} className="text-brand-600 dark:text-brand-300" />
                       <input autoFocus list="part-suppliers" value={sendTo} onChange={(e) => setSendTo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Which supplier? (Ko Aung…)" className={cn(input, "min-w-0 flex-1")} />
                       <datalist id="part-suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
                       <Button size="sm" disabled={busy || !sendTo.trim()} onClick={send}>Sent + copy</Button>
@@ -236,11 +236,11 @@ export default function PartOrdersPage() {
                   key={supplier}
                   title={<>{supplier} · <span>{`${list.length} pcs`}</span> · <span>{daysFrom(list[0].orderedAt, now) === 0 ? "today" : `${daysFrom(list[0].orderedAt, now)} days`}</span></>}
                   tone="blue"
-                  action={<button type="button" onClick={() => copy(list, `${supplier} list copied`)} className="flex items-center gap-1 text-xs font-medium text-brand-600"><Copy size={13} />Copy</button>}
+                  action={<button type="button" onClick={() => copy(list, `${supplier} list copied`)} className="flex items-center gap-1 text-xs font-medium text-brand-600 dark:text-brand-300"><Copy size={13} />Copy</button>}
                 >
                   {list.map((o) => row(o,
-                    <button type="button" disabled={!canEdit} onClick={() => change(o, { status: "RECEIVED" }, `${o.item} — received`)} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 text-transparent hover:border-green-600 hover:text-green-600 dark:border-gray-600" title="Received" aria-label={`Received ${o.item}`}><Check size={14} /></button>,
-                    canEdit && <button type="button" onClick={() => notThere(o)} className="shrink-0 rounded-md border border-red-200 px-1.5 py-0.5 text-[11px] font-medium text-red-600 dark:border-red-900" title="Not in stock there — back to order for the next supplier">Not in stock</button>))}
+                    <button type="button" disabled={!canEdit} onClick={() => change(o, { status: "RECEIVED" }, `${o.item} — received`)} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 text-transparent hover:border-green-600 hover:text-green-600 dark:hover:text-green-400 dark:border-white/20" title="Received" aria-label={`Received ${o.item}`}><Check size={14} /></button>,
+                    canEdit && <button type="button" onClick={() => notThere(o)} className="shrink-0 rounded-md border border-red-200 px-1.5 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400 dark:border-red-500/30" title="Not in stock there — back to order for the next supplier">Not in stock</button>))}
                 </Section>
               ))}
             </>
@@ -253,12 +253,12 @@ export default function PartOrdersPage() {
 
 function Section({ title, tone, action, children }: { title: React.ReactNode; tone?: "amber" | "blue"; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-      <div className={cn("flex items-center justify-between gap-2 px-2.5 py-1.5", tone === "amber" ? "bg-amber-50 dark:bg-amber-950/30" : tone === "blue" ? "bg-brand-50/70 dark:bg-brand-950/30" : "bg-gray-50 dark:bg-gray-800/60")}>
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-zinc-900">
+      <div className={cn("flex items-center justify-between gap-2 px-2.5 py-1.5", tone === "amber" ? "bg-amber-50 dark:bg-amber-500/10" : tone === "blue" ? "bg-brand-50/70 dark:bg-brand-500/10" : "bg-gray-50 dark:bg-zinc-800/60")}>
         <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
         {action}
       </div>
-      <div className="divide-y divide-gray-100 dark:divide-gray-800">{children}</div>
+      <div className="divide-y divide-gray-100 dark:divide-white/10">{children}</div>
     </div>
   );
 }
@@ -292,35 +292,35 @@ function OrderRow({ order: o, now, open, canEdit, lead, trail, onToggle, onChang
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{o.item}</span>
             {meta.length > 0 && (
-              <span className={cn("block truncate text-[11px]", waited >= 3 && o.status !== "RECEIVED" ? "text-red-600" : "text-gray-500")}>
+              <span className={cn("block truncate text-[11px]", waited >= 3 && o.status !== "RECEIVED" ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-zinc-400")}>
                 {meta.map((m, i) => <span key={i}>{i > 0 && " · "}<span>{m}</span></span>)}
               </span>
             )}
           </span>
-          {priced > 0n && <span className="shrink-0 text-xs tabular-nums text-gray-600 dark:text-gray-300">{fmtMoney(o.price)}</span>}
-          <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums dark:bg-gray-800">×{o.quantity}</span>
+          {priced > 0n && <span className="shrink-0 text-xs tabular-nums text-gray-600 dark:text-zinc-300">{fmtMoney(o.price)}</span>}
+          <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums dark:bg-zinc-800">×{o.quantity}</span>
           <ChevronDown size={15} className={cn("shrink-0 text-gray-400 transition", open && "rotate-180")} />
         </button>
         {trail}
       </div>
 
       {open && (
-        <div className="space-y-2 border-t border-dashed border-gray-200 px-2.5 py-2 dark:border-gray-800">
+        <div className="space-y-2 border-t border-dashed border-gray-200 px-2.5 py-2 dark:border-white/10">
           {(o.customerName || o.customerPhone) && (
             <div className="flex flex-wrap items-center gap-3 text-sm">
               {o.customerName && <span>{o.customerName}</span>}
-              {o.customerPhone && <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1 text-brand-600"><Phone size={13} />{o.customerPhone}</a>}
+              {o.customerPhone && <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1 text-brand-600 dark:text-brand-300"><Phone size={13} />{o.customerPhone}</a>}
               {deposit > 0n && <span className="text-xs text-brand-700 dark:text-brand-300">{`Deposit ${fmtMoney(o.deposit)}`}</span>}
             </div>
           )}
-          {o.note && <p className="whitespace-pre-line rounded-md bg-gray-50 px-2 py-1.5 text-xs text-gray-700 [overflow-wrap:anywhere] dark:bg-gray-800 dark:text-gray-300">{o.note}</p>}
+          {o.note && <p className="whitespace-pre-line rounded-md bg-gray-50 px-2 py-1.5 text-xs text-gray-700 [overflow-wrap:anywhere] dark:bg-zinc-800 dark:text-zinc-300">{o.note}</p>}
           {canEdit && (
             <>
               <div className="flex gap-1.5">
                 <input value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addNote(); }} placeholder="Note (price, supplier, when it comes…)" className={cn(input, "min-w-0 flex-1")} />
                 <Button size="sm" variant="secondary" disabled={!note.trim()} onClick={addNote}>Note</Button>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-zinc-400">
                 <label className="flex items-center gap-1">Price
                   <input value={price} onChange={(e) => setPrice(e.target.value)} onBlur={() => { const v = price.replace(/,/g, "") || "0"; if (v !== String(Number(priced) / 100)) onChange({ price: v }); }} inputMode="decimal" placeholder="0" className={cn(input, "w-24 text-right tabular-nums")} />
                 </label>
@@ -328,7 +328,7 @@ function OrderRow({ order: o, now, open, canEdit, lead, trail, onToggle, onChang
                   <input defaultValue={o.quantity} onBlur={(e) => { const q = Math.max(1, Math.min(999, Number(e.target.value) || 1)); if (q !== o.quantity) onChange({ quantity: q }); }} inputMode="numeric" className={cn(input, "w-14 text-center tabular-nums")} />
                 </label>
                 <span className="flex-1" />
-                <button type="button" onClick={onDelete} className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40" aria-label="Delete" title="Delete"><Trash2 size={15} /></button>
+                <button type="button" onClick={onDelete} className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:text-red-400 dark:hover:bg-red-500/10" aria-label="Delete" title="Delete"><Trash2 size={15} /></button>
               </div>
             </>
           )}

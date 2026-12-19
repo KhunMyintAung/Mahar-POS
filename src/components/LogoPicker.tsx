@@ -18,10 +18,10 @@ const SWATCHES = [
 export function ColorPicker({ value, onChange }: { value: string | null; onChange: (hex: string | null) => void }) {
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Chip colour</span>
+      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">Chip colour</span>
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" onClick={() => onChange(null)} title="Auto (match the name)"
-          className={cn("h-7 rounded-md border px-2 text-xs font-medium", !value ? "border-brand-600 ring-1 ring-brand-600" : "border-gray-300 dark:border-gray-600")}>
+          className={cn("h-7 rounded-md border px-2 text-xs font-medium", !value ? "border-brand-600 ring-1 ring-brand-600" : "border-gray-300 dark:border-zinc-600")}>
           Auto
         </button>
         {SWATCHES.map((c) => (
@@ -64,9 +64,9 @@ export function LogoPicker({ label = "Logo", name, value, onChange }: {
 
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
+      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">{label}</span>
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-night-700 dark:bg-night-800">
           {value
             // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
             ? <img src={value} alt={`${name} logo`} className="max-h-10 max-w-10 object-contain" />
@@ -77,12 +77,12 @@ export function LogoPicker({ label = "Logo", name, value, onChange }: {
           <ImagePlus size={14} className="mr-1 inline" />{busy ? "Reading…" : value ? "Change" : "Choose logo"}
         </Button>
         {value && (
-          <Button type="button" variant="ghost" size="sm" className="text-red-600" onClick={() => onChange(null)}>
+          <Button type="button" variant="ghost" size="sm" className="text-red-600 dark:text-red-400" onClick={() => onChange(null)}>
             <Trash2 size={14} className="mr-1 inline" />Remove
           </Button>
         )}
       </div>
-      <p className="mt-1 text-xs text-gray-500">{"No logo? The coloured chip is used. Upload only a logo you are allowed to use."}</p>
+      <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{"No logo? The coloured chip is used. Upload only a logo you are allowed to use."}</p>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { Button, Card, CardTitle, Switch, cn, useToast } from "@/components/ui";
 type Interval = "hourly" | "daily";
 interface Cfg { url: string | null; auto: boolean; interval: Interval; time: string; lastSent: string | null; lastResult: string | null; script: string }
 
-const field = "min-h-10 rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm";
+const field = "min-h-10 rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm";
 const URL_PATTERN = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,200}\/exec$/;
 
 /** "2026-10-22T07:41:00.000Z · 7 sheets synced" → { at: Date, text: "7 sheets synced", ok } */
@@ -29,7 +29,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done?: b
       </span>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold">{title}</div>
-        <div className="mt-1.5 space-y-2 text-sm text-gray-600 dark:text-gray-300">{children}</div>
+        <div className="mt-1.5 space-y-2 text-sm text-gray-600 dark:text-zinc-300">{children}</div>
       </div>
     </li>
   );
@@ -120,7 +120,7 @@ export function GsheetSyncCard() {
     }
   }
 
-  if (!cfg) return <Card><p className="text-sm text-gray-400">{error || "Loading…"}</p></Card>;
+  if (!cfg) return <Card><p className="text-sm text-gray-400 dark:text-zinc-500">{error || "Loading…"}</p></Card>;
   const connected = Boolean(cfg.url);
   const last = lastRun(cfg.lastResult);
   const showSetup = !connected || setupOpen;
@@ -130,68 +130,68 @@ export function GsheetSyncCard() {
       {/* Header + status */}
       <div>
         <CardTitle icon={FileSpreadsheet} tone="green" title="Google Sheet sync">
-          <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", connected ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300")}>
+          <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", connected ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>
             {connected ? "Connected" : "Not connected"}
           </span>
         </CardTitle>
-        <p className="mt-2 text-sm text-gray-500">Your reports in your own Google Sheet. Only the numbers change — your colours, column widths and fonts stay as you set them.</p>
+        <p className="mt-2 text-sm text-gray-500 dark:text-zinc-400">Your reports in your own Google Sheet. Only the numbers change — your colours, column widths and fonts stay as you set them.</p>
       </div>
 
       {/* Connected: status and controls */}
       {connected && (
-        <div className="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-gray-800">
+        <div className="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-night-750">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {last ? (
-              <span className={cn("flex items-center gap-1.5", last.ok ? "text-green-700 dark:text-green-400" : "text-red-600")}>
+              <span className={cn("flex items-center gap-1.5", last.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400")}>
                 {last.ok ? <CheckCircle2 size={16} /> : <Unplug size={16} />}
                 {last.ok ? "Last sync" : "Last sync failed"}{last.at && ` · ${last.at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}
-                <span className="text-gray-500">· {last.text.replace(/^failed: /, "")}</span>
+                <span className="text-gray-500 dark:text-zinc-400">· {last.text.replace(/^failed: /, "")}</span>
               </span>
-            ) : <span className="text-gray-500">Not synced yet</span>}
+            ) : <span className="text-gray-500 dark:text-zinc-400">Not synced yet</span>}
             <Button size="sm" className="ml-auto" disabled={busy !== ""} onClick={syncNow}>
               {busy === "sync" ? <Loader2 size={15} className="mr-1 inline animate-spin" /> : <RefreshCw size={15} className="mr-1 inline" />}Sync now
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+          <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3 dark:border-night-750">
             <Switch on={cfg.auto} disabled={busy !== ""} onChange={(v) => save({ auto: v }, true)} />
             <span className="text-sm font-medium">Auto sync</span>
-            <div className={cn("inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700", !cfg.auto && "opacity-50")}>
+            <div className={cn("inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-night-700", !cfg.auto && "opacity-50")}>
               {(["hourly", "daily"] as const).map((k) => (
                 <button key={k} type="button" disabled={!cfg.auto || busy !== ""} onClick={() => save({ interval: k }, true)}
-                  className={cn("rounded-md px-3 py-1.5 text-sm", cfg.interval === k ? "bg-green-600 text-white" : "text-gray-600 dark:text-gray-300")}>
+                  className={cn("rounded-md px-3 py-1.5 text-sm", cfg.interval === k ? "bg-green-600 text-white" : "text-gray-600 dark:text-zinc-300")}>
                   {k === "hourly" ? "Every hour" : "Every day"}
                 </button>
               ))}
             </div>
             {cfg.auto && cfg.interval === "daily" && (
-              <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">at
+              <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-zinc-300">at
                 <input type="time" value={cfg.time} onChange={(e) => setCfg({ ...cfg, time: e.target.value })} onBlur={(e) => save({ time: e.target.value }, true)} className={field} />
               </label>
             )}
           </div>
-          <p className="text-xs text-gray-500">Each sync sends this month (daily summary, Stock) and this year&apos;s monthly summary, one tab each.</p>
+          <p className="text-xs text-gray-500 dark:text-zinc-400">Each sync sends this month (daily summary, Stock) and this year&apos;s monthly summary, one tab each.</p>
 
-          <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-3 text-sm dark:border-gray-800">
-            <button type="button" className="flex items-center gap-1 text-brand-600" onClick={() => setSetupOpen(!setupOpen)}><Link2 size={14} />{setupOpen ? "Hide setup" : "Change sheet / update script"}</button>
-            <button type="button" className="flex items-center gap-1 text-red-600" disabled={busy !== ""} onClick={() => { if (window.confirm("Disconnect this Google Sheet? Your sheet keeps what it has.")) { setUrl(""); save({ url: "", auto: false }); } }}><Unplug size={14} />Disconnect</button>
+          <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-3 text-sm dark:border-night-750">
+            <button type="button" className="flex items-center gap-1 text-brand-600 dark:text-brand-400" onClick={() => setSetupOpen(!setupOpen)}><Link2 size={14} />{setupOpen ? "Hide setup" : "Change sheet / update script"}</button>
+            <button type="button" className="flex items-center gap-1 text-red-600 dark:text-red-400" disabled={busy !== ""} onClick={() => { if (window.confirm("Disconnect this Google Sheet? Your sheet keeps what it has.")) { setUrl(""); save({ url: "", auto: false }); } }}><Unplug size={14} />Disconnect</button>
           </div>
         </div>
       )}
 
       {/* Setup: three steps */}
       {showSetup && (
-        <ol className="relative rounded-xl bg-gray-50 p-4 before:absolute before:bottom-6 before:left-[29px] before:top-7 before:w-px before:bg-gray-200 dark:bg-gray-800/50 dark:before:bg-gray-700">
+        <ol className="relative rounded-xl bg-gray-50 p-4 before:absolute before:bottom-6 before:left-[29px] before:top-7 before:w-px before:bg-gray-200 dark:bg-night-800/50 dark:before:bg-night-750">
           <Step n={1} title="Copy the script" done={copied}>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={copyScript}>{copied ? <><Check size={15} className="mr-1 inline" />Copied</> : <><Copy size={15} className="mr-1 inline" />Copy script</>}</Button>
-              <a href="https://sheets.new" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-white dark:border-gray-700 dark:hover:bg-gray-900">
+              <a href="https://sheets.new" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-white dark:border-night-700 dark:hover:bg-night-850">
                 <ExternalLink size={14} />Open a new Google Sheet
               </a>
             </div>
             <details className="text-xs">
-              <summary className="cursor-pointer text-gray-500">See the script</summary>
-              <pre className="mt-2 max-h-40 overflow-auto rounded border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">{cfg.script}</pre>
+              <summary className="cursor-pointer text-gray-500 dark:text-zinc-400">See the script</summary>
+              <pre className="mt-2 max-h-40 overflow-auto rounded border border-gray-200 bg-white p-2 dark:border-night-700 dark:bg-night-850">{cfg.script}</pre>
             </details>
           </Step>
           <Step n={2} title="Add it to the sheet">
@@ -200,7 +200,7 @@ export function GsheetSyncCard() {
               <li><b>Deploy → New deployment</b> → type <b>Web app</b> · Execute as <b>Me</b> · Who has access <b>Anyone</b> → <b>Deploy</b>.</li>
               <li>Allow access with your Google account, then copy the <b>Web app URL</b>.</li>
             </ol>
-            {connected && <p className="text-xs text-gray-500">Updating an existing sheet? Use <b>Deploy → Manage deployments → Edit → New version</b> so the URL stays the same.</p>}
+            {connected && <p className="text-xs text-gray-500 dark:text-zinc-400">Updating an existing sheet? Use <b>Deploy → Manage deployments → Edit → New version</b> so the URL stays the same.</p>}
           </Step>
           <Step n={3} title="Paste the Web app URL and connect" done={connected && !setupOpen}>
             <div className="flex flex-col gap-2 sm:flex-row">

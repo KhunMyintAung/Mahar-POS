@@ -63,7 +63,7 @@ export default function CustomerDetail({ params }: { params: Promise<{ id: strin
             </Button>
           )}
         </PageHeader>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-gray-500 dark:text-zinc-400">
           {c.type} {c.phone && `· ${c.phone}`} {c.telegram && `· ${c.telegram}`}
         </p>
         {c.address && (
@@ -71,7 +71,7 @@ export default function CustomerDetail({ params }: { params: Promise<{ id: strin
         )}
         {/* A supplier's purchases are in Purchases, filtered to them. */}
         {c.type === "SUPPLIER" && (
-          <Link href={`/purchases?supplier=${c.id}`} className="mt-1 inline-block text-sm font-medium text-brand-600 hover:underline">Purchases from this supplier</Link>
+          <Link href={`/purchases?supplier=${c.id}`} className="mt-1 inline-block text-sm font-medium text-brand-600 dark:text-brand-300 hover:underline">Purchases from this supplier</Link>
         )}
       </div>
 
@@ -87,7 +87,7 @@ export default function CustomerDetail({ params }: { params: Promise<{ id: strin
           <Table headers={["Date", "Bought", "Original", "Remaining", "Due", "Status"]} rightAlign={[2, 3]}>
             {data.receivables.map((r) => (
               <tr key={r.id}>
-                <td className="whitespace-nowrap px-3 py-2 text-xs">{r.creditDate}<br /><span className="text-gray-500">{r.sale?.saleNo ?? r.txnNo}</span></td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs">{r.creditDate}<br /><span className="text-gray-500 dark:text-zinc-400">{r.sale?.saleNo ?? r.txnNo}</span></td>
                 <td className="px-3 py-2 text-xs">
                   {r.sale ? r.sale.items.map((l) => `${l.name} ×${l.quantity}`).join(", ") : r.reference || (r.notes?.startsWith("Auto-created") ? "" : r.notes) || "—"}
                 </td>

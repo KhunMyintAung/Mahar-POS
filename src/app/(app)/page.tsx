@@ -58,7 +58,7 @@ function DayLines({ title, total, lines, tone, empty }: {
         <ul className="mt-1 space-y-0.5 text-xs">
           {lines.map((l) => (
             <li key={l.label} className="flex justify-between gap-2">
-              <span className="truncate text-gray-600 dark:text-gray-400">{l.label}</span>
+              <span className="truncate text-gray-600 dark:text-zinc-400">{l.label}</span>
               <span className="shrink-0 tabular-nums">{fmtMoney(l.amount)}</span>
             </li>
           ))}
@@ -208,7 +208,7 @@ export default function DashboardPage() {
 
       {featureEnabled("stock") && data.pos && data.pos.lowStock.length > 0 && (
         <Card>
-          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-gray-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-red-500/70" />Low stock alerts</h3>
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-red-500/70" />Low stock alerts</h3>
           <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             {data.pos.lowStock.map((it) => (
               <li key={it.id}>
@@ -221,11 +221,11 @@ export default function DashboardPage() {
 
       {featureEnabled("items") && data.pos && data.pos.expiring.length > 0 && (
         <Card>
-          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-gray-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold-500/80" />Expiring soon</h3>
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold-500/80" />Expiring soon</h3>
           <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             {data.pos.expiring.map((it) => (
               <li key={it.id}>
-                {it.name}: <b className={it.expiresAt < todayDate ? "text-red-600" : "text-amber-700 dark:text-amber-400"}>{it.expiresAt}</b> {`(${it.qty} left)`}
+                {it.name}: <b className={it.expiresAt < todayDate ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}>{it.expiresAt}</b> {`(${it.qty} left)`}
               </li>
             ))}
           </ul>
@@ -234,7 +234,7 @@ export default function DashboardPage() {
 
       {featureEnabled("wallets") && s.wallets.lowBalance.length > 0 && (
         <Card>
-          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-gray-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold-500/80" />Low wallet balance alerts</h3>
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold-500/80" />Low wallet balance alerts</h3>
           <ul className="space-y-1 text-sm">
             {s.wallets.lowBalance.map((w) => (
               <li key={w.id}>

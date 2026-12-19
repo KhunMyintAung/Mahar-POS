@@ -72,7 +72,7 @@ export function PawnPaymentSlipDialog({ pawn, transaction, branchName, historyHr
 
   return (
     <Modal open onClose={onClose} title="Pawn payment slip" footer={<>
-      {historyHref && <Link href={historyHref} className="inline-flex items-center rounded-lg px-3 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">Transaction history</Link>}
+      {historyHref && <Link href={historyHref} className="inline-flex items-center rounded-lg px-3 text-sm hover:bg-gray-50 dark:hover:bg-night-800">Transaction history</Link>}
       <Button onClick={() => {
         if (printable.current) void printElement(printable.current).catch((error: Error) => push(error.message, "error"));
       }}>Print slip</Button>

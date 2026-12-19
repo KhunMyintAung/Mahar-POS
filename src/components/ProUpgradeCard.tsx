@@ -29,7 +29,7 @@ const STATUS = {
   PENDING: { label: "Under review", cls: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" },
   APPROVED: { label: "Approved", cls: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" },
   REJECTED: { label: "Not confirmed", cls: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" },
-  VOIDED: { label: "Reversed", cls: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400" },
+  VOIDED: { label: "Reversed", cls: "bg-gray-100 text-gray-500 dark:bg-night-800 dark:text-zinc-400" },
 } as const;
 
 type PlanInfo = NonNullable<ReturnType<typeof useAuth>["me"]>["plan"];
@@ -64,35 +64,35 @@ export function ProUpgradeCard() {
 
       <div className={cn("rounded-lg px-3 py-2 text-sm", isPro
         ? "bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-200"
-        : "bg-gray-50 text-gray-700 dark:bg-gray-800/60 dark:text-gray-200")}>
+        : "bg-gray-50 text-gray-700 dark:bg-night-800/60 dark:text-zinc-200")}>
         {isPro
           ? `You are on ${LEVEL[plan.tier]} — ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left.`
           : "You are on Free. Upgrade to Pro for detailed reports."}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 p-3 dark:border-gray-800">
+        <div className="rounded-xl border border-gray-200 p-3 dark:border-night-750">
           <div className="font-semibold">Pro</div>
-          <div className="text-2xl font-bold">{proPrice}{" "}<span className="text-sm font-medium text-gray-500">Ks / month</span></div>
+          <div className="text-2xl font-bold">{proPrice}{" "}<span className="text-sm font-medium text-gray-500 dark:text-zinc-400">Ks / month</span></div>
           <ul className="mt-2 space-y-1 text-sm">
             {PRO_FEATURES.map((f) => (
-              <li key={f} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600" /><span>{f}</span></li>
+              <li key={f} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600 dark:text-emerald-400" /><span>{f}</span></li>
             ))}
           </ul>
         </div>
         <div className="rounded-xl border-2 border-brand-500 p-3">
           <div className="font-semibold">Fully Access</div>
-          <div className="text-2xl font-bold">{fullPrice}{" "}<span className="text-sm font-medium text-gray-500">Ks / month</span></div>
+          <div className="text-2xl font-bold">{fullPrice}{" "}<span className="text-sm font-medium text-gray-500 dark:text-zinc-400">Ks / month</span></div>
           <ul className="mt-2 space-y-1 text-sm">
-            <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600" /><span>Everything in Pro</span></li>
+            <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600 dark:text-emerald-400" /><span>Everything in Pro</span></li>
             {FULL_EXTRAS.map((f) => (
-              <li key={f} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600" /><span>{f}</span></li>
+              <li key={f} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600 dark:text-emerald-400" /><span>{f}</span></li>
             ))}
           </ul>
         </div>
       </div>
-      <p className="text-xs text-gray-500">{`Save ${Number(plan.termSavingMMK["6"]).toLocaleString("en-US")} Ks when you buy 6 months, or ${Number(plan.termSavingMMK["12"]).toLocaleString("en-US")} Ks for a year.`}</p>
-      <p className="text-xs text-gray-500">{`Thailand (PromptPay): Pro ${plan.tierPriceTHB.PRO} THB, Fully Access ${plan.tierPriceTHB.FULL} THB a month. Save ${plan.termSavingTHB["6"]} THB for 6 months, ${plan.termSavingTHB["12"]} THB for a year.`}</p>
+      <p className="text-xs text-gray-500 dark:text-zinc-400">{`Save ${Number(plan.termSavingMMK["6"]).toLocaleString("en-US")} Ks when you buy 6 months, or ${Number(plan.termSavingMMK["12"]).toLocaleString("en-US")} Ks for a year.`}</p>
+      <p className="text-xs text-gray-500 dark:text-zinc-400">{`Thailand (PromptPay): Pro ${plan.tierPriceTHB.PRO} THB, Fully Access ${plan.tierPriceTHB.FULL} THB a month. Save ${plan.termSavingTHB["6"]} THB for 6 months, ${plan.termSavingTHB["12"]} THB for a year.`}</p>
 
       {pending ? (
         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -110,11 +110,11 @@ export function ProUpgradeCard() {
       )}
 
       {payments && payments.length > 0 && (
-        <div className="space-y-1 border-t border-gray-100 pt-3 dark:border-gray-800">
-          <div className="text-xs font-semibold uppercase text-gray-500">Your payments</div>
+        <div className="space-y-1 border-t border-gray-100 pt-3 dark:border-night-750">
+          <div className="text-xs font-semibold uppercase text-gray-500 dark:text-zinc-400">Your payments</div>
           {payments.slice(0, 5).map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="text-gray-600 dark:text-gray-300">{fmtDateTime(p.createdAt)} · {LEVEL[p.tier]} · {p.months} mo · {p.method === "PROMPAY" && p.amountThb != null ? `${p.amountThb.toLocaleString("en-US")} THB` : `${(p.amountMinor / 100).toLocaleString("en-US")} Ks`}</span>
+              <span className="text-gray-600 dark:text-zinc-300">{fmtDateTime(p.createdAt)} · {LEVEL[p.tier]} · {p.months} mo · {p.method === "PROMPAY" && p.amountThb != null ? `${p.amountThb.toLocaleString("en-US")} THB` : `${(p.amountMinor / 100).toLocaleString("en-US")} Ks`}</span>
               <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", STATUS[p.status].cls)}>{STATUS[p.status].label}</span>
             </div>
           ))}
@@ -138,9 +138,9 @@ function Qr({ payload, label }: { payload: string; label: string }) {
       .catch(() => { if (live) setSrc(""); });
     return () => { live = false; };
   }, [payload]);
-  if (!src) return <div className="grid h-44 w-44 place-items-center rounded-lg bg-gray-50 text-xs text-gray-400 dark:bg-gray-800">Making QR…</div>;
+  if (!src) return <div className="grid h-44 w-44 place-items-center rounded-lg bg-gray-50 text-xs text-gray-400 dark:text-zinc-500 dark:bg-night-800">Making QR…</div>;
   // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
-  return <img src={src} alt={label} className="h-44 w-44 rounded-lg border border-gray-200 bg-white p-1 dark:border-gray-700" />;
+  return <img src={src} alt={label} className="h-44 w-44 rounded-lg border border-gray-200 bg-white p-1 dark:border-night-700" />;
 }
 
 /** The pay flow: pick a level and length, see the account and QR, upload the slip, submit. */
@@ -214,12 +214,12 @@ function PayModal({ open, onClose, plan, onDone }: {
         <div className="space-y-4">
           <div className="flex gap-2">
             <button type="button" onClick={() => setMethod("KBZPAY")}
-              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", !baht ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 dark:border-gray-700")}>
-              KBZ Pay <span className="block text-[11px] font-normal text-gray-500">Myanmar</span>
+              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", !baht ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 dark:border-night-700")}>
+              KBZ Pay <span className="block text-[11px] font-normal text-gray-500 dark:text-zinc-400">Myanmar</span>
             </button>
             <button type="button" onClick={() => setMethod("PROMPAY")}
-              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", baht ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 dark:border-gray-700")}>
-              PromptPay <span className="block text-[11px] font-normal text-gray-500">Thailand</span>
+              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", baht ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 dark:border-night-700")}>
+              PromptPay <span className="block text-[11px] font-normal text-gray-500 dark:text-zinc-400">Thailand</span>
             </button>
           </div>
 
@@ -227,34 +227,34 @@ function PayModal({ open, onClose, plan, onDone }: {
             {(["PRO", "FULL"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTier(t)}
                 className={cn("rounded-xl border p-3 text-left transition",
-                  tier === t ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700")}>
+                  tier === t ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700")}>
                 <div className="font-semibold">{LEVEL[t]}</div>
-                <div className="text-lg font-bold">{monthly[t].toLocaleString("en-US")}{" "}<span className="text-xs font-medium text-gray-500">{baht ? "THB / month" : "Ks / month"}</span></div>
-                <div className="mt-1 text-xs text-gray-500">{t === "PRO" ? "Every Pro feature" : "Pro + unlimited data and photo input + quick support"}</div>
+                <div className="text-lg font-bold">{monthly[t].toLocaleString("en-US")}{" "}<span className="text-xs font-medium text-gray-500 dark:text-zinc-400">{baht ? "THB / month" : "Ks / month"}</span></div>
+                <div className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{t === "PRO" ? "Every Pro feature" : "Pro + unlimited data and photo input + quick support"}</div>
               </button>
             ))}
           </div>
 
           <div>
-            <p className="mb-2 text-sm text-gray-600 dark:text-gray-300">How long? It is added on top of any days you have left.</p>
+            <p className="mb-2 text-sm text-gray-600 dark:text-zinc-300">How long? It is added on top of any days you have left.</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {PRO_MONTH_OPTIONS.map((m) => {
                 const saving = savings[String(m)];
                 return (
                   <button key={m} type="button" onClick={() => setMonths(m)}
                     className={cn("rounded-xl border p-3 text-center transition",
-                      months === m ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700")}>
+                      months === m ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700")}>
                     <div className="text-lg font-bold">{m}</div>
-                    <div className="text-xs text-gray-500">{m === 1 ? "month" : "months"}</div>
-                    {saving ? <div className="mt-1 text-[11px] font-semibold text-green-600">{`Save ${Number(saving).toLocaleString("en-US")}`}</div> : <div className="mt-1 text-[11px]">&nbsp;</div>}
+                    <div className="text-xs text-gray-500 dark:text-zinc-400">{m === 1 ? "month" : "months"}</div>
+                    {saving ? <div className="mt-1 text-[11px] font-semibold text-green-600 dark:text-emerald-400">{`Save ${Number(saving).toLocaleString("en-US")}`}</div> : <div className="mt-1 text-[11px]">&nbsp;</div>}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-            <span className="text-sm text-gray-600 dark:text-gray-300">Total to pay</span>
+          <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 dark:bg-night-800/60">
+            <span className="text-sm text-gray-600 dark:text-zinc-300">Total to pay</span>
             <span className="text-xl font-bold">{`${total.toLocaleString("en-US")} ${unit}`}</span>
           </div>
         </div>
@@ -262,8 +262,8 @@ function PayModal({ open, onClose, plan, onDone }: {
         <div className="space-y-4">
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
             <Qr payload={qrPayload} label={baht ? "PromptPay QR" : "KBZ Pay QR"} />
-            <div className="w-full rounded-lg border border-gray-200 dark:border-gray-700">
-              <div className="border-b border-gray-100 px-3 py-2 text-sm font-semibold dark:border-gray-800">Send exactly this amount</div>
+            <div className="w-full rounded-lg border border-gray-200 dark:border-night-700">
+              <div className="border-b border-gray-100 px-3 py-2 text-sm font-semibold dark:border-night-750">Send exactly this amount</div>
               {baht ? (
                 <>
                   <Row label="Method" value="PromptPay" />
@@ -280,7 +280,7 @@ function PayModal({ open, onClose, plan, onDone }: {
               )}
             </div>
           </div>
-          {baht && <p className="text-xs text-gray-500">Scan with your Thai banking app — the amount is already filled in.</p>}
+          {baht && <p className="text-xs text-gray-500 dark:text-zinc-400">Scan with your Thai banking app — the amount is already filled in.</p>}
           {pay.note && <p className="whitespace-pre-wrap rounded-lg bg-brand-50 p-3 text-xs text-brand-900 dark:bg-brand-950/40 dark:text-brand-100">{pay.note}</p>}
 
           <div>
@@ -289,7 +289,7 @@ function PayModal({ open, onClose, plan, onDone }: {
             {slip ? (
               <div className="relative inline-block">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a data URL */}
-                <img src={slip} alt="Payment slip" className="max-h-56 rounded-lg border border-gray-200 dark:border-gray-700" />
+                <img src={slip} alt="Payment slip" className="max-h-56 rounded-lg border border-gray-200 dark:border-night-700" />
                 <button type="button" onClick={() => setSlip(null)} aria-label="Remove image"
                   className="absolute -right-2 -top-2 rounded-full bg-gray-900 p-1 text-white shadow">
                   <X size={14} />
@@ -297,14 +297,14 @@ function PayModal({ open, onClose, plan, onDone }: {
               </div>
             ) : (
               <button type="button" onClick={() => fileInput.current?.click()}
-                className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-gray-300 py-6 text-sm text-gray-500 hover:border-brand-400 dark:border-gray-700">
+                className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-gray-300 py-6 text-sm text-gray-500 dark:text-zinc-400 hover:border-brand-400 dark:border-night-700">
                 <Upload size={20} />
                 <span>Click to upload</span>
                 <span className="text-xs">PNG or JPG</span>
               </button>
             )}
           </div>
-          <p className="text-xs text-gray-500">After you submit, the operator checks the slip and turns on your plan. Usually within a day.</p>
+          <p className="text-xs text-gray-500 dark:text-zinc-400">After you submit, the operator checks the slip and turns on your plan. Usually within a day.</p>
         </div>
       )}
     </Modal>
@@ -314,10 +314,10 @@ function PayModal({ open, onClose, plan, onDone }: {
 function Row({ label, value, strong, onCopy }: { label: string; value: string; strong?: boolean; onCopy?: () => void }) {
   return (
     <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-      <span className="text-gray-500">{label}</span>
+      <span className="text-gray-500 dark:text-zinc-400">{label}</span>
       <span className="flex items-center gap-2">
         <span className={cn(strong ? "text-lg font-bold text-brand-700 dark:text-brand-300" : "font-medium")}>{value}</span>
-        {onCopy && <button type="button" onClick={onCopy} aria-label={`Copy ${label}`} className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"><Copy size={14} /></button>}
+        {onCopy && <button type="button" onClick={onCopy} aria-label={`Copy ${label}`} className="text-gray-400 dark:text-zinc-500 hover:text-gray-700 dark:hover:text-zinc-200"><Copy size={14} /></button>}
       </span>
     </div>
   );

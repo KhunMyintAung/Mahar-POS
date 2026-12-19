@@ -168,14 +168,14 @@ export default function PrintStationPage() {
               <div className="font-semibold">
                 {!running ? "Paused · ရပ်ထားသည်" : printing ? `Printing ${printing}…` : healthy ? "Waiting for slips · Slip စောင့်နေသည်" : "No connection · ချိတ်ဆက်မှု မရှိ"}
               </div>
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-gray-500 dark:text-zinc-400">
                 {lastPoll ? `Last checked ${time(lastPoll.at.toISOString())}` : "Starting…"}
                 {lastPoll && !lastPoll.ok && lastPoll.error ? ` · ${lastPoll.error}` : ""}
               </div>
             </div>
           </div>
         </div>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-gray-500 dark:text-zinc-400">
           Keep this page open on the PC the XP-80C is attached to. Slips sent from the shop&apos;s phones print here.
           ဒီ page ကို printer တပ်ထားတဲ့ PC မှာ ဖွင့်ထားပါ။ ဖုန်းကနေ ပို့တဲ့ slip တွေ ဒီကနေ ထွက်ပါမယ်။
         </p>
@@ -184,21 +184,21 @@ export default function PrintStationPage() {
       <Card className="space-y-2">
         <h3 className="text-sm font-semibold">Recent slips</h3>
         {jobs === null ? null : jobs.length === 0 ? <Empty message="No slips yet" /> : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          <ul className="divide-y divide-gray-100 dark:divide-white/10">
             {jobs.map((job) => (
               <li key={job.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <div className="min-w-0">
                   <div className="truncate font-medium"><Printer size={14} className="mr-1 inline" />{job.title}</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">
                     {time(job.createdAt)}{job.sentBy ? ` · ${job.sentBy}` : ""}{job.error ? ` · ${job.error}` : ""}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className={cn(
                     "rounded px-2 py-0.5 text-xs font-medium",
-                    job.status === "PRINTED" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"
-                      : job.status === "FAILED" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
-                      : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                    job.status === "PRINTED" ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300"
+                      : job.status === "FAILED" ? "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                      : "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
                   )}>{job.status}</span>
                   {(job.status === "PRINTED" || job.status === "FAILED") && (
                     <Button size="sm" variant="secondary" onClick={() => reprint(job)} title="Print again" aria-label="Print again">
@@ -214,12 +214,12 @@ export default function PrintStationPage() {
 
       <Card className="space-y-2">
         <h3 className="text-sm font-semibold">Print without the dialog</h3>
-        <ol className="list-decimal space-y-1 pl-5 text-xs text-gray-600 dark:text-gray-300">
+        <ol className="list-decimal space-y-1 pl-5 text-xs text-gray-600 dark:text-zinc-300">
           <li>Set XP-80C as this PC&apos;s default printer (Settings → Printers &amp; scanners → XP-80C → Set as default).</li>
           <li>Make a desktop shortcut with this target, open it, and sign in once:</li>
         </ol>
-        <code className="block select-all break-all rounded bg-gray-100 p-2 text-xs dark:bg-gray-800">{SHORTCUT}</code>
-        <p className="text-xs text-gray-500">The shortcut opens a separate Chrome window just for the station, so the flag works even while your other Chrome windows are open.</p>
+        <code className="block select-all break-all rounded bg-gray-100 p-2 text-xs dark:bg-zinc-800">{SHORTCUT}</code>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">The shortcut opens a separate Chrome window just for the station, so the flag works even while your other Chrome windows are open.</p>
       </Card>
     </div>
   );

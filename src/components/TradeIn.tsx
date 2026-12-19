@@ -26,7 +26,7 @@ interface Phone {
 
 const num = (v: string) => parseFloat(v.replace(/,/g, "")) || 0;
 const toMinor = (v: string) => BigInt(Math.round(num(v) * 100));
-const PICK_LOOK = "border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300";
+const PICK_LOOK = "border-gray-200 text-gray-600 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700 dark:text-zinc-300";
 
 /** The Trade-in tab: phones waiting for QC and phones in repair, each with its next step. */
 export function TradeInList({ wallets, reloadKey, canAct }: { wallets: Wallet[]; reloadKey: number; canAct: boolean }) {
@@ -53,9 +53,9 @@ export function TradeInList({ wallets, reloadKey, canAct }: { wallets: Wallet[];
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <span><span className="text-gray-500">Waiting for QC</span> <b className="tabular-nums">{qc.length}</b></span>
-        <span><span className="text-gray-500">In repair</span> <b className="tabular-nums">{inRepair.length}</b></span>
-        <span><span className="text-gray-500">Money in these phones</span> <b className="tabular-nums">{fmtMoney(held.toString())}</b></span>
+        <span><span className="text-gray-500 dark:text-zinc-400">Waiting for QC</span> <b className="tabular-nums">{qc.length}</b></span>
+        <span><span className="text-gray-500 dark:text-zinc-400">In repair</span> <b className="tabular-nums">{inRepair.length}</b></span>
+        <span><span className="text-gray-500 dark:text-zinc-400">Money in these phones</span> <b className="tabular-nums">{fmtMoney(held.toString())}</b></span>
         <div className="sm:ml-auto">
           <Select aria-label="Status" value={filter} onChange={(event) => setFilter(event.target.value)} className="min-h-9! px-2 py-1 text-sm">
             <option value="">All statuses</option>
@@ -104,8 +104,8 @@ function PhoneRow({ phone, children }: { phone: Phone; children?: ReactNode }) {
       <td className="max-w-56 truncate font-medium" title={phone.itemName}>{phone.itemName}</td>
       <td className="font-mono tabular-nums">{phone.imei}</td>
       <td className="max-w-40 truncate" title={phone.sellerName ?? undefined}>{phone.sellerName ?? "—"}</td>
-      <td className="text-gray-500">{fmtDateTime(phone.receivedAt)}</td>
-      <td><span className={cn("rounded px-1.5 py-0.5 font-medium", STATUS_LOOK[phone.status] ?? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300")}>{STATUS_TEXT[phone.status] ?? phone.status}</span></td>
+      <td className="text-gray-500 dark:text-zinc-400">{fmtDateTime(phone.receivedAt)}</td>
+      <td><span className={cn("rounded px-1.5 py-0.5 font-medium", STATUS_LOOK[phone.status] ?? "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>{STATUS_TEXT[phone.status] ?? phone.status}</span></td>
       <td className="text-right tabular-nums">{fmtMoney((cost - repair).toString())}</td>
       <td className="text-right tabular-nums">{fmtMoney((cost + parts).toString())}</td>
       <td className="text-right">
@@ -137,7 +137,7 @@ function PhoneRow({ phone, children }: { phone: Phone; children?: ReactNode }) {
 function FormPart({ icon: Icon, title, children }: { icon?: LucideIcon; title: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
-      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">
         {Icon && <Icon size={14} />}<span>{title}</span>
       </h4>
       {children}
@@ -148,11 +148,11 @@ function FormPart({ icon: Icon, title, children }: { icon?: LucideIcon; title: s
 /** Which phone a form is about. */
 function PhoneHead({ phone }: { phone: Phone }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-2.5 dark:bg-gray-800">
-      <Smartphone size={20} className="shrink-0 text-gray-400" />
+    <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-2.5 dark:bg-night-800">
+      <Smartphone size={20} className="shrink-0 text-gray-400 dark:text-zinc-500" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold">{phone.itemName}</div>
-        <div className="truncate font-mono text-xs text-gray-500 dark:text-gray-400">{phone.imei}{phone.repair ? ` · ${phone.repair.jobNo}` : ""}</div>
+        <div className="truncate font-mono text-xs text-gray-500 dark:text-zinc-400">{phone.imei}{phone.repair ? ` · ${phone.repair.jobNo}` : ""}</div>
       </div>
     </div>
   );
@@ -174,7 +174,7 @@ function GradePicker({ grade, onGrade, body, onBody }: { grade: string; onGrade:
   return (
     <div className="space-y-3">
       <div>
-        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">QC grade</span>
+        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">QC grade</span>
         <div className="grid grid-cols-4 gap-1.5">
           {QC_GRADES.map((g) => (
             <button key={g} type="button" onClick={() => onGrade(g)} title={QC_GRADE_TEXT[g]}
@@ -183,10 +183,10 @@ function GradePicker({ grade, onGrade, body, onBody }: { grade: string; onGrade:
             </button>
           ))}
         </div>
-        {grade && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{QC_GRADE_TEXT[grade as QcGrade]}</p>}
+        {grade && <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{QC_GRADE_TEXT[grade as QcGrade]}</p>}
       </div>
       <div>
-        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Body condition</span>
+        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">Body condition</span>
         <div className="grid grid-cols-2 gap-1.5">
           {BODY_CONDITIONS.map((b) => (
             <button key={b} type="button" onClick={() => onBody(b)}
@@ -267,7 +267,7 @@ function QcModal({ phone, onClose, onDone }: { phone: Phone | null; onClose: () 
               <>
                 <Input label="What needs repairing" value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="e.g. Screen cracked, battery weak" />
                 <Input label="Technician (optional)" value={technician} onChange={(e) => setTechnician(e.target.value)} />
-                <p className="text-xs text-gray-500 dark:text-gray-400">A repair job opens in Repairs. Parts used for it (Repair use in Stock) and the repair fee are added to this phone&apos;s cost.</p>
+                <p className="text-xs text-gray-500 dark:text-zinc-400">A repair job opens in Repairs. Parts used for it (Repair use in Stock) and the repair fee are added to this phone&apos;s cost.</p>
               </>
             )}
           </FormPart>
@@ -342,12 +342,12 @@ function RepairedModal({ phone, wallets, onClose, onDone }: { phone: Phone | nul
             <GradePicker grade={grade} onGrade={setGrade} body={body} onBody={setBody} />
             <Input label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
           </FormPart>
-          <div className="space-y-1 rounded-lg border border-gray-200 p-3 text-sm tabular-nums dark:border-gray-700">
+          <div className="space-y-1 rounded-lg border border-gray-200 p-3 text-sm tabular-nums dark:border-night-700">
             <TotalLine label="Bought" value={bought} />
             <TotalLine label="Parts used" value={parts} />
             <TotalLine label="Repair fee" value={feeMinor} />
-            <div className="border-t border-gray-200 pt-1 dark:border-gray-700"><TotalLine label="Phone cost" value={bought + parts + feeMinor} bold /></div>
-            <p className="pt-1 text-xs text-gray-500 dark:text-gray-400">Parts are the ones taken from stock for this job (Stock → Repair use).</p>
+            <div className="border-t border-gray-200 pt-1 dark:border-night-700"><TotalLine label="Phone cost" value={bought + parts + feeMinor} bold /></div>
+            <p className="pt-1 text-xs text-gray-500 dark:text-zinc-400">Parts are the ones taken from stock for this job (Stock → Repair use).</p>
           </div>
         </div>
       )}
@@ -358,7 +358,7 @@ function RepairedModal({ phone, wallets, onClose, onDone }: { phone: Phone | nul
 function TotalLine({ label, value, bold }: { label: string; value: bigint; bold?: boolean }) {
   return (
     <div className={cn("flex justify-between", bold && "font-semibold")}>
-      <span className={bold ? "" : "text-gray-500 dark:text-gray-400"}>{label}</span><span>{fmtMoney(value.toString())}</span>
+      <span className={bold ? "" : "text-gray-500 dark:text-zinc-400"}>{label}</span><span>{fmtMoney(value.toString())}</span>
     </div>
   );
 }
@@ -446,16 +446,16 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
 
         <FormPart icon={Smartphone} title="Phone">
           {picked ? (
-            <div className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-700">
+            <div className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-night-700">
               <span className="font-medium">{picked.name}</span>
-              <button type="button" aria-label="Change phone" onClick={() => setItemId("")} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
+              <button type="button" aria-label="Change phone" onClick={() => setItemId("")} className="text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300"><X size={16} /></button>
             </div>
           ) : (
             <div>
               <div className="relative">
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
                 <input value={query} onChange={(e) => { setQuery(e.target.value); setNewName(""); }} placeholder="Search phone model"
-                  className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm dark:border-gray-700 dark:bg-gray-900" />
+                  className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm dark:border-night-700 dark:bg-night-850" />
               </div>
               {matches.length > 0 && (
                 <div className="mt-1">
@@ -463,7 +463,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
                     {matches.map((it) => (
                       <tr key={it.id} className="[&_td]:px-2 [&_td]:py-1">
                         <td className="max-w-48 truncate font-medium" title={it.name}>{it.name}</td>
-                        <td className="text-gray-500">{it.sku}</td>
+                        <td className="text-gray-500 dark:text-zinc-400">{it.sku}</td>
                         <td className="text-right"><Button size="sm" variant="secondary" onClick={() => { setItemId(it.id); setQuery(""); }}>Choose</Button></td>
                       </tr>
                     ))}
@@ -471,7 +471,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
                 </div>
               )}
               {query.trim() && canMakeItems && (
-                <button type="button" onClick={() => setNewName(query.trim())} className={cn("mt-1 w-full rounded-lg border border-dashed px-3 py-2 text-left text-sm", newName ? "border-brand-500 text-brand-700 dark:text-brand-300" : "border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300")}>
+                <button type="button" onClick={() => setNewName(query.trim())} className={cn("mt-1 w-full rounded-lg border border-dashed px-3 py-2 text-left text-sm", newName ? "border-brand-500 text-brand-700 dark:text-brand-300" : "border-gray-300 text-gray-600 dark:border-night-700 dark:text-zinc-300")}>
                   <span>Add as a new phone: </span><b>{query.trim()}</b>
                 </button>
               )}
@@ -498,7 +498,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
           )}
         </FormPart>
 
-        <p className="text-xs text-gray-500 dark:text-gray-400">The phone waits in Trade-in for QC. Ready to sell puts it in stock; Needs repair sends it to Repairs, and the repair cost is added to the phone&apos;s cost.</p>
+        <p className="text-xs text-gray-500 dark:text-zinc-400">The phone waits in Trade-in for QC. Ready to sell puts it in stock; Needs repair sends it to Repairs, and the repair cost is added to the phone&apos;s cost.</p>
       </div>
     </Modal>
   );

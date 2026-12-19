@@ -77,41 +77,41 @@ export function AdminShops() {
   const shown = (shops ?? []).filter((s) => !needle || [s.name, s.owner?.email, s.owner?.username, s.owner?.name, s.phone, s.city, s.address, s.country].some((v) => v?.toLowerCase().includes(needle)));
 
   return (
-    <section className="border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4 dark:border-gray-800">
+    <section className="border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4 dark:border-night-750">
         <div>
           <h2 className="text-sm font-semibold">Shops ({shops?.length ?? "…"})</h2>
-          <p className="mt-1 text-xs text-gray-500">Every business, newest first. Locking a shop switches off all its accounts and signs them out; nothing is deleted.</p>
+          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">Every business, newest first. Locking a shop switches off all its accounts and signs them out; nothing is deleted.</p>
         </div>
         <div className="relative w-full sm:w-72">
-          <Search size={15} className="pointer-events-none absolute left-3 top-3 text-gray-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Shop, city, owner, email, phone" className="min-h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm" />
+          <Search size={15} className="pointer-events-none absolute left-3 top-3 text-gray-400 dark:text-zinc-500" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Shop, city, owner, email, phone" className="min-h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm" />
         </div>
       </header>
-      {error && <p className="px-4 py-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="px-4 py-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="max-w-full overflow-x-auto">
         <table className="w-full min-w-max text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900/60">
+          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-zinc-400 dark:bg-night-850/60">
             <tr>{["Shop", "Plan", "City", "Owner", "Users", "Sales", "Repairs", "Registered", "Last login", ""].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+          <tbody className="divide-y divide-gray-100 dark:divide-night-800">
             {shown.map((s) => (
               <tr key={s.id} className={cn(s.locked && "bg-red-50/60 dark:bg-red-950/20")}>
                 <td className="px-3 py-2">
                   <div className="font-medium">{s.name}</div>
-                  <div className="text-xs text-gray-500">{s.phone}</div>
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">{s.phone}</div>
                 </td>
                 <td className="px-3 py-2">
-                  <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-semibold", s.plan === "PRO" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300")}>{s.plan === "PRO" && s.tier === "FULL" ? "FULL" : s.plan}</span>
-                  {s.plan === "PRO" && <div className="text-[11px] text-gray-500">{s.proDaysLeft}d left</div>}
+                  <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-semibold", s.plan === "PRO" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>{s.plan === "PRO" && s.tier === "FULL" ? "FULL" : s.plan}</span>
+                  {s.plan === "PRO" && <div className="text-[11px] text-gray-500 dark:text-zinc-400">{s.proDaysLeft}d left</div>}
                 </td>
                 <td className="px-3 py-2">
-                  <div className={s.city ? "" : "text-gray-400"}>{s.city || "Not given yet"}</div>
-                  <div className="text-xs text-gray-500">{[s.address, s.country].filter(Boolean).join(" · ")}</div>
+                  <div className={s.city ? "" : "text-gray-400 dark:text-zinc-500"}>{s.city || "Not given yet"}</div>
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">{[s.address, s.country].filter(Boolean).join(" · ")}</div>
                 </td>
                 <td className="px-3 py-2">
                   <div>{s.owner?.name ?? "—"}</div>
-                  <div className="text-xs text-gray-500">{s.owner?.email ?? s.owner?.username ?? ""}</div>
+                  <div className="text-xs text-gray-500 dark:text-zinc-400">{s.owner?.email ?? s.owner?.username ?? ""}</div>
                 </td>
                 <td className="px-3 py-2 tabular-nums">{s.users}</td>
                 <td className="px-3 py-2 tabular-nums">{s.sales}</td>
@@ -130,7 +130,7 @@ export function AdminShops() {
                 </td>
               </tr>
             ))}
-            {shops && shown.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-gray-400">No shops</td></tr>}
+            {shops && shown.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-gray-400 dark:text-zinc-500">No shops</td></tr>}
           </tbody>
         </table>
       </div>

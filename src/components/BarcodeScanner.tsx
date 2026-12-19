@@ -151,7 +151,7 @@ export function BarcodeScannerModal({
                   lining a code up inside a box. */}
               <div className="pointer-events-none absolute inset-x-6 top-1/2 h-24 -translate-y-1/2 rounded-lg border-2 border-white/80" />
             </div>
-            <p className="text-center text-xs text-gray-500">
+            <p className="text-center text-xs text-gray-500 dark:text-zinc-400">
               {last ? `Read ${last}` : "Hold the barcode inside the box."}
             </p>
           </>

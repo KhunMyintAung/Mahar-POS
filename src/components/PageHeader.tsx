@@ -58,14 +58,14 @@ function HeaderActions({ children, compact }: { children: ReactNode; compact?: b
             aria-expanded={open}
             title="နောက်ထပ် လုပ်ဆောင်ချက်များ"
             onClick={() => setOpen((v) => !v)}
-            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"
           >
             <MoreHorizontal size={18} />
           </button>
           {open && (
             <div
               className={cn(
-                "absolute right-0 top-full z-40 mt-1.5 flex min-w-44 flex-col items-stretch gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-900",
+                "absolute right-0 top-full z-40 mt-1.5 flex min-w-44 flex-col items-stretch gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-night-750 dark:bg-night-850 dark:shadow-black/40",
                 "[&_:is(button,a)]:min-h-9 [&_:is(button,a)]:w-full [&_:is(button,a)]:justify-start [&_:is(button,a)]:px-3 [&_:is(button,a)]:text-sm"
               )}
               onClick={() => setOpen(false)}
@@ -92,7 +92,7 @@ export function PageHeader({ title, lead, children, className }: { title: ReactN
   const slot = useContext(TopBarTitle);
   return (
     <>
-      {slot && createPortal(<h1 className="page-title truncate text-base font-bold text-gray-900 dark:text-gray-100">{title}</h1>, slot)}
+      {slot && createPortal(<h1 className="page-title truncate text-base font-bold text-gray-900 dark:text-zinc-100">{title}</h1>, slot)}
       {children && <HeaderActions>{children}</HeaderActions>}
       {lead && (
         <div className={cn("no-print flex flex-wrap items-center gap-2", className)}>

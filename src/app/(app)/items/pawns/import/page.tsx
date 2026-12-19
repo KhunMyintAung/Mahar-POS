@@ -12,7 +12,7 @@ import { fmtMoneyPlain } from "@/lib/format";
 import { PAWN_IMPORT_LIMIT } from "@/lib/pawnImport";
 import type { PawnImportPreview } from "@/services/pawnImportService";
 
-const linkStyle = "inline-flex min-h-9 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800";
+const linkStyle = "inline-flex min-h-9 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800";
 
 export default function PawnImportPage() {
   const { me, hasPerm, branches, defaultBranchId, featureEnabled } = useAuth();
@@ -85,7 +85,7 @@ export default function PawnImportPage() {
         {featureEnabled("reports") && <Link href="/items/pawns/report" className={linkStyle}>Pawn report</Link>}
       </PageHeader>
       <Card>
-        <div className="mb-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+        <div className="mb-3 space-y-2 text-sm text-slate-600 dark:text-zinc-300">
           <p>Import active pawns as opening balances. The entries appear in current pawn balances and receivables.</p>
           <p>Use the template columns, a distinct reference for each pawn, and dates in YYYY-MM-DD. Blank rate fields use your pawn settings.</p>
           <p>Replace the example row with your records and save the file as CSV UTF-8 in Excel.</p>
@@ -116,7 +116,7 @@ export default function PawnImportPage() {
           <Button disabled={busy || review.data.ready === 0 || review.data.errors.length > 0} onClick={() => void save()}>Import pawn balances</Button>
         </div>
         {review.data.errors.length > 0 && (
-          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-red-50 p-3 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-300">
+          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-red-50 p-3 text-xs text-red-800 dark:bg-red-500/10 dark:text-red-300">
             {review.data.errors.map((issue, index) => (
               <li key={index}><span>Row</span> {issue.row}{issue.field ? ` · ${issue.field}` : ""} · <span>{issue.reason}</span></li>
             ))}

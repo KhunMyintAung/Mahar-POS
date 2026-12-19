@@ -59,7 +59,7 @@ export function StockTransfers() {
             value={month}
             max={thisMonth()}
             onChange={(e) => { if (e.target.value) setMonth(e.target.value); }}
-            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-night-700 dark:bg-night-800"
           />
           <Button size="sm" variant="ghost" aria-label="Next" disabled={month >= thisMonth()} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={16} /></Button>
         </div>
@@ -69,7 +69,7 @@ export function StockTransfers() {
       </div>
 
       {branches.length < 2 && transfers?.length === 0 && (
-        <Card><p className="text-sm text-gray-500">{"Stock moves between branches once the shop has two or more. Add a branch in Settings."}</p></Card>
+        <Card><p className="text-sm text-gray-500 dark:text-zinc-400">{"Stock moves between branches once the shop has two or more. Add a branch in Settings."}</p></Card>
       )}
       {transfers === null ? null : transfers.length === 0 ? (branches.length > 1 && <Card><Empty message="No transfers this month" /></Card>) : (
         <div className="space-y-2">
@@ -77,10 +77,10 @@ export function StockTransfers() {
             <Card key={t.id} className={cn("space-y-2", t.status === "CANCELLED" && "opacity-60")}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{t.txnNo}</span>
-                <span className="text-sm tabular-nums text-gray-500">{t.date}</span>
+                <span className="text-sm tabular-nums text-gray-500 dark:text-zinc-400">{t.date}</span>
                 {t.status === "CANCELLED" && <Badge status="CANCELLED" />}
                 <span className="flex items-center gap-1 text-sm font-medium">
-                  <span>{t.fromBranch}</span><ArrowRight size={14} className="text-gray-400" /><span>{t.toBranch}</span>
+                  <span>{t.fromBranch}</span><ArrowRight size={14} className="text-gray-400 dark:text-zinc-500" /><span>{t.toBranch}</span>
                 </span>
                 {seeCost && <span className="ml-auto text-sm tabular-nums">{fmtMoney(valueOf(t).toString(), cur)}</span>}
               </div>
@@ -89,16 +89,16 @@ export function StockTransfers() {
                   <li key={l.itemId} className="flex gap-2">
                     <span className="min-w-0 flex-1 truncate">{l.name}</span>
                     <span className="tabular-nums font-medium">× {l.quantity}</span>
-                    {l.imeis.length > 0 && <span className="hidden font-mono text-xs text-gray-500 sm:inline">{l.imeis.join(", ")}</span>}
+                    {l.imeis.length > 0 && <span className="hidden font-mono text-xs text-gray-500 dark:text-zinc-400 sm:inline">{l.imeis.join(", ")}</span>}
                   </li>
                 ))}
               </ul>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-zinc-400">
                 <span>{t.createdBy}</span>
                 {t.notes && <span>· {t.notes}</span>}
                 {t.cancelReason && <span>· <span>{"Cancelled:"}</span> {t.cancelReason}</span>}
                 {canSend && t.status === "COMPLETED" && (
-                  <button type="button" onClick={() => setCancelFor(t)} className="ml-auto font-medium text-red-600">Cancel transfer</button>
+                  <button type="button" onClick={() => setCancelFor(t)} className="ml-auto font-medium text-red-600 dark:text-red-400">Cancel transfer</button>
                 )}
               </div>
             </Card>
@@ -187,8 +187,8 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
       title="New stock transfer"
       footer={
         <div className="flex items-center justify-end gap-2">
-          {problem && lines.length > 0 && <span className="mr-auto text-xs text-red-600">{problem}</span>}
-          {!problem && lines.length > 0 && <span className="mr-auto text-xs text-gray-500">{lines.length} items · {totalUnits} pcs · {branchName(fromId)} → {branchName(toId)}</span>}
+          {problem && lines.length > 0 && <span className="mr-auto text-xs text-red-600 dark:text-red-400">{problem}</span>}
+          {!problem && lines.length > 0 && <span className="mr-auto text-xs text-gray-500 dark:text-zinc-400">{lines.length} items · {totalUnits} pcs · {branchName(fromId)} → {branchName(toId)}</span>}
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button onClick={send} disabled={busy || Boolean(problem)}>{busy ? "Sending…" : "Move stock now"}</Button>
         </div>
@@ -210,17 +210,17 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
         <div className="relative">
           <Input label="Add item" value={q} placeholder="Search name or SKU…" onChange={(e) => setQ(e.target.value)} />
           {found.length > 0 && (
-            <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
+            <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-night-700 dark:bg-night-850">
               {found.map((it) => (
                 <button
                   key={it.itemId}
                   type="button"
                   disabled={onHand(it) <= 0}
                   onClick={() => { setLines([...lines, { item: it, quantity: "1", imeis: [] }]); setQ(""); }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 disabled:opacity-40 dark:hover:bg-gray-800"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 disabled:opacity-40 dark:hover:bg-night-800"
                 >
                   <span className="min-w-0 flex-1 truncate">{it.name}</span>
-                  <span className="text-xs tabular-nums text-gray-500"><span>{"Here:"}</span> {onHand(it)}</span>
+                  <span className="text-xs tabular-nums text-gray-500 dark:text-zinc-400"><span>{"Here:"}</span> {onHand(it)}</span>
                 </button>
               ))}
             </div>
@@ -230,10 +230,10 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
         {lines.length > 0 && (
           <div className="space-y-2">
             {lines.map((l, i) => (
-              <div key={l.item.itemId} className="space-y-2 rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+              <div key={l.item.itemId} className="space-y-2 rounded-lg border border-gray-200 p-2 dark:border-night-700">
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{l.item.name}</span>
-                  <span className="text-xs tabular-nums text-gray-500"><span>{"Here:"}</span> {onHand(l.item)} · <span>{"There:"}</span> {atDest(l.item)}</span>
+                  <span className="text-xs tabular-nums text-gray-500 dark:text-zinc-400"><span>{"Here:"}</span> {onHand(l.item)} · <span>{"There:"}</span> {atDest(l.item)}</span>
                   {!l.item.trackSerial && (
                     <>
                     <input
@@ -241,12 +241,12 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
                       inputMode="numeric"
                       value={l.quantity}
                       onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: e.target.value.replace(/\D/g, "") } : x)))}
-                      className={cn("h-9 w-20 rounded-lg border bg-white px-2 text-right text-sm tabular-nums dark:bg-gray-800", qtyOf(l) > onHand(l.item) ? "border-red-500" : "border-gray-300 dark:border-gray-700")}
+                      className={cn("h-9 w-20 rounded-lg border bg-white px-2 text-right text-sm tabular-nums dark:bg-night-800", qtyOf(l) > onHand(l.item) ? "border-red-500" : "border-gray-300 dark:border-night-700")}
                     />
-                    <button type="button" onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: String(onHand(l.item)) } : x)))} className="text-xs font-medium text-brand-600">All</button>
+                    <button type="button" onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: String(onHand(l.item)) } : x)))} className="text-xs font-medium text-brand-600 dark:text-brand-400">All</button>
                     </>
                   )}
-                  <button type="button" aria-label="Remove" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>
+                  <button type="button" aria-label="Remove" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="text-gray-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400"><Trash2 size={16} /></button>
                 </div>
                 {l.item.trackSerial && (
                   <ImeiAdjustFields

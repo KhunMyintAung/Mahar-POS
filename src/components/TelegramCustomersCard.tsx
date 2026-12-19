@@ -17,10 +17,10 @@ function Switch({ on, label, hint, onChange }: { on: boolean; label: string; hin
     <div className="flex items-start justify-between gap-3">
       <div>
         <div className="text-sm font-medium">{label}</div>
-        <div className="text-xs text-gray-500">{hint}</div>
+        <div className="text-xs text-gray-500 dark:text-zinc-400">{hint}</div>
       </div>
       <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-        className={cn("relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition", on ? "bg-green-600" : "bg-gray-300 dark:bg-gray-700")}>
+        className={cn("relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition", on ? "bg-green-600" : "bg-gray-300 dark:bg-night-750")}>
         <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", on ? "left-5" : "left-0.5")} />
       </button>
     </div>
@@ -60,10 +60,10 @@ export function TelegramCustomersCard() {
   return (
     <Card className="space-y-3">
       <CardTitle icon={Users} title="Customers on the bot" />
-      <p className="text-sm text-gray-600 dark:text-gray-300">
+      <p className="text-sm text-gray-600 dark:text-zinc-300">
         Customers write to My bot above: anyone other than you who messages it is answered as a customer. No new bot or token is needed.
       </p>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-300">
+      <ul className="list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-zinc-300">
         <li>Repair status: the customer types the voucher number and the last 4 digits of the phone on it, and is told when the repair is ready.</li>
         <li>Spare part prices: items in the Spare Parts category, with the selling price and whether one is in stock. Never the cost or how many are left.</li>
         <li>Orders: items shown in the Online Shop.</li>

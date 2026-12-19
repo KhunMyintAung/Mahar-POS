@@ -6,7 +6,7 @@ import { Button, cn } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import type { Donation } from "@/lib/community";
 
-const input = "min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm";
+const input = "min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm";
 
 interface FeedbackRow {
   id: string; shopName: string; userName: string; rating: number | null; message: string; shown: boolean; createdAt: string;
@@ -67,22 +67,22 @@ export function AdminCommunity() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+      <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
         <div className="flex items-center gap-2">
-          <HeartHandshake size={18} className="text-teal-600" />
+          <HeartHandshake size={18} className="text-teal-600 dark:text-teal-400" />
           <h2 className="text-sm font-semibold">Top donations</h2>
-          <span className="ml-auto text-xs text-gray-500">{`${donations.length} on the About page`}</span>
+          <span className="ml-auto text-xs text-gray-500 dark:text-zinc-400">{`${donations.length} on the About page`}</span>
         </div>
-        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-          {sorted.length === 0 && <p className="p-3 text-sm text-gray-500">No donations yet.</p>}
+        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-750">
+          {sorted.length === 0 && <p className="p-3 text-sm text-gray-500 dark:text-zinc-400">No donations yet.</p>}
           {sorted.map((d) => (
             <div key={d.id} className="flex items-center gap-3 px-3 py-2 text-sm">
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{d.name}</div>
-                <div className="text-xs text-gray-500">{[d.method, d.date, d.note].filter(Boolean).join(" · ")}</div>
+                <div className="text-xs text-gray-500 dark:text-zinc-400">{[d.method, d.date, d.note].filter(Boolean).join(" · ")}</div>
               </div>
               <b className="whitespace-nowrap tabular-nums">{`${d.amount.toLocaleString("en-US")} Ks`}</b>
-              <button type="button" aria-label="Remove" disabled={busy} onClick={() => window.confirm(`Remove ${d.name}?`) && saveDonations(donations.filter((x) => x.id !== d.id), "Donation removed")} className="text-gray-400 hover:text-red-600">
+              <button type="button" aria-label="Remove" disabled={busy} onClick={() => window.confirm(`Remove ${d.name}?`) && saveDonations(donations.filter((x) => x.id !== d.id), "Donation removed")} className="text-gray-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400">
                 <Trash2 size={16} />
               </button>
             </div>
@@ -97,35 +97,35 @@ export function AdminCommunity() {
         </div>
         <div className="flex items-center gap-3">
           <Button size="sm" disabled={busy || !form.name.trim() || !(Number(form.amount.replace(/[,\s]/g, "")) > 0)} onClick={addDonation}>Add donation</Button>
-          {msg && <span className="text-xs text-gray-500">{msg}</span>}
+          {msg && <span className="text-xs text-gray-500 dark:text-zinc-400">{msg}</span>}
         </div>
       </section>
 
-      <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+      <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
         <div className="flex items-center gap-2">
-          <MessageSquareHeart size={18} className="text-brand-600" />
+          <MessageSquareHeart size={18} className="text-brand-600 dark:text-brand-400" />
           <h2 className="text-sm font-semibold">User feedback</h2>
-          <span className="ml-auto text-xs text-gray-500">Tick &quot;Show&quot; to put one on the About page</span>
+          <span className="ml-auto text-xs text-gray-500 dark:text-zinc-400">Tick &quot;Show&quot; to put one on the About page</span>
         </div>
-        {feedback === null ? <p className="text-sm text-gray-500">Loading…</p> : feedback.length === 0 ? (
-          <p className="text-sm text-gray-500">No feedback yet.</p>
+        {feedback === null ? <p className="text-sm text-gray-500 dark:text-zinc-400">Loading…</p> : feedback.length === 0 ? (
+          <p className="text-sm text-gray-500 dark:text-zinc-400">No feedback yet.</p>
         ) : (
-          <div className="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+          <div className="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-750">
             {feedback.map((f) => (
               <div key={f.id} className="space-y-1 px-3 py-2 text-sm">
                 <div className="flex items-center gap-2">
                   <b className="min-w-0 truncate">{f.shopName}</b>
-                  <span className="truncate text-xs text-gray-500">{f.userName}</span>
+                  <span className="truncate text-xs text-gray-500 dark:text-zinc-400">{f.userName}</span>
                   {f.rating && <span className="text-xs text-amber-500">{"★".repeat(f.rating)}</span>}
-                  <span className="ml-auto whitespace-nowrap text-[11px] text-gray-400">{fmtDateTime(f.createdAt)}</span>
+                  <span className="ml-auto whitespace-nowrap text-[11px] text-gray-400 dark:text-zinc-500">{fmtDateTime(f.createdAt)}</span>
                 </div>
-                <p className="whitespace-pre-wrap break-words text-gray-700 dark:text-gray-300">{f.message}</p>
+                <p className="whitespace-pre-wrap break-words text-gray-700 dark:text-zinc-300">{f.message}</p>
                 <div className="flex items-center gap-3 text-xs">
                   <label className="flex items-center gap-1.5">
                     <input type="checkbox" checked={f.shown} onChange={(e) => setShown(f, e.target.checked)} className="h-4 w-4" />
                     Show on About page
                   </label>
-                  <button type="button" onClick={() => removeFeedback(f)} className="ml-auto text-gray-400 hover:text-red-600">Delete</button>
+                  <button type="button" onClick={() => removeFeedback(f)} className="ml-auto text-gray-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400">Delete</button>
                 </div>
               </div>
             ))}

@@ -190,21 +190,21 @@ export default function PawnsPage() {
       >
         {/* Accept pawn and Export first so they stay visible on a phone; the rest go to the overflow menu. */}
         <Button disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
-        <a href="/api/v1/pawns/export" download className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Export Excel</a>
-        {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Pawn report</Link>}
-        {owner && <Link href="/items/pawns/from-stock" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Move pawn stock</Link>}
-        {owner && <Link href="/items/pawns/import" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Import CSV</Link>}
+        <a href="/api/v1/pawns/export" download className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Export Excel</a>
+        {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Pawn report</Link>}
+        {owner && <Link href="/items/pawns/from-stock" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Move pawn stock</Link>}
+        {owner && <Link href="/items/pawns/import" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Import CSV</Link>}
       </PageHeader>
-      {loadError && <Card><p role="alert" className="mb-2 text-red-600">{loadError}</p><Button variant="secondary" onClick={() => setReload((value) => value + 1)}>Try again</Button></Card>}
+      {loadError && <Card><p role="alert" className="mb-2 text-red-600 dark:text-red-400">{loadError}</p><Button variant="secondary" onClick={() => setReload((value) => value + 1)}>Try again</Button></Card>}
       {!list && !loadError && <Spinner />}
-      {list && !wallets.length && <p className="text-sm text-gray-500">An active branch wallet is required to accept a pawn.</p>}
+      {list && !wallets.length && <p className="text-sm text-gray-500 dark:text-zinc-400">An active branch wallet is required to accept a pawn.</p>}
       {list && (list.rows.length ? (
         <Table grid dense headers={["Pawn number", "Customer", "Item", "Intake date", "Remaining principal", "Interest due", "Redemption deadline", "Status", ""]} rightAlign={[4, 5]}>
           {list.rows.map((pawn) => {
             const deadline = pawn.graceUntil ?? pawn.dueDate;
             const overdue = pawn.status === "ACTIVE" && list.today > deadline;
             const due = pawn.status === "ACTIVE" && list.today === deadline;
-            return <tr key={pawn.id} className="[&_td]:px-2 [&_td]:py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/65">
+            return <tr key={pawn.id} className="[&_td]:px-2 [&_td]:py-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800/65">
               <td title={pawn.txnNo} className="font-medium">{pawn.txnNo}</td>
               <td title={pawn.customerName}><span className="block max-w-[9rem] truncate">{pawn.customerName}</span></td>
               <td title={pawn.itemName}><span className="block max-w-[13rem] truncate">{pawn.itemName}</span></td>
@@ -249,20 +249,20 @@ export default function PawnsPage() {
             {list && <Input type="date" label="Redemption deadline" required min={list.today}
               value={form.dueDate || pawnDueDate(list.today, list.terms.termDays)} onChange={(e) => edit("dueDate", e.target.value)} />}
           </div>
-          {maximum !== null && <p className={tooHigh ? "text-sm text-red-600" : "text-sm text-gray-500"}><span>Maximum advance</span> {fmtMoneyPlain(maximum, payout?.currency)}</p>}
-          {list && <dl className="grid grid-cols-2 gap-1 text-sm text-gray-600 dark:text-gray-400">
+          {maximum !== null && <p className={tooHigh ? "text-sm text-red-600 dark:text-red-400" : "text-sm text-gray-500 dark:text-zinc-400"}><span>Maximum advance</span> {fmtMoneyPlain(maximum, payout?.currency)}</p>}
+          {list && <dl className="grid grid-cols-2 gap-1 text-sm text-gray-600 dark:text-zinc-400">
             <dt>Early redemption</dt><dd>{list.terms.earlyRateBps / 100}% · <span>Through day</span> {list.terms.earlyDays}</dd>
             <dt>Monthly interest</dt><dd>{list.terms.monthlyRateBps / 100}%</dd>
           </dl>}
           <label className="block text-sm font-medium">
             <span>Condition and faults found</span>
-            <textarea required maxLength={1500} rows={3} value={form.condition} onChange={(e) => edit("condition", e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+            <textarea required maxLength={1500} rows={3} value={form.condition} onChange={(e) => edit("condition", e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-white/15 dark:bg-zinc-900" />
           </label>
           <Select label="Payout wallet" required value={form.walletId} onChange={(e) => edit("walletId", e.target.value)}>
             <option value="">Choose wallet</option>
             {wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {wallet.currency} · {me?.branches.find((branch) => branch.id === wallet.branchId)?.name}</option>)}
           </Select>
-          {savingError && <p role="alert" className="text-sm text-red-600">{savingError}</p>}
+          {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
           <div className="flex justify-end"><Button type="submit" disabled={busy || tooHigh}>Accept pawn</Button></div>
         </form>
       </Modal>
@@ -303,7 +303,7 @@ export default function PawnsPage() {
               <dt>New redemption deadline</dt><dd className="font-semibold">{renewal.deadline}</dd>
               <dt>Interest due</dt><dd>{fmtMoneyPlain(renewal.interest, action.pawn.currency)}</dd>
             </dl>
-            {renewal.interest > 0n && <fieldset className="space-y-2 rounded-lg border border-gray-300 p-3 text-sm dark:border-gray-700">
+            {renewal.interest > 0n && <fieldset className="space-y-2 rounded-lg border border-gray-300 p-3 text-sm dark:border-white/15">
               <legend className="px-1 font-medium">Interest payment</legend>
               <label className="flex items-center gap-2">
                 <input type="radio" name="renewal-payment" checked={payInterest} onChange={() => setPayInterest(true)} />
@@ -335,7 +335,7 @@ export default function PawnsPage() {
             {advanceCredit > 0n && <p className="text-sm"><span>Interest refund</span> · {fmtMoneyPlain(advanceCredit, action.pawn.currency)}</p>}
             <Input label="Reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </>}
-          {savingError && <p role="alert" className="text-sm text-red-600">{savingError}</p>}
+          {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
           <div className="flex justify-end"><Button type="submit" disabled={busy || Boolean(collectingInterest && !payment)} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
         </form>}
       </Modal>

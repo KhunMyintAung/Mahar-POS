@@ -99,12 +99,12 @@ export default function DailyClosePage() {
           {s && (
             <div className="mt-4 space-y-3">
               <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm lg:grid-cols-3">
-                <div className="font-semibold text-gray-500 lg:col-span-3">{preview!.date}</div>
-                <div className="font-semibold text-gray-500 lg:col-span-3">Wallets & cash</div>
+                <div className="font-semibold text-gray-500 dark:text-zinc-400 lg:col-span-3">{preview!.date}</div>
+                <div className="font-semibold text-gray-500 dark:text-zinc-400 lg:col-span-3">Wallets & cash</div>
                 <div>MMK: <b className="tabular-nums">{fmtMoney(s.wallets.totalMmk)}</b></div>
                 {s.wallets.thbWallets > 0 && <div>THB: <b className="tabular-nums">{fmtMoney(s.wallets.totalThb)}</b></div>}
                 <div>Net movement: <b className="tabular-nums">{fmtMoney(s.general.netCashMovement)}</b></div>
-                <div className="font-semibold text-gray-500 lg:col-span-3">Credit / Payable / General</div>
+                <div className="font-semibold text-gray-500 dark:text-zinc-400 lg:col-span-3">Credit / Payable / General</div>
                 <div>Collected: <b className="tabular-nums">{fmtMoney(s.credit.collected)}</b></div>
                 <div>Paid: <b className="tabular-nums">{fmtMoney(s.payable.paid)}</b></div>
                 <div>Income − Expense: <b className="tabular-nums">{fmtMoney((BigInt(s.general.otherIncome) - BigInt(s.general.expense)).toString())}</b></div>
@@ -124,7 +124,7 @@ export default function DailyClosePage() {
               <tr key={c.id}>
                 <td className="px-3 py-2 font-medium">{c.date}</td>
                 <td className="px-3 py-2"><Badge status={c.status} /></td>
-                <td className="px-3 py-2 text-xs text-gray-500">{c.reopenReason ?? "—"}</td>
+                <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{c.reopenReason ?? "—"}</td>
                 <td className="px-3 py-2 text-right">
                   {(c.status === "CLOSED" || c.status === "APPROVED") && hasPerm("daily_close.reopen") && (
                     <Button size="sm" variant="ghost" onClick={() => setReopenTarget(c)}>Reopen</Button>
@@ -138,7 +138,7 @@ export default function DailyClosePage() {
 
       <Modal open={!!reopenTarget} onClose={() => setReopenTarget(null)} title={`Reopen ${reopenTarget?.date}`}>
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">Reopening allows transactions to be edited for this date again. The action is logged.</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">Reopening allows transactions to be edited for this date again. The action is logged.</p>
           <Input label="Reason (required)" value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setReopenTarget(null)}>Cancel</Button>
