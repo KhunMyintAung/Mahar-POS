@@ -1,0 +1,1890 @@
+import { z } from "zod";
+import { prisma, type Tx } from "@/lib/prisma";
+import { ApiError } from "@/lib/api";
+import { audit } from "@/lib/audit";
+import { toMinor, minorToDecimalString, MoneyError } from "@/lib/money";
+import { rowsToCsv } from "@/lib/csv";
+import { parseProductCsv } from "@/lib/productCsv";
+import { parseContactCsv } from "@/lib/contactCsv";
+import { generateSku } from "@/lib/sku";
+import { todayBusinessDate, isValidBusinessDate } from "@/lib/dates";
+import { REPAIR_STATUSES, PRIORITIES, type RepairStatus } from "@/lib/repairStatus";
+import { assertBarcodeFree } from "@/services/itemAliasService";
+import { moveStock } from "@/services/stockService";
+import { createSale, createPurchase, cancelSaleOrPurchase } from "@/services/posService";
+import { collectReceivable } from "@/services/creditService";
+import { createTransfer, postLedger } from "@/services/walletService";
+import { recordBillerTxn } from "@/services/billerService";
+import { createIncomeExpenseEntry } from "@/services/incomeExpenseService";
+import { createRepairJob, updateRepairStatus } from "@/services/repairService";
+import { readPartnerWorkspace, savePartnerWorkspace } from "@/services/partnerWorkspaceService";
+import { buildReport } from "@/services/reportService";
+import { businessCurrency } from "@/services/currencyService";
+import {
+  McpToolError, resolveBranchId, MAX_EXPORT_ROWS,
+  type McpContext, type McpScope, type McpToolDef,
+} from "./types";
+
+/**
+ * MCP write / sale / import / export tools.
+ *
+ * Conventions:
+ * - Money in arguments and results is in currency units (e.g. 1500 = MMK 1,500);
+ *   the database stores BigInt minor units (scale 100) via toMinor().
+ * - Every query is scoped to ctx.businessId; branch access goes through
+ *   resolveBranchId() plus a check that the branch belongs to the business.
+ * - Domain invariants (stock, wallet ledger, sale/purchase, credit, biller
+ *   float, repair money) are delegated to the existing services, never
+ *   re-implemented with raw prisma writes.
+ * - Every write is audited as action "mcp.<tool>", module "mcp", inside the
+ *   same transaction as the write where the service takes a tx, so a write
+ *   can never commit unaudited. Tools whose service owns its transaction
+ *   (partner workspace) and exports audit afterwards, best-effort, so an
+ *   audit failure never hides a result that already happened.
+ * - Services require a real user id as author (their own audit rows have a
+ *   foreign key to User). The token's createdById is used when set; when the
+ *   token has no linked user, the business Owner is the author and the audit
+ *   row records the token id/name (and actorFallback) for attribution.
+ */
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+type Db = Tx | typeof prisma;
+
+/** Minor units -> currency units as a JSON number. */
+const out = (minor: bigint | null | undefined): number => Number(minor ?? 0n) / 100;
+
+/** Currency units (tool argument) -> minor units. */
+function minor(amount: number): bigint {
+  try {
+    return toMinor(amount);
+  } catch {
+    throw new McpToolError(`Invalid amount: ${amount}`);
+  }
+}
+
+const actorCache = new WeakMap<McpContext, Promise<string>>();
+
+/** The user id writes are authored by: the token's creator, else the Owner. */
+function actorId(ctx: McpContext): Promise<string> {
+  let cached = actorCache.get(ctx);
+  if (!cached) {
+    cached = (async () => {
+      if (ctx.createdById) {
+        const user = await prisma.user.findFirst({
+          where: { id: ctx.createdById, businessId: ctx.businessId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!user) throw new McpToolError("This token's linked user does not belong to the business");
+        return user.id;
+      }
+      const owner = await prisma.user.findFirst({
+        where: { businessId: ctx.businessId, active: true, deletedAt: null, role: { name: "Owner" } },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      if (!owner) throw new McpToolError("No active Owner user to author MCP writes; link the token to a user");
+      return owner.id;
+    })();
+    actorCache.set(ctx, cached);
+  }
+  return cached;
+}
+
+async function auditMcp(
+  db: Db, ctx: McpContext, tool: string,
+  opts: { branchId?: string | null; resourceType: string; resourceId?: string; after?: Record<string, unknown>; reason?: string },
+) {
+  await audit(db, {
+    businessId: ctx.businessId,
+    userId: await actorId(ctx),
+    branchId: opts.branchId ?? undefined,
+    action: `mcp.${tool}`,
+    module: "mcp",
+    resourceType: opts.resourceType,
+    resourceId: opts.resourceId,
+    reason: opts.reason,
+    ip: ctx.ip,
+    userAgent: ctx.userAgent,
+    after: {
+      tokenId: ctx.tokenId, tokenName: ctx.tokenName,
+      ...(ctx.createdById ? {} : { actorFallback: "business Owner (token has no linked user)" }),
+      ...opts.after,
+    },
+  });
+}
+
+/** Audit after the fact (service-owned tx / export): never hide the result. */
+async function auditBestEffort(
+  ctx: McpContext, tool: string,
+  opts: Parameters<typeof auditMcp>[3],
+): Promise<string | undefined> {
+  try {
+    await auditMcp(prisma, ctx, tool, opts);
+    return undefined;
+  } catch (e) {
+    return `Audit log write failed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+/** Throw if a branch (of a wallet/job/record) is outside the token's scope. */
+function assertBranchInScope(ctx: McpContext, branchId: string | null | undefined, what = "Record") {
+  if (branchId && ctx.branchIds.length && !ctx.branchIds.includes(branchId)) {
+    throw new McpToolError(`${what} is in a branch outside this token's allowed branches`);
+  }
+}
+
+/**
+ * The branch to act on: the requested one (scope-checked), the token's only
+ * branch, or the business's only active branch. Ambiguity is an error that
+ * names the choices instead of guessing.
+ */
+async function requireBranchId(ctx: McpContext, requested?: string | null, db: Db = prisma): Promise<string> {
+  const resolved = resolveBranchId(ctx, requested);
+  if (resolved) {
+    const branch = await db.branch.findFirst({
+      where: { id: resolved, businessId: ctx.businessId, active: true },
+      select: { id: true },
+    });
+    if (!branch) throw new McpToolError("Branch not found in this business (or inactive)");
+    return branch.id;
+  }
+  const branches = await db.branch.findMany({
+    where: {
+      businessId: ctx.businessId, active: true,
+      ...(ctx.branchIds.length ? { id: { in: ctx.branchIds } } : {}),
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true },
+    take: 21,
+  });
+  if (branches.length === 1) return branches[0].id;
+  if (branches.length === 0) throw new McpToolError("This business has no active branch in this token's scope");
+  throw new McpToolError(
+    `branchId is required; this token can use: ${branches.map((b) => `${b.name} (${b.id})`).join(", ")}`,
+  );
+}
+
+/** Branch filter for list/export queries: requested, else token scope. */
+async function branchFilter(ctx: McpContext, requested?: string | null): Promise<{ branchId?: string | { in: string[] } }> {
+  const resolved = resolveBranchId(ctx, requested);
+  if (resolved) {
+    const branch = await prisma.branch.findFirst({
+      where: { id: resolved, businessId: ctx.businessId },
+      select: { id: true },
+    });
+    if (!branch) throw new McpToolError("Branch not found in this business");
+    return { branchId: resolved };
+  }
+  return ctx.branchIds.length ? { branchId: { in: ctx.branchIds } } : {};
+}
+
+/**
+ * The wallet to move money through: the named one (verified against the
+ * business, branch scope, and optionally an exact branch), or the only
+ * active wallet in the branch. Ambiguity is an error, never a guess.
+ */
+async function pickWallet(
+  ctx: McpContext, db: Db,
+  opts: { walletId?: string | null; branchId?: string; exactBranch?: boolean },
+): Promise<{ id: string; name: string; branchId: string | null; currency: string }> {
+  if (opts.walletId) {
+    const wallet = await db.wallet.findFirst({
+      where: { id: opts.walletId, businessId: ctx.businessId, deletedAt: null },
+      select: { id: true, name: true, branchId: true, currency: true, active: true },
+    });
+    if (!wallet) throw new McpToolError("Wallet not found in this business");
+    if (!wallet.active) throw new McpToolError(`Wallet ${wallet.name} is inactive`);
+    assertBranchInScope(ctx, wallet.branchId, "Wallet");
+    if (opts.branchId && wallet.branchId && wallet.branchId !== opts.branchId) {
+      throw new McpToolError(`Wallet ${wallet.name} belongs to a different branch`);
+    }
+    if (opts.exactBranch && opts.branchId && wallet.branchId !== opts.branchId) {
+      throw new McpToolError(`Wallet ${wallet.name} is not a wallet of this branch`);
+    }
+    return wallet;
+  }
+  const wallets = await db.wallet.findMany({
+    where: {
+      businessId: ctx.businessId, deletedAt: null, active: true,
+      ...(opts.branchId ? { branchId: opts.branchId } : {}),
+      ...(ctx.branchIds.length ? { OR: [{ branchId: { in: ctx.branchIds } }, { branchId: null }] } : {}),
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, branchId: true, currency: true },
+    take: 21,
+  });
+  if (wallets.length === 1) return wallets[0];
+  if (wallets.length === 0) throw new McpToolError("No active wallet found; pass walletId");
+  throw new McpToolError(
+    `walletId is required; available wallets: ${wallets.map((w) => `${w.name} (${w.id})`).join(", ")}`,
+  );
+}
+
+async function requireContact(db: Db, businessId: string, id: string, what = "Contact") {
+  const contact = await db.contact.findFirst({ where: { id, businessId, deletedAt: null } });
+  if (!contact) throw new McpToolError(`${what} not found in this business`);
+  return contact;
+}
+
+async function requireItem(db: Db, businessId: string, id: string) {
+  const item = await db.item.findFirst({ where: { id, businessId, deletedAt: null } });
+  if (!item) throw new McpToolError("Item not found in this business");
+  return item;
+}
+
+/** Find an item category by name (case-insensitive), creating it if absent. */
+async function categoryIdForName(
+  tx: Tx, businessId: string, name: string, parentId: string | null = null,
+): Promise<string> {
+  const clean = name.trim().slice(0, 120);
+  const found = await tx.itemCategory.findFirst({
+    where: { businessId, parentId, name: { equals: clean, mode: "insensitive" } },
+    select: { id: true, active: true },
+  });
+  if (found) {
+    if (!found.active) await tx.itemCategory.update({ where: { id: found.id }, data: { active: true } });
+    return found.id;
+  }
+  const made = await tx.itemCategory.create({ data: { businessId, name: clean, parentId }, select: { id: true } });
+  return made.id;
+}
+
+/** Resolve category / categoryId arguments to a category id (or undefined). */
+async function resolveCategory(
+  tx: Tx, businessId: string, category?: string, categoryId?: string,
+): Promise<string | undefined> {
+  if (categoryId) {
+    const found = await tx.itemCategory.findFirst({ where: { id: categoryId, businessId }, select: { id: true } });
+    if (!found) throw new McpToolError("Category not found in this business");
+    return found.id;
+  }
+  if (category?.trim()) {
+    // "Phone › Second" walks/creates the path one level at a time.
+    let parentId: string | null = null;
+    let id: string | undefined;
+    for (const part of category.split("›").map((s) => s.trim()).filter(Boolean)) {
+      id = await categoryIdForName(tx, businessId, part, parentId);
+      parentId = id;
+    }
+    return id;
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Argument schemas (zod) + advertised JSON Schema
+// ---------------------------------------------------------------------------
+
+const idArg = z.string().trim().min(1).max(200);
+const text = (max = 500) => z.string().trim().max(max);
+const money = z.number().finite().min(0).max(1e12);
+const posMoney = z.number().finite().positive().max(1e12);
+const dateArg = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidBusinessDate, "Invalid date (YYYY-MM-DD)");
+const confirmArg = z.boolean().optional();
+
+const jStr = (description?: string) => ({ type: "string", ...(description ? { description } : {}) });
+const jMoney = (description?: string) => ({ type: "number", minimum: 0, ...(description ? { description } : {}) });
+const jPosMoney = (description?: string) => ({ type: "number", exclusiveMinimum: 0, ...(description ? { description } : {}) });
+const jInt = (description?: string) => ({ type: "integer", ...(description ? { description } : {}) });
+const jBool = (description?: string) => ({ type: "boolean", ...(description ? { description } : {}) });
+const jDate = (description?: string) => ({ type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", ...(description ? { description } : {}) });
+const jObj = (properties: Record<string, unknown>, required: string[] = []) => ({
+  type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false,
+});
+const jConfirm = jBool("Required true for destructive tools unless the token has admin scope");
+
+function define<S extends z.ZodType>(def: {
+  name: string; title: string; description: string; scope: McpScope;
+  destructive?: boolean; inputSchema: Record<string, unknown>; schema: S;
+  run: (ctx: McpContext, args: z.infer<S>) => Promise<unknown>;
+}): McpToolDef {
+  return {
+    ...def,
+    run: async (ctx: McpContext, args: never) => {
+      try {
+        return await def.run(ctx, args as z.infer<S>);
+      } catch (e) {
+        if (e instanceof McpToolError) throw e;
+        if (e instanceof ApiError || e instanceof MoneyError) throw new McpToolError(e.message);
+        throw e;
+      }
+    },
+  } as McpToolDef;
+}
+
+// ---------------------------------------------------------------------------
+// Serializers (money out in currency units)
+// ---------------------------------------------------------------------------
+
+function itemOut(item: {
+  id: string; name: string; sku: string; barcode: string | null; categoryId: string | null;
+  costPrice: bigint; sellingPrice: bigint; active: boolean; trackStock: boolean; trackSerial: boolean;
+  minStock: number; description: string | null;
+}, categoryName?: string | null) {
+  return {
+    id: item.id, name: item.name, sku: item.sku, barcode: item.barcode,
+    categoryId: item.categoryId, category: categoryName ?? undefined,
+    costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice),
+    active: item.active, trackStock: item.trackStock, trackSerial: item.trackSerial,
+    minStock: item.minStock, description: item.description,
+  };
+}
+
+function contactOut(c: {
+  id: string; name: string; phone: string | null; telegram: string | null; address: string | null;
+  type: string; branchId: string | null; creditLimit: bigint; notes: string | null; active: boolean;
+}) {
+  return {
+    id: c.id, name: c.name, phone: c.phone, telegram: c.telegram, address: c.address,
+    type: c.type, branchId: c.branchId, creditLimit: out(c.creditLimit), notes: c.notes, active: c.active,
+  };
+}
+
+function saleOut(s: {
+  id: string; txnNo: string; branchId: string; customerId: string | null; subtotal: bigint;
+  discount: bigint; total: bigint; paidAmount: bigint; paymentStatus: string; status: string;
+  walletId: string | null; receivableId: string | null; date: string; clientRef: string | null;
+  totalCost: bigint; profit: bigint;
+}) {
+  return {
+    id: s.id, txnNo: s.txnNo, branchId: s.branchId, customerId: s.customerId,
+    subtotal: out(s.subtotal), discount: out(s.discount), total: out(s.total),
+    paidAmount: out(s.paidAmount), unpaidAmount: out(s.total - s.paidAmount),
+    paymentStatus: s.paymentStatus, status: s.status, walletId: s.walletId,
+    receivableId: s.receivableId, date: s.date, clientRef: s.clientRef,
+    totalCost: out(s.totalCost), profit: out(s.profit),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Write tools: items, stock, contacts
+// ---------------------------------------------------------------------------
+
+const createItem = define({
+  name: "create_item",
+  title: "Create item",
+  description: "Create a stock item. Prices are in currency units. Category is a name (created if new; 'Phone › Second' makes a path) or pass categoryId. SKU is generated from the name when omitted. openingStock is put on the shelf in branchId (required only when the branch is ambiguous).",
+  scope: "write",
+  inputSchema: jObj({
+    name: jStr("Item name"), category: jStr("Category name, created if new"), categoryId: jStr(),
+    costPrice: jMoney("Cost per unit"), sellingPrice: jMoney("Selling price per unit"),
+    barcode: jStr(), sku: jStr("Generated from the name when omitted"),
+    openingStock: jInt("Units put on the shelf at creation"), branchId: jStr("Branch for openingStock"),
+    description: jStr(), minStock: jInt(), trackStock: jBool("False = unlimited quantity, no stock counted"),
+  }, ["name"]),
+  schema: z.strictObject({
+    name: text(200).min(1), category: text(200).optional(), categoryId: idArg.optional(),
+    costPrice: money.optional(), sellingPrice: money.optional(),
+    barcode: text(64).optional(), sku: text(64).optional(),
+    openingStock: z.number().int().min(0).max(1_000_000).optional(), branchId: idArg.optional(),
+    description: text(1000).optional(), minStock: z.number().int().min(0).max(1_000_000).optional(),
+    trackStock: z.boolean().optional(),
+  }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const branchId = args.openingStock || args.branchId
+      ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
+    return prisma.$transaction(async (tx) => {
+      const categoryId = await resolveCategory(tx, ctx.businessId, args.category, args.categoryId);
+      const givenSku = args.sku?.trim();
+      const sku = givenSku || await generateSku(args.name, async (candidate) =>
+        Boolean(await tx.item.findUnique({
+          where: { businessId_sku: { businessId: ctx.businessId, sku: candidate } }, select: { id: true },
+        })));
+      if (givenSku && await tx.item.findUnique({
+        where: { businessId_sku: { businessId: ctx.businessId, sku } }, select: { id: true },
+      })) throw new McpToolError(`SKU ${sku} already exists`);
+      if (args.barcode?.trim()) await assertBarcodeFree(tx, { businessId: ctx.businessId, code: args.barcode });
+      const item = await tx.item.create({
+        data: {
+          businessId: ctx.businessId, name: args.name.trim(), sku,
+          barcode: args.barcode?.trim() || null, categoryId,
+          costPrice: minor(args.costPrice ?? 0), sellingPrice: minor(args.sellingPrice ?? 0),
+          description: args.description, minStock: args.minStock ?? 0,
+          trackStock: args.trackStock ?? true,
+        },
+      });
+      let stock: number | undefined;
+      if (args.openingStock) {
+        if (item.trackStock === false) throw new McpToolError("openingStock cannot be set on an unlimited-quantity item");
+        const moved = await moveStock(tx, {
+          businessId: ctx.businessId, itemId: item.id, branchId: branchId!,
+          type: "ADJUSTMENT", quantity: args.openingStock,
+          notes: "Opening stock (MCP create_item)", createdById: userId,
+        });
+        stock = moved.qtyAfter;
+      }
+      await auditMcp(tx, ctx, "create_item", {
+        branchId, resourceType: "Item", resourceId: item.id,
+        after: { name: item.name, sku: item.sku, costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice), openingStock: args.openingStock ?? 0 },
+      });
+      const category = categoryId
+        ? await tx.itemCategory.findUnique({ where: { id: categoryId }, select: { name: true } }) : null;
+      return { ...itemOut(item, category?.name), ...(stock !== undefined ? { stock, branchId } : {}) };
+    });
+  },
+});
+
+const updateItem = define({
+  name: "update_item",
+  title: "Update item",
+  description: "Update an item's name, prices (sellingPrice/price, costPrice/cost), barcode (null clears), SKU, category, active flag, description, minStock or trackStock. Only the fields passed change.",
+  scope: "write",
+  inputSchema: jObj({
+    id: jStr("Item id"), name: jStr(), category: jStr("Category name, created if new"),
+    categoryId: { type: ["string", "null"], description: "Null clears the category" },
+    costPrice: jMoney(), cost: jMoney("Alias of costPrice"),
+    sellingPrice: jMoney(), price: jMoney("Alias of sellingPrice"),
+    barcode: { type: ["string", "null"], description: "Null clears the barcode" },
+    sku: jStr(), active: jBool(), description: { type: ["string", "null"] },
+    minStock: jInt(), trackStock: jBool(),
+  }, ["id"]),
+  schema: z.strictObject({
+    id: idArg, name: text(200).min(1).optional(), category: text(200).optional(),
+    categoryId: idArg.nullable().optional(),
+    costPrice: money.optional(), cost: money.optional(),
+    sellingPrice: money.optional(), price: money.optional(),
+    barcode: text(64).nullable().optional(), sku: text(64).min(1).optional(),
+    active: z.boolean().optional(), description: text(1000).nullable().optional(),
+    minStock: z.number().int().min(0).max(1_000_000).optional(), trackStock: z.boolean().optional(),
+  }),
+  run: async (ctx, args) => {
+    await actorId(ctx);
+    return prisma.$transaction(async (tx) => {
+      const before = await requireItem(tx, ctx.businessId, args.id);
+      const data: Record<string, unknown> = {};
+      if (args.name !== undefined) data.name = args.name.trim();
+      const cost = args.costPrice ?? args.cost;
+      if (cost !== undefined) data.costPrice = minor(cost);
+      const price = args.sellingPrice ?? args.price;
+      if (price !== undefined) data.sellingPrice = minor(price);
+      if (args.barcode !== undefined) {
+        if (args.barcode?.trim()) await assertBarcodeFree(tx, { businessId: ctx.businessId, code: args.barcode, itemId: before.id });
+        data.barcode = args.barcode?.trim() || null;
+      }
+      if (args.sku !== undefined && args.sku.trim() !== before.sku) {
+        const clash = await tx.item.findUnique({
+          where: { businessId_sku: { businessId: ctx.businessId, sku: args.sku.trim() } }, select: { id: true },
+        });
+        if (clash) throw new McpToolError(`SKU ${args.sku.trim()} already exists`);
+        data.sku = args.sku.trim();
+      }
+      if (args.categoryId !== undefined) {
+        data.categoryId = args.categoryId === null ? null : await resolveCategory(tx, ctx.businessId, undefined, args.categoryId);
+      } else if (args.category !== undefined) {
+        data.categoryId = await resolveCategory(tx, ctx.businessId, args.category) ?? null;
+      }
+      if (args.active !== undefined) data.active = args.active;
+      if (args.description !== undefined) data.description = args.description;
+      if (args.minStock !== undefined) data.minStock = args.minStock;
+      if (args.trackStock !== undefined) data.trackStock = args.trackStock;
+      if (Object.keys(data).length === 0) throw new McpToolError("Nothing to update: pass at least one field besides id");
+      const item = await tx.item.update({ where: { id: before.id }, data });
+      await auditMcp(tx, ctx, "update_item", {
+        resourceType: "Item", resourceId: item.id,
+        after: {
+          name: item.name, sku: item.sku,
+          changes: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "bigint" ? out(v) : v])),
+        },
+      });
+      const category = item.categoryId
+        ? await tx.itemCategory.findUnique({ where: { id: item.categoryId }, select: { name: true } }) : null;
+      return itemOut(item, category?.name);
+    });
+  },
+});
+
+const adjustStock = define({
+  name: "adjust_stock",
+  title: "Adjust stock",
+  description: "Adjust an item's stock in a branch: pass quantity as a signed delta (e.g. -2 damaged, +10 found) OR setTo as the counted quantity on the shelf. A reason is required and is written on the stock movement. IMEI-tracked items cannot be adjusted here (their units move by IMEI in the app).",
+  scope: "write",
+  inputSchema: jObj({
+    itemId: jStr(), branchId: jStr(),
+    quantity: jInt("Signed delta; exactly one of quantity / setTo"),
+    setTo: jInt("Counted quantity on the shelf; exactly one of quantity / setTo"),
+    reason: jStr("Why the stock changed"),
+  }, ["itemId", "reason"]),
+  schema: z.strictObject({
+    itemId: idArg, branchId: idArg.optional(),
+    quantity: z.number().int().refine((n) => n !== 0, "quantity cannot be zero").optional(),
+    setTo: z.number().int().min(0).max(1_000_000).optional(),
+    reason: text(300).min(1),
+  }).refine((a) => (a.quantity === undefined) !== (a.setTo === undefined),
+    "Pass exactly one of quantity (delta) or setTo (counted quantity)"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const branchId = await requireBranchId(ctx, args.branchId);
+    return prisma.$transaction(async (tx) => {
+      const item = await requireItem(tx, ctx.businessId, args.itemId);
+      if (!item.trackStock) throw new McpToolError(`${item.name} has unlimited quantity, so there is no stock to adjust`);
+      if (item.trackSerial) throw new McpToolError(`${item.name} is IMEI-tracked; adjust its units by IMEI in the app so serials stay in step`);
+      const level = await tx.stockLevel.findUnique({
+        where: { itemId_branchId: { itemId: item.id, branchId } }, select: { quantity: true },
+      });
+      const before = level?.quantity ?? 0;
+      const delta = args.setTo !== undefined ? args.setTo - before : args.quantity!;
+      let after = before;
+      if (delta !== 0) {
+        const moved = await moveStock(tx, {
+          businessId: ctx.businessId, itemId: item.id, branchId,
+          type: "ADJUSTMENT", quantity: delta, notes: args.reason, createdById: userId,
+        });
+        after = moved.qtyAfter;
+      }
+      await auditMcp(tx, ctx, "adjust_stock", {
+        branchId, resourceType: "Item", resourceId: item.id, reason: args.reason,
+        after: { item: item.name, sku: item.sku, before, delta, after },
+      });
+      return { itemId: item.id, name: item.name, branchId, before, delta, after };
+    });
+  },
+});
+
+function contactCreateTool(name: "create_customer" | "create_supplier", type: "CUSTOMER" | "SUPPLIER") {
+  const label = type === "CUSTOMER" ? "customer" : "supplier";
+  return define({
+    name,
+    title: `Create ${label}`,
+    description: `Create a ${label} contact. creditLimit is in currency units.`,
+    scope: "write",
+    inputSchema: jObj({
+      name: jStr(), phone: jStr(), address: jStr(), telegram: jStr(), notes: jStr(),
+      creditLimit: jMoney(), branchId: jStr("Branch this contact belongs to, if any"),
+    }, ["name"]),
+    schema: z.strictObject({
+      name: text(200).min(1), phone: text(40).optional(), address: text(500).optional(),
+      telegram: text(100).optional(), notes: text(1000).optional(),
+      creditLimit: money.optional(), branchId: idArg.optional(),
+    }),
+    run: async (ctx, args) => {
+      await actorId(ctx);
+      const branchId = args.branchId ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
+      return prisma.$transaction(async (tx) => {
+        const contact = await tx.contact.create({
+          data: {
+            businessId: ctx.businessId, branchId, name: args.name.trim(), type,
+            phone: args.phone?.trim() || null, address: args.address?.trim() || null,
+            telegram: args.telegram?.trim() || null, notes: args.notes?.trim() || null,
+            creditLimit: minor(args.creditLimit ?? 0),
+            currency: await businessCurrency(ctx.businessId, tx),
+          },
+        });
+        await auditMcp(tx, ctx, name, {
+          branchId, resourceType: "Contact", resourceId: contact.id,
+          after: { name: contact.name, type, phone: contact.phone },
+        });
+        return contactOut(contact);
+      });
+    },
+  });
+}
+
+const updateCustomer = define({
+  name: "update_customer",
+  title: "Update customer",
+  description: "Update a customer (or any contact) by id: name, phone/address/telegram/notes (null clears), creditLimit, active. Only the fields passed change.",
+  scope: "write",
+  inputSchema: jObj({
+    id: jStr("Contact id"), name: jStr(),
+    phone: { type: ["string", "null"] }, address: { type: ["string", "null"] },
+    telegram: { type: ["string", "null"] }, notes: { type: ["string", "null"] },
+    creditLimit: jMoney(), active: jBool(),
+  }, ["id"]),
+  schema: z.strictObject({
+    id: idArg, name: text(200).min(1).optional(),
+    phone: text(40).nullable().optional(), address: text(500).nullable().optional(),
+    telegram: text(100).nullable().optional(), notes: text(1000).nullable().optional(),
+    creditLimit: money.optional(), active: z.boolean().optional(),
+  }),
+  run: async (ctx, args) => {
+    await actorId(ctx);
+    return prisma.$transaction(async (tx) => {
+      const before = await requireContact(tx, ctx.businessId, args.id, "Customer");
+      assertBranchInScope(ctx, before.branchId, "Customer");
+      const data: Record<string, unknown> = {};
+      if (args.name !== undefined) data.name = args.name.trim();
+      if (args.phone !== undefined) data.phone = args.phone?.trim() || null;
+      if (args.address !== undefined) data.address = args.address?.trim() || null;
+      if (args.telegram !== undefined) data.telegram = args.telegram?.trim() || null;
+      if (args.notes !== undefined) data.notes = args.notes?.trim() || null;
+      if (args.creditLimit !== undefined) data.creditLimit = minor(args.creditLimit);
+      if (args.active !== undefined) data.active = args.active;
+      if (Object.keys(data).length === 0) throw new McpToolError("Nothing to update: pass at least one field besides id");
+      const contact = await tx.contact.update({ where: { id: before.id }, data });
+      await auditMcp(tx, ctx, "update_customer", {
+        branchId: contact.branchId, resourceType: "Contact", resourceId: contact.id,
+        after: {
+          name: contact.name, type: contact.type,
+          changes: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "bigint" ? out(v) : v])),
+        },
+      });
+      return contactOut(contact);
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Write tools: income / expense, repairs, partner jobs
+// ---------------------------------------------------------------------------
+
+function incomeExpenseTool(name: "record_expense" | "record_income", type: "EXPENSE" | "INCOME") {
+  const isExpense = type === "EXPENSE";
+  return define({
+    name,
+    title: isExpense ? "Record expense" : "Record income",
+    description: `Record an ${isExpense ? "expense (money out of a wallet)" : "income (money into a wallet)"}. Amount is in currency units. walletId may be omitted only when the branch has exactly one active wallet; the wallet must belong to the branch. Date defaults to today (shop time).`,
+    scope: "write",
+    inputSchema: jObj({
+      category: jStr("Category name, e.g. Rent, Electricity, Other income"),
+      amount: jPosMoney(), walletId: jStr(), branchId: jStr(),
+      note: jStr(), date: jDate("YYYY-MM-DD, defaults to today"),
+      ...(isExpense ? { supplierId: jStr("Supplier this expense was paid to") } : {}),
+    }, ["category", "amount"]),
+    schema: z.strictObject({
+      category: text(120).min(1), amount: posMoney, walletId: idArg.optional(),
+      branchId: idArg.optional(), note: text(500).optional(), date: dateArg.optional(),
+      ...(isExpense ? { supplierId: idArg.optional() } : {}),
+    }) as z.ZodType<{ category: string; amount: number; walletId?: string; branchId?: string; note?: string; date?: string; supplierId?: string }>,
+    run: async (ctx, args) => {
+      const userId = await actorId(ctx);
+      return prisma.$transaction(async (tx) => {
+        // Branch: explicit, else the named wallet's branch, else unambiguous.
+        let branchId: string;
+        if (args.branchId || !args.walletId) {
+          branchId = await requireBranchId(ctx, args.branchId, tx);
+        } else {
+          const wallet = await tx.wallet.findFirst({
+            where: { id: args.walletId, businessId: ctx.businessId, deletedAt: null },
+            select: { branchId: true },
+          });
+          if (!wallet) throw new McpToolError("Wallet not found in this business");
+          branchId = wallet.branchId
+            ? await requireBranchId(ctx, wallet.branchId, tx)
+            : await requireBranchId(ctx, undefined, tx);
+        }
+        const wallet = await pickWallet(ctx, tx, { walletId: args.walletId, branchId, exactBranch: true });
+        if (args.supplierId) {
+          const supplier = await requireContact(tx, ctx.businessId, args.supplierId, "Supplier");
+          if (supplier.type !== "SUPPLIER") throw new McpToolError("supplierId is not a supplier contact");
+        }
+        const entry = await createIncomeExpenseEntry(tx, {
+          businessId: ctx.businessId, branchId, userId, type,
+          categoryName: args.category.trim(), amount: minor(args.amount),
+          walletId: wallet.id, date: args.date ?? todayBusinessDate(),
+          description: args.note?.trim() || undefined, supplierId: args.supplierId,
+        });
+        await auditMcp(tx, ctx, name, {
+          branchId, resourceType: "IncomeExpense", resourceId: entry.id,
+          after: { txnNo: entry.txnNo, type, category: entry.categoryName, amount: out(entry.amount), wallet: wallet.name, date: entry.date },
+        });
+        return {
+          id: entry.id, txnNo: entry.txnNo, type, category: entry.categoryName,
+          amount: out(entry.amount), walletId: wallet.id, wallet: wallet.name,
+          branchId, date: entry.date, note: entry.description,
+        };
+      });
+    },
+  });
+}
+
+const createRepair = define({
+  name: "create_repair",
+  title: "Create repair job",
+  description: "Take in a repair job. Give customerId, or customerName/customerPhone for a walk-in. estimatedCost (alias estimate) and depositAmount are in currency units; a deposit needs depositWalletId unless the shop records repair money separately.",
+  scope: "write",
+  inputSchema: jObj({
+    branchId: jStr(), customerId: jStr(), customerName: jStr(), customerPhone: jStr(),
+    deviceBrand: jStr("e.g. Samsung"), deviceModel: jStr("e.g. Galaxy A15"), imei: jStr(),
+    problem: jStr("The fault as reported"), issue: jStr("Alias of problem"),
+    estimatedCost: jMoney("Quoted estimate"), estimate: jMoney("Alias of estimatedCost"),
+    depositAmount: jMoney(), depositWalletId: jStr(),
+    priority: { type: "string", enum: [...PRIORITIES] },
+    accessories: jStr("What came in with it"), notes: jStr(),
+  }, ["deviceModel"]),
+  schema: z.strictObject({
+    branchId: idArg.optional(), customerId: idArg.optional(),
+    customerName: text(200).optional(), customerPhone: text(40).optional(),
+    deviceBrand: text(80).optional(), deviceModel: text(120).min(1), imei: text(40).optional(),
+    problem: text(1000).optional(), issue: text(1000).optional(),
+    estimatedCost: money.optional(), estimate: money.optional(),
+    depositAmount: money.optional(), depositWalletId: idArg.optional(),
+    priority: z.enum(PRIORITIES).optional(), accessories: text(300).optional(), notes: text(1000).optional(),
+  }).refine((a) => Boolean(a.problem?.trim() || a.issue?.trim()), "problem (the fault) is required"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const branchId = await requireBranchId(ctx, args.branchId);
+    return prisma.$transaction(async (tx) => {
+      let customerName = args.customerName?.trim() || undefined;
+      let customerPhone = args.customerPhone?.trim() || undefined;
+      if (args.customerId) {
+        const customer = await requireContact(tx, ctx.businessId, args.customerId, "Customer");
+        customerName = customerName ?? customer.name;
+        customerPhone = customerPhone ?? customer.phone ?? undefined;
+      }
+      if (args.depositWalletId) await pickWallet(ctx, tx, { walletId: args.depositWalletId, branchId });
+      const job = await createRepairJob(tx, {
+        businessId: ctx.businessId, branchId, userId,
+        customerId: args.customerId, customerName, customerPhone,
+        deviceBrand: args.deviceBrand?.trim() ?? "", deviceModel: args.deviceModel.trim(),
+        imei: args.imei?.trim() || undefined, accessories: args.accessories?.trim() || undefined,
+        problem: (args.problem ?? args.issue)!.trim(), priority: args.priority,
+        estimatedCost: minor(args.estimatedCost ?? args.estimate ?? 0),
+        depositAmount: minor(args.depositAmount ?? 0), depositWalletId: args.depositWalletId,
+        notes: args.notes?.trim() || undefined,
+      });
+      await auditMcp(tx, ctx, "create_repair", {
+        branchId, resourceType: "RepairJob", resourceId: job.id,
+        after: { jobNo: job.jobNo, customer: customerName, device: `${job.deviceBrand} ${job.deviceModel}`.trim(), estimatedCost: out(job.estimatedCost), deposit: out(job.depositAmount) },
+      });
+      return {
+        id: job.id, jobNo: job.jobNo, branchId, status: job.status,
+        customerId: job.customerId, customerName: job.customerName, customerPhone: job.customerPhone,
+        deviceBrand: job.deviceBrand, deviceModel: job.deviceModel, problem: job.problem,
+        estimatedCost: out(job.estimatedCost), depositAmount: out(job.depositAmount), priority: job.priority,
+      };
+    });
+  },
+});
+
+const updateRepairStatusTool = define({
+  name: "update_repair_status",
+  title: "Update repair status",
+  description: `Move a repair job to a new status (${REPAIR_STATUSES.join(", ")}). Delivering collects the outstanding balance: pass finalCost (the charge) and walletId for the balance unless already paid or the shop records repair money separately. partsCost records internal parts cost and moves no money.`,
+  scope: "write",
+  inputSchema: jObj({
+    id: jStr("Repair job id"),
+    status: { type: "string", enum: [...REPAIR_STATUSES] },
+    finalCost: jMoney("The charge to the customer"), partsCost: jMoney("Internal parts cost"),
+    walletId: jStr("Wallet the balance is collected into on DELIVERED"), notes: jStr(),
+  }, ["id", "status"]),
+  schema: z.strictObject({
+    id: idArg, status: z.enum(REPAIR_STATUSES),
+    finalCost: money.optional(), partsCost: money.optional(),
+    walletId: idArg.optional(), notes: text(1000).optional(),
+  }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    return prisma.$transaction(async (tx) => {
+      const before = await tx.repairJob.findFirst({
+        where: { id: args.id, businessId: ctx.businessId, deletedAt: null },
+        select: { id: true, jobNo: true, branchId: true, status: true },
+      });
+      if (!before) throw new McpToolError("Repair job not found in this business");
+      assertBranchInScope(ctx, before.branchId, "Repair job");
+      if (args.walletId) await pickWallet(ctx, tx, { walletId: args.walletId, branchId: before.branchId });
+      const job = await updateRepairStatus(tx, {
+        businessId: ctx.businessId, userId, jobId: args.id,
+        status: args.status as RepairStatus,
+        finalCost: args.finalCost !== undefined ? minor(args.finalCost) : undefined,
+        partsCost: args.partsCost !== undefined ? minor(args.partsCost) : undefined,
+        walletId: args.walletId, notes: args.notes?.trim() || undefined,
+      });
+      await auditMcp(tx, ctx, "update_repair_status", {
+        branchId: job.branchId, resourceType: "RepairJob", resourceId: job.id,
+        after: { jobNo: job.jobNo, from: before.status, to: job.status, finalCost: out(job.finalCost), paidAmount: out(job.paidAmount) },
+      });
+      return {
+        id: job.id, jobNo: job.jobNo, branchId: job.branchId, status: job.status,
+        estimatedCost: out(job.estimatedCost), finalCost: out(job.finalCost),
+        partsCost: out(job.partsCost), paidAmount: out(job.paidAmount),
+        balance: out(job.finalCost > job.paidAmount ? job.finalCost - job.paidAmount : 0n),
+      };
+    });
+  },
+});
+
+const PARTNER_STAGES = ["REQUESTED", "CHECKING", "WAITING", "APPROVED", "READY_TO_START", "IN_PROGRESS", "DONE", "CANNOT_REPAIR", "DECLINED"] as const;
+
+const partnerJobUpdate = define({
+  name: "partner_job_update",
+  title: "Update partner repair job",
+  description: "Update one partner-shop repair job in the partner workspace (the sheet workflow): status stage, collected (handed back to the partner), cost (the quote charged to the partner, currency units), customerPrice, or notes. Identify the job by partner name and voucher (job no). Settled (paid) jobs are locked. This does not record settlement payment.",
+  scope: "write",
+  inputSchema: jObj({
+    branchId: jStr("Branch whose partner workspace holds the job"),
+    partner: jStr("Partner shop name, e.g. AC"), voucher: jStr("Job/voucher number"),
+    status: { type: "string", enum: [...PARTNER_STAGES] },
+    collected: jBool("True = handed back to the partner now; false = not collected"),
+    cost: jMoney("Quote charged to the partner"), customerPrice: jMoney(),
+    notes: jStr(), approvalRequired: jBool(),
+  }, ["partner", "voucher"]),
+  schema: z.strictObject({
+    branchId: idArg.optional(), partner: text(160).min(1), voucher: text(160).min(1),
+    status: z.enum(PARTNER_STAGES).optional(), collected: z.boolean().optional(),
+    cost: money.optional(), customerPrice: money.optional(),
+    notes: text(1000).optional(), approvalRequired: z.boolean().optional(),
+  }).refine((a) => a.status !== undefined || a.collected !== undefined || a.cost !== undefined
+    || a.customerPrice !== undefined || a.notes !== undefined || a.approvalRequired !== undefined,
+    "Pass at least one of status, collected, cost, customerPrice, notes, approvalRequired"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const branchId = await requireBranchId(ctx, args.branchId);
+    const user = {
+      id: userId, businessId: ctx.businessId, name: ctx.tokenName, username: "mcp",
+      roleName: "MCP", permissions: [], allBranches: ctx.branchIds.length === 0,
+      branchIds: ctx.branchIds, commissionRate: "0",
+    };
+    // Read-modify-write with the workspace revision; retry on a concurrent edit.
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const workspace = await readPartnerWorkspace(ctx.businessId, branchId);
+      const job = workspace.jobs.find((j) => j.no === args.voucher
+        && j.shop.toLowerCase() === args.partner.trim().toLowerCase() && !j.deletedAt);
+      if (!job) {
+        const anyVoucher = workspace.jobs.find((j) => j.no === args.voucher && !j.deletedAt);
+        throw new McpToolError(anyVoucher
+          ? `Voucher ${args.voucher} belongs to partner ${anyVoucher.shop}, not ${args.partner}`
+          : `No partner job ${args.voucher} for ${args.partner} in this branch's workspace`);
+      }
+      if (job.receipt) throw new McpToolError(`Job ${job.no} is settled (${job.receipt}) and locked`);
+      const updatedJob = {
+        ...job,
+        ...(args.status !== undefined ? { status: args.status } : {}),
+        ...(args.collected === true && !job.deliveredAt ? { deliveredAt: new Date().toISOString() } : {}),
+        ...(args.collected === false ? { deliveredAt: undefined } : {}),
+        ...(args.cost !== undefined ? { quote: minorToDecimalString(minor(args.cost)) } : {}),
+        ...(args.customerPrice !== undefined ? { customerPrice: minorToDecimalString(minor(args.customerPrice)) } : {}),
+        ...(args.notes !== undefined ? { notes: args.notes } : {}),
+        ...(args.approvalRequired !== undefined ? { approvalRequired: args.approvalRequired } : {}),
+      };
+      try {
+        const saved = await savePartnerWorkspace(user, branchId, {
+          revision: workspace.revision,
+          partners: workspace.partners,
+          jobs: workspace.jobs.map((j) => (j.no === job.no ? updatedJob : j)),
+        });
+        const after = saved.jobs.find((j) => j.no === job.no)!;
+        const auditWarning = await auditBestEffort(ctx, "partner_job_update", {
+          branchId, resourceType: "PartnerJob", resourceId: job.no,
+          after: {
+            partner: job.shop, voucher: job.no, status: after.status,
+            collected: Boolean(after.deliveredAt), deliveredAt: after.deliveredAt ?? null,
+            quote: after.quote ? out(toMinor(after.quote)) : 0, revision: saved.revision,
+          },
+        });
+        return {
+          partner: job.shop, voucher: job.no, branchId, status: after.status,
+          collected: Boolean(after.deliveredAt), deliveredAt: after.deliveredAt ?? null,
+          cost: after.quote ? out(toMinor(after.quote)) : 0,
+          customerPrice: after.customerPrice ? out(toMinor(after.customerPrice)) : null,
+          model: after.model, owner: after.owner, revision: saved.revision,
+          ...(auditWarning ? { auditWarning } : {}),
+        };
+      } catch (e) {
+        lastError = e;
+        if (e instanceof ApiError && e.status === 409 && attempt < 2) continue;
+        throw e;
+      }
+    }
+    throw lastError;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Write tools: wallets, biller float, purchases
+// ---------------------------------------------------------------------------
+
+const walletTransfer = define({
+  name: "wallet_transfer",
+  title: "Transfer between wallets",
+  description: "Move money from one wallet to another. Amount (and fee, charged on top to the source wallet) are in currency units. Cross-currency transfers need rate (dest units per 1 source unit).",
+  scope: "write",
+  inputSchema: jObj({
+    fromWalletId: jStr("Source wallet id"), from: jStr("Alias of fromWalletId"),
+    toWalletId: jStr("Destination wallet id"), to: jStr("Alias of toWalletId"),
+    amount: jPosMoney(), fee: jMoney("Fee taken from the source on top of the amount"),
+    rate: jStr("Exchange rate for cross-currency transfers"), reference: jStr(), notes: jStr(),
+  }, ["amount"]),
+  schema: z.strictObject({
+    fromWalletId: idArg.optional(), from: idArg.optional(),
+    toWalletId: idArg.optional(), to: idArg.optional(),
+    amount: posMoney, fee: money.optional(), rate: text(40).optional(),
+    reference: text(200).optional(), notes: text(500).optional(),
+  }).refine((a) => Boolean(a.fromWalletId ?? a.from) && Boolean(a.toWalletId ?? a.to),
+    "fromWalletId and toWalletId are required"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const fromWalletId = (args.fromWalletId ?? args.from)!;
+    const toWalletId = (args.toWalletId ?? args.to)!;
+    return prisma.$transaction(async (tx) => {
+      const source = await pickWallet(ctx, tx, { walletId: fromWalletId });
+      const dest = await pickWallet(ctx, tx, { walletId: toWalletId });
+      const transfer = await createTransfer(tx, {
+        businessId: ctx.businessId, userId, sourceWalletId: fromWalletId, destWalletId: toWalletId,
+        amount: minorToDecimalString(minor(args.amount)),
+        fee: minorToDecimalString(minor(args.fee ?? 0)),
+        rate: args.rate?.trim() || undefined,
+        reference: args.reference?.trim() || undefined, notes: args.notes?.trim() || undefined,
+      });
+      await auditMcp(tx, ctx, "wallet_transfer", {
+        branchId: source.branchId, resourceType: "WalletTransfer", resourceId: transfer.id,
+        after: {
+          txnNo: transfer.txnNo, from: source.name, to: dest.name,
+          amount: args.amount, fee: args.fee ?? 0, destAmount: out(transfer.destAmount),
+        },
+      });
+      const [sourceAfter, destAfter] = await Promise.all([
+        tx.wallet.findUnique({ where: { id: fromWalletId }, select: { currentBalance: true } }),
+        tx.wallet.findUnique({ where: { id: toWalletId }, select: { currentBalance: true } }),
+      ]);
+      return {
+        id: transfer.id, txnNo: transfer.txnNo,
+        fromWalletId, from: source.name, toWalletId, to: dest.name,
+        amount: args.amount, fee: out(transfer.fee), destAmount: out(transfer.destAmount),
+        rate: transfer.rate, status: transfer.status,
+        fromBalance: out(sourceAfter?.currentBalance), toBalance: out(destAfter?.currentBalance),
+      };
+    });
+  },
+});
+
+const walletAdjust = define({
+  name: "wallet_adjust",
+  title: "Adjust wallet balance",
+  description: "DESTRUCTIVE: post a signed balance adjustment to a wallet (positive adds money, negative removes it) with a required reason. Use only to correct the wallet to a counted balance; ordinary money in/out belongs in record_income / record_expense / wallet_transfer.",
+  scope: "write",
+  destructive: true,
+  inputSchema: jObj({
+    walletId: jStr(), amount: { type: "number", description: "Signed delta in currency units, non-zero" },
+    reason: jStr(), confirm: jConfirm,
+  }, ["walletId", "amount", "reason"]),
+  schema: z.strictObject({
+    walletId: idArg,
+    amount: z.number().finite().refine((n) => n !== 0, "amount cannot be zero").refine((n) => Math.abs(n) <= 1e12),
+    reason: text(300).min(3), confirm: confirmArg,
+  }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    return prisma.$transaction(async (tx) => {
+      const wallet = await pickWallet(ctx, tx, { walletId: args.walletId });
+      const delta = minor(args.amount);
+      const { entry, wallet: after } = await postLedger(tx, {
+        businessId: ctx.businessId, walletId: wallet.id,
+        direction: delta > 0n ? "DEBIT" : "CREDIT",
+        amount: delta > 0n ? delta : -delta,
+        refType: "ADJUSTMENT", description: args.reason.trim(),
+        createdById: userId, allowNegative: true,
+      });
+      await auditMcp(tx, ctx, "wallet_adjust", {
+        branchId: wallet.branchId, resourceType: "Wallet", resourceId: wallet.id, reason: args.reason.trim(),
+        after: { wallet: wallet.name, delta: args.amount, balanceAfter: out(after.currentBalance), ledgerEntryId: entry.id },
+      });
+      return {
+        walletId: wallet.id, wallet: wallet.name, delta: args.amount,
+        balanceAfter: out(after.currentBalance), ledgerEntryId: entry.id,
+      };
+    });
+  },
+});
+
+const billerTopup = define({
+  name: "biller_topup",
+  title: "Top up biller float",
+  description: "Buy float/credit from a top-up biller: the biller balance rises by amount (face value, currency units) and cashAmount leaves the wallet. cashAmount defaults to the biller's refill deal (discount/bonus percent), or the face value when no deal is set. walletId may be omitted only when unambiguous.",
+  scope: "write",
+  inputSchema: jObj({
+    billerId: jStr(), amount: jPosMoney("Face value of float bought"),
+    cashAmount: jMoney("Cash paid; defaults to the refill deal / face value"),
+    walletId: jStr(), branchId: jStr(), note: jStr(), date: jDate("Earlier business day, YYYY-MM-DD"),
+  }, ["billerId", "amount"]),
+  schema: z.strictObject({
+    billerId: idArg, amount: posMoney, cashAmount: money.optional(),
+    walletId: idArg.optional(), branchId: idArg.optional(), note: text(300).optional(), date: dateArg.optional(),
+  }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    return prisma.$transaction(async (tx) => {
+      const biller = await tx.biller.findFirst({
+        where: { id: args.billerId, businessId: ctx.businessId, deletedAt: null },
+      });
+      if (!biller) throw new McpToolError("Biller not found in this business");
+      assertBranchInScope(ctx, biller.branchId, "Biller");
+      const branchId = args.branchId
+        ? await requireBranchId(ctx, args.branchId, tx)
+        : biller.branchId ?? resolveBranchId(ctx, undefined);
+      const face = minor(args.amount);
+      let cash: bigint;
+      if (args.cashAmount !== undefined) {
+        cash = minor(args.cashAmount);
+      } else if (biller.refillPercent) {
+        const faceNum = Number(face);
+        cash = BigInt(Math.round(biller.refillMode === "BONUS"
+          ? faceNum / (1 + biller.refillPercent / 100)
+          : faceNum * (1 - biller.refillPercent / 100)));
+      } else {
+        cash = face;
+      }
+      const wallet = cash > 0n
+        ? await pickWallet(ctx, tx, { walletId: args.walletId, branchId: branchId ?? undefined })
+        : undefined;
+      const record = await recordBillerTxn(tx, {
+        businessId: ctx.businessId, userId, branchId: branchId ?? undefined,
+        billerId: biller.id, kind: "TOPUP", faceAmount: face, cashAmount: cash,
+        walletId: wallet?.id, note: args.note?.trim() || undefined,
+        date: args.date && args.date < todayBusinessDate() ? args.date : undefined,
+      });
+      await auditMcp(tx, ctx, "biller_topup", {
+        branchId: record.branchId, resourceType: "BillerTxn", resourceId: record.id,
+        after: { txnNo: record.txnNo, biller: biller.name, face: out(face), cash: out(cash), profit: out(record.profit), balanceAfter: out(record.balanceAfter), wallet: wallet?.name },
+      });
+      return {
+        id: record.id, txnNo: record.txnNo, billerId: biller.id, biller: biller.name,
+        faceAmount: out(face), cashAmount: out(cash), profit: out(record.profit),
+        balanceAfter: out(record.balanceAfter), walletId: wallet?.id ?? null,
+      };
+    });
+  },
+});
+
+const lineArg = z.strictObject({
+  itemId: idArg, qty: z.number().int().min(1).max(1_000_000),
+  imeis: z.array(text(40).min(1)).max(1000).optional(), note: text(300).optional(),
+});
+const jLine = (priceField: string, priceDesc: string) => ({
+  type: "object",
+  properties: {
+    itemId: jStr(), qty: { type: "integer", minimum: 1 },
+    [priceField]: jMoney(priceDesc),
+    imeis: { type: "array", items: { type: "string" }, description: "One IMEI/serial per unit for IMEI-tracked items" },
+    note: jStr(),
+  },
+  required: ["itemId", "qty"], additionalProperties: false,
+});
+
+const purchaseCreate = define({
+  name: "purchase_create",
+  title: "Create purchase",
+  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). Amounts in currency units.",
+  scope: "write",
+  inputSchema: jObj({
+    supplierId: jStr(), branchId: jStr(),
+    items: { type: "array", minItems: 1, items: jLine("cost", "Unit cost; defaults to the item's cost price") },
+    discount: jMoney(), paidAmount: jMoney(), walletId: jStr(),
+    date: jDate("YYYY-MM-DD, defaults to today"), dueDate: jDate("Payable due date"),
+    reference: jStr(), notes: jStr(),
+  }, ["items"]),
+  schema: z.strictObject({
+    supplierId: idArg.optional(), branchId: idArg.optional(),
+    items: z.array(lineArg.extend({ cost: money.optional() })).min(1).max(200),
+    discount: money.optional(), paidAmount: money.optional(), walletId: idArg.optional(),
+    date: dateArg.optional(), dueDate: dateArg.optional(),
+    reference: text(200).optional(), notes: text(1000).optional(),
+  }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const branchId = await requireBranchId(ctx, args.branchId);
+    return prisma.$transaction(async (tx) => {
+      if (args.supplierId) {
+        const supplier = await requireContact(tx, ctx.businessId, args.supplierId, "Supplier");
+        if (supplier.type !== "SUPPLIER") throw new McpToolError("supplierId is not a supplier contact");
+      }
+      const items = await tx.item.findMany({
+        where: { businessId: ctx.businessId, deletedAt: null, id: { in: args.items.map((l) => l.itemId) } },
+        select: { id: true, name: true, costPrice: true },
+      });
+      const byId = new Map(items.map((i) => [i.id, i]));
+      const lines = args.items.map((l) => {
+        const item = byId.get(l.itemId);
+        if (!item) throw new McpToolError(`Item ${l.itemId} not found in this business`);
+        return {
+          itemId: l.itemId, quantity: l.qty,
+          unitPrice: l.cost !== undefined ? minor(l.cost) : item.costPrice,
+          imeis: l.imeis, note: l.note,
+        };
+      });
+      const discount = minor(args.discount ?? 0);
+      const total = lines.reduce((sum, l) => sum + BigInt(l.quantity) * l.unitPrice, 0n) - discount;
+      const paidAmount = args.paidAmount !== undefined ? minor(args.paidAmount) : args.walletId ? total : 0n;
+      const wallet = paidAmount > 0n
+        ? await pickWallet(ctx, tx, { walletId: args.walletId, branchId })
+        : undefined;
+      const purchase = await createPurchase(tx, {
+        businessId: ctx.businessId, branchId, userId,
+        date: args.date ?? todayBusinessDate(), supplierId: args.supplierId,
+        lines, discount, paidAmount, walletId: wallet?.id, dueDate: args.dueDate,
+        reference: args.reference?.trim() || undefined, notes: args.notes?.trim() || undefined,
+      });
+      await auditMcp(tx, ctx, "purchase_create", {
+        branchId, resourceType: "Purchase", resourceId: purchase.id,
+        after: { txnNo: purchase.txnNo, total: out(purchase.total), paidAmount: out(purchase.paidAmount), lines: lines.length, supplierId: args.supplierId ?? null },
+      });
+      return {
+        id: purchase.id, txnNo: purchase.txnNo, branchId, supplierId: purchase.supplierId,
+        subtotal: out(purchase.subtotal), discount: out(purchase.discount), total: out(purchase.total),
+        paidAmount: out(purchase.paidAmount), unpaidAmount: out(purchase.total - purchase.paidAmount),
+        paymentStatus: purchase.paymentStatus, walletId: wallet?.id ?? null,
+        payableId: purchase.payableId ?? null, date: purchase.date,
+      };
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Sale tools
+// ---------------------------------------------------------------------------
+
+const createSaleTool = define({
+  name: "create_sale",
+  title: "Create sale",
+  description: "Ring up a sale through the POS service: stock falls, money received enters a wallet, any unpaid part becomes a receivable for the customer. Line price defaults to the item's selling price. payment.mode: cash = paid in full, credit = nothing paid (customerId required), partial = paidAmount received now. clientRef is REQUIRED and idempotent: repeating the same clientRef returns the original sale instead of selling twice. Amounts in currency units.",
+  scope: "sale",
+  inputSchema: jObj({
+    branchId: jStr(), customerId: jStr(),
+    items: { type: "array", minItems: 1, items: jLine("price", "Unit selling price; defaults to the item's selling price") },
+    discount: jMoney(),
+    payment: {
+      type: "object",
+      properties: {
+        mode: { type: "string", enum: ["cash", "credit", "partial"] },
+        walletId: jStr("Wallet the money enters"),
+        paidAmount: jMoney("Received now (partial mode)"),
+      },
+      required: ["mode"], additionalProperties: false,
+    },
+    clientRef: jStr("Unique idempotency key for this sale, e.g. a UUID"),
+    date: jDate("YYYY-MM-DD, defaults to today"), dueDate: jDate("Credit due date"),
+    reference: jStr(), notes: jStr(),
+  }, ["items", "clientRef"]),
+  schema: z.strictObject({
+    branchId: idArg.optional(), customerId: idArg.optional(),
+    items: z.array(lineArg.extend({ price: money.optional() })).min(1).max(200),
+    discount: money.optional(),
+    payment: z.strictObject({
+      mode: z.enum(["cash", "credit", "partial"]),
+      walletId: idArg.optional(), paidAmount: money.optional(),
+    }).optional(),
+    clientRef: text(200).min(1),
+    date: dateArg.optional(), dueDate: dateArg.optional(),
+    reference: text(200).optional(), notes: text(1000).optional(),
+  }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const existing = await prisma.sale.findFirst({
+      where: { businessId: ctx.businessId, clientRef: args.clientRef },
+    });
+    if (existing) {
+      assertBranchInScope(ctx, existing.branchId, "Sale");
+      return { ...saleOut(existing), idempotent: true };
+    }
+    const branchId = await requireBranchId(ctx, args.branchId);
+    const mode = args.payment?.mode ?? "cash";
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const raced = await tx.sale.findFirst({
+          where: { businessId: ctx.businessId, clientRef: args.clientRef },
+        });
+        if (raced) return { ...saleOut(raced), idempotent: true };
+        if (args.customerId) await requireContact(tx, ctx.businessId, args.customerId, "Customer");
+        const items = await tx.item.findMany({
+          where: { businessId: ctx.businessId, deletedAt: null, id: { in: args.items.map((l) => l.itemId) } },
+          select: { id: true, name: true, sellingPrice: true },
+        });
+        const byId = new Map(items.map((i) => [i.id, i]));
+        const warnings: string[] = [];
+        const lines = args.items.map((l) => {
+          const item = byId.get(l.itemId);
+          if (!item) throw new McpToolError(`Item ${l.itemId} not found in this business`);
+          const unitPrice = l.price !== undefined ? minor(l.price) : item.sellingPrice;
+          if (unitPrice === 0n) warnings.push(`${item.name} sold at price 0`);
+          return { itemId: l.itemId, quantity: l.qty, unitPrice, imeis: l.imeis, note: l.note };
+        });
+        const discount = minor(args.discount ?? 0);
+        const total = lines.reduce((sum, l) => sum + BigInt(l.quantity) * l.unitPrice, 0n) - discount;
+        if (total < 0n) throw new McpToolError("Discount exceeds the sale total");
+        let paidAmount: bigint;
+        if (mode === "cash") {
+          if (args.payment?.paidAmount !== undefined && minor(args.payment.paidAmount) !== total) {
+            throw new McpToolError("cash mode pays the full total; use partial mode for a part payment");
+          }
+          paidAmount = total;
+        } else if (mode === "credit") {
+          if (!args.customerId) throw new McpToolError("customerId is required for a credit sale");
+          if (args.payment?.paidAmount) throw new McpToolError("credit mode takes no payment now; use partial mode");
+          paidAmount = 0n;
+        } else {
+          if (args.payment?.paidAmount === undefined) throw new McpToolError("payment.paidAmount is required in partial mode");
+          if (!args.customerId && minor(args.payment.paidAmount) < total) {
+            throw new McpToolError("customerId is required when part of the sale is left on credit");
+          }
+          paidAmount = minor(args.payment.paidAmount);
+        }
+        const wallet = paidAmount > 0n
+          ? await pickWallet(ctx, tx, { walletId: args.payment?.walletId, branchId })
+          : undefined;
+        const sale = await createSale(tx, {
+          businessId: ctx.businessId, branchId, userId,
+          date: args.date ?? todayBusinessDate(), customerId: args.customerId,
+          lines, discount, paidAmount, walletId: wallet?.id,
+          clientRef: args.clientRef, dueDate: args.dueDate,
+          reference: args.reference?.trim() || undefined, notes: args.notes?.trim() || undefined,
+        });
+        await auditMcp(tx, ctx, "create_sale", {
+          branchId, resourceType: "Sale", resourceId: sale.id,
+          after: {
+            txnNo: sale.txnNo, clientRef: args.clientRef, mode,
+            total: out(sale.total), paidAmount: out(sale.paidAmount),
+            lines: lines.length, customerId: args.customerId ?? null,
+          },
+        });
+        return {
+          ...saleOut(sale), idempotent: false,
+          soldItems: sale.soldItems,
+          ...(warnings.length ? { warnings } : {}),
+        };
+      });
+    } catch (e) {
+      // Lost a race on the (businessId, clientRef) unique key: return the winner.
+      if (e && typeof e === "object" && (e as { code?: string }).code === "P2002") {
+        const winner = await prisma.sale.findFirst({
+          where: { businessId: ctx.businessId, clientRef: args.clientRef },
+        });
+        if (winner) return { ...saleOut(winner), idempotent: true };
+      }
+      throw e;
+    }
+  },
+});
+
+const cancelSale = define({
+  name: "cancel_sale",
+  title: "Cancel sale",
+  description: "DESTRUCTIVE: cancel a sale, reversing its stock and wallet movements. Fails if credit payments were already collected on it. A reason is required.",
+  scope: "sale",
+  destructive: true,
+  inputSchema: jObj({
+    saleId: jStr(), id: jStr("Alias of saleId"), reason: jStr(), confirm: jConfirm,
+  }, ["reason"]),
+  schema: z.strictObject({
+    saleId: idArg.optional(), id: idArg.optional(), reason: text(300).min(1), confirm: confirmArg,
+  }).refine((a) => Boolean(a.saleId ?? a.id), "saleId is required"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const saleId = (args.saleId ?? args.id)!;
+    return prisma.$transaction(async (tx) => {
+      const sale = await tx.sale.findFirst({
+        where: { id: saleId, businessId: ctx.businessId },
+        select: { id: true, txnNo: true, branchId: true, total: true, status: true },
+      });
+      if (!sale) throw new McpToolError("Sale not found in this business");
+      assertBranchInScope(ctx, sale.branchId, "Sale");
+      await cancelSaleOrPurchase(tx, "sale", {
+        id: sale.id, reason: args.reason.trim(), userId, businessId: ctx.businessId,
+      });
+      await auditMcp(tx, ctx, "cancel_sale", {
+        branchId: sale.branchId, resourceType: "Sale", resourceId: sale.id, reason: args.reason.trim(),
+        after: { txnNo: sale.txnNo, total: out(sale.total), status: "CANCELLED" },
+      });
+      return { id: sale.id, txnNo: sale.txnNo, branchId: sale.branchId, total: out(sale.total), status: "CANCELLED" };
+    });
+  },
+});
+
+const collectCredit = define({
+  name: "collect_credit",
+  title: "Collect credit payment",
+  description: "Collect money a customer owes into a wallet. Identify the debt by receivableId, by saleId (its linked credit), or by customerId (applied to their oldest open credits first, splitting across them if needed). Amount in currency units.",
+  scope: "sale",
+  inputSchema: jObj({
+    receivableId: jStr(), saleId: jStr(), customerId: jStr(),
+    amount: jPosMoney(), walletId: jStr(),
+    date: jDate("YYYY-MM-DD, defaults to today"), notes: jStr(),
+  }, ["amount"]),
+  schema: z.strictObject({
+    receivableId: idArg.optional(), saleId: idArg.optional(), customerId: idArg.optional(),
+    amount: posMoney, walletId: idArg.optional(), date: dateArg.optional(), notes: text(500).optional(),
+  }).refine((a) => [a.receivableId, a.saleId, a.customerId].filter(Boolean).length === 1,
+    "Pass exactly one of receivableId, saleId, customerId"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const amount = minor(args.amount);
+    const date = args.date ?? todayBusinessDate();
+    return prisma.$transaction(async (tx) => {
+      let receivables: { id: string; txnNo: string; branchId: string; customerId: string; remainingAmount: bigint }[];
+      if (args.receivableId || args.saleId) {
+        let receivableId = args.receivableId;
+        if (args.saleId) {
+          const sale = await tx.sale.findFirst({
+            where: { id: args.saleId, businessId: ctx.businessId },
+            select: { receivableId: true, txnNo: true, branchId: true },
+          });
+          if (!sale) throw new McpToolError("Sale not found in this business");
+          assertBranchInScope(ctx, sale.branchId, "Sale");
+          if (!sale.receivableId) throw new McpToolError(`Sale ${sale.txnNo} has no credit attached (it was paid in full)`);
+          receivableId = sale.receivableId;
+        }
+        const rec = await tx.receivable.findFirst({
+          where: { id: receivableId!, businessId: ctx.businessId, deletedAt: null },
+          select: { id: true, txnNo: true, branchId: true, customerId: true, remainingAmount: true },
+        });
+        if (!rec) throw new McpToolError("Receivable not found in this business");
+        receivables = [rec];
+      } else {
+        const customer = await requireContact(tx, ctx.businessId, args.customerId!, "Customer");
+        receivables = await tx.receivable.findMany({
+          where: {
+            businessId: ctx.businessId, customerId: customer.id, deletedAt: null,
+            status: { in: ["UNPAID", "PARTIAL", "OVERDUE"] }, remainingAmount: { gt: 0n },
+            ...(ctx.branchIds.length ? { branchId: { in: ctx.branchIds } } : {}),
+          },
+          orderBy: [{ creditDate: "asc" }, { createdAt: "asc" }],
+          select: { id: true, txnNo: true, branchId: true, customerId: true, remainingAmount: true },
+        });
+        if (receivables.length === 0) throw new McpToolError(`${customer.name} has no open credit in this token's scope`);
+        const owed = receivables.reduce((sum, r) => sum + r.remainingAmount, 0n);
+        if (amount > owed) {
+          throw new McpToolError(`Collection ${args.amount} exceeds ${customer.name}'s open credit ${out(owed)}`);
+        }
+      }
+      for (const rec of receivables) assertBranchInScope(ctx, rec.branchId, "Receivable");
+      const wallet = await pickWallet(ctx, tx, { walletId: args.walletId, branchId: receivables[0].branchId });
+      let left = amount;
+      const payments: { receivableId: string; txnNo: string; amount: number; remainingAfter: number; paymentId: string }[] = [];
+      for (const rec of receivables) {
+        if (left <= 0n) break;
+        const take = left < rec.remainingAmount ? left : rec.remainingAmount;
+        const payment = await collectReceivable(tx, {
+          receivableId: rec.id, amount: take, walletId: wallet.id, date,
+          notes: args.notes?.trim() || undefined, userId, businessId: ctx.businessId,
+        });
+        payments.push({
+          receivableId: rec.id, txnNo: rec.txnNo, amount: out(take),
+          remainingAfter: out(rec.remainingAmount - take), paymentId: payment.id,
+        });
+        left -= take;
+      }
+      if (left > 0n) throw new McpToolError("Collection amount exceeds the remaining balance");
+      await auditMcp(tx, ctx, "collect_credit", {
+        branchId: receivables[0].branchId, resourceType: "Receivable", resourceId: receivables[0].id,
+        after: { amount: args.amount, wallet: wallet.name, payments },
+      });
+      return {
+        amount: args.amount, walletId: wallet.id, wallet: wallet.name, date,
+        customerId: receivables[0].customerId, payments,
+      };
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Import tools (CSV text in, per-row report out; dry_run defaults to false)
+// ---------------------------------------------------------------------------
+
+const MAX_IMPORT_ROWS = 1000;
+
+const importItemsCsv = define({
+  name: "import_items_csv",
+  title: "Import items from CSV",
+  description: "Import items from CSV text with a header row. Recognised columns: name (required), category, sub category, cost, price, barcode, sku, stock, min stock, unit, expiry (aliases and Myanmar headers also work). Rows match existing items by SKU, then barcode, then exact name, and update them (only filled-in cost/price change; stock is SET to the file's count in the branch, not added). New rows are created, categories made as needed. dry_run=true reports what would happen and writes nothing; it defaults to false. At most 1000 rows are processed per call. Every row is reported.",
+  scope: "import",
+  inputSchema: jObj({
+    csv: jStr("CSV text including the header row"),
+    dry_run: jBool("True = report only, write nothing (default false)"),
+    branchId: jStr("Branch the stock counts belong to"),
+  }, ["csv"]),
+  schema: z.strictObject({
+    csv: z.string().min(1).max(2_000_000),
+    dry_run: z.boolean().optional(), branchId: idArg.optional(),
+  }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const dryRun = args.dry_run ?? false;
+    const branchId = await requireBranchId(ctx, args.branchId);
+    const { products, rejected, unknownColumns } = parseProductCsv(args.csv);
+    const totalRows = products.length + rejected.length;
+    const batch = products.slice(0, MAX_IMPORT_ROWS);
+    const truncated = totalRows > MAX_IMPORT_ROWS;
+
+    const existing = await prisma.item.findMany({
+      where: { businessId: ctx.businessId, deletedAt: null },
+      select: { id: true, name: true, sku: true, barcode: true, trackStock: true, trackSerial: true },
+    });
+    type Known = { id: string; name: string; sku: string; barcode: string | null; trackStock: boolean; trackSerial: boolean };
+    const bySku = new Map<string, Known>(existing.map((i) => [i.sku.toLowerCase(), i]));
+    const byBarcode = new Map<string, Known>(
+      existing.filter((i) => i.barcode).map((i) => [i.barcode!.toLowerCase(), i]));
+    const byName = new Map<string, Known>(existing.map((i) => [i.name.trim().toLowerCase(), i]));
+    const match = (p: (typeof batch)[number]): Known | null =>
+      (p.sku ? bySku.get(p.sku.toLowerCase()) : undefined)
+      ?? (p.barcode ? byBarcode.get(p.barcode.toLowerCase()) : undefined)
+      ?? byName.get(p.name.trim().toLowerCase()) ?? null;
+    const remember = (item: Known) => {
+      bySku.set(item.sku.toLowerCase(), item);
+      if (item.barcode) byBarcode.set(item.barcode.toLowerCase(), item);
+      byName.set(item.name.trim().toLowerCase(), item);
+    };
+
+    const results: Record<string, unknown>[] = rejected.map((r) => ({
+      row: r.row, action: "rejected", error: r.reason,
+    }));
+    let created = 0, updated = 0, failed = rejected.length;
+
+    for (const p of batch) {
+      const found = match(p);
+      if (dryRun) {
+        const action = found ? "would_update" : "would_create";
+        if (found) updated++; else created++;
+        results.push({
+          row: p.row, name: p.name, action,
+          ...(found ? { itemId: found.id, sku: found.sku } : { sku: p.sku || "(generated)" }),
+          ...(p.quantity !== null ? { stockSetTo: p.quantity } : {}),
+        });
+        if (!found) remember({
+          id: `dry:${p.row}`, name: p.name, sku: p.sku || `dry-${p.row}`,
+          barcode: p.barcode || null, trackStock: true, trackSerial: false,
+        });
+        continue;
+      }
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          const categoryPath = [p.category, p.subCategory].filter((s) => s.trim()).join(" › ");
+          const categoryId = categoryPath
+            ? await resolveCategory(tx, ctx.businessId, categoryPath) : undefined;
+          if (found && !found.id.startsWith("dry:")) {
+            if (p.barcode && p.barcode.toLowerCase() !== (found.barcode ?? "").toLowerCase()) {
+              await assertBarcodeFree(tx, { businessId: ctx.businessId, code: p.barcode, itemId: found.id });
+            }
+            const item = await tx.item.update({
+              where: { id: found.id },
+              data: {
+                ...(p.given.costPrice ? { costPrice: toMinor(p.costPrice) } : {}),
+                ...(p.given.sellingPrice ? { sellingPrice: toMinor(p.sellingPrice) } : {}),
+                ...(p.given.minStock ? { minStock: p.minStock } : {}),
+                ...(p.barcode ? { barcode: p.barcode } : {}),
+                ...(categoryId ? { categoryId } : {}),
+                ...(p.expiresAt ? { expiresAt: new Date(`${p.expiresAt}T00:00:00Z`) } : {}),
+              },
+            });
+            let stock: number | undefined;
+            if (p.quantity !== null) {
+              if (!found.trackStock) throw new McpToolError(`${found.name} has unlimited quantity; remove its stock count`);
+              if (found.trackSerial) throw new McpToolError(`${found.name} is IMEI-tracked; its stock cannot be set by CSV`);
+              const level = await tx.stockLevel.findUnique({
+                where: { itemId_branchId: { itemId: found.id, branchId } }, select: { quantity: true },
+              });
+              const now = level?.quantity ?? 0;
+              stock = p.quantity;
+              if (p.quantity !== now) {
+                await moveStock(tx, {
+                  businessId: ctx.businessId, itemId: found.id, branchId, type: "IMPORT",
+                  quantity: p.quantity - now, notes: `CSV import (MCP): stock set to ${p.quantity}`,
+                  createdById: userId, allowNegative: true,
+                });
+              }
+            }
+            await auditMcp(tx, ctx, "import_items_csv", {
+              branchId, resourceType: "Item", resourceId: item.id,
+              after: { row: p.row, action: "update", name: item.name, sku: item.sku, stockSetTo: p.quantity },
+            });
+            return { action: "updated", item, stock };
+          }
+          const sku = p.sku || await generateSku(p.name, async (candidate) =>
+            Boolean(await tx.item.findUnique({
+              where: { businessId_sku: { businessId: ctx.businessId, sku: candidate } }, select: { id: true },
+            })));
+          if (p.sku && await tx.item.findUnique({
+            where: { businessId_sku: { businessId: ctx.businessId, sku } }, select: { id: true },
+          })) throw new McpToolError(`SKU ${sku} already exists`);
+          if (p.barcode) await assertBarcodeFree(tx, { businessId: ctx.businessId, code: p.barcode });
+          const item = await tx.item.create({
+            data: {
+              businessId: ctx.businessId, name: p.name, sku,
+              barcode: p.barcode || null, categoryId,
+              costPrice: toMinor(p.costPrice), sellingPrice: toMinor(p.sellingPrice),
+              minStock: p.minStock,
+              ...(p.expiresAt ? { expiresAt: new Date(`${p.expiresAt}T00:00:00Z`) } : {}),
+            },
+          });
+          let stock = 0;
+          if (p.quantity) {
+            const moved = await moveStock(tx, {
+              businessId: ctx.businessId, itemId: item.id, branchId, type: "IMPORT",
+              quantity: p.quantity, notes: "CSV import (MCP): opening stock", createdById: userId,
+            });
+            stock = moved.qtyAfter;
+          } else {
+            await tx.stockLevel.create({ data: { itemId: item.id, branchId, quantity: 0 } });
+          }
+          await auditMcp(tx, ctx, "import_items_csv", {
+            branchId, resourceType: "Item", resourceId: item.id,
+            after: { row: p.row, action: "create", name: item.name, sku: item.sku, stock },
+          });
+          return { action: "created", item, stock };
+        });
+        if (result.action === "created") created++; else updated++;
+        remember({
+          id: result.item.id, name: result.item.name, sku: result.item.sku,
+          barcode: result.item.barcode, trackStock: result.item.trackStock, trackSerial: result.item.trackSerial,
+        });
+        results.push({
+          row: p.row, name: p.name, action: result.action,
+          itemId: result.item.id, sku: result.item.sku,
+          ...(result.stock !== undefined ? { stock: result.stock } : {}),
+        });
+      } catch (e) {
+        failed++;
+        results.push({
+          row: p.row, name: p.name, action: "rejected",
+          error: e instanceof Error ? e.message : String(e),
+        });
+      }
+    }
+
+    results.sort((a, b) => Number(a.row) - Number(b.row));
+    return {
+      dry_run: dryRun, branchId, totalRows, processed: batch.length + rejected.length,
+      created, updated, failed, truncated,
+      ...(truncated ? { note: `Only the first ${MAX_IMPORT_ROWS} item rows were processed; split the file and import the rest` } : {}),
+      ...(unknownColumns.length ? { unknownColumns } : {}),
+      results,
+    };
+  },
+});
+
+const importCustomersCsv = define({
+  name: "import_customers_csv",
+  title: "Import customers from CSV",
+  description: "Import customers (or suppliers, via a type column) from CSV text with a header row. Columns: name (required), phone, address, telegram, notes, type, credit limit. Rows match existing contacts by phone, then by name+type, and update filled-in fields; new rows are created. dry_run=true reports only and writes nothing; it defaults to false. At most 1000 rows per call. Every row is reported.",
+  scope: "import",
+  inputSchema: jObj({
+    csv: jStr("CSV text including the header row"),
+    dry_run: jBool("True = report only, write nothing (default false)"),
+    branchId: jStr("Branch new contacts belong to, if any"),
+  }, ["csv"]),
+  schema: z.strictObject({
+    csv: z.string().min(1).max(2_000_000),
+    dry_run: z.boolean().optional(), branchId: idArg.optional(),
+  }),
+  run: async (ctx, args) => {
+    await actorId(ctx);
+    const dryRun = args.dry_run ?? false;
+    const branchId = args.branchId ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
+    const { contacts, rejected, unknownColumns } = parseContactCsv(args.csv, "CUSTOMER");
+    const totalRows = contacts.length + rejected.length;
+    const batch = contacts.slice(0, MAX_IMPORT_ROWS);
+    const truncated = totalRows > MAX_IMPORT_ROWS;
+    const currency = await businessCurrency(ctx.businessId);
+
+    const existing = await prisma.contact.findMany({
+      where: { businessId: ctx.businessId, deletedAt: null },
+      select: { id: true, name: true, phone: true, type: true },
+    });
+    type Known = { id: string; name: string; phone: string | null; type: string };
+    const digits = (phone: string | null | undefined) => (phone ?? "").replace(/\D/g, "");
+    const byPhone = new Map<string, Known>(
+      existing.filter((c) => digits(c.phone)).map((c) => [digits(c.phone), c]));
+    const byNameType = new Map<string, Known>(
+      existing.map((c) => [`${c.type}:${c.name.trim().toLowerCase()}`, c]));
+    const match = (c: (typeof batch)[number]): Known | null =>
+      (digits(c.phone) ? byPhone.get(digits(c.phone)) : undefined)
+      ?? byNameType.get(`${c.type}:${c.name.trim().toLowerCase()}`) ?? null;
+    const remember = (c: Known) => {
+      if (digits(c.phone)) byPhone.set(digits(c.phone), c);
+      byNameType.set(`${c.type}:${c.name.trim().toLowerCase()}`, c);
+    };
+
+    const results: Record<string, unknown>[] = rejected.map((r) => ({
+      row: r.row, action: "rejected", error: r.reason,
+    }));
+    let created = 0, updated = 0, failed = rejected.length;
+
+    for (const c of batch) {
+      const found = match(c);
+      if (dryRun) {
+        if (found) updated++; else created++;
+        results.push({
+          row: c.row, name: c.name, type: c.type,
+          action: found ? "would_update" : "would_create",
+          ...(found ? { contactId: found.id } : {}),
+        });
+        if (!found) remember({ id: `dry:${c.row}`, name: c.name, phone: c.phone || null, type: c.type });
+        continue;
+      }
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          if (found && !found.id.startsWith("dry:")) {
+            const contact = await tx.contact.update({
+              where: { id: found.id },
+              data: {
+                ...(c.phone ? { phone: c.phone } : {}),
+                ...(c.address ? { address: c.address } : {}),
+                ...(c.telegram ? { telegram: c.telegram } : {}),
+                ...(c.notes ? { notes: c.notes } : {}),
+                ...(c.creditLimit ? { creditLimit: toMinor(c.creditLimit) } : {}),
+              },
+            });
+            await auditMcp(tx, ctx, "import_customers_csv", {
+              branchId: contact.branchId, resourceType: "Contact", resourceId: contact.id,
+              after: { row: c.row, action: "update", name: contact.name, type: contact.type },
+            });
+            return { action: "updated", contact };
+          }
+          const contact = await tx.contact.create({
+            data: {
+              businessId: ctx.businessId, branchId, name: c.name, type: c.type,
+              phone: c.phone || null, address: c.address || null,
+              telegram: c.telegram || null, notes: c.notes || null,
+              creditLimit: c.creditLimit ? toMinor(c.creditLimit) : 0n, currency,
+            },
+          });
+          await auditMcp(tx, ctx, "import_customers_csv", {
+            branchId, resourceType: "Contact", resourceId: contact.id,
+            after: { row: c.row, action: "create", name: contact.name, type: contact.type },
+          });
+          return { action: "created", contact };
+        });
+        if (result.action === "created") created++; else updated++;
+        remember({ id: result.contact.id, name: result.contact.name, phone: result.contact.phone, type: result.contact.type });
+        results.push({
+          row: c.row, name: c.name, type: c.type, action: result.action, contactId: result.contact.id,
+        });
+      } catch (e) {
+        failed++;
+        results.push({
+          row: c.row, name: c.name, action: "rejected",
+          error: e instanceof Error ? e.message : String(e),
+        });
+      }
+    }
+
+    results.sort((a, b) => Number(a.row) - Number(b.row));
+    return {
+      dry_run: dryRun, branchId: branchId ?? null, totalRows,
+      processed: batch.length + rejected.length, created, updated, failed, truncated,
+      ...(truncated ? { note: `Only the first ${MAX_IMPORT_ROWS} contact rows were processed; split the file and import the rest` } : {}),
+      ...(unknownColumns.length ? { unknownColumns } : {}),
+      results,
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Export tools (CSV text out, capped at MAX_EXPORT_ROWS data rows)
+// ---------------------------------------------------------------------------
+
+async function finishExport(
+  ctx: McpContext, tool: string, filename: string,
+  header: string[], rows: (string | number | null)[][], truncated: boolean,
+  branchId?: string | null,
+) {
+  const auditWarning = await auditBestEffort(ctx, tool, {
+    branchId, resourceType: "Export",
+    after: { filename, rows: rows.length, truncated },
+  });
+  return {
+    filename, rows: rows.length, truncated,
+    csv: rowsToCsv([header, ...rows]),
+    ...(auditWarning ? { auditWarning } : {}),
+  };
+}
+
+function dateRange(args: { from?: string; to?: string }): { from: string; to: string } {
+  const to = args.to ?? todayBusinessDate();
+  const from = args.from ?? new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
+  if (from > to) throw new McpToolError("from must not be after to");
+  if ((Date.parse(to) - Date.parse(from)) / 86_400_000 > 1096) {
+    throw new McpToolError("Date range too large (max about 3 years); export in smaller ranges");
+  }
+  return { from, to };
+}
+
+const exportItemsCsv = define({
+  name: "export_items_csv",
+  title: "Export items CSV",
+  description: `Export items as CSV (id, name, category, sku, barcode, cost, price, stock, active). Stock is the total across the token's branches, or branchId when given. Money in currency units. Capped at ${MAX_EXPORT_ROWS} rows; truncated says whether more exist.`,
+  scope: "export",
+  inputSchema: jObj({ branchId: jStr("Branch whose stock to report"), includeInactive: jBool("Default true") }),
+  schema: z.strictObject({ branchId: idArg.optional(), includeInactive: z.boolean().optional() }),
+  run: async (ctx, args) => {
+    const filter = await branchFilter(ctx, args.branchId);
+    const items = await prisma.item.findMany({
+      where: {
+        businessId: ctx.businessId, deletedAt: null,
+        ...(args.includeInactive === false ? { active: true } : {}),
+      },
+      include: {
+        category: { select: { name: true } },
+        stockLevels: { where: filter, select: { quantity: true } },
+      },
+      orderBy: [{ name: "asc" }, { sku: "asc" }],
+      take: MAX_EXPORT_ROWS + 1,
+    });
+    const truncated = items.length > MAX_EXPORT_ROWS;
+    const rows = items.slice(0, MAX_EXPORT_ROWS).map((i) => [
+      i.id, i.name, i.category?.name ?? "", i.sku, i.barcode ?? "",
+      out(i.costPrice), out(i.sellingPrice),
+      i.trackStock ? i.stockLevels.reduce((sum, l) => sum + l.quantity, 0) : "",
+      i.active ? "yes" : "no",
+    ]);
+    return finishExport(ctx, "export_items_csv", "items.csv",
+      ["id", "name", "category", "sku", "barcode", "cost", "price", "stock", "active"],
+      rows, truncated, args.branchId);
+  },
+});
+
+const exportSalesCsv = define({
+  name: "export_sales_csv",
+  title: "Export sales CSV",
+  description: `Export sales in a date range as CSV (date, txn_no, branch, customer, status, payment_status, subtotal, discount, total, paid, unpaid, profit). Defaults to the last 30 days. Money in currency units. Capped at ${MAX_EXPORT_ROWS} rows.`,
+  scope: "export",
+  inputSchema: jObj({
+    from: jDate("YYYY-MM-DD"), to: jDate("YYYY-MM-DD"), branchId: jStr(),
+  }),
+  schema: z.strictObject({ from: dateArg.optional(), to: dateArg.optional(), branchId: idArg.optional() }),
+  run: async (ctx, args) => {
+    const { from, to } = dateRange(args);
+    const filter = await branchFilter(ctx, args.branchId);
+    const sales = await prisma.sale.findMany({
+      where: { businessId: ctx.businessId, deletedAt: null, date: { gte: from, lte: to }, ...filter },
+      orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      take: MAX_EXPORT_ROWS + 1,
+    });
+    const truncated = sales.length > MAX_EXPORT_ROWS;
+    const page = sales.slice(0, MAX_EXPORT_ROWS);
+    const [branches, customers] = await Promise.all([
+      prisma.branch.findMany({ where: { businessId: ctx.businessId }, select: { id: true, name: true } }),
+      prisma.contact.findMany({
+        where: { businessId: ctx.businessId, id: { in: page.flatMap((s) => s.customerId ? [s.customerId] : []) } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const branchName = new Map(branches.map((b) => [b.id, b.name]));
+    const customerName = new Map(customers.map((c) => [c.id, c.name]));
+    const rows = page.map((s) => [
+      s.date, s.txnNo, s.id, branchName.get(s.branchId) ?? s.branchId,
+      s.customerId ? customerName.get(s.customerId) ?? s.customerId : "",
+      s.status, s.paymentStatus, out(s.subtotal), out(s.discount), out(s.total),
+      out(s.paidAmount), out(s.total - s.paidAmount), out(s.profit), s.clientRef ?? "",
+    ]);
+    return finishExport(ctx, "export_sales_csv", `sales-${from}-to-${to}.csv`,
+      ["date", "txn_no", "id", "branch", "customer", "status", "payment_status",
+        "subtotal", "discount", "total", "paid", "unpaid", "profit", "client_ref"],
+      rows, truncated, args.branchId);
+  },
+});
+
+const exportCustomersCsv = define({
+  name: "export_customers_csv",
+  title: "Export customers CSV",
+  description: `Export contacts as CSV (id, name, phone, address, telegram, type, credit_limit, notes, active). Defaults to customers; pass type SUPPLIER etc. or ALL. Capped at ${MAX_EXPORT_ROWS} rows.`,
+  scope: "export",
+  inputSchema: jObj({
+    type: { type: "string", enum: ["CUSTOMER", "SUPPLIER", "AGENT", "CREDITOR", "DEBTOR", "OTHER", "ALL"] },
+  }),
+  schema: z.strictObject({
+    type: z.enum(["CUSTOMER", "SUPPLIER", "AGENT", "CREDITOR", "DEBTOR", "OTHER", "ALL"]).optional(),
+  }),
+  run: async (ctx, args) => {
+    const type = args.type ?? "CUSTOMER";
+    const contacts = await prisma.contact.findMany({
+      where: {
+        businessId: ctx.businessId, deletedAt: null,
+        ...(type !== "ALL" ? { type } : {}),
+        ...(ctx.branchIds.length ? { OR: [{ branchId: { in: ctx.branchIds } }, { branchId: null }] } : {}),
+      },
+      orderBy: [{ name: "asc" }],
+      take: MAX_EXPORT_ROWS + 1,
+    });
+    const truncated = contacts.length > MAX_EXPORT_ROWS;
+    const rows = contacts.slice(0, MAX_EXPORT_ROWS).map((c) => [
+      c.id, c.name, c.phone ?? "", c.address ?? "", c.telegram ?? "", c.type,
+      out(c.creditLimit), c.notes ?? "", c.active ? "yes" : "no",
+    ]);
+    return finishExport(ctx, "export_customers_csv", "customers.csv",
+      ["id", "name", "phone", "address", "telegram", "type", "credit_limit", "notes", "active"],
+      rows, truncated);
+  },
+});
+
+const exportStockCsv = define({
+  name: "export_stock_csv",
+  title: "Export stock CSV",
+  description: `Export stock levels as CSV, one row per item per branch (item, sku, barcode, category, branch, quantity, cost, price, stock_value at cost). Money in currency units. Capped at ${MAX_EXPORT_ROWS} rows.`,
+  scope: "export",
+  inputSchema: jObj({ branchId: jStr() }),
+  schema: z.strictObject({ branchId: idArg.optional() }),
+  run: async (ctx, args) => {
+    const filter = await branchFilter(ctx, args.branchId);
+    const levels = await prisma.stockLevel.findMany({
+      where: { ...filter, item: { businessId: ctx.businessId, deletedAt: null } },
+      include: { item: { include: { category: { select: { name: true } } } } },
+      orderBy: [{ branchId: "asc" }, { item: { name: "asc" } }],
+      take: MAX_EXPORT_ROWS + 1,
+    });
+    const truncated = levels.length > MAX_EXPORT_ROWS;
+    const page = levels.slice(0, MAX_EXPORT_ROWS);
+    const branches = await prisma.branch.findMany({
+      where: { businessId: ctx.businessId }, select: { id: true, name: true },
+    });
+    const branchName = new Map(branches.map((b) => [b.id, b.name]));
+    const rows = page.map((l) => [
+      l.itemId, l.item.name, l.item.sku, l.item.barcode ?? "", l.item.category?.name ?? "",
+      branchName.get(l.branchId) ?? l.branchId, l.quantity,
+      out(l.item.costPrice), out(l.item.sellingPrice),
+      out(BigInt(l.quantity) * l.item.costPrice),
+    ]);
+    return finishExport(ctx, "export_stock_csv", "stock.csv",
+      ["item_id", "item", "sku", "barcode", "category", "branch", "quantity", "cost", "price", "stock_value"],
+      rows, truncated, args.branchId);
+  },
+});
+
+const exportReportCsv = define({
+  name: "export_report_csv",
+  title: "Export report CSV",
+  description: "Export the shop report summary for a date range as CSV: one row per day (per month for long ranges) plus a TOTAL row, with sales, service, top-up, other income, expenses, salary, cash in/out, gross and net profit. Same figures as the Reports page. Defaults to the last 30 days. Money in currency units.",
+  scope: "export",
+  inputSchema: jObj({
+    from: jDate("YYYY-MM-DD"), to: jDate("YYYY-MM-DD"), branchId: jStr(),
+  }),
+  schema: z.strictObject({ from: dateArg.optional(), to: dateArg.optional(), branchId: idArg.optional() }),
+  run: async (ctx, args) => {
+    const { from, to } = dateRange(args);
+    let branchIds: string[] | undefined;
+    if (args.branchId) {
+      const resolved = resolveBranchId(ctx, args.branchId)!;
+      const branch = await prisma.branch.findFirst({
+        where: { id: resolved, businessId: ctx.businessId }, select: { id: true },
+      });
+      if (!branch) throw new McpToolError("Branch not found in this business");
+      branchIds = [resolved];
+    } else if (ctx.branchIds.length) {
+      branchIds = ctx.branchIds;
+    }
+    const report = await buildReport(ctx.businessId, from, to, branchIds);
+    const rowOf = (label: string, r: (typeof report.rows)[number]) => [
+      label, out(r.sales), out(r.salesCost), out(r.service), out(r.topup), out(r.topupMargin),
+      out(r.otherIncome), out(r.expense), out(r.salary), out(r.cashIn), out(r.cashOut),
+      out(r.totalIncome), out(r.grossProfit), out(r.netProfit), out(r.netCash),
+    ];
+    const rows = [
+      ...report.rows.map((r) => rowOf(r.period, r)),
+      rowOf("TOTAL", report.totals),
+    ];
+    return finishExport(ctx, "export_report_csv", `report-${from}-to-${to}.csv`,
+      ["period", "sales", "sales_cost", "service", "topup", "topup_margin", "other_income",
+        "expense", "salary", "cash_in", "cash_out", "total_income", "gross_profit", "net_profit", "net_cash"],
+      rows.slice(0, MAX_EXPORT_ROWS), rows.length > MAX_EXPORT_ROWS, args.branchId);
+  },
+});
+
+// ---------------------------------------------------------------------------
+
+export const writeTools: McpToolDef[] = [
+  // write
+  createItem, updateItem, adjustStock,
+  contactCreateTool("create_customer", "CUSTOMER"), updateCustomer,
+  contactCreateTool("create_supplier", "SUPPLIER"),
+  incomeExpenseTool("record_expense", "EXPENSE"), incomeExpenseTool("record_income", "INCOME"),
+  createRepair, updateRepairStatusTool, partnerJobUpdate,
+  walletTransfer, walletAdjust, billerTopup, purchaseCreate,
+  // sale
+  createSaleTool, cancelSale, collectCredit,
+  // import
+  importItemsCsv, importCustomersCsv,
+  // export
+  exportItemsCsv, exportSalesCsv, exportCustomersCsv, exportStockCsv, exportReportCsv,
+];

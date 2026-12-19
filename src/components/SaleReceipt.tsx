@@ -79,13 +79,13 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
   const t = receiptText(useLanguage());
   const cur = data.currency ?? "MMK";
   return (
-    <div data-slip-preview="sale" data-no-i18n className="w-[80mm] max-w-full bg-white px-1 text-[12px] leading-snug text-black" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
+    <div data-slip-preview="sale" data-no-i18n className="mx-auto w-[72mm] max-w-full bg-white px-1 text-[12px] leading-snug text-black" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
       <div className="text-center">
         {data.shopLogo && (
           // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
-          <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[70mm] object-contain" />
+          <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[64mm] object-contain" />
         )}
-        <div className="text-[16px] font-bold leading-tight">{data.shopName}</div>
+        <div className={`font-bold leading-tight [overflow-wrap:anywhere] ${data.shopName.length > 34 ? "text-[13px]" : data.shopName.length > 24 ? "text-[15px]" : "text-[16px]"}`}>{data.shopName}</div>
         <div className="mt-0.5">{t.title}</div>
         {(data.shopPhone || data.shopAddress) && (
           <div className="text-gray-600">{[data.shopPhone, data.shopAddress].filter(Boolean).join(" · ")}</div>
@@ -103,7 +103,7 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
           <tr className="text-[9px]">
             <th className="py-0.5 text-left font-bold">{t.item}</th>
             {/* 22mm, and no wrap: အရေအတွက် is one word and used to stack down a 9% column. */}
-            <th className="w-[22mm] whitespace-nowrap py-0.5 text-center font-bold">{t.qty}</th>
+            <th className="w-[18mm] whitespace-nowrap py-0.5 text-center font-bold">{t.qty}</th>
             <th className="w-[23%] whitespace-nowrap py-0.5 pl-1.5 text-right font-bold">{t.price}</th>
             <th className="w-[24%] whitespace-nowrap py-0.5 pl-1.5 text-right font-bold">{t.amount}</th>
           </tr>

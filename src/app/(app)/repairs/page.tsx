@@ -676,8 +676,8 @@ export default function RepairsPage() {
           </>
         }
       >
-        {canSeeProfit && <Button size="sm" variant="secondary" onClick={() => setShowDaily(true)}>Daily profit</Button>}
-        {hasPerm("repair.create") && <Button size="sm" onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />Take in a device</Button>}
+        {canSeeProfit && <Button size="sm" variant="secondary" className="hidden sm:inline-flex" onClick={() => setShowDaily(true)}>Daily profit</Button>}
+        {hasPerm("repair.create") && <Button size="sm" className="px-2 text-xs sm:px-3 sm:text-sm" title="ဖုန်းအသစ်လက်ခံမည်" aria-label="ဖုန်းအသစ်လက်ခံမည်" onClick={() => setShowNew(true)}><Plus size={15} className="mr-0.5 inline shrink-0" /><span className="sm:hidden">လက်ခံမည်</span><span className="hidden sm:inline">Take in a device</span></Button>}
       </PageHeader>
 
       {canSeeProfit && <RepairDailyProfit open={showDaily} onClose={() => setShowDaily(false)} />}
@@ -1108,7 +1108,7 @@ export default function RepairsPage() {
           <div className="space-y-3">
             {/* What will print, on a paper-white strip the width of the roll. */}
             <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-zinc-800">
-              <div className="mx-auto w-[80mm] max-w-full bg-white py-2 shadow">
+              <div className="mx-auto w-[72mm] max-w-full bg-white py-2 shadow">
                 <RepairVoucherSlip data={voucher} />
               </div>
             </div>

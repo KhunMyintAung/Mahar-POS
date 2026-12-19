@@ -105,7 +105,7 @@ function printWindow(targetWindow: Window | null, html: string, title: string): 
   return true;
 }
 
-const paper = () => "80mm";
+const paper = () => "72mm";
 
 /** Prints once the slip (and its logo and QR) has loaded. With closeAfter, the window
  *  closes itself once the print dialog is done, on a computer. A phone returns from print()
@@ -118,17 +118,16 @@ function autoPrint(closeAfter = false): string {
 function baseStyles(): string {
   const width = paper();
   return `
-    /* No page size and no margins: the printer's own roll is the page, and the slip, as
-       wide as the roll, fills it edge to edge. The shop's current app prints this way on
-       its XP-80C; naming a size and margins made the printer leave blank sides. */
-    @page{margin:0}
+    /* Page is the full 80mm roll, no margins. The slip body is 72mm (the M810/Aprinter
+       printable width) centred in it, so the head never clips the sides. */
+    @page{size:80mm auto;margin:0}
     *{box-sizing:border-box}
-    body{width:${width};max-width:100%;margin:0 auto;padding:1mm 2mm;font-family:Arial,'Pyidaungsu','Myanmar Text',sans-serif;color:#111;font-size:11px;background:#fff;overflow-wrap:anywhere}
-    .slip-logo{display:block;max-width:70mm;height:18mm;object-fit:contain;margin:0 auto 4px auto}
+    body{width:${width};max-width:100%;margin:0 auto;padding:1mm 1mm;font-family:Arial,'Pyidaungsu','Myanmar Text',sans-serif;color:#111;font-size:11px;background:#fff;overflow-wrap:anywhere}
+    .slip-logo{display:block;max-width:64mm;height:18mm;object-fit:contain;margin:0 auto 4px auto}
     /* A thermal head prints black or nothing, so a coloured logo loses every shade lighter
        than mid-grey. A see-through PNG logo prints solid black; a JPEG in strong greys. */
     @media print{.slip-logo{filter:grayscale(1) contrast(1.8)}.slip-logo[src^="data:image/png"]{filter:grayscale(1) brightness(0)}}
-    h1,h2,p{text-align:center;margin:2px 0}h1{font-size:18px}h2{font-size:14px}.muted{color:#555}.left{text-align:left}.right{text-align:right}.center{text-align:center}
+    h1,h2,p{text-align:center;margin:2px 0;overflow-wrap:anywhere;word-break:break-word}h1{font-size:17px;line-height:1.25}h2{font-size:14px}.muted{color:#555}.left{text-align:left}.right{text-align:right}.center{text-align:center}
     .meta{margin:6px 0;padding:4px 0;border-top:1px dashed #777;border-bottom:1px dashed #777}.meta div,.summary div{display:flex;justify-content:space-between;gap:10px;padding:1.5px 0}.meta span,.summary span{color:#444}
     /* Fixed layout + anywhere-wrap (body): a long run with no spaces, like an email in the
        repair problem, wraps instead of pushing the slip past the paper. */
@@ -138,7 +137,7 @@ function baseStyles(): string {
        allowed anywhere, that word stacks one letter under the next. It stays on one line,
        and the price columns stay one line too. */
     table.items{table-layout:fixed}table.items td,table.items th{overflow-wrap:anywhere;word-break:break-word}
-    table.items .c-qty{width:22mm;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+    table.items .c-qty{width:18mm;white-space:nowrap;overflow-wrap:normal;word-break:normal}
     table.items .c-price,table.items .c-total{width:23%;white-space:nowrap;overflow-wrap:normal;word-break:normal}
     .summary{margin-top:6px}.grand{font-size:15px;font-weight:bold;border-top:2px solid #111;margin-top:3px;padding-top:4px!important}.void{margin:9px 0;padding:6px;border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;letter-spacing:2px}
     .voucher-no{margin:6px 0 2px;padding:5px 0 3px;border-top:1px dashed #777;text-align:center}.voucher-no span{display:block;font-size:10px;color:#444}.voucher-no b{display:block;font-size:26px;letter-spacing:1px;line-height:1.1}
@@ -146,14 +145,16 @@ function baseStyles(): string {
     .footer{margin-top:8px;padding-top:5px;border-top:1px dashed #777;text-align:center;white-space:normal}.footer-tag{display:block;margin-top:8px;font-weight:900}.warranty{margin-top:9px;font-size:9px;color:#444;text-align:center}.qr-link{word-break:break-all;font-size:9px;color:#333}
     .terms{margin:4px 0 0 0;padding-left:14px;text-align:left;font-size:9.5px;line-height:1.3}.qr{display:block;width:28mm;height:28mm;margin:5px auto 1px auto}
     .sign{display:flex;justify-content:space-between;margin-top:18px}.sign div{border-top:1px solid #111;padding:2px 6px;text-align:center}
-    @media print{body{padding:0}.no-print{display:none!important}}
+    @media print{body{padding:1mm 0}.no-print{display:none!important}}
   `;
 }
 
 function brandBlock(shop: { name: string; logo?: string; phone?: string; address?: string; subtitle?: string }, title: string): string {
   const logo = shop.logo ? `<img class="slip-logo" src="${escapeHtml(shop.logo)}" alt="Logo"/>` : "";
   const contacts = [shop.phone, shop.address].filter(Boolean).map(escapeHtml).join(" · ");
-  return `${logo}<h1>${escapeHtml(shop.name || "Mahar Shwe Mobile")}</h1><p>${escapeHtml(title)}</p>${shop.subtitle ? `<p class="muted">${escapeHtml(shop.subtitle)}</p>` : ""}${contacts ? `<p class="muted">${contacts}</p>` : ""}`;
+  const name = shop.name || "Mahar Shwe Mobile";
+  const nameSize = name.length > 34 ? 13 : name.length > 24 ? 15 : 17;
+  return `${logo}<h1 style="font-size:${nameSize}px">${escapeHtml(name)}</h1><p>${escapeHtml(title)}</p>${shop.subtitle ? `<p class="muted">${escapeHtml(shop.subtitle)}</p>` : ""}${contacts ? `<p class="muted">${contacts}</p>` : ""}`;
 }
 
 /** The sale receipt, as the multishop app prints it.

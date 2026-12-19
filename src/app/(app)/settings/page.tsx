@@ -32,6 +32,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ProUpgradeCard } from "@/components/ProUpgradeCard";
 import { PawnSettingsCard } from "@/components/PawnSettingsCard";
 import { PartnerShopSettingsCard } from "@/components/PartnerShopSettingsCard";
+import { McpTokensCard } from "@/components/McpTokensCard";
 interface SettingsData {
   business: { id: string; name: string; logoUrl?: string | null; phone?: string; address?: string; telegram?: string; website?: string; websiteLabel?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null; currency: string; timezone: string };
   settings: Record<string, Record<string, unknown>>;
@@ -367,6 +368,8 @@ export default function SettingsPage() {
       {/* System pop-ups come from the server: not for a shop kept on this device only. */}
       {!deviceShop && <PushNotifyCard />}
       {!deviceShop && me?.user.roleName === "Owner" && <DeviceShopAllowCard />}
+      {/* MCP tokens reach the server, so not for a shop kept on this device only. */}
+      {!deviceShop && hasPerm("settings.manage") && <McpTokensCard />}
 
       {!deviceShop && <Card>
         <CardTitle icon={ShieldCheck} title="Privacy and account" />

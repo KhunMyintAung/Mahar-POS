@@ -220,7 +220,8 @@ export async function snapshotSlip(node: HTMLElement): Promise<SlipBitmap | null
   host.style.cssText = "position:fixed;left:-200vw;top:0;width:80mm;background:#fff;color:#111;pointer-events:none;";
   const target = node.cloneNode(true) as HTMLElement;
   target.style.display = "block";
-  target.style.width = "80mm";
+  target.style.width = "72mm";
+  target.style.margin = "0 auto";
   target.style.maxWidth = "none";
   target.style.background = "#fff";
   target.style.color = "#111";
@@ -252,7 +253,8 @@ export async function snapshotHtml(html: string): Promise<SlipBitmap | null> {
       doc.body.style.margin = "0";
       doc.body.style.background = "#fff";
       doc.body.style.color = "#111";
-      doc.body.style.width = "80mm";
+      doc.body.style.width = "72mm";
+      doc.body.style.margin = "0 auto";
     }
     await waitImages(doc);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

@@ -56,6 +56,7 @@ model Business {
   settings SystemSetting[]
   proPayments ProPayment[]
   pawns Pawn[]
+  mcpTokens McpToken[]
 }
 
 /// A shop's request to pay for Pro: it picks a length, pays the operator (KBZ Pay), and uploads
@@ -1653,4 +1654,30 @@ model StockCountLine {
   note         String?
 
   @@unique([countId, itemId])
+}
+
+/// An API token for the MCP server (src/lib/mcp): lets an AI assistant (Claude Code, Cursor,
+/// ChatGPT) read and, within its scopes, change this shop's data over /api/mcp. Only the
+/// SHA-256 hash of the token is stored; the token itself is shown once, when it is created.
+model McpToken {
+  id          String    @id @default(uuid())
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id])
+  /// What the token is for, e.g. "Claude Code laptop".
+  name        String
+  /// SHA-256 hex of the bearer token (which starts "mcp_").
+  tokenHash   String    @unique
+  /// JSON array of scopes: read, write, sale, import, export, admin (admin implies all).
+  scopes      Json      @default("[]")
+  /// JSON array of branch ids this token may act on; empty = every branch of the business.
+  branchIds   Json      @default("[]")
+  /// The user who created it (kept as a plain id, like AuditLog.branchId).
+  createdById String?
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  /// Set when revoked; a revoked token never authenticates again.
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([businessId])
 }

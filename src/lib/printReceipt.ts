@@ -12,7 +12,7 @@
  *  once printed the app screen instead of the slip.
  */
 
-import { pageCss, printableMm, SLIP_LAYOUT_MM } from "@/lib/printSettings";
+import { pageCss, SLIP_LAYOUT_MM } from "@/lib/printSettings";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
 import { htmlToSlipText } from "@/lib/thirdPartyPrint";
 import { sendSlipToPhone, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
@@ -32,7 +32,7 @@ function frameDocument(slip: Element): string {
   return `<!doctype html><html lang="my" class="${htmlClass}"><head><meta charset="utf-8">`
     + `<title>${document.title}</title>${styles}`
     + `<style>${pageCss()}html,body{margin:0;padding:0;background:#fff;color:#000}`
-    // The slip is already drawn at 80mm. It is not a 58mm page scaled up.
+    // Slip drawn at 72mm printable width, centred on the 80mm roll page.
     + `.slip-box{width:${SLIP_LAYOUT_MM}mm;margin:0 auto}.slip-box>*{margin-left:auto;margin-right:auto;width:100%}`
     // A thermal head prints black or nothing, so a coloured logo loses every shade lighter
     // than mid-grey (yellow and orange vanish). A see-through PNG logo prints solid black;
@@ -83,7 +83,7 @@ export async function printElement(slip: Element) {
   frame.id = FRAME_ID;
   frame.setAttribute("aria-hidden", "true");
   // Off screen but laid out at the roll's width, so the browser renders it for real.
-  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${printableMm()}mm;height:10px;border:0;`;
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:80mm;height:10px;border:0;`;
   document.body.appendChild(frame);
 
   const doc = frame.contentDocument;
