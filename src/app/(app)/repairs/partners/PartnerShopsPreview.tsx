@@ -664,7 +664,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
         )}
       </div>}
       {visible.length > 0 && <Table grid dense csv={false} headers={[
-        "ရက်စွဲ", "Repair ID/Voucher", "ပိုင်ရှင်နာမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "ပြင်ဆင်မှုအခြေအနေ",
+        "ရက်စွဲ", "Voucher", "ပိုင်ရှင်နာမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "အခြေအနေ",
         "ကုန်ကျစရိတ်", "ယူပြီး အခြေအနေ", "ငွေရှင်း အခြေအနေ",
         ...(showRowActions ? [""] : []),
       ]} rightAlign={[6]}>
@@ -674,7 +674,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           return (
           <tr key={job.no}>
             <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fmtDate(job.receivedAt)}</td>
-            <td className="px-2 py-1.5 font-medium">
+            <td className="whitespace-nowrap px-1 py-1.5 text-xs font-medium">
               <div className="flex items-center gap-1.5">
                 {selectingPayment && <input type="checkbox" aria-label={`ငွေရှင်းရန် ရွေးမည် ${job.no} ${job.owner}`} checked={selected.includes(job.no)} onChange={(event) => setSelected(event.target.checked ? [...selected, job.no] : selected.filter((no) => no !== job.no))} />}
                 <button type="button" className="whitespace-nowrap text-blue-700 hover:underline dark:text-blue-300" onClick={() => setActiveJobNo(job.no)}>{job.no}</button>
@@ -689,11 +689,11 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
                 : job.request || job.partnerComments?.[0]?.text}
               {!partnerView && job.parts.length > 0 && <span className="text-xs text-gray-500">ထည့်သုံးပစ္စည်း {job.parts.length} လိုင်း</span>}
             </td>
-            <td className="px-2 py-1.5">
+            <td className="whitespace-nowrap px-1 py-1.5">
               {!partnerView && canEdit ? (
                 <>
                   <select aria-label={`${job.no} ပြင်ဆင်မှုအခြေအနေ`} value={job.status}
-                    className={cn(statusClass(job.status), "cursor-pointer border-0 outline-none")}
+                    className={cn(statusClass(job.status), "max-w-28 cursor-pointer border-0 px-1 outline-none")}
                     onChange={(event) => change(job, { status: event.target.value as Status })}>
                     {([...new Set<Status>(["READY_TO_START", "DONE", "CANNOT_REPAIR", "WAITING", job.status])]).map((stage) => (
                       <option key={stage} value={stage}>{stage === "WAITING" ? "စောင့်ဆိုင်း (အတည်ပြု)" : stateLabels[stage]}</option>
