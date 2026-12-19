@@ -378,13 +378,13 @@ export default function ItemsPage() {
   const chosenWithStock = chosen.filter((it) => stockOf(it) > 0);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3">
+    <div className="mx-auto max-w-6xl space-y-1.5">
       <PageHeader
         title="Items"
         lead={
-          <>
+          <div className="flex w-full flex-nowrap items-center gap-1.5">
             {canStock && (
-              <Select className="min-h-8! whitespace-nowrap px-2 py-1 text-[13px]! sm:min-h-9!" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
+              <Select className="min-h-8! w-24 shrink-0 whitespace-nowrap px-1.5 py-1 text-[13px]! sm:min-h-9! sm:w-36" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
                 <option value="items">Items</option>
                 <option value="movements">Movements</option>
                 <option value="transfers">Branch transfer</option>
@@ -394,7 +394,31 @@ export default function ItemsPage() {
             {view === "items" && (
               <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-brand-500 max-md:focus:text-[16px]! sm:h-9 dark:border-gray-700 dark:bg-gray-800" />
             )}
-          </>
+            {view === "items" && (canStock || lowCount > 0 || expiringCount > 0) && (
+              <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-500 sm:gap-2.5 sm:text-xs">
+                {canStock && showCost && (
+                  <span className="whitespace-nowrap">
+                    <span className="hidden sm:inline">Value: </span><b className="tabular-nums text-gray-800 dark:text-gray-200"><span className="sm:hidden">{fmtMoney(stockValue.toString(), "MMK").replace(/\s*MMK$/, "")}</span><span className="hidden sm:inline">{fmtMoney(stockValue.toString(), "MMK")}</span></b>
+                  </span>
+                )}
+                {canStock && (
+                  <span className="whitespace-nowrap">
+                    <span className="hidden sm:inline">Stock Qty: </span><b className="tabular-nums text-gray-800 dark:text-gray-200">{stockQty.toLocaleString("en-US")}</b>
+                  </span>
+                )}
+                {lowCount > 0 && (
+                  <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
+                    {`${lowCount} low stock`}
+                  </button>
+                )}
+                {expiringCount > 0 && (
+                  <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")}>
+                    {`${expiringCount} expiring`}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         }
       >
         {view === "items" && (
@@ -424,65 +448,37 @@ export default function ItemsPage() {
         )}
       </PageHeader>
       {view === "items" && hasPerm("item.manage") && <ProductImport open={showImport} onClose={() => setShowImport(false)} onDone={load} />}
-      {view === "items" && (canStock || lowCount > 0 || expiringCount > 0) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {canStock && showCost && (
-            <span className="whitespace-nowrap text-xs text-gray-500 sm:text-sm">
-              <span>Value:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{fmtMoney(stockValue.toString(), "MMK")}</b>
-            </span>
-          )}
-          {canStock && (
-            <span className="whitespace-nowrap text-xs text-gray-500 sm:text-sm">
-              <span>Stock Qty:</span> <b className="tabular-nums text-gray-800 dark:text-gray-200">{stockQty.toLocaleString("en-US")}</b>
-            </span>
-          )}
-          {lowCount > 0 && (
-            <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium sm:px-3 sm:py-1 sm:text-sm", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
-              {`${lowCount} low stock`}
-            </button>
-          )}
-          {expiringCount > 0 && (
-            <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium sm:px-3 sm:py-1 sm:text-sm", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")}>
-              {`${expiringCount} expiring`}
-            </button>
-          )}
-        </div>
-      )}
-
       {view === "count" ? <StockCounts /> : view === "transfers" ? <StockTransfers /> : view === "movements" ? <StockMovements /> : (<>
       {!miniMart && q.trim() && [...levels.values()].some((l) => l.trackSerial) && <ImeiMatches query={q} />}
 
       {items.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
           {["ALL", ...categories].map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setCategory(c)}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm",
+                "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
                 (c === "ALL" ? category === "ALL" : openMain === c)
                   ? "border-brand-600 bg-brand-600 text-white"
                   : "border-gray-200 bg-white text-gray-700 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
               )}
             >
               {c === "ALL" ? "All" : c === NONE ? "No category" : c}
-              <span className={cn("rounded-full px-1.5 text-xs", (c === "ALL" ? category === "ALL" : openMain === c) ? "bg-white/20" : "bg-gray-100 dark:bg-gray-800")}>
+              <span className={cn("rounded-full px-1 text-[11px]", (c === "ALL" ? category === "ALL" : openMain === c) ? "bg-white/20" : "bg-gray-100 dark:bg-gray-800")}>
                 {c === "ALL" ? items.length : items.filter((it) => mainOf(it) === c).length}
               </span>
             </button>
           ))}
-        </div>
-      )}
-      {openMain && subChips.length > 0 && (
-        <div className="-mt-1 flex gap-1.5 overflow-x-auto pb-1 pl-2">
-          {[openMain, ...subChips].map((c) => (
+          {openMain && subChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-gray-700" />}
+          {openMain && subChips.length > 0 && [openMain, ...subChips].map((c) => (
             <button
-              key={c}
+              key={`sub-${c}`}
               type="button"
               onClick={() => setCategory(c)}
               className={cn(
-                "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
+                "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
                 category === c
                   ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/40 dark:text-brand-200"
                   : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
@@ -494,17 +490,14 @@ export default function ItemsPage() {
               </span>
             </button>
           ))}
-        </div>
-      )}
-      {openMid && thirdChips.length > 0 && (
-        <div className="-mt-1 flex gap-1.5 overflow-x-auto pb-1 pl-4">
-          {[openMid, ...thirdChips].map((c) => (
+          {openMid && thirdChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-gray-700" />}
+          {openMid && thirdChips.length > 0 && [openMid, ...thirdChips].map((c) => (
             <button
-              key={c}
+              key={`third-${c}`}
               type="button"
               onClick={() => setCategory(c)}
               className={cn(
-                "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
+                "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
                 category === c
                   ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/40 dark:text-brand-200"
                   : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
