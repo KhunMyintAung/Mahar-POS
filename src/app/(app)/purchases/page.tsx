@@ -90,6 +90,17 @@ export default function PurchasesPage() {
   const [payMode, setPayMode] = useState<PayMode>("full");
   const [forLine, setForLine] = useState<ExpenseLine | "">("");
   const [query, setQuery] = useState("");
+  // Finding a purchase in the list: by voucher, supplier or item, and by whether it is paid.
+  const [listQuery, setListQuery] = useState("");
+  const [payFilter, setPayFilter] = useState<"all" | "PAID" | "due">("all");
+  // A page that fits the screen: fewer on a phone, more on a wide monitor.
+  const [pageSize, setPageSize] = useState(20);
+  useEffect(() => {
+    const fit = () => setPageSize(window.innerWidth < 640 ? 10 : window.innerWidth < 1024 ? 20 : window.innerWidth < 1440 ? 30 : 50);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
   // A part on the supplier's slip that is not in Items yet: made here, then put on the list.
   const [quickItem, setQuickItem] = useState<string | null>(null);
   const canMakeItems = hasPerm("item.manage");
@@ -145,7 +156,31 @@ export default function PurchasesPage() {
     for (const [id, expense] of supplierExpense) m.set(id, { ...(m.get(id) ?? blank), expense });
     return m;
   }, [purchases, supplierExpense, day, supplierAllTime]);
-  const shownPurchases = (purchases ?? []).filter((p) => inPeriod(p.date) && (!supplierFilterId || p.supplierId === supplierFilterId));
+  const basePurchases = (purchases ?? []).filter((p) => inPeriod(p.date) && (!supplierFilterId || p.supplierId === supplierFilterId));
+  const shownPurchases = basePurchases
+    .filter((p) => {
+      if (payFilter === "PAID" && (p.status === "CANCELLED" || p.paymentStatus !== "PAID")) return false;
+      if (payFilter === "due" && (p.status === "CANCELLED" || p.paymentStatus === "PAID")) return false;
+      const q = listQuery.trim().toLowerCase();
+      return !q || p.txnNo.toLowerCase().includes(q) || (p.supplierName ?? "").toLowerCase().includes(q)
+        || p.lines.some((l) => l.item.name.toLowerCase().includes(q));
+    })
+    // Newest first, whatever order they arrived in.
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const listFiltered = Boolean(listQuery.trim()) || payFilter !== "all";
+  // What the list on screen adds up to (cancelled purchases left out).
+  const summary = (() => {
+    let count = 0, total = 0n, paidSum = 0n, due = 0n, dueCount = 0;
+    for (const p of shownPurchases) {
+      if (p.status === "CANCELLED") continue;
+      count += 1;
+      total += BigInt(p.total);
+      paidSum += BigInt(p.paidAmount);
+      const left = BigInt(p.total) - BigInt(p.paidAmount);
+      if (left > 0n) { due += left; dueCount += 1; }
+    }
+    return { count, total, paidSum, due, dueCount };
+  })();
 
   const mmkWallets = wallets.filter((w) => w.currency === cur);
   // The first cash wallet is picked until the user chooses another, also when the form opens from ?new=1.
@@ -301,6 +336,31 @@ export default function PurchasesPage() {
 
   if (!purchases) return <Spinner />;
 
+  const dueOf = (p: Purchase) => BigInt(p.total) - BigInt(p.paidAmount);
+  const itemNames = (p: Purchase) => p.lines.map((l) => `${l.item.name}×${l.quantity}${BigInt(l.unitCost) === 0n ? " (FOC)" : ""}`);
+  const statusCell = (p: Purchase) => (
+    <>
+      <Badge status={p.status === "CANCELLED" ? "CANCELLED" : p.paymentStatus} />
+      {p.status !== "CANCELLED" && dueOf(p) > 0n && (
+        <div className="mt-0.5 whitespace-nowrap text-xs font-semibold tabular-nums text-amber-700 dark:text-amber-400">ကျန် {fmtMoney(dueOf(p))}</div>
+      )}
+    </>
+  );
+  const rowActions = (p: Purchase) => (
+    <div className="flex flex-wrap justify-end gap-1">
+      <Button size="sm" variant="secondary" className="min-h-9 sm:min-h-8" onClick={() => setVoucherFor(p.id)}>Voucher</Button>
+      {/* No "Add to expense" here: a paid purchase goes into expense by itself when
+          it is saved, and pressing it on an older day changed reports already given
+          (the shop asked for it to be removed). A mistaken one can be voided. */}
+      {p.expenseVoidable && hasPerm("purchase.cancel") && (
+        <Button size="sm" variant="ghost" className="min-h-9 sm:min-h-8" onClick={() => { setVoidReason(""); setVoidExpense(p); }}>Void expense</Button>
+      )}
+      {p.status === "COMPLETED" && hasPerm("purchase.cancel") && (
+        <Button size="sm" variant="ghost" className="min-h-9 sm:min-h-8" onClick={() => setCancelTarget(p)}>Cancel</Button>
+      )}
+    </div>
+  );
+
   const pageTabs = [
     ["purchases", "Purchases"],
     ...(canSuppliers ? [["suppliers", "Suppliers"]] : []),
@@ -308,13 +368,13 @@ export default function PurchasesPage() {
   ] as ["purchases" | "suppliers" | "tradein", string][];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3">
+    <div className="mx-auto max-w-6xl space-y-2">
       <PageHeader
         title={<>Purchases</>}
         lead={(canSuppliers || phoneShop) && (
           <div className="flex shrink-0 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
             {pageTabs.map(([k, label]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={cn("rounded-md px-3 py-1 text-sm font-medium", tab === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
+              <button key={k} type="button" onClick={() => setTab(k)} className={cn("min-h-9 rounded-md px-2.5 py-1 text-sm font-medium sm:px-3", tab === k ? "bg-white shadow dark:bg-gray-700" : "text-gray-500")}>
                 {label}
                 {k === "suppliers" && <span className="ml-1.5 text-xs tabular-nums text-gray-400">{suppliers.length}</span>}
               </button>
@@ -337,8 +397,43 @@ export default function PurchasesPage() {
       </PageHeader>
 
       {tab === "purchases" && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
+          <div className="relative min-w-36 flex-1 basis-36 sm:max-w-56">
+            <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="search" value={listQuery} onChange={(e) => setListQuery(e.target.value)}
+              placeholder="ဘောင်ချာ၊ ကုန်သွင်းသူ၊ ပစ္စည်း ရှာရန်" aria-label="အဝယ် ရှာရန်"
+              className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-2 text-sm dark:border-gray-700 dark:bg-gray-800 [&::-webkit-search-cancel-button]:hidden"
+            />
+          </div>
+          {suppliers.length > 0 && (
+            <select
+              value={supplierFilterId} onChange={(e) => setSupplierFilterId(e.target.value)} aria-label="ကုန်သွင်းသူ ရွေးရန်"
+              className="min-h-9 max-w-40 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+            >
+              <option value="">ကုန်သွင်းသူ အားလုံး</option>
+              {suppliers.map((sup) => <option key={sup.id} value={sup.id}>{sup.name}</option>)}
+            </select>
+          )}
+          <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+            {([["all", "အားလုံး"], ["PAID", "ရှင်းပြီး"], ["due", "ကျန်ငွေရှိ"]] as const).map(([v, label]) => (
+              <Button key={v} size="sm" variant={payFilter === v ? "primary" : "secondary"}
+                className="min-h-9 shrink-0 whitespace-nowrap px-2.5 sm:min-h-8" onClick={() => setPayFilter(v)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          {/* What is on screen, in one line: count, bought, paid, and what is still owed. */}
+          <span className="basis-full text-xs tabular-nums text-gray-500 dark:text-gray-400 sm:ml-auto sm:basis-auto">
+            {summary.count} ခု · စုစုပေါင်း <b className="text-sm text-gray-900 dark:text-gray-100">{fmtMoney(summary.total)}</b>
+            {" "}· ရှင်းပြီး {fmtMoney(summary.paidSum)}
+            {summary.due > 0n && (
+              <> · <button type="button" onClick={() => setPayFilter("due")} className="min-h-9 font-semibold text-amber-700 hover:underline dark:text-amber-400 sm:min-h-0">
+                မရှင်းရသေး {summary.dueCount} ခု · {fmtMoney(summary.due)}
+              </button></>
+            )}
+          </span>
         </div>
       )}
 
@@ -357,7 +452,7 @@ export default function PurchasesPage() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 py-1 pl-3 pr-1 font-medium text-white">
             {supplierFilter.name}
-            <button type="button" aria-label="Show all suppliers" onClick={() => setSupplierFilterId("")} className="rounded-full p-0.5 hover:bg-white/20"><X size={14} /></button>
+            <button type="button" aria-label="Show all suppliers" onClick={() => setSupplierFilterId("")} className="-my-1 grid min-h-9 min-w-9 place-items-center rounded-full hover:bg-white/20 sm:min-h-0 sm:min-w-0 sm:p-0.5"><X size={14} /></button>
           </span>
           {(() => {
             const t = supplierTotals.get(supplierFilter.id);
@@ -373,9 +468,39 @@ export default function PurchasesPage() {
       )}
 
       {shownPurchases.length === 0 ? (
-        <Card><Empty message={supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"} actionLabel={hasPerm("purchase.create") ? "New purchase" : undefined} onAction={() => openNew(supplierFilter ?? undefined)} /></Card>
+        <Card><Empty
+          message={listFiltered && basePurchases.length > 0 ? "ရှာထားတာ / စစ်ထားတာနဲ့ ကိုက်တဲ့ အဝယ် မရှိပါ" : supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"}
+          actionLabel={listFiltered && basePurchases.length > 0 ? "Filter ရှင်းမည်" : hasPerm("purchase.create") ? "New purchase" : undefined}
+          onAction={listFiltered && basePurchases.length > 0 ? () => { setListQuery(""); setPayFilter("all"); } : () => openNew(supplierFilter ?? undefined)}
+        /></Card>
       ) : (
-        <Paginated rows={shownPurchases} resetKey={`${supplierFilterId}|${allDates ? "" : day}`}>{(pageRows) => (
+        <Paginated rows={shownPurchases} size={pageSize} resetKey={`${supplierFilterId}|${allDates ? "" : day}|${payFilter}|${listQuery}|${pageSize}`}>{(pageRows) => (<>
+        {/* Phone: one card per purchase — supplier and total first, what is still owed in amber. */}
+        <div className="space-y-2 sm:hidden">
+          {pageRows.map((p) => (
+            <div key={p.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900", p.status === "CANCELLED" && "opacity-50")}>
+              <div className="flex items-start justify-between gap-2">
+                <button type="button" className="min-h-9 min-w-0 text-left" onClick={() => setVoucherFor(p.id)}>
+                  <span className="block truncate text-sm font-semibold">{p.supplierName ?? "ကုန်သွင်းသူ မရှိ"}</span>
+                  <span className="block text-xs tabular-nums text-gray-500">{p.txnNo} · {fmtDateTime(p.createdAt)}</span>
+                </button>
+                <span className="shrink-0 text-right">
+                  <span className="block text-sm font-bold tabular-nums">{fmtMoney(p.total)}</span>
+                  <span className="block text-xs tabular-nums text-gray-500">ရှင်းပြီး {fmtMoney(p.paidAmount)}</span>
+                </span>
+              </div>
+              <p className="mt-1 line-clamp-2 text-xs text-gray-600 dark:text-gray-300">{itemNames(p).join(", ")}</p>
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                <span className="flex items-center gap-1.5">
+                  {statusCell(p)}
+                  {p.tradeIn && <span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Trade-in</span>}
+                </span>
+                {rowActions(p)}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden sm:block">
         <Table headers={["Txn", "Date", "Supplier", "Items", "Total", "Paid", "Status", ""]} rightAlign={[4, 5]}>
           {pageRows.map((p) => (
             <tr key={p.id} className={p.status === "CANCELLED" ? "opacity-50" : ""}>
@@ -391,14 +516,14 @@ export default function PurchasesPage() {
               </td>
               <td className="max-w-md px-3 py-2 text-xs">
                 {(() => {
-                  const names = p.lines.map((l) => `${l.item.name}×${l.quantity}${BigInt(l.unitCost) === 0n ? " (FOC)" : ""}`);
+                  const names = itemNames(p);
                   const open = openLines.has(p.id);
                   const shown = open ? names : names.slice(0, 2);
                   return (
                     <>
                       <span className={open ? "" : "line-clamp-2"}>{shown.join(", ")}</span>
                       {names.length > 2 && (
-                        <button type="button" className="ml-1 font-medium text-blue-600"
+                        <button type="button" className="ml-1 min-h-9 px-1 font-medium text-blue-600 sm:min-h-0"
                           onClick={() => setOpenLines((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}>
                           {open ? "less" : `+${names.length - 2} more`}
                         </button>
@@ -409,25 +534,13 @@ export default function PurchasesPage() {
               </td>
               <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(p.total)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(p.paidAmount)}</td>
-              <td className="px-3 py-2"><Badge status={p.status === "CANCELLED" ? "CANCELLED" : p.paymentStatus} /></td>
-              <td className="px-3 py-2">
-                <div className="flex justify-end gap-1">
-                  <Button size="sm" variant="secondary" onClick={() => setVoucherFor(p.id)}>Voucher</Button>
-                  {/* No "Add to expense" here: a paid purchase goes into expense by itself when
-                      it is saved, and pressing it on an older day changed reports already given
-                      (the shop asked for it to be removed). A mistaken one can be voided. */}
-                  {p.expenseVoidable && hasPerm("purchase.cancel") && (
-                    <Button size="sm" variant="ghost" onClick={() => { setVoidReason(""); setVoidExpense(p); }}>Void expense</Button>
-                  )}
-                  {p.status === "COMPLETED" && hasPerm("purchase.cancel") && (
-                    <Button size="sm" variant="ghost" onClick={() => setCancelTarget(p)}>Cancel</Button>
-                  )}
-                </div>
-              </td>
+              <td className="px-3 py-2">{statusCell(p)}</td>
+              <td className="px-3 py-2">{rowActions(p)}</td>
             </tr>
           ))}
         </Table>
-        )}</Paginated>
+        </div>
+        </>)}</Paginated>
       )}
       </>)}
 
@@ -454,21 +567,35 @@ export default function PurchasesPage() {
         />
       )}
 
-      <Modal open={showNew} onClose={() => { if (!askPurpose) setShowNew(false); }} title="New purchase" wide>
+      <Modal open={showNew} onClose={() => { if (!askPurpose) setShowNew(false); }} title="New purchase" wide
+        footer={<>
+          <span className="mr-auto min-w-0">
+            <span className="block text-[11px] leading-tight text-gray-500">စုစုပေါင်း{unpaid > 0 ? ` · ကျန် ${unpaid.toLocaleString()}` : ""}</span>
+            <span className="block text-base font-bold leading-tight tabular-nums">{total.toLocaleString()} MMK</span>
+            {problem && <span className="block text-[11px] leading-tight text-amber-700 dark:text-amber-400">{problem}</span>}
+          </span>
+          <Button variant="secondary" className="min-h-9" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button className="min-h-9" onClick={confirmPurchase} disabled={busy || Boolean(problem)}>
+            {busy ? "Saving…" : "Confirm purchase"}
+          </Button>
+        </>}>
         <div className="space-y-4">
           <div>
+            <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">၁။ ကုန်သွင်းသူ</p>
             <Select label="Supplier" value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })}>
               <option value="">No supplier</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
             {hasPerm("customer.manage") && (
-              <button type="button" onClick={() => setNewSupplier(true)} className="mt-1 text-xs font-semibold text-blue-600 hover:underline">
+              <button type="button" onClick={() => setNewSupplier(true)} className="inline-flex min-h-9 items-center text-xs font-semibold text-blue-600 hover:underline sm:min-h-0">
                 + New supplier
               </button>
             )}
           </div>
 
           {/* Type or scan to find an item; picking it puts it on the list straight away. */}
+          <div>
+          <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">၂။ ပစ္စည်းများ{lines.length > 0 && <span className="ml-1.5 tabular-nums">({lines.length} မျိုး)</span>}</p>
           <div className="relative">
             <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-gray-400" />
             <input
@@ -508,6 +635,7 @@ export default function PurchasesPage() {
               </div>
             )}
           </div>
+          </div>
 
           {lines.length === 0 ? (
             <div className="rounded-lg border border-dashed border-gray-300 px-3 py-6 text-center text-sm text-gray-400 dark:border-gray-700">
@@ -527,7 +655,7 @@ export default function PurchasesPage() {
                       <span className="rounded-lg bg-blue-50 px-2.5 py-2 text-sm font-medium tabular-nums text-blue-700 dark:bg-blue-950 dark:text-blue-300">{l.quantity} phone{l.quantity === 1 ? "" : "s"}</span>
                     ) : (
                     <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-700">
-                      <button type="button" className="p-2 text-gray-500 hover:text-gray-900 disabled:opacity-30" disabled={l.quantity <= 1} onClick={() => setLine(i, { quantity: l.quantity - 1 })} aria-label="Less">
+                      <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 hover:text-gray-900 disabled:opacity-30" disabled={l.quantity <= 1} onClick={() => setLine(i, { quantity: l.quantity - 1 })} aria-label="Less">
                         <Minus size={14} />
                       </button>
                       <input
@@ -537,7 +665,7 @@ export default function PurchasesPage() {
                         className="w-12 bg-transparent text-center text-sm tabular-nums outline-none"
                         aria-label="Qty"
                       />
-                      <button type="button" className="p-2 text-gray-500 hover:text-gray-900" onClick={() => setLine(i, { quantity: l.quantity + 1 })} aria-label="More">
+                      <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 hover:text-gray-900" onClick={() => setLine(i, { quantity: l.quantity + 1 })} aria-label="More">
                         <Plus size={14} />
                       </button>
                     </div>
@@ -550,10 +678,10 @@ export default function PurchasesPage() {
                       onChange={(e) => setLine(i, { unitPrice: e.target.value })}
                       placeholder="Unit cost"
                       title="Unit cost"
-                      className="w-28 rounded-lg border border-gray-300 bg-white px-2 py-2 text-right text-sm tabular-nums disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:disabled:bg-gray-900"
+                      className="min-h-9 w-24 rounded-lg border border-gray-300 bg-white px-2 py-2 text-right text-sm tabular-nums disabled:bg-gray-100 sm:w-28 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:disabled:bg-gray-900"
                     />
                     {/* Free with the order: the stock comes in, nothing is paid for it. */}
-                    <label className={cn("flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold", l.foc ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300" : "border-gray-300 text-gray-500 dark:border-gray-700")}>
+                    <label className={cn("flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold", l.foc ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300" : "border-gray-300 text-gray-500 dark:border-gray-700")}>
                       <input
                         type="checkbox"
                         className="h-3.5 w-3.5"
@@ -569,10 +697,10 @@ export default function PurchasesPage() {
                         onChange={(e) => setLine(i, { expiresAt: e.target.value })}
                         title="Expiry date (optional)"
                         aria-label="Expiry date"
-                        className="w-36 rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+                        className="min-h-9 min-w-36 flex-1 rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 sm:w-36 sm:flex-none"
                       />
                     )}
-                    <button type="button" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="p-2 text-gray-400 hover:text-red-500" aria-label="Remove">
+                    <button type="button" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="grid min-h-9 min-w-9 place-items-center text-gray-400 hover:text-red-500" aria-label="Remove">
                       <Trash2 size={15} />
                     </button>
                     {l.imeiText !== undefined && (
@@ -591,6 +719,7 @@ export default function PurchasesPage() {
           )}
 
           <div className="space-y-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-800/60">
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">၃။ ငွေပေးချေမှု</p>
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-gray-500">Subtotal</span>
               <span className="tabular-nums">{subtotal.toLocaleString()}</span>
@@ -602,7 +731,7 @@ export default function PurchasesPage() {
                 inputMode="decimal"
                 placeholder="0"
                 onChange={(e) => setForm({ ...form, discount: e.target.value })}
-                className="w-28 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums dark:border-gray-700 dark:bg-gray-800"
+                className="min-h-9 w-28 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums dark:border-gray-700 dark:bg-gray-800"
               />
             </div>
             <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-2 dark:border-gray-700">
@@ -621,7 +750,7 @@ export default function PurchasesPage() {
                     key={v}
                     type="button"
                     onClick={() => setForLine(v)}
-                    className={cn("rounded-md px-2 py-2 font-semibold", forLine === v ? "bg-blue-600 text-white shadow" : "text-gray-600 dark:text-gray-400")}
+                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", forLine === v ? "bg-blue-600 text-white shadow" : "text-gray-600 dark:text-gray-400")}
                   >
                     {label}
                   </button>
@@ -639,7 +768,7 @@ export default function PurchasesPage() {
                     key={mode}
                     type="button"
                     onClick={() => setPayMode(mode)}
-                    className={cn("rounded-md px-2 py-2 font-semibold", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-gray-400")}
+                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-gray-400")}
                   >
                     {label}
                   </button>
@@ -671,13 +800,6 @@ export default function PurchasesPage() {
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            {problem && <span className="mr-auto text-xs text-gray-500">{problem}</span>}
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button onClick={confirmPurchase} disabled={busy || Boolean(problem)}>
-              {busy ? "Saving…" : "Confirm purchase"}
-            </Button>
-          </div>
         </div>
       </Modal>
 

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, use } from "react";
 import { api } from "@/lib/client";
 import { canCancelEntry } from "@/lib/backdate";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Modal, Spinner, Table, Empty, useToast } from "@/components/ui";
+import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 
@@ -36,23 +38,46 @@ const VOID_ACTIONS: Record<string, { endpoint: (id: string) => string; permissio
   PURCHASE: { endpoint: (id) => `/api/v1/purchases/${id}/cancel`, permission: "purchase.cancel", verb: "cancel" },
 };
 
+/** Burmese name for a ledger entry kind; unknown kinds keep their raw name. */
+const REF_LABELS: Record<string, string> = {
+  SALE: "အရောင်း", PURCHASE: "အဝယ်", INCOME: "ဝင်ငွေ", EXPENSE: "ထွက်ငွေ", WITHDRAW: "ငွေထုတ်",
+  TRANSFER_IN: "လွှဲဝင်", TRANSFER_OUT: "လွှဲထွက်", EXCHANGE_IN: "ငွေလဲဝင်", EXCHANGE_OUT: "ငွေလဲထွက်",
+  ADJUSTMENT: "လက်ကျန်ညှိ", ADJUSTMENT_UNDO: "ညှိထားတာ ပြန်ဖျက်", OPENING: "အဖွင့်လက်ကျန်",
+  REVERSAL: "ပြန်ဖျက်", CREDIT_COLLECT: "အကြွေးရ", CREDIT_DISBURSE: "အကြွေးပေး",
+  REPAIR: "ပြင်ဆင်မှု", REPAIR_DEPOSIT: "ပြင်စရန်", REPAIR_PAYMENT: "ပြင်ခ", MONEY_SERVICE: "ငွေလွှဲဝန်ဆောင်မှု",
+  PAWN_ADVANCE: "အပေါင်ထုတ်ပေး", PAWN_REDEMPTION: "အပေါင်ရွေး", PAWN_INTEREST: "အပေါင်အတိုး",
+  PAYABLE_PAY: "ပေးရန်ရှင်း", OUTSIDE_COST: "အပြင်ကုန်ကျ", STOCK_TRANSFER: "Stock လွှဲ",
+  STOCK_COUNT: "Stock စစ်", STOCK_COUNT_UNDO: "Stock စစ်တာ ပြန်ဖျက်", IMPORT_UNDO: "သွင်းထားတာ ပြန်ဖျက်",
+};
+const refLabel = (refType: string) => REF_LABELS[refType] ?? refType.replace(/_/g, " ");
+
 export default function WalletLedgerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [data, setData] = useState<Data | null>(null);
   const [page, setPage] = useState(1);
+  // Entries per page follow the screen: fewer on a phone, more on a wide monitor.
+  const [pageSize, setPageSize] = useState(20);
+  useEffect(() => {
+    const fit = () => setPageSize(window.innerWidth < 640 ? 10 : window.innerWidth < 1024 ? 20 : window.innerWidth < 1440 ? 30 : 50);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  useEffect(() => { setPage(1); }, [pageSize]);
   const [voidEntry, setVoidEntry] = useState<Entry | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
   const { hasPerm, me } = useAuth();
+  const router = useRouter();
   // Cancelling an income, expense or withdrawal is the owner's alone.
   const ownerOnly = new Set(["INCOME", "EXPENSE", "WITHDRAW"]);
 
   const load = useCallback(() => {
-    api<Data>(`/api/v1/wallets/${id}/ledger?page=${page}`)
+    api<Data>(`/api/v1/wallets/${id}/ledger?page=${page}&pageSize=${pageSize}`)
       .then(setData)
       .catch((e) => push(e.message, "error"));
-  }, [id, page, push]);
+  }, [id, page, pageSize, push]);
   useEffect(load, [load]);
 
   async function confirmVoid() {
@@ -76,61 +101,100 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
   if (!data) return <Spinner />;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
 
+  const canVoidEntry = (e: Entry) => {
+    const action = VOID_ACTIONS[e.refType];
+    return Boolean(action && e.refId && !e.reversed && hasPerm(action.permission) && (!ownerOnly.has(e.refType) || canCancelEntry(me?.user.roleName)));
+  };
+  const description = (e: Entry) => (
+    e.refType === "PURCHASE" && e.refId && hasPerm("purchase.view") ? (
+      <Link href={`/purchases?purchase=${encodeURIComponent(e.refId)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-300">{e.description ?? e.refId}</Link>
+    ) : e.description ?? "—"
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="mx-auto max-w-5xl space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Link href="/wallets" className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300 sm:min-h-8">
+          <ArrowLeft size={14} />ငွေစာရင်းများ
+        </Link>
+        <div className="min-w-0">
           <PageHeader title={<>{data.wallet.name}</>} />
-          <p className="text-sm text-gray-500">Ledger · {data.wallet.code}</p>
+          <p className="text-xs text-gray-500">ငွေဝင်ထွက်မှတ်တမ်း · {data.wallet.code} · စုစုပေါင်း {data.total} ခု</p>
         </div>
-        <div className="text-right">
-          <div className="text-xs uppercase text-gray-500">Current balance</div>
-          <div className="text-2xl font-bold tabular-nums">{fmtMoney(data.wallet.currentBalance)} {data.wallet.currency}</div>
+        <div className="ml-auto text-right">
+          <div className="text-[11px] text-gray-500">Current balance</div>
+          <div className={`text-xl font-bold tabular-nums sm:text-2xl ${BigInt(data.wallet.currentBalance) < 0n ? "text-red-600" : ""}`}>{fmtMoney(data.wallet.currentBalance)} <span className="text-sm font-medium text-gray-500">{data.wallet.currency}</span></div>
         </div>
       </div>
 
       {data.entries.length === 0 ? (
-        <Card><Empty message="No ledger entries" /></Card>
+        <Card><Empty message="ငွေဝင်ထွက်မှတ်တမ်း မရှိသေးပါ။" actionLabel="ငွေစာရင်းများသို့ ပြန်မည်" onAction={() => router.push("/wallets")} /></Card>
       ) : (
-        <Table headers={["Date", "Type", "Description", "In", "Out", "Balance", ""]} rightAlign={[3, 4, 5]}>
-          {data.entries.map((e) => {
-            const action = VOID_ACTIONS[e.refType];
-            const canVoid = action && e.refId && !e.reversed && hasPerm(action.permission) && (!ownerOnly.has(e.refType) || canCancelEntry(me?.user.roleName));
-            return (
-              <tr key={e.id}>
-                <td className="px-3 py-2 text-xs text-gray-500">{fmtDateTime(e.createdAt)}</td>
-                <td className="px-3 py-2 text-xs">
-                  {e.refType.replace(/_/g, " ")}
-                  {e.reversed && <span className="ml-1 text-gray-400">(voided)</span>}
-                </td>
-                <td className="px-3 py-2 text-xs">
-                  {e.refType === "PURCHASE" && e.refId && hasPerm("purchase.view") ? (
-                    <Link href={`/purchases?purchase=${encodeURIComponent(e.refId)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-300">{e.description ?? e.refId}</Link>
-                  ) : e.description ?? "—"}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums text-green-600">{e.direction === "DEBIT" ? fmtMoney(e.amount) : ""}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-red-600">{e.direction === "CREDIT" ? fmtMoney(e.amount) : ""}</td>
-                <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(e.balanceAfter)}</td>
-                <td className="px-3 py-2">
-                  {canVoid && (
-                    <Button size="sm" variant="ghost" onClick={() => setVoidEntry(e)}>Void</Button>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </Table>
+        <>
+          {/* Phone: one card per entry, newest first (the API already orders so). */}
+          <div className="space-y-2 sm:hidden">
+            {data.entries.map((e) => (
+              <div key={e.id} className={`rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900 ${e.reversed ? "opacity-60" : ""}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{refLabel(e.refType)}{e.reversed && <span className="ml-1 text-xs font-normal text-gray-400">(voided)</span>}</div>
+                    <div className="truncate text-xs text-gray-500">{description(e)}</div>
+                    <div className="text-[11px] text-gray-400">{fmtDateTime(e.createdAt)}</div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className={`text-base font-bold tabular-nums ${e.direction === "DEBIT" ? "text-green-600" : "text-red-600"}`}>
+                      {e.direction === "DEBIT" ? "+" : "−"}{fmtMoney(e.amount)}
+                    </div>
+                    <div className="text-[11px] tabular-nums text-gray-500">လက်ကျန် {fmtMoney(e.balanceAfter)}</div>
+                  </div>
+                </div>
+                {canVoidEntry(e) && (
+                  <Button size="sm" variant="secondary" className="mt-1.5 min-h-9 w-full px-2 py-1 text-xs" onClick={() => setVoidEntry(e)}>Void</Button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden sm:block">
+            <Table headers={["Date", "Type", "Description", "In", "Out", "Balance", ""]} rightAlign={[3, 4, 5]}>
+              {data.entries.map((e) => (
+                <tr key={e.id} className={e.reversed ? "opacity-60" : ""}>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500">{fmtDateTime(e.createdAt)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs">
+                    {refLabel(e.refType)}
+                    {e.reversed && <span className="ml-1 text-gray-400">(voided)</span>}
+                  </td>
+                  <td className="px-3 py-2 text-xs">{description(e)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-green-600">{e.direction === "DEBIT" ? fmtMoney(e.amount) : ""}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-red-600">{e.direction === "CREDIT" ? fmtMoney(e.amount) : ""}</td>
+                  <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(e.balanceAfter)}</td>
+                  <td className="px-1 py-2 text-right">
+                    {canVoidEntry(e) && (
+                      <Button size="sm" variant="ghost" className="min-h-9 px-2 py-1 text-xs" onClick={() => setVoidEntry(e)}>Void</Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </>
       )}
 
       {pages > 1 && (
-        <div className="flex items-center justify-center gap-3">
-          <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span className="text-sm text-gray-500">Page {page} of {pages}</span>
-          <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
+          <span className="tabular-nums">{(page - 1) * data.pageSize + 1}–{Math.min(page * data.pageSize, data.total)} / {data.total} ခု</span>
+          <span className="flex items-center gap-1.5">
+            <Button variant="secondary" size="sm" className="min-h-9 sm:min-h-8" disabled={page <= 1} onClick={() => setPage(page - 1)}>အရင်စာမျက်နှာ</Button>
+            <span className="tabular-nums">စာမျက်နှာ {page} / {pages}</span>
+            <Button variant="secondary" size="sm" className="min-h-9 sm:min-h-8" disabled={page >= pages} onClick={() => setPage(page + 1)}>နောက်စာမျက်နှာ</Button>
+          </span>
         </div>
       )}
 
-      <Modal open={!!voidEntry} onClose={() => setVoidEntry(null)} title="Void this record">
+      <Modal open={!!voidEntry} onClose={() => setVoidEntry(null)} title="Void this record" footer={<>
+          <Button variant="secondary" className="min-h-9" onClick={() => setVoidEntry(null)}>Cancel</Button>
+          <Button variant="danger" className="min-h-9" onClick={confirmVoid} disabled={busy || voidReason.trim().length < 3}>Void</Button>
+        </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-gray-300">
             {voidEntry && (voidEntry.refType === "TRANSFER_OUT" || voidEntry.refType === "TRANSFER_IN")
@@ -140,10 +204,6 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
               : "The wallet movement will be reversed."} This action is logged.
           </p>
           <Input label="Reason (required)" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setVoidEntry(null)}>Cancel</Button>
-            <Button variant="danger" onClick={confirmVoid} disabled={busy || voidReason.trim().length < 3}>Void</Button>
-          </div>
         </div>
       </Modal>
     </div>
