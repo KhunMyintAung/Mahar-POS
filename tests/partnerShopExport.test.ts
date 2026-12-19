@@ -35,10 +35,10 @@ it("exports a filterable Partner register with Excel dates, numeric money and a 
   const file = buildXlsx(partnerShopSheets(data));
   const register = worksheetXml(file, 1);
   const settlement = worksheetXml(file, 2);
-  expect(register).toContain('<autoFilter ref="A1:O2"/>');
+  expect(register).toContain('<autoFilter ref="A1:Q2"/>');
   expect(register).toContain('<c r="A2" s="5"><v>46366</v></c>');
   expect(register).toContain('<c r="G2" s="3"><v>76000.5</v></c>');
-  expect(register).toContain('<c r="N2" t="inlineStr"><is><t xml:space="preserve">=1+1</t></is></c>');
+  expect(register).toContain('<c r="P2" t="inlineStr"><is><t xml:space="preserve">=1+1</t></is></c>');
   expect(settlement).toContain("PS-0001");
   expect(settlement).toContain('<c r="E2" s="3"><v>76000.5</v></c>');
 });

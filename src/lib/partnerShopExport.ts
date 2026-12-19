@@ -12,6 +12,7 @@ export const partnerExportSchema = z.object({
   jobs: z.array(z.object({
     received: day, no: field, owner: field, model: field, work: field, status: field,
     fee: minor.nullable(), delivered: day.optional(), technician: field, paymentStatus: field,
+    customerPrice: minor.nullable().optional(), collected: field.optional(),
     receipt: field, settled: day.optional(), receivedAmount: minor.nullable(), notes: field, returnOf: field,
   })).max(5000),
   settlements: z.array(z.object({
@@ -34,14 +35,15 @@ export function partnerShopSheets(data: PartnerExport): Sheet[] {
     {
       ...tableOptions,
       name: data.partner,
-      dateColumns: [0, 7, 11],
+      dateColumns: [0, 7, 13],
       rows: [
         ["အပ်ရက်", "Repair ID/Voucher", "ပိုင်ရှင်အမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "ပြုပြင်မှုအခြေအနေ",
-          `ပြင်ခ (${data.currency})`, "လာယူရက်", "ပြင်ဆရာ", "ငွေရှင်းအခြေအနေ", "ငွေရှင်းစလစ်", "ငွေရှင်းရက်",
-          `လက်ခံငွေ (${data.currency})`, "မှတ်ချက်", "မူလဘောင်ချာ"],
+          `ကုန်ကျစရိတ် (${data.currency})`, "လာယူရက်", "ယူပြီး အခြေအနေ", `Customer ဈေး (${data.currency})`, "ဆရာအမည်",
+          "ငွေရှင်းအခြေအနေ", "ငွေရှင်းစလစ်", "ငွေရှင်းရက်", `လက်ခံငွေ (${data.currency})`, "မှတ်ချက်", "မူလဘောင်ချာ"],
         ...data.jobs.map((job) => [
           job.received, job.no, job.owner, job.model, job.work, job.status, excelAmount(job.fee), job.delivered,
-          job.technician, job.paymentStatus, job.receipt, job.settled, excelAmount(job.receivedAmount), job.notes, job.returnOf,
+          job.collected ?? "", excelAmount(job.customerPrice ?? null), job.technician, job.paymentStatus, job.receipt,
+          job.settled, excelAmount(job.receivedAmount), job.notes, job.returnOf,
         ]),
       ],
     },

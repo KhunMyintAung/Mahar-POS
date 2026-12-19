@@ -17,8 +17,8 @@ export const partnerWorkspaceInput = z.object({
     no: id, shop: id, model: id, owner: z.string().max(160), request: text.optional(), notes: text.optional(), status: stage,
     work: z.array(z.object({ id, name: text })).max(100),
     parts: z.array(z.object({ id, name: text, amount: text, pending: z.boolean().optional(), synthetic: z.boolean().optional(), itemId: id.optional() })).max(100),
-    quote: price, approvalRequired: z.boolean(), receivedAt: at, deliveredAt: at.optional(),
-    receipt: id.optional(), returnOf: id.optional(), quoteRequestedAt: at.optional(), deletedAt: at.optional(),
+    quote: price, customerPrice: price.optional(), approvalRequired: z.boolean(), receivedAt: at, deliveredAt: at.optional(),
+    receipt: id.optional(), paidNote: text.optional(), returnOf: id.optional(), quoteRequestedAt: at.optional(), deletedAt: at.optional(),
     approval: z.object({ method: z.enum(["PARTNER", "PHONE", "MESSAGE", "OTHER"]), contact: text, note: text, at }).optional(),
     technician: z.object({ id, name: text }).optional(),
     portalRequestId: z.uuid().optional(),
@@ -45,6 +45,35 @@ export const partnerStatusLabels = {
   READY_TO_START: "ပြင်ရန်", IN_PROGRESS: "ပြင်ဆင်နေဆဲ", DONE: "ပြင်ပြီး", CANNOT_REPAIR: "ပြင်မရ", DECLINED: "အတည်မပြု",
 } as const;
 
+/** Sheet-workflow state for one job: collected = handed back, payment = settled or still due. */
+export function partnerJobPayment(job: PartnerWorkspaceJob): "paid" | "due" | "none" {
+  if (job.receipt || job.paidNote) return "paid";
+  return job.status === "DONE" && job.deliveredAt && job.quote && toMinor(job.quote) > 0n ? "due" : "none";
+}
+
+export type PartnerSheetFilter = "all" | "repair" | "doneWaitingPickup" | "collectedUnpaid" | "paid";
+
+export function partnerSheetFilter(job: PartnerWorkspaceJob, filter: PartnerSheetFilter): boolean {
+  switch (filter) {
+    case "repair": return !job.deliveredAt && !["DONE", "CANNOT_REPAIR", "DECLINED"].includes(job.status);
+    case "doneWaitingPickup": return job.status === "DONE" && !job.deliveredAt;
+    case "collectedUnpaid": return partnerJobPayment(job) === "due";
+    case "paid": return partnerJobPayment(job) === "paid";
+    default: return true;
+  }
+}
+
+export function partnerSheetTotals(jobs: PartnerWorkspaceJob[]) {
+  const live = jobs.filter((job) => !job.deletedAt);
+  const due = live.filter((job) => partnerJobPayment(job) === "due");
+  return {
+    dueCount: due.length,
+    dueAmount: due.reduce((sum, job) => sum + toMinor(job.quote || "0"), 0n),
+    waitingPickup: live.filter((job) => partnerSheetFilter(job, "doneWaitingPickup")).length,
+    inRepair: live.filter((job) => partnerSheetFilter(job, "repair")).length,
+  };
+}
+
 export function portalQuoteVersion(job: PartnerWorkspaceJob) {
   return job.status === "WAITING" && job.quote ? `${job.quoteRequestedAt ?? job.receivedAt}:${toMinor(job.quote)}` : undefined;
 }
@@ -58,7 +87,7 @@ export function partnerPortalRows(jobs: PartnerWorkspaceJob[], partner: string):
       work: (showsQuote ? job.work.map(({ name }) => name).join(" · ") : "").slice(0, 1000) || (job.request ?? "").slice(0, 1000),
       status: partnerStatusLabels[job.status], stage: job.status,
       fee: fee === undefined ? undefined : job.status === "CANNOT_REPAIR" || job.status === "DECLINED" ? "0" : fee.toString(),
-      due: job.status === "DONE" && job.deliveredAt && !job.receipt && fee !== undefined && fee > 0n ? fee.toString() : undefined,
+      due: job.status === "DONE" && job.deliveredAt && !job.receipt && !job.paidNote && fee !== undefined && fee > 0n ? fee.toString() : undefined,
       quoteVersion: portalQuoteVersion(job), receivedAt: new Date(job.receivedAt).toISOString(), deliveredAt: job.deliveredAt,
     };
   });
@@ -73,7 +102,7 @@ export function partnerSettlementLines(jobs: PartnerWorkspaceJob[], shop: string
   const lines: PartnerSettlementRecord["lines"] = [];
   for (const no of numbers) {
     const job = byNumber.get(no);
-    if (!job || job.shop !== shop || job.receipt || job.deletedAt || job.status !== "DONE" || !job.deliveredAt || !job.quote) return null;
+    if (!job || job.shop !== shop || job.receipt || job.paidNote || job.deletedAt || job.status !== "DONE" || !job.deliveredAt || !job.quote) return null;
     const amount = toMinor(job.quote);
     if (amount <= 0n) return null;
     lines.push({

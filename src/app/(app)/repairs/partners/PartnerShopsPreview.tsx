@@ -17,7 +17,7 @@ import { businessDateOf, isValidMonth, monthRangeUtc, todayBusinessDate } from "
 import { partnerSettlementSummary } from "@/lib/partnerSettlementSummary";
 import type { PartnerExport } from "@/lib/partnerShopExport";
 import { partnerCommentsByVoucher, partnerShopSlug, portalIntakeComment, portalReceiptWithDetails, type PortalComment, type PortalReceipt, type PortalSession } from "@/lib/partnerPortal";
-import { partnerPortalRows, partnerStatusLabels as stateLabels, portalQuoteVersion, type PartnerWorkspace } from "@/lib/partnerWorkspace";
+import { partnerJobPayment, partnerPortalRows, partnerSheetFilter, partnerSheetTotals, partnerStatusLabels as stateLabels, portalQuoteVersion, type PartnerWorkspace } from "@/lib/partnerWorkspace";
 import { toMinor } from "@/lib/money";
 import { costLineError, linesTotalMinor, minorToInput, newCostItemId, pickedParts, type CostDraft } from "@/lib/repairCostItems";
 import { matchesWords } from "@/lib/searchWords";
@@ -49,11 +49,13 @@ type Job = {
   work: Work[];
   parts: CostDraft[];
   quote: string;
+  customerPrice?: string;
   approvalRequired: boolean;
   status: Status;
   receivedAt: string;
   deliveredAt?: string;
   receipt?: string;
+  paidNote?: string;
   returnOf?: string;
   quoteRequestedAt?: string;
   approval?: { method: ApprovalMethod; contact: string; note: string; at: string };
@@ -68,7 +70,7 @@ type ReceiptLine = PortalReceipt["lines"][number];
 type Receipt = { id: string; shop: string; lines: ReceiptLine[]; amount: string; wallet: string; paidAt: string };
 type WalletChoice = { id: string; name: string; branchId: string; currency: string; active: boolean };
 type LinkResult = PortalSession & { workspace?: PartnerWorkspace };
-const filters = ["လုပ်ဆောင်ရန်", "အတည်ပြုရန်", "မရှင်းရသေး", "History"] as const;
+const filters = ["အားလုံး", "ပြင်ရန်", "အတည်ပြုရန်", "ပြင်ပြီး မယူရသေး", "ယူပြီး မရှင်းရသေး", "ရှင်းပြီး", "History"] as const;
 type Filter = (typeof filters)[number];
 
 function newJob(no: string, shop: string, model: string, status: Status): Job {
@@ -76,7 +78,7 @@ function newJob(no: string, shop: string, model: string, status: Status): Job {
 }
 
 function isUnpaid(job: Job) {
-  return Boolean(job.deliveredAt) && job.status === "DONE" && toMinor(job.quote || "0") > 0n && !job.receipt;
+  return partnerJobPayment(job) === "due";
 }
 
 function inHistory(job: Job) {
@@ -112,9 +114,12 @@ function canEditJobDetails(job: Job) {
 function inFilter(job: Job, filter: Filter) {
   switch (filter) {
     case "အတည်ပြုရန်": return job.status === "WAITING";
-    case "မရှင်းရသေး": return isUnpaid(job);
+    case "ပြင်ရန်": return partnerSheetFilter(job, "repair");
+    case "ပြင်ပြီး မယူရသေး": return partnerSheetFilter(job, "doneWaitingPickup");
+    case "ယူပြီး မရှင်းရသေး": return partnerSheetFilter(job, "collectedUnpaid");
+    case "ရှင်းပြီး": return partnerSheetFilter(job, "paid");
     case "History": return inHistory(job);
-    default: return !inHistory(job);
+    default: return true;
   }
 }
 
@@ -126,7 +131,7 @@ export function PartnerShopsPreview() {
   const [shop, setShop] = useState("");
   const [partnerDraft, setPartnerDraft] = useState<Partner | null>(null);
   const [partnerView, setPartnerView] = useState(false);
-  const [filter, setFilter] = useState<Filter>("လုပ်ဆောင်ရန်");
+  const [filter, setFilter] = useState<Filter>("အားလုံး");
   const [query, setQuery] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -311,10 +316,11 @@ export function PartnerShopsPreview() {
     ...(showsQuote(job, partnerView) ? job.work.map((line) => line.name) : []),
   ].some((value) => matchesWords(query, value)));
   const unpaid = shopJobs.filter(isUnpaid);
+  const sheetTotals = partnerSheetTotals(shopJobs);
   const picked = unpaid.filter((job) => selected.includes(job.no));
   const hiddenPicked = picked.filter((job) => !visible.includes(job)).length;
   const activeJob = shopJobs.find((job) => job.no === activeJobNo);
-  const selectingPayment = canEdit && hasPerm("income_expense.create") && hasPerm("wallet.view") && !partnerView && filter === "မရှင်းရသေး" && unpaid.length > 0;
+  const selectingPayment = canEdit && hasPerm("income_expense.create") && hasPerm("wallet.view") && !partnerView && filter === "ယူပြီး မရှင်းရသေး" && unpaid.length > 0;
   const showRowActions = !partnerView && visible.some((job) => canEdit && canEditJobDetails(job));
   const newPartnerName = partnerDraft?.name.trim().replace(/\s+/g, " ") ?? "";
   const duplicatePartner = partners.some((entry) => entry.name.toLowerCase() === newPartnerName.toLowerCase());
@@ -383,10 +389,12 @@ export function PartnerShopsPreview() {
           fee: job.status === "CANNOT_REPAIR" || job.status === "DECLINED" ? "0" : job.quote ? toMinor(job.quote).toString() : null,
           delivered: job.deliveredAt ? day(job.deliveredAt) : undefined,
           technician: job.technician?.name ?? "",
-          paymentStatus: job.receipt ? "ရှင်းပြီး" : isUnpaid(job) ? "မရှင်းရသေး" : job.deliveredAt ? "ရှင်းရန်မရှိ" : "မယူရသေး",
+          customerPrice: job.customerPrice ? toMinor(job.customerPrice).toString() : null,
+          collected: job.deliveredAt ? "ယူပြီး" : "မယူရသေး",
+          paymentStatus: job.receipt || job.paidNote ? "ရှင်းပြီး" : isUnpaid(job) ? "မရှင်းရသေး" : job.deliveredAt ? "ရှင်းရန်မရှိ" : "မယူရသေး",
           receipt: job.receipt ?? "", settled: receipt ? day(receipt.paidAt) : undefined,
           receivedAmount: receipt?.lines.find((line) => line.no === job.no)?.amount ?? null,
-          notes: job.notes ?? "", returnOf: job.returnOf ?? "",
+          notes: [job.notes, job.paidNote].filter(Boolean).join(" · "), returnOf: job.returnOf ?? "",
         };
       }),
       settlements: shopReceipts.map((receipt) => ({
@@ -430,7 +438,7 @@ export function PartnerShopsPreview() {
 
   function selectShop(name: string) {
     setShop(name);
-    setFilter("လုပ်ဆောင်ရန်");
+    setFilter("အားလုံး");
     setQuery("");
     setSelected([]);
   }
@@ -451,7 +459,8 @@ export function PartnerShopsPreview() {
   const quoteValid = Boolean(draft && /^\d+(\.\d{1,2})?$/.test(draft.quote) &&
     (!draft.approvalRequired || toMinor(draft.quote) > 0n));
   const capturingRequest = editor?.kind === "intake" || editor?.kind === "return";
-  const canSave = Boolean(draft?.model.trim()) && (capturingRequest
+  const customerPriceValid = !draft?.customerPrice || /^\d+(\.\d{1,2})?$/.test(draft.customerPrice.trim());
+  const canSave = Boolean(draft?.model.trim()) && customerPriceValid && (capturingRequest
     ? Boolean(draft?.request?.trim())
     : !costLineError(draft?.parts ?? []) && (!draft?.quote || quoteValid));
   const canSendQuote = Boolean(canSave && draft?.approvalRequired && quoteValid && draftWork.length &&
@@ -475,14 +484,14 @@ export function PartnerShopsPreview() {
     }
     const saved: Job = {
       ...job, model: job.model.trim(), owner: job.owner.trim(), request: job.request?.trim(), notes: job.notes?.trim(),
-      work: draftWork, status,
+      work: draftWork, status, customerPrice: job.customerPrice?.trim() || undefined,
       approval: needsCheck || sendQuote ? undefined : job.approval,
       quoteRequestedAt: sendQuote ? new Date().toISOString() : needsCheck ? undefined : job.quoteRequestedAt,
     };
     if (old) change(old, saved);
     else setJobs((current) => [{ ...saved, no: "PR-" + String(current.length + 1).padStart(4, "0") }, ...current]);
     setEditor(null);
-    setFilter("လုပ်ဆောင်ရန်");
+    setFilter("အားလုံး");
   }
 
   function approve(job: Job, method: ApprovalMethod, contact: string, note = "", technician?: Tech) {
@@ -600,21 +609,21 @@ export function PartnerShopsPreview() {
       {workspaceError && <p role="alert" className="text-sm text-red-600">{workspaceError} <button type="button" className="underline" onClick={() => void saveWorkspace().catch((error: Error) => setWorkspaceError(error.message))}>ပြန်သိမ်းမည်</button></p>}
       <div className="flex flex-wrap items-center gap-1.5">
         {partner && !partnerView && <Select aria-label="Partner Shop" value={shop} onChange={(event) => selectShop(event.target.value)} className="min-h-9! max-w-40 px-2 py-1 text-[13px]">{partners.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}</Select>}
-        {canEdit && partner && <Button className="mr-auto" variant="ghost" size="sm" onClick={() => { setPartnerView(!partnerView); setFilter("လုပ်ဆောင်ရန်"); setSelected([]); }}>{partnerView ? "POS ဘက် ကြည့်မည်" : "Partner ဘက် ကြည့်မည်"}</Button>}
-        {canEdit && !partnerView && filter === "လုပ်ဆောင်ရန်" && <>
+        {canEdit && partner && <Button className="mr-auto" variant="ghost" size="sm" onClick={() => { setPartnerView(!partnerView); setFilter("အားလုံး"); setSelected([]); }}>{partnerView ? "POS ဘက် ကြည့်မည်" : "Partner ဘက် ကြည့်မည်"}</Button>}
+        {canEdit && !partnerView && (filter === "အားလုံး" || filter === "ပြင်ရန်") && <>
           <Button size="sm" variant="secondary" onClick={() => setPartnerDraft({ name: "", contact: "" })}>Partner အသစ်</Button>
           {partner && <Button size="sm" onClick={() => startEditor("intake")}>ဖုန်းလက်ခံမည်</Button>}
         </>}
         {canEdit && partner && !partnerView && <Button size="sm" variant="secondary" disabled={portalBusy} onClick={openPartnerLink}>Partner Link</Button>}
         {!partnerView && canExport && shopJobs.length > 0 && <Button size="sm" variant="secondary" disabled={exporting} onClick={exportRepairs}>Excel ထုတ်မည်</Button>}
-        {!partnerView && canViewFinance && filter === "မရှင်းရသေး" && <Button size="sm" variant="secondary" onClick={() => {
+        {!partnerView && canViewFinance && filter === "ယူပြီး မရှင်းရသေး" && <Button size="sm" variant="secondary" onClick={() => {
           setReportMonth(todayBusinessDate().slice(0, 7));
           setReportOpen(true);
         }}>Partner ငွေစာရင်း</Button>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
         <span><b className="text-sm text-gray-900 dark:text-gray-100">{shop}</b>{partner?.contact && <> · {partner.contact}</>}</span>
-        <span>မရှင်းရသေး {unpaid.length} ခု · <b>{display(total(unpaid))}</b></span>
+        <span>ပြင်ရန် {sheetTotals.inRepair} ခု · ပြင်ပြီး မယူရသေး {sheetTotals.waitingPickup} ခု · မရှင်းရသေး {sheetTotals.dueCount} ခု · <b>{display(sheetTotals.dueAmount)}</b></span>
       </div>
       {shopJobs.length > 0 && <div className="flex max-w-lg items-center gap-1.5">
         <div className="min-w-0 flex-1">
@@ -635,20 +644,25 @@ export function PartnerShopsPreview() {
         )}
       </div>}
       {visible.length > 0 && <Table grid dense csv={false} headers={[
-        "ဘောင်ချာ / အပ်ရက်", "ဖုန်းပိုင်ရှင် / မော်ဒယ်", "ပြင်ဆင်မှုအပိုင်း", "အခြေအနေ", "ပြင်ခ", "လာယူရက်", "ငွေရှင်းမှု",
+        "ရက်စွဲ", "Repair ID/Voucher", "ပိုင်ရှင်နာမည်", "Phone Model", "ပြင်ဆင်မှုအပိုင်း", "ပြင်ဆင်မှုအခြေအနေ",
+        "ကုန်ကျစရိတ်", "ယူပြီး အခြေအနေ", "Customer ဈေး", "ဆရာအမည်", "လာယူချိန်", "ငွေရှင်း အခြေအနေ",
         ...(showRowActions ? [""] : []),
-      ]} rightAlign={[4]}>
-        {visible.map((job) => (
+      ]} rightAlign={[6, 8]}>
+        {visible.map((job) => {
+          const receipt = job.receipt ? receipts.find((entry) => entry.id === job.receipt) : undefined;
+          const payment = partnerJobPayment(job);
+          return (
           <tr key={job.no}>
+            <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fmtDate(job.receivedAt)}</td>
             <td className="px-2 py-1.5 font-medium">
               <div className="flex items-center gap-1.5">
                 {selectingPayment && <input type="checkbox" aria-label={`ငွေရှင်းရန် ရွေးမည် ${job.no} ${job.owner}`} checked={selected.includes(job.no)} onChange={(event) => setSelected(event.target.checked ? [...selected, job.no] : selected.filter((no) => no !== job.no))} />}
                 <button type="button" className="whitespace-nowrap text-blue-700 hover:underline dark:text-blue-300" onClick={() => setActiveJobNo(job.no)}>{job.no}</button>
               </div>
-              <div className="text-[11px] font-normal tabular-nums text-gray-500 dark:text-gray-400">{fmtDate(job.receivedAt)}</div>
               {job.returnOf && <div className="text-xs text-gray-500">Return · {job.returnOf}</div>}
             </td>
-            <td className="px-2 py-1.5"><div className="font-semibold" title={job.owner || undefined}>{job.owner || "—"}</div><div className="text-xs text-gray-600 dark:text-gray-300">{job.model}</div></td>
+            <td className="px-2 py-1.5 font-semibold" title={job.owner || undefined}>{job.owner || "—"}</td>
+            <td className="px-2 py-1.5">{job.model}</td>
             <td className="px-2 py-1.5">
               {showsQuote(job, partnerView) && job.work.length > 0
                 ? <ul className="space-y-0.5">{job.work.map((line) => <li key={line.id}>{line.name}</li>)}</ul>
@@ -664,11 +678,20 @@ export function PartnerShopsPreview() {
               ) : <span className={statusClass(job.status)}>{statusLabel(job, partnerView)}</span>}
             </td>
             <td className="px-2 py-1.5 text-right tabular-nums">{job.status === "CANNOT_REPAIR" ? display(0n) : showsQuote(job, partnerView) && job.quote ? display(toMinor(job.quote)) : "—"}</td>
-            <td className="px-2 py-1.5 tabular-nums">{job.deliveredAt ? fmtDate(job.deliveredAt) : "မယူရသေး"}</td>
-            <td className="px-2 py-1.5">{job.receipt ? `ရှင်းပြီး · ${job.receipt}` : isUnpaid(job) ? "မရှင်းရသေး" : job.deliveredAt ? "ရှင်းရန်မရှိ" : "—"}</td>
+            <td className="whitespace-nowrap px-2 py-1.5">{job.deliveredAt ? "ယူပြီး" : "မယူရသေး"}</td>
+            <td className="px-2 py-1.5 text-right tabular-nums">{!partnerView && job.customerPrice ? display(toMinor(job.customerPrice)) : "—"}</td>
+            <td className="px-2 py-1.5">{!partnerView && job.technician ? job.technician.name : "—"}</td>
+            <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{job.deliveredAt ? fmtDateTime(job.deliveredAt) : "—"}</td>
+            <td className="px-2 py-1.5">
+              {payment === "paid" && receipt ? <>ရှင်းပြီး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{fmtDate(receipt.paidAt)} · {display(BigInt(receipt.lines.find((line) => line.no === job.no)?.amount ?? receipt.amount))}</div></>
+                : payment === "paid" ? <>ရှင်းပြီး{job.paidNote && <div className="text-[11px] text-gray-500 dark:text-gray-400">{job.paidNote}</div>}</>
+                : payment === "due" ? <>မရှင်းရသေး<div className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{display(toMinor(job.quote))}</div></>
+                : job.deliveredAt ? "ရှင်းရန်မရှိ" : "—"}
+            </td>
             {showRowActions && <td className="w-10 px-1 py-1 text-center">{rowActions(job)}</td>}
           </tr>
-        ))}
+          );
+        })}
       </Table>}
       {visible.length === 0 && <p className="py-4 text-center text-sm text-gray-500">{searching ? "ရှာထားတဲ့ စာသားနဲ့ ကိုက်ညီတဲ့စာရင်း မတွေ့ပါ။" : "စာရင်းမရှိသေးပါ။"}</p>}
       {filter === "History" && receipts.filter((receipt) => receipt.shop === shop && (!searching || visible.some((job) => job.receipt === receipt.id))).map((receipt) => (
@@ -726,6 +749,10 @@ export function PartnerShopsPreview() {
           <dl className="grid grid-cols-2 gap-1 text-xs">
             <dt>လာအပ်ရက်</dt><dd>{fmtDateTime(activeJob.receivedAt)}</dd>
             <dt>လာယူရက်</dt><dd>{activeJob.deliveredAt ? fmtDateTime(activeJob.deliveredAt) : "မယူရသေး"}</dd>
+            <dt>ယူပြီး အခြေအနေ</dt><dd>{activeJob.deliveredAt ? "ယူပြီး" : "မယူရသေး"}</dd>
+            {!partnerView && activeJob.customerPrice && <><dt>Customer ဈေး</dt><dd>{display(toMinor(activeJob.customerPrice))}</dd></>}
+            <dt>ငွေရှင်း အခြေအနေ</dt><dd>{partnerJobPayment(activeJob) === "paid" ? "ရှင်းပြီး" : partnerJobPayment(activeJob) === "due" ? `မရှင်းရသေး · ${display(toMinor(activeJob.quote))}` : activeJob.deliveredAt ? "ရှင်းရန်မရှိ" : "—"}</dd>
+            {activeJob.paidNote && <><dt>ငွေရှင်း မှတ်ချက်</dt><dd>{activeJob.paidNote}</dd></>}
             {activeJob.quoteRequestedAt && <><dt>အတည်ပြုချက် တောင်းချိန်</dt><dd>{fmtDateTime(activeJob.quoteRequestedAt)}</dd></>}
           </dl>
           {activeJob.receipt && <Button size="sm" variant="secondary" onClick={() => {
@@ -770,6 +797,7 @@ export function PartnerShopsPreview() {
               <Input label="ဖုန်းပိုင်ရှင်" value={draft.owner} onChange={(event) => patchDraft({ owner: event.target.value })} />
             </div>
             <Input label="တွေ့ရတဲ့ ချို့ယွင်းချက်" value={draft.request ?? ""} onChange={(event) => patchDraft({ request: event.target.value })} />
+            <Input label="Customer ဈေး" value={draft.customerPrice ?? ""} inputMode="decimal" onChange={(event) => patchDraft({ customerPrice: event.target.value })} />
           </> : <>
           <div>
             <p className="text-sm font-semibold">{draft.model}{draft.owner && <span className="font-normal text-gray-600 dark:text-gray-300"> · {draft.owner}</span>}</p>
@@ -791,7 +819,10 @@ export function PartnerShopsPreview() {
               {draft.work.length > 1 && <Button size="sm" variant="ghost" aria-label={`ပြင်ဆင်မှု ${index + 1} ဖယ်မည်`} onClick={() => patchDraft({ work: draft.work.filter((other) => other.id !== line.id) })}><X size={15} /></Button>}
             </div>)}
           </section>
-          <Input label="ပြင်ခ" value={draft.quote} inputMode="decimal" onChange={(event) => patchDraft({ quote: event.target.value })} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input label="ကုန်ကျစရိတ် (Partner ပေးရမည့်ဈေး)" value={draft.quote} inputMode="decimal" onChange={(event) => patchDraft({ quote: event.target.value })} />
+            <Input label="Customer ဈေး" value={draft.customerPrice ?? ""} inputMode="decimal" onChange={(event) => patchDraft({ customerPrice: event.target.value })} />
+          </div>
           <details key={draft.no} className="group rounded-lg border border-gray-200 dark:border-gray-800">
             <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 [&::-webkit-details-marker]:hidden">
               <span>အပိုပစ္စည်းနှင့် အခြားအချက်များ{draft.parts.length > 0 ? ` · ${display(linesTotalMinor(draft.parts))}` : ""}</span>
