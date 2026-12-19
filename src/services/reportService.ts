@@ -45,6 +45,9 @@ export interface ReportSettings {
   /** Which section general expenses (Daily General Expense and the shop's own expense
    *  categories, such as rent) come out of. "general" keeps them in a section of their own. */
   generalExpenseTo: Section;
+  /** The shop's own expense categories counted as general expenses (rent, electricity…),
+   *  in the shop's order. Empty: every non-standard expense category counts (the old way). */
+  generalExpenseCategories: string[];
   /** Kept back from net profit as capital for next month: a percent, or an amount (MMK)
    *  per month. */
   reserve: { mode: "percent" | "amount"; value: number };
@@ -61,7 +64,7 @@ export interface ReportSettings {
 }
 
 export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
-  salaryCategories: [], showShares: true, generalExpenseTo: "service", reserve: { mode: "percent", value: 0 }, partners: [], stockCategoryIds: [],
+  salaryCategories: [], showShares: true, generalExpenseTo: "service", generalExpenseCategories: [], reserve: { mode: "percent", value: 0 }, partners: [], stockCategoryIds: [],
   stockIn: { download: false, sheet: true }, stockColumns: "auto",
 };
 
@@ -72,6 +75,9 @@ export function parseReportSettings(raw: unknown): ReportSettings {
     salaryCategories: Array.isArray(v.salaryCategories) ? v.salaryCategories.filter((x): x is string => typeof x === "string").slice(0, 20) : [],
     showShares: v.showShares !== false,
     generalExpenseTo: SECTIONS.includes(v.generalExpenseTo as Section) ? (v.generalExpenseTo as Section) : DEFAULT_REPORT_SETTINGS.generalExpenseTo,
+    generalExpenseCategories: Array.isArray(v.generalExpenseCategories)
+      ? [...new Map(v.generalExpenseCategories.filter((x): x is string => typeof x === "string" && Boolean(x.trim())).map((x) => [x.trim().toLowerCase(), x.trim().slice(0, 80)])).values()].slice(0, 50)
+      : [],
     reserve: {
       mode: reserve.mode === "amount" ? "amount" : "percent",
       value: Number.isFinite(Number(reserve.value)) && Number(reserve.value) >= 0 ? Number(reserve.value) : 0,
@@ -458,12 +464,14 @@ export async function buildReport(businessId: string, from: string, to: string, 
   }
   const keyByName = new Map(keyedCats.filter((c) => c.type === "INCOME").map((c) => [c.name.toLowerCase(), c.systemKey]));
   const expenseKey = new Map(keyedCats.filter((c) => c.type === "EXPENSE").map((c) => [c.name.toLowerCase(), c.systemKey]));
+  const generalSet = new Set(settings.generalExpenseCategories.map((x) => x.toLowerCase()));
   const expenseSection = (name: string): Section => {
     const k = expenseKey.get(name.toLowerCase());
     if (k === "DAILY_SALE") return "sales";
     if (k === "DAILY_SERVICE") return "service";
     if (k === "DAILY_BILL") return "topup";
-    return settings.generalExpenseTo;
+    if (k === "DAILY_GENERAL" || generalSet.size === 0 || generalSet.has(name.toLowerCase())) return settings.generalExpenseTo;
+    return "general";
   };
   const incomeCats = new Map<string, bigint>();
   const expenseCats = new Map<string, bigint>();

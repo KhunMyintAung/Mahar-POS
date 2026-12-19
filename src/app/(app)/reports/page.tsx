@@ -22,7 +22,7 @@ interface Row {
   margin: { sales: Margin; service: Margin; topup: Margin; all: Margin };
 }
 interface Settings {
-  salaryCategories: string[]; showShares: boolean; generalExpenseTo: Sec;
+  salaryCategories: string[]; showShares: boolean; generalExpenseTo: Sec; generalExpenseCategories: string[];
   reserve: { mode: "percent" | "amount"; value: number }; partners: { name: string; percent: number }[];
   stockCategoryIds: string[];
   stockIn: { download: boolean; sheet: boolean };
@@ -350,11 +350,17 @@ function GrossMargin({ report, visibleRows, parts }: { report: Report; visibleRo
   );
 }
 
-/** Where general expenses go, and the stock categories. Owner only. */
+/** Where general expenses go, and the stock categories. Owner only.
+ *  Both lists are the shop's own: general expense categories it names itself, and stock
+ *  categories taken from its item categories. Nothing is preset for one shop. */
 function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean; onClose: () => void; onSaved: () => void; shown: Report["shown"] }) {
   const { push } = useToast();
   const [itemCats, setItemCats] = useState<{ id: string; name: string; parentId: string | null }[]>([]);
   const [cfg, setCfg] = useState<Settings | null>(null);
+  // Rows of the general-expense list; origin is the category name a row started as, so a
+  // rename renames the category itself and old entries keep matching.
+  const [rows, setRows] = useState<{ name: string; origin?: string; originId?: string }[]>([]);
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -362,19 +368,38 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
     Promise.all([
       api<{ categories: { id: string; name: string; parentId: string | null }[] }>("/api/v1/item-meta"),
       api<Settings>("/api/v1/reports/settings"),
-    ]).then(([meta, c]) => {
+      api<{ id: string; name: string; systemKey: string | null }[]>("/api/v1/categories?type=EXPENSE").catch(() => []),
+    ]).then(([meta, c, expenseCats]) => {
       setItemCats(meta.categories);
-      setCfg(c);
+      setCfg({ ...c, generalExpenseCategories: c.generalExpenseCategories ?? [] });
+      // No list saved yet: start from the shop's own expense categories (the standard
+      // daily ones are not general expenses), so saving changes nothing until edited.
+      const own = expenseCats.filter((x) => !x.systemKey).map((x) => x.name);
+      const list = c.generalExpenseCategories?.length ? c.generalExpenseCategories : own;
+      setRows(list.map((name) => {
+        const found = expenseCats.find((x) => !x.systemKey && x.name.toLowerCase() === name.toLowerCase());
+        return { name, origin: found?.name, originId: found?.id };
+      }));
+      setDraft("");
     }).catch((e) => push(e.message, "error"));
   }, [open, push]);
 
   async function save() {
     if (!cfg) return;
+    const names = [...new Map(rows.map((r) => r.name.trim()).filter(Boolean).map((n) => [n.toLowerCase(), n])).values()];
     setBusy(true);
     try {
+      // New names become real expense categories the shop can pick when recording;
+      // renamed rows rename their category.
+      for (const r of rows) {
+        const name = r.name.trim();
+        if (!name) continue;
+        if (!r.origin) await api("/api/v1/categories", { method: "POST", body: { type: "EXPENSE", name } });
+        else if (r.originId && r.origin !== name) await api("/api/v1/categories", { method: "PATCH", body: { id: r.originId, name } });
+      }
       await api("/api/v1/reports/settings", {
         method: "PUT",
-        body: cfg,
+        body: { ...cfg, generalExpenseCategories: names },
       });
       push("Report settings saved");
       onSaved();
@@ -388,27 +413,61 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
 
   const toggle = (list: string[], x: string, on: boolean) => (on ? [...list, x] : list.filter((y) => y !== x));
   const topCats = itemCats.filter((c) => !c.parentId);
+  const subsOf = (id: string) => itemCats.filter((c) => c.parentId === id);
+  const move = (i: number, by: number) => setRows((cur) => {
+    const next = [...cur];
+    const [row] = next.splice(i, 1);
+    next.splice(i + by, 0, row);
+    return next;
+  });
+  const addDraft = () => {
+    const name = draft.trim();
+    if (!name || rows.some((r) => r.name.trim().toLowerCase() === name.toLowerCase())) return;
+    setRows([...rows, { name }]);
+    setDraft("");
+  };
 
   return (
     <Modal open={open} onClose={onClose} title="Report settings">
       {!cfg ? <Spinner /> : (
         <div className="space-y-5">
           <section>
-            <div className="mb-1 text-sm font-semibold">1. General expenses go under</div>
-            <p className="mb-2 text-xs text-gray-500">Daily General Expense and your own expense categories (rent, electricity…).</p>
+            <div className="mb-1 text-sm font-semibold">1. အထွေထွေ အသုံးစရိတ် ထည့်မည့်အပိုင်း</div>
+            <p className="mb-2 text-xs text-gray-500">နေ့စဉ် အထွေထွေ ထွက်ငွေ နှင့် ကိုယ်ပိုင် ထွက်ငွေ အမျိုးအစားများ (ဆိုင်ခန်းခ၊ မီးဖိုး…)။ ဆိုင်အလိုက် ကိုယ်တိုင် ပြင်နိုင်ပါတယ်။</p>
             <select value={cfg.generalExpenseTo} onChange={(e) => setCfg({ ...cfg, generalExpenseTo: e.target.value as Sec })} className={cn(field, "w-full")}>
               {shown.service && <option value="service">Service</option>}
               {shown.sales && <option value="sales">Sales</option>}
               {shown.topup && <option value="topup">Top-up</option>}
-              <option value="general">Other Expense</option>
+              <option value="general">အခြား ထွက်ငွေ</option>
             </select>
+            <div className="mb-1 mt-3 text-xs font-medium text-gray-600 dark:text-gray-400">အထွေထွေ ထွက်ငွေ အမျိုးအစားများ</div>
+            <div className="space-y-1">
+              {rows.length === 0 && <p className="text-xs text-gray-400">စာရင်း မရှိသေးပါ — ထွက်ငွေ အမျိုးအစား အားလုံး အထွေထွေအဖြစ် တွက်ပါမယ်။</p>}
+              {rows.map((r, i) => (
+                <div key={i} className="flex items-center gap-1">
+                  <input aria-label={`အမျိုးအစား ${i + 1}`} value={r.name}
+                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                    className={cn(field, "min-h-9 flex-1")} />
+                  <Button size="sm" variant="ghost" className="min-h-9 px-2" disabled={i === 0} aria-label="အပေါ်ရွှေ့မည်" onClick={() => move(i, -1)}>↑</Button>
+                  <Button size="sm" variant="ghost" className="min-h-9 px-2" disabled={i === rows.length - 1} aria-label="အောက်ရွှေ့မည်" onClick={() => move(i, 1)}>↓</Button>
+                  <Button size="sm" variant="ghost" className="min-h-9 px-2 text-red-600" aria-label="ဖျက်မည်" onClick={() => setRows(rows.filter((_, j) => j !== i))}>ဖျက်</Button>
+                </div>
+              ))}
+              <div className="flex items-center gap-1">
+                <input aria-label="အမျိုးအစား အသစ်" value={draft} placeholder="ဥပမာ ဆိုင်ခန်းခ"
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addDraft(); } }}
+                  className={cn(field, "min-h-9 flex-1")} />
+                <Button size="sm" variant="secondary" className="min-h-9" disabled={!draft.trim()} onClick={addDraft}>ထည့်မည်</Button>
+              </div>
+            </div>
           </section>
 
           <section className="space-y-2">
-            <div className="text-sm font-semibold">2. Stock sheet</div>
-            <p className="text-xs text-gray-500">Current stock of the item categories ticked below, as a sheet of its own in the files. Not shown on this page.</p>
+            <div className="text-sm font-semibold">2. Stock Sheet</div>
+            <p className="text-xs text-gray-500">အောက်တွင် အမှန်ခြစ်ထားသော ပစ္စည်းအမျိုးအစားများ၏ လက်ရှိ Stock ကို file ထဲတွင် Sheet သီးသန့်အဖြစ် ထည့်မည်။ ဒီစာမျက်နှာတွင် မပြပါ။</p>
             <div>
-              <div className="mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">Goes in</div>
+              <div className="mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">ထည့်မည့်နေရာ</div>
               <div className="flex flex-wrap gap-x-5 gap-y-1">
                 <label className="flex min-h-9 items-center gap-2 text-sm">
                   <input type="checkbox" checked={cfg.stockIn.download} onChange={(e) => setCfg({ ...cfg, stockIn: { ...cfg.stockIn, download: e.target.checked } })} />
@@ -421,28 +480,38 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
               </div>
             </div>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Columns</span>
+              <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">ကော်လံများ</span>
               <select value={cfg.stockColumns} onChange={(e) => setCfg({ ...cfg, stockColumns: e.target.value as Settings["stockColumns"] })} className={cn(field, "w-full")}>
-                <option value="auto">Automatic (phone shop: by brand)</option>
-                <option value="brand">By phone brand, read from the item name</option>
-                <option value="category">By sub-category</option>
+                <option value="auto">အလိုအလျောက် (ဖုန်းဆိုင်ဆိုလျှင် Brand အလိုက်)</option>
+                <option value="brand">Brand အလိုက် (ပစ္စည်းအမည်မှ ဖတ်မည်)</option>
+                <option value="category">ပစ္စည်းအမျိုးအစားအလိုက်</option>
               </select>
             </label>
-            <div className="mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">Item categories (sub-categories come with them)</div>
+            <div className="mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">ပစ္စည်းအမျိုးအစားများ (Sub-category များ ပါဝင်သည်)</div>
             <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-gray-700">
-              {topCats.length === 0 && <p className="text-xs text-gray-400">No item categories yet</p>}
+              {topCats.length === 0 && <p className="text-xs text-gray-400">ပစ္စည်းအမျိုးအစား မရှိသေးပါ</p>}
               {topCats.map((c) => (
-                <label key={c.id} className="flex min-h-9 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={cfg.stockCategoryIds.includes(c.id)} onChange={(e) => setCfg({ ...cfg, stockCategoryIds: toggle(cfg.stockCategoryIds, c.id, e.target.checked) })} />
-                  {c.name}
-                </label>
+                <div key={c.id}>
+                  <label className="flex min-h-9 items-center gap-2 text-sm">
+                    <input type="checkbox" checked={cfg.stockCategoryIds.includes(c.id)} onChange={(e) => setCfg({ ...cfg, stockCategoryIds: toggle(cfg.stockCategoryIds, c.id, e.target.checked) })} />
+                    {c.name}
+                  </label>
+                  {subsOf(c.id).map((sub) => (
+                    <label key={sub.id} className="flex min-h-9 items-center gap-2 pl-6 text-sm text-gray-600 dark:text-gray-300">
+                      <input type="checkbox" disabled={cfg.stockCategoryIds.includes(c.id)}
+                        checked={cfg.stockCategoryIds.includes(c.id) || cfg.stockCategoryIds.includes(sub.id)}
+                        onChange={(e) => setCfg({ ...cfg, stockCategoryIds: toggle(cfg.stockCategoryIds, sub.id, e.target.checked) })} />
+                      {sub.name}
+                    </label>
+                  ))}
+                </div>
               ))}
             </div>
           </section>
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button disabled={busy} onClick={save}>Save</Button>
+            <Button variant="ghost" onClick={onClose}>မလုပ်တော့ပါ</Button>
+            <Button disabled={busy} onClick={save}>သိမ်းမည်</Button>
           </div>
         </div>
       )}

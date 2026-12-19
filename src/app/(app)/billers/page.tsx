@@ -37,6 +37,18 @@ interface Txn {
   biller: { name: string; type: string; deletedAt?: string | null };
 }
 interface Wallet { id: string; name: string; currency: string; currentBalance: string }
+interface AuditRow {
+  id: string; txnNo: string; billerName: string; kind: string; delta: string;
+  balanceBefore: string; balanceAfter: string; cashAmount: string; commission: string;
+  walletName: string | null; customerPhone?: string | null; note?: string | null;
+  actor: string | null; createdAt: string; voidedAt: string | null; voidReason: string | null;
+}
+interface ReportRow {
+  billerId: string; name: string; opening: string; topups: string; sales: string;
+  commission: string; adjustments: string; cashIn: string; cashOut: string;
+  profit: string; count: number; closing: string; currentBalance: string;
+}
+const AUDIT_KIND_MM: Record<string, string> = { TOPUP: "လက်ကျန် ဖြည့်ခြင်း", SALE: "ရောင်းချခြင်း", ADJUST: "ပြင်ဆင်ခြင်း" };
 
 const num = (v: string) => Number(v.replace(/,/g, "")) || 0;
 
@@ -88,9 +100,39 @@ export default function BillersPage() {
   const [totalFloat, setTotalFloat] = useState("0");
   const [txns, setTxns] = useState<Txn[]>([]);
   // The day's history, one kind at a time: what was sold, what float was bought, or all.
-  const [historyKind, setHistoryKind] = useState<"SALE" | "TOPUP" | "ALL">("SALE");
-  const [wallets, setWallets] = useState<Wallet[]>([]);
   const [filter, setFilter] = useState("");
+  const [historyKind, setHistoryKind] = useState<"SALE" | "TOPUP" | "ALL">("SALE");
+  // Balance audit + range report.
+  const [auditFrom, setAuditFrom] = useState(() => `${today().slice(0, 8)}01`);
+  const [auditTo, setAuditTo] = useState(today);
+  const [auditKind, setAuditKind] = useState("");
+  const [auditQ, setAuditQ] = useState("");
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditPageSize, setAuditPageSize] = useState(20);
+  const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [reportRows, setReportRows] = useState<ReportRow[]>([]);
+  const [reportTotals, setReportTotals] = useState<ReportRow | null>(null);
+  useEffect(() => {
+    const fit = () => setAuditPageSize(window.innerWidth < 640 ? 10 : window.innerWidth < 1024 ? 20 : window.innerWidth < 1440 ? 30 : 50);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  useEffect(() => { setAuditPage(1); }, [auditFrom, auditTo, auditKind, auditQ, filter, auditPageSize]);
+  useEffect(() => {
+    const params = new URLSearchParams({ from: auditFrom, to: auditTo, page: String(auditPage), pageSize: String(auditPageSize) });
+    if (filter) params.set("billerId", filter);
+    if (auditKind) params.set("kind", auditKind);
+    if (auditQ.trim()) params.set("q", auditQ.trim());
+    const t = setTimeout(() => {
+      api<{ rows: AuditRow[]; total: number; report: ReportRow[]; totals: ReportRow }>(`/api/v1/billers/audit?${params}`)
+        .then((d) => { setAuditRows(d.rows); setAuditTotal(d.total); setReportRows(d.report); setReportTotals(d.totals); })
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(t);
+  }, [auditFrom, auditTo, auditKind, auditQ, filter, auditPage, auditPageSize]);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
   const [date, setDate] = useState(today);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [voiding, setVoiding] = useState<Txn | null>(null);
@@ -690,6 +732,100 @@ export default function BillersPage() {
         </Table>
         );
       })()}
+
+
+      {/* Balance audit trail + opening-to-closing report for a date range. */}
+      <div className="space-y-2 pt-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <h2 className="mr-auto text-sm font-semibold">လက်ကျန် Audit နှင့် အစီရင်ခံစာ</h2>
+          <a className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:border-gray-700 dark:hover:bg-brand-950/40"
+            href={`/api/v1/billers/audit/export?format=csv&from=${auditFrom}&to=${auditTo}${filter ? `&billerId=${filter}` : ""}`}>CSV ဒေါင်းလုဒ်</a>
+          <a className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:border-gray-700 dark:hover:bg-brand-950/40"
+            href={`/api/v1/billers/audit/export?format=xlsx&from=${auditFrom}&to=${auditTo}${filter ? `&billerId=${filter}` : ""}`}>Excel ဒေါင်းလုဒ်</a>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <input type="date" aria-label="မှ" value={auditFrom} max={auditTo} onChange={(e) => e.target.value && setAuditFrom(e.target.value)}
+            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 dark:border-gray-700 dark:bg-gray-800" />
+          <span className="text-gray-400">–</span>
+          <input type="date" aria-label="ထိ" value={auditTo} max={today()} onChange={(e) => e.target.value && setAuditTo(e.target.value)}
+            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 dark:border-gray-700 dark:bg-gray-800" />
+          <select aria-label="အမျိုးအစား" value={auditKind} onChange={(e) => setAuditKind(e.target.value)}
+            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 dark:border-gray-700 dark:bg-gray-800">
+            <option value="">အမျိုးအစား အားလုံး</option>
+            <option value="TOPUP">လက်ကျန် ဖြည့်ခြင်း</option>
+            <option value="SALE">ရောင်းချခြင်း</option>
+            <option value="ADJUST">ပြင်ဆင်ခြင်း</option>
+          </select>
+          <input type="search" aria-label="ရှာရန်" placeholder="နံပါတ်၊ မှတ်ချက်၊ ဖုန်း ရှာရန်" value={auditQ} onChange={(e) => setAuditQ(e.target.value)}
+            className="min-h-9 min-w-40 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 dark:border-gray-700 dark:bg-gray-800 sm:max-w-64" />
+        </div>
+        {reportRows.length > 0 && (
+          <Table grid dense csv={false} rightAlign={[1, 2, 3, 4, 5, 6, 7]}
+            headers={["Biller", "အစလက်ကျန်", "ဖြည့်ခြင်း", "ရောင်းချခြင်း", "ကော်မရှင်", "ပြင်ဆင်ခြင်း", "အမြတ်", "အဆုံးလက်ကျန်"]}>
+            {reportRows.map((r) => (
+              <tr key={r.billerId}>
+                <td className="px-2 py-1.5 font-medium">{r.name}<span className="ml-1 text-xs text-gray-400">{r.count} ကြိမ်</span></td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(r.opening)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-green-600">{fmtMoney(r.topups)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-amber-600">{fmtMoney(r.sales)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(r.commission)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(r.adjustments)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(r.profit)}</td>
+                <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{fmtMoney(r.closing)}</td>
+              </tr>
+            ))}
+            {reportTotals && (
+              <tr className="font-semibold">
+                <td className="px-2 py-1.5">စုစုပေါင်း</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(reportTotals.opening)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(reportTotals.topups)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(reportTotals.sales)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(reportTotals.commission)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(reportTotals.adjustments)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(reportTotals.profit)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(reportTotals.closing)}</td>
+              </tr>
+            )}
+          </Table>
+        )}
+        {auditRows.length === 0 ? (
+          <Card><Empty message="ရွေးထားသော ရက်အတွင်း လက်ကျန် ပြောင်းလဲမှု မရှိပါ။" /></Card>
+        ) : (
+          <div className="space-y-1.5">
+            {auditRows.map((r) => (
+              <Card key={r.id} className={cn("!p-2.5 text-sm", r.voidedAt && "opacity-60")}>
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-medium">{r.billerName}</span>
+                  <span className="text-xs text-gray-500">{AUDIT_KIND_MM[r.kind] ?? r.kind}</span>
+                  <span className={cn("ml-auto font-semibold tabular-nums", BigInt(r.delta) < 0n ? "text-amber-600" : "text-green-600")}>
+                    {BigInt(r.delta) > 0n ? "+" : ""}{fmtMoney(r.delta)}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-gray-500">
+                  <span className="tabular-nums">{fmtMoney(r.balanceBefore)} → {fmtMoney(r.balanceAfter)}</span>
+                  <span>{fmtDateTime(r.createdAt)}</span>
+                  <span className="font-mono">{r.txnNo}</span>
+                  {r.actor && <span>{r.actor}</span>}
+                  {r.walletName && <span>{r.walletName}</span>}
+                  {r.customerPhone && <span>{r.customerPhone}</span>}
+                  {r.note && <span>{r.note}</span>}
+                  {r.voidedAt && <span className="font-semibold text-red-600">ပယ်ဖျက်ပြီး{r.voidReason ? ` · ${r.voidReason}` : ""}</span>}
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+        {auditTotal > auditPageSize && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
+            <span>{(auditPage - 1) * auditPageSize + 1}–{Math.min(auditPage * auditPageSize, auditTotal)} / {auditTotal} ခု</span>
+            <span className="flex items-center gap-1.5">
+              <Button size="sm" variant="secondary" className="min-h-9 sm:min-h-8" disabled={auditPage <= 1} onClick={() => setAuditPage(auditPage - 1)}>အရင်စာမျက်နှာ</Button>
+              <span className="tabular-nums">စာမျက်နှာ {auditPage} / {Math.ceil(auditTotal / auditPageSize)}</span>
+              <Button size="sm" variant="secondary" className="min-h-9 sm:min-h-8" disabled={auditPage * auditPageSize >= auditTotal} onClick={() => setAuditPage(auditPage + 1)}>နောက်စာမျက်နှာ</Button>
+            </span>
+          </div>
+        )}
+      </div>
 
       <Modal open={reportOpen} onClose={() => setReportOpen(false)} wide title={`Card report · ${date}`}
         footer={<>
