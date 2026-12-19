@@ -15,7 +15,7 @@ const actionBtn =
 
 /** Buttons in the app header: all inline on wide screens; on a phone the first two
  *  show and the rest sit behind a "more" menu, so the bar never overflows. */
-function HeaderActions({ children }: { children: ReactNode }) {
+function HeaderActions({ children, compact }: { children: ReactNode; compact?: boolean }) {
   const slot = useContext(TopBarActions);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -35,6 +35,16 @@ function HeaderActions({ children }: { children: ReactNode }) {
   }, [open]);
 
   if (!slot || items.length === 0) return null;
+  // Compact content (e.g. POS cart tabs) must stay visible: one scrolling row,
+  // never the overflow menu, and rendered once so tab state is not duplicated.
+  if (compact) {
+    return createPortal(
+      <div className="flex max-w-[72vw] items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:max-w-none">
+        {children}
+      </div>,
+      slot
+    );
+  }
   const overflow = items.slice(2);
   return createPortal(
     <div ref={ref} className="relative flex items-center gap-1.5">
@@ -70,9 +80,10 @@ function HeaderActions({ children }: { children: ReactNode }) {
   );
 }
 
-/** Put a page's primary buttons into the app header instead of a row of their own. */
-export function PageActions({ children }: { children: ReactNode }) {
-  return <HeaderActions>{children}</HeaderActions>;
+/** Put a page's primary buttons into the app header instead of a row of their own.
+ *  `compact` keeps always-visible small content (tabs) in one scrolling header row. */
+export function PageActions({ children, compact }: { children: ReactNode; compact?: boolean }) {
+  return <HeaderActions compact={compact}>{children}</HeaderActions>;
 }
 
 /** A page's name in the top bar; its buttons (`children`) go to the header's right side,

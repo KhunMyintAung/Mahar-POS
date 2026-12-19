@@ -17,7 +17,7 @@ import {
 } from "@/lib/warranty";
 import { BarcodeScannerModal, scanningSupported } from "@/components/BarcodeScanner";
 import { printSaleReceipt } from "@/lib/slipPrint";
-import { PageHeader } from "@/components/PageHeader";
+import { PageActions, PageHeader } from "@/components/PageHeader";
 import { BrandChip } from "@/components/BrandChip";
 import { RepairHandBack, type HandBackJob } from "@/components/RepairHandBack";
 import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
@@ -865,31 +865,34 @@ export default function PosPage() {
     <div className={cn("mx-auto max-w-7xl", cart.length > 0 && "pb-20 lg:pb-0")}>
       <PageHeader title={<>Sales &amp; POS</>} />
       <NetModeBar />
-      {/* Held sales: switch carts without losing items, customer or payment choices. */}
-      <div className="mb-3 flex items-center gap-1.5 overflow-x-auto" role="tablist" aria-label="ခြင်းတောင်းများ">
-        {carts.map((entry) => {
-          const active = entry.id === activeCart.id;
-          const count = cartCount(entry);
-          return (
-            <div key={entry.id} className={cn("flex min-h-9 shrink-0 items-center rounded-lg border text-sm", active ? "border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "border-gray-200 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300")}>
-              <button type="button" role="tab" aria-selected={active} onClick={() => setActiveCartId(entry.id)} className="flex min-h-9 items-center gap-1.5 py-1.5 pl-3 pr-1">
-                ခြင်းတောင်း {entry.id}
-                {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{count} · {fmtMoney(Math.round(cartTotal(entry) * 100).toString(), cur)}</span>}
-              </button>
-              {(carts.length > 1 || entry.lines.length > 0) && (
-                <button type="button" aria-label={`ခြင်းတောင်း ${entry.id} ပိတ်မည်`} title="ပိတ်မည်" onClick={() => closeCart(entry)} className="flex min-h-9 min-w-9 items-center justify-center rounded-r-lg text-gray-400 hover:text-red-600">
-                  <X size={14} />
+      {/* Held sales: cart tabs live in the header so the page keeps its space. */}
+      <PageActions compact>
+        <div className="flex items-center gap-1" role="tablist" aria-label="ခြင်းတောင်းများ">
+          {carts.map((entry) => {
+            const active = entry.id === activeCart.id;
+            const count = cartCount(entry);
+            return (
+              <div key={entry.id} className={cn("flex min-h-9 shrink-0 items-center rounded-lg border text-[13px] sm:text-sm", active ? "border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "border-gray-200 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300")}>
+                <button type="button" role="tab" aria-selected={active} aria-label={`ခြင်းတောင်း ${entry.id}`} title={`ခြင်းတောင်း ${entry.id}`} onClick={() => setActiveCartId(entry.id)} className="flex min-h-9 items-center gap-1 py-1 pl-2 pr-0.5 sm:pl-2.5">
+                  <ShoppingCart size={14} className="shrink-0" />
+                  <span className="tabular-nums">{entry.id}</span>
+                  {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{count}<span className="hidden sm:inline"> · {fmtMoney(Math.round(cartTotal(entry) * 100).toString(), cur)}</span></span>}
                 </button>
-              )}
-            </div>
-          );
-        })}
-        {carts.length < MAX_CARTS && (
-          <button type="button" onClick={addCart} className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed border-gray-300 px-3 py-1.5 text-sm font-medium text-brand-600 dark:border-gray-700">
-            <Plus size={15} /> ခြင်းတောင်း အသစ်
-          </button>
-        )}
-      </div>
+                {active && (carts.length > 1 || entry.lines.length > 0) && (
+                  <button type="button" aria-label={`ခြင်းတောင်း ${entry.id} ပိတ်မည်`} title="ပိတ်မည်" onClick={() => closeCart(entry)} className="flex min-h-9 min-w-7 items-center justify-center rounded-r-lg text-gray-400 hover:text-red-600">
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {carts.length < MAX_CARTS && (
+            <button type="button" onClick={addCart} aria-label="ခြင်းတောင်း အသစ်" title="ခြင်းတောင်း အသစ်" className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed border-gray-300 px-2 py-1 text-[13px] font-medium text-brand-600 dark:border-gray-700 sm:px-2.5 sm:text-sm">
+              <Plus size={15} /><span className="hidden md:inline">ခြင်းတောင်း အသစ်</span>
+            </button>
+          )}
+        </div>
+      </PageActions>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         {/* On a wide screen the items stay in view beside the cart, as tall as it, and the
             grid scrolls inside: down to the bottom of the screen, never stopping short. */}
