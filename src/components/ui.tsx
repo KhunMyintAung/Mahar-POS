@@ -11,7 +11,7 @@ export function cn(...parts: (string | false | null | undefined)[]) {
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("rounded-xl border border-gray-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_2px_6px_rgba(16,24,40,0.04)] dark:border-gray-800 dark:bg-gray-900 sm:p-4", className)}>
+    <div className={cn("rounded-xl border border-gray-200/80 bg-white p-3 transition-shadow duration-200 hover:shadow-md shadow-[0_1px_2px_rgba(16,24,40,0.04),0_2px_6px_rgba(16,24,40,0.04)] dark:border-gray-800 dark:bg-gray-900 sm:p-4", className)}>
       {children}
     </div>
   );
@@ -44,7 +44,7 @@ export function StatCard({ label, value, sub, onClick, tone }: {
       type="button"
       onClick={onClick}
       className={cn(
-        "relative w-full overflow-hidden rounded-xl border border-gray-200/80 p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition hover:border-gray-300 hover:shadow-md dark:border-gray-800 dark:hover:border-gray-700 sm:p-3.5",
+        "relative w-full overflow-hidden rounded-xl border border-gray-200/80 p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition duration-150 hover:border-gray-300 hover:shadow-md active:scale-[0.99] dark:border-gray-800 dark:hover:border-gray-700 sm:p-3.5",
         wash[tone ?? "default"],
       )}
     >
@@ -83,7 +83,7 @@ export function ProgressBar({ value, label }: { value: number; label?: ReactNode
   return (
     <div>
       <div className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-        <div className="h-full bg-brand-600 transition-all" style={{ width: `${Math.round(value * 100)}%` }} />
+        <div className="h-full bg-brand-600 transition-[width] duration-300 ease-out" style={{ width: `${Math.round(value * 100)}%` }} />
       </div>
       {label && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{label}</p>}
     </div>
@@ -95,7 +95,7 @@ export function Switch({ on, onChange, disabled, label }: { on: boolean; onChang
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
       className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", on ? "bg-brand-600" : "bg-gray-300 dark:bg-gray-700")}>
-      <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", on ? "left-5" : "left-0.5")} />
+      <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-200 ease-out", on ? "left-5" : "left-0.5")} />
     </button>
   );
 }
@@ -121,7 +121,7 @@ export function Button({ children, onClick, type = "button", variant = "primary"
       title={title}
       aria-label={ariaLabel}
       className={cn(
-        "whitespace-nowrap rounded-lg font-medium transition active:translate-y-px disabled:cursor-not-allowed",
+        "whitespace-nowrap rounded-lg font-medium transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100",
         size === "sm" ? "min-h-9 px-2.5 py-1.5 text-xs" : "min-h-10 px-4 py-2 text-sm",
         variants[variant],
         className
@@ -189,10 +189,10 @@ export function Modal({ open, onClose, title, children, wide, footer, compact }:
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/60 backdrop-blur-[2px] sm:items-center sm:p-4">
+    <div className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-navy-950/60 backdrop-blur-[2px] sm:items-center sm:p-4">
       <div
         className={cn(
-          "flex max-h-[calc(100dvh-1rem)] w-full flex-col rounded-t-2xl bg-white shadow-2xl ring-1 ring-black/5 dark:bg-gray-900 dark:ring-white/10 sm:max-h-[92vh] sm:rounded-2xl",
+          "animate-modal-in flex max-h-[calc(100dvh-1rem)] w-full flex-col rounded-t-2xl bg-white shadow-2xl ring-1 ring-black/5 dark:bg-gray-900 dark:ring-white/10 sm:max-h-[92vh] sm:rounded-2xl",
           wide ? "sm:max-w-3xl" : "sm:max-w-lg"
         )}
         onClick={(e) => e.stopPropagation()}
@@ -364,7 +364,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={cn(
-              "pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ring-1 ring-black/5",
+              "animate-toast-in pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ring-1 ring-black/5",
               t.kind === "success" ? "bg-green-600" : "bg-red-600"
             )}
           >

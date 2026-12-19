@@ -191,14 +191,30 @@ function ShopStatusStrip({ saved, dirty, onGoSettings }: { saved: ShopSettings; 
  *  POS ဖွင့်လျှင် ရောင်းရန် အသင့် ဖြစ်နေမည်။ POS တွင် cart ရှိနေလျှင် အရင် မေးသည်။ */
 function putOrderInPos(key: string, order: Order): "ok" | "kept" | "failed" {
   try {
-    const current = JSON.parse(localStorage.getItem(key) ?? "null") as { lines?: unknown[] } | null;
-    if (current?.lines?.length && !window.confirm("POS cart တွင် ပစ္စည်းများ ရှိနေသည်။ ဒီအော်ဒါဖြင့် အစားထိုးမလား?")) return "kept";
-    localStorage.setItem(key, JSON.stringify({
-      savedAt: Date.now(),
+    const current = JSON.parse(localStorage.getItem(key) ?? "null") as {
+      lines?: unknown[];
+      carts?: { id: string; lines?: unknown[] }[];
+    } | null;
+    // POS holds up to four carts now: the order takes a free cart, never wiping a held sale.
+    const held = current?.carts?.length ? current.carts : current?.lines?.length ? [{ ...current, id: "1", lines: current.lines }] : [];
+    const orderCart = {
       lines: order.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity, unitPrice: Number(BigInt(l.unitPrice)) / 100 })),
-      discount: "0", walletId: "", customerId: "", payMode: "full", partialAmount: "", cashReceived: "",
+      discount: "0", walletId: "", splitOn: false, wallet2Id: "", splitAmount: "",
+      customerId: "", payMode: "full", partialAmount: "", cashReceived: "",
+      outsideMode: "PAID", outsideWalletId: "", outsideShop: "",
       onlineOrder: { id: order.id, orderNo: order.orderNo, customerName: order.customerName, customerPhone: order.customerPhone },
-    }));
+    };
+    const free = held.find((entry) => !entry.lines?.length);
+    const used = new Set(held.map((entry) => entry.id));
+    const newId = ["1", "2", "3", "4"].find((n) => !used.has(n));
+    if (!free && !newId && !window.confirm("POS ခြင်းတောင်း ၄ ခုလုံး ပြည့်နေသည်။ ပထမခြင်းတောင်းကို ဒီအော်ဒါဖြင့် အစားထိုးမလား?")) return "kept";
+    const carts = free
+      ? held.map((entry) => entry === free ? { ...entry, ...orderCart } : entry)
+      : newId
+        ? [...held, { id: newId, ...orderCart }].sort((a, b) => a.id.localeCompare(b.id))
+        : held.map((entry, index) => index === 0 ? { ...entry, ...orderCart } : entry);
+    const activeCartId = free?.id ?? newId ?? carts[0].id;
+    localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), version: 2, activeCartId, carts }));
     return "ok";
   } catch {
     return "failed";

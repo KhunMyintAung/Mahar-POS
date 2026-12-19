@@ -427,8 +427,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     "flex items-center gap-2.5 rounded-md transition-colors",
     sub ? "px-3 py-1.5 text-[13px]" : "px-3 py-2 text-sm font-medium",
     active
-      ? "bg-white/10 text-white shadow-[inset_3px_0_0_var(--color-gold-400)] [&>svg]:text-gold-400"
-      : sub ? "text-slate-400 hover:bg-white/5 hover:text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"
+      ? "bg-brand-50 text-brand-700 shadow-[inset_3px_0_0_var(--color-brand-500)] [&>svg]:text-brand-600 dark:bg-brand-500/15 dark:text-brand-200 dark:shadow-[inset_3px_0_0_var(--color-brand-400)] dark:[&>svg]:text-brand-300"
+      : sub ? "text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white"
   );
   const navLink = (n: NavItem) => {
     const extra = subsOf(n);
@@ -451,11 +451,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setOpenGroups((g) => ({ ...g, [n.label]: !open }))}
           aria-expanded={open}
-          className={cn(linkClass(false, false), "w-full text-left", inGroup && !open && "text-white")}
+          className={cn(linkClass(false, false), "w-full text-left", inGroup && !open && "text-brand-700 dark:text-white")}
         >
-          <n.icon size={17} className={inGroup ? "text-gold-400" : undefined} />
+          <n.icon size={17} className={inGroup ? "text-brand-600 dark:text-brand-300" : undefined} />
           <span className="flex-1">{own?.group ?? n.label}</span>
-          <ChevronDown size={14} className={cn("text-slate-500 transition-transform", open && "rotate-180")} />
+          <ChevronDown size={14} className={cn("text-gray-400 transition-transform dark:text-slate-500", open && "rotate-180")} />
         </button>
         {open && (
           <div className="mt-0.5 space-y-0.5 pl-7">
@@ -477,20 +477,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (top.length === 0) return null;
         return (
           <div key={section} className="mb-2">
-            <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{section}</p>
+            <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400 dark:text-slate-500">{section}</p>
             {top.map((n) => navLink(n))}
           </div>
         );
       })}
       {deviceShop ? (
-        <p className="mt-2 flex items-center gap-3 border-t border-white/10 px-3 py-2 text-xs text-slate-400">
+        <p className="mt-2 flex items-center gap-3 border-t border-gray-200 px-3 py-2 text-xs text-gray-500 dark:border-white/10 dark:text-slate-400">
           <HardDrive size={16} />{"This device only"}
         </p>
       ) : (
       <button
         type="button"
         onClick={logout}
-        className="mt-2 flex items-center gap-3 rounded-lg border-t border-white/10 px-3 py-2 text-sm font-medium text-slate-400 hover:bg-white/5 hover:text-white"
+        className="mt-2 flex items-center gap-3 rounded-lg border-t border-gray-200 px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
       >
         <LogOut size={18} />Sign out
       </button>
@@ -500,12 +500,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sidebarBrand = (
     <div className="flex min-w-0 items-center gap-2.5">
-      <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-gold-500/60">
+      <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-brand-500/40 dark:ring-gold-500/60">
         <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} />
       </div>
       <div className="min-w-0">
-        <div className="font-bold leading-tight">Mahar <span className="text-gold-400">Mini POS</span></div>
-        <div className="truncate text-xs text-slate-400">{me.user.name} · {me.user.roleName}</div>
+        <div className="font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-gold-400">Mini POS</span></div>
+        <div className="truncate text-xs text-gray-500 dark:text-slate-400">{me.user.name} · {me.user.roleName}</div>
       </div>
     </div>
   );
@@ -532,23 +532,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Desktop sidebar */}
           {/* Pinned to the screen and scrolled on its own, so the last items (Settings,
               Telegram) are reachable however many menu items a shop has turned on. */}
-          <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-white/5 bg-navy-900 text-white", !sidebarHidden && "lg:block")}>
-            <div className="border-b border-white/10 p-4">{sidebarBrand}</div>
+          <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-gray-200 bg-white text-gray-900 dark:border-white/5 dark:bg-navy-900 dark:text-white", !sidebarHidden && "lg:block")}>
+            <div className="border-b border-gray-200 p-4 dark:border-white/10">{sidebarBrand}</div>
             {sidebar}
           </aside>
 
           {/* Mobile drawer */}
           {drawer && (
             <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setDrawer(false)}>
-              <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-navy-900 pb-[env(safe-area-inset-bottom)] text-white" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between border-b border-white/10 p-4">
+              <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-navy-900 dark:text-white" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-white/10">
                   {sidebarBrand}
-                  <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="shrink-0 rounded-lg p-1.5 text-slate-300 hover:bg-white/10"><X size={20} /></button>
+                  <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="shrink-0 rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10"><X size={20} /></button>
                 </div>
                 {/* Someone without the Dashboard (a technician) has no top bar with these on a
                     phone, so they sit at the top of the menu instead. */}
                 {homeHref !== "/" && (
-                  <div className="flex items-center gap-1 border-b border-white/10 bg-white px-3 py-2 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
+                  <div className="flex items-center gap-1 border-b border-gray-200 bg-white dark:border-white/10 px-3 py-2 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
                     <LanguageSwitch className="mr-1" />
                     <SoundToggle />
                     <ThemeToggle />

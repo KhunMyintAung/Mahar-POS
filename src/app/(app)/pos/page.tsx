@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCircle2, Minus, Plus, Printer, Search, ShieldCheck, Trash2, ShoppingCart } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Camera, CheckCircle2, Minus, Plus, Printer, Search, ShieldCheck, Trash2, ShoppingCart, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { categoryChoices, inCategoryChoice } from "@/lib/categoryChoice";
@@ -69,15 +69,48 @@ interface CartLine { item: Item; quantity: number; unitPrice: number; warranty?:
 interface SaleResult { id: string; txnNo: string; total: string; profit: string; offline?: boolean }
 /** An Online Shop order being rung up: Online Shop → Orders puts it in the draft. */
 interface OnlineOrderRef { id: string; orderNo: string; customerName: string; customerPhone: string }
-interface Draft {
-  savedAt: number;
-  lines: { itemId: string; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { name: string; cost: number; kind?: OutsideKind }; topup?: CartTopup }[];
+type DraftLine = { itemId: string; quantity: number; unitPrice: number; warranty?: WarrantyOption | null; note?: string; imeis?: string[]; foc?: boolean; listPrice?: number; outside?: { name: string; cost: number; kind?: OutsideKind }; topup?: CartTopup };
+/** One held sale: its lines and every payment choice made for it. */
+interface PosCart {
+  /** "1".."4": the tab number, reused when a cart is closed and another opened. */
+  id: string;
+  lines: CartLine[];
   discount: string;
   walletId: string;
+  splitOn: boolean;
+  wallet2Id: string;
+  splitAmount: string;
   customerId: string;
   payMode: "full" | "credit" | "partial";
   partialAmount: string;
   cashReceived: string;
+  onlineOrder: OnlineOrderRef | null;
+  outsideMode: "PAID" | "OWE";
+  outsideWalletId: string;
+  outsideShop: string;
+}
+const MAX_CARTS = 4;
+const emptyCart = (id: string, walletId = ""): PosCart => ({
+  id, lines: [], discount: "0", walletId, splitOn: false, wallet2Id: "", splitAmount: "",
+  customerId: "", payMode: "full", partialAmount: "", cashReceived: "", onlineOrder: null,
+  outsideMode: "PAID", outsideWalletId: "", outsideShop: "",
+});
+/** A cart as kept on this device. The old single-cart draft is this shape at the top
+ *  level (no carts list); it migrates to cart ၁ on first read. */
+interface DraftCart extends Omit<PosCart, "lines"> { lines: DraftLine[] }
+interface Draft {
+  savedAt: number;
+  version?: 2;
+  activeCartId?: string;
+  carts?: DraftCart[];
+  // Old single-cart fields, read only for migration.
+  lines?: DraftLine[];
+  discount?: string;
+  walletId?: string;
+  customerId?: string;
+  payMode?: "full" | "credit" | "partial";
+  partialAmount?: string;
+  cashReceived?: string;
   onlineOrder?: OnlineOrderRef | null;
 }
 
@@ -151,25 +184,49 @@ export default function PosPage() {
   const [customers, setCustomers] = useState<Contact[]>([]);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("ALL");
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [warrantySettings, setWarrantySettings] = useState<WarrantySettings>(DEFAULT_WARRANTY);
-  const [discount, setDiscount] = useState("0");
-  const [walletId, setWalletId] = useState("");
+  // Up to four held sales at once (ခြင်းတောင်း ၁–၄): the cashier parks one customer
+  // and rings up the next. Everything below reads the active cart's fields through
+  // the same names as the old single cart; the setters write back into it.
+  const [carts, setCarts] = useState<PosCart[]>(() => [emptyCart("1")]);
+  const [activeCartId, setActiveCartId] = useState("1");
+  const activeCart = carts.find((entry) => entry.id === activeCartId) ?? carts[0];
+  const cart = activeCart.lines;
+  const discount = activeCart.discount;
+  const walletId = activeCart.walletId;
   // Part of the payment into a second wallet, e.g. half cash and half KBZPay.
-  const [splitOn, setSplitOn] = useState(false);
-  const [wallet2Id, setWallet2Id] = useState("");
-  const [splitAmount, setSplitAmount] = useState("");
+  const splitOn = activeCart.splitOn;
+  const wallet2Id = activeCart.wallet2Id;
+  const splitAmount = activeCart.splitAmount;
+  const customerId = activeCart.customerId;
+  const payMode = activeCart.payMode;
+  const partialAmount = activeCart.partialAmount;
+  const cashReceived = activeCart.cashReceived;
+  const onlineOrder = activeCart.onlineOrder;
+  const outsideMode = activeCart.outsideMode;
+  const outsideWalletId = activeCart.outsideWalletId;
+  const outsideShop = activeCart.outsideShop;
+  const cartSetter = <K extends keyof PosCart>(key: K): Dispatch<SetStateAction<PosCart[K]>> =>
+    (value) => setCarts((current) => current.map((entry) => entry.id === activeCart.id
+      ? { ...entry, [key]: typeof value === "function" ? (value as (prev: PosCart[K]) => PosCart[K])(entry[key]) : value }
+      : entry));
+  const setCart = cartSetter("lines");
+  const setDiscount = cartSetter("discount");
+  const setWalletId = cartSetter("walletId");
+  const setSplitOn = cartSetter("splitOn");
+  const setWallet2Id = cartSetter("wallet2Id");
+  const setSplitAmount = cartSetter("splitAmount");
+  const setCustomerId = cartSetter("customerId");
+  const setPayMode = cartSetter("payMode");
+  const setPartialAmount = cartSetter("partialAmount");
+  const setCashReceived = cartSetter("cashReceived");
+  const setOnlineOrder = cartSetter("onlineOrder");
+  const setOutsideMode = cartSetter("outsideMode");
+  const setOutsideWalletId = cartSetter("outsideWalletId");
+  const setOutsideShop = cartSetter("outsideShop");
+  const [warrantySettings, setWarrantySettings] = useState<WarrantySettings>(DEFAULT_WARRANTY);
   const [newCustomer, setNewCustomer] = useState<{ name: string; phone: string } | null>(null);
-  const [customerId, setCustomerId] = useState("");
-  const [payMode, setPayMode] = useState<"full" | "credit" | "partial">("full");
-  const [partialAmount, setPartialAmount] = useState("");
-  const [cashReceived, setCashReceived] = useState("");
-  const [onlineOrder, setOnlineOrder] = useState<OnlineOrderRef | null>(null);
   // Goods fetched from another shop: the one being added, and how that shop is paid.
   const [outsideForm, setOutsideForm] = useState<{ name: string; quantity: string; price: string; cost: string; kind: OutsideKind } | null>(null);
-  const [outsideMode, setOutsideMode] = useState<"PAID" | "OWE">("PAID");
-  const [outsideWalletId, setOutsideWalletId] = useState("");
-  const [outsideShop, setOutsideShop] = useState("");
   // A model tile tapped: its variants, to pick one from.
   const [picking, setPicking] = useState<ModelGroup<Item> | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -228,7 +285,7 @@ export default function PosPage() {
   }, [billerOn]);
 
   // A changed sale is a different sale: it gets its own id when completed.
-  useEffect(() => { attemptRef.current = null; }, [cart, discount, customerId, walletId, payMode, partialAmount]);
+  useEffect(() => { attemptRef.current = null; }, [activeCartId, cart, discount, customerId, walletId, payMode, partialAmount]);
 
   useEffect(() => {
     // Asked after mount: there is no window on the server to ask whether it can decode.
@@ -244,7 +301,7 @@ export default function PosPage() {
         const draft = raw ? JSON.parse(raw) as Draft : null;
         if (draft && Date.now() - draft.savedAt < DRAFT_LIFETIME) {
           const byId = new Map(items.map((item) => [item.id, item]));
-          setCart(draft.lines.flatMap((line): CartLine[] => {
+          const restoreLines = (lines: DraftLine[]): CartLine[] => lines.flatMap((line): CartLine[] => {
             if (line.topup) return [{ item: topupItemOf(line.topup), quantity: line.quantity, unitPrice: line.unitPrice, topup: line.topup }];
             if (line.outside) return [{ item: outsideItemOf(line.outside.name, line.outside.kind), quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, outside: { cost: line.outside.cost, kind: line.outside.kind } }];
             const item = byId.get(line.itemId);
@@ -257,14 +314,18 @@ export default function PosPage() {
               return [{ item, quantity: imeis.length, unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, imeis, foc: line.foc, listPrice: line.listPrice }];
             }
             return [{ item, quantity: Math.min(line.quantity, stock), unitPrice: line.unitPrice, warranty: line.warranty ?? null, note: line.note, foc: line.foc, listPrice: line.listPrice }];
-          }).filter((line) => line.quantity > 0 || line.item.trackSerial || line.outside));
-          setDiscount(draft.discount);
-          setWalletId(draft.walletId);
-          setCustomerId(draft.customerId);
-          setPayMode(draft.payMode);
-          setPartialAmount(draft.partialAmount);
-          setCashReceived(draft.cashReceived);
-          setOnlineOrder(draft.onlineOrder ?? null);
+          }).filter((line) => line.quantity > 0 || line.item.trackSerial || line.outside);
+          // Old single-cart draft: it becomes cart ၁, nothing held is lost.
+          const held: DraftCart[] = draft.carts?.length ? draft.carts.slice(0, MAX_CARTS) : [{
+            ...emptyCart("1"),
+            lines: draft.lines ?? [], discount: draft.discount ?? "0", walletId: draft.walletId ?? "",
+            customerId: draft.customerId ?? "", payMode: draft.payMode ?? "full",
+            partialAmount: draft.partialAmount ?? "", cashReceived: draft.cashReceived ?? "",
+            onlineOrder: draft.onlineOrder ?? null,
+          }];
+          const restored = held.map((entry) => ({ ...emptyCart(entry.id), ...entry, lines: restoreLines(entry.lines ?? []) }));
+          setCarts(restored);
+          setActiveCartId(restored.some((entry) => entry.id === draft.activeCartId) ? draft.activeCartId! : restored[0].id);
         } else if (raw) {
           localStorage.removeItem(draftKey);
         }
@@ -280,11 +341,15 @@ export default function PosPage() {
     if (!draftReady) return;
     const draft: Draft = {
       savedAt: Date.now(),
-      lines: cart.map((line) => ({ itemId: line.item.id, quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty, note: line.note, imeis: line.imeis, foc: line.foc, listPrice: line.listPrice, outside: line.outside ? { name: line.item.name, cost: line.outside.cost, kind: line.outside.kind } : undefined, topup: line.topup })),
-      discount, walletId, customerId, payMode, partialAmount, cashReceived, onlineOrder,
+      version: 2,
+      activeCartId,
+      carts: carts.map((entry) => ({
+        ...entry,
+        lines: entry.lines.map((line) => ({ itemId: line.item.id, quantity: line.quantity, unitPrice: line.unitPrice, warranty: line.warranty, note: line.note, imeis: line.imeis, foc: line.foc, listPrice: line.listPrice, outside: line.outside ? { name: line.item.name, cost: line.outside.cost, kind: line.outside.kind } : undefined, topup: line.topup })),
+      })),
     };
     localStorage.setItem(draftKey, JSON.stringify(draft));
-  }, [cart, cashReceived, customerId, discount, draftKey, draftReady, onlineOrder, partialAmount, payMode, walletId]);
+  }, [activeCartId, carts, draftKey, draftReady]);
 
   // Ready for a barcode scanner on a computer. On a phone the keyboard would pop up over
   // the products every time the page opens, so the cursor waits for a tap there.
@@ -343,7 +408,8 @@ export default function PosPage() {
   }
 
   function inCart(id: string) {
-    return cart.reduce((total, line) => line.item.id === id ? total + line.quantity : total, 0);
+    // Held carts hold real stock too: the cap is across all of them.
+    return carts.reduce((total, entry) => total + entry.lines.reduce((sum, line) => line.item.id === id ? sum + line.quantity : sum, 0), 0);
   }
 
   function addToCart(item: Item, imei?: string) {
@@ -380,7 +446,7 @@ export default function PosPage() {
     const code = imei?.replace(/[\s-]/g, "").toUpperCase();
     const line = cart.find((l) => l.item.id === item.id);
     const chosen = line?.imeis ?? [];
-    if (code && cart.some((l) => l.imeis?.includes(code))) {
+    if (code && carts.some((entry) => entry.lines.some((l) => l.imeis?.includes(code)))) {
       push(`IMEI ${code} is already in the cart`, "error");
       return;
     }
@@ -588,7 +654,33 @@ export default function PosPage() {
     setSplitAmount("");
     setOnlineOrder(null);
     setOutsideShop("");
-    localStorage.removeItem(draftKey);
+  }
+
+  const cartCount = (entry: PosCart) => entry.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const cartTotal = (entry: PosCart) => {
+    const goods = entry.lines.reduce((sum, line) => sum + (line.topup ? 0 : line.quantity * line.unitPrice), 0);
+    const cards = entry.lines.reduce((sum, line) => sum + (line.topup ? line.quantity * line.unitPrice : 0), 0);
+    return Math.max(0, goods - readAmount(entry.discount)) + cards;
+  };
+
+  function addCart() {
+    if (carts.length >= MAX_CARTS) return;
+    const used = new Set(carts.map((entry) => entry.id));
+    const id = ["1", "2", "3", "4"].find((n) => !used.has(n))!;
+    // The new sale starts on the same wallet the cashier is already using.
+    setCarts((current) => [...current, emptyCart(id, walletId)].sort((a, b) => a.id.localeCompare(b.id)));
+    setActiveCartId(id);
+  }
+
+  function closeCart(entry: PosCart) {
+    if (entry.lines.length > 0 && !window.confirm(`ခြင်းတောင်း ${entry.id} ထဲက ပစ္စည်းများ ပယ်ဖျက်မလား?`)) return;
+    if (carts.length === 1) {
+      setCarts([emptyCart(entry.id, walletId)]);
+      return;
+    }
+    const rest = carts.filter((other) => other.id !== entry.id);
+    setCarts(rest);
+    if (entry.id === activeCartId) setActiveCartId(rest[0].id);
   }
 
   /** Adds a customer from the till without leaving the sale, and picks them. */
@@ -773,6 +865,31 @@ export default function PosPage() {
     <div className={cn("mx-auto max-w-7xl", cart.length > 0 && "pb-20 lg:pb-0")}>
       <PageHeader title={<>Sales &amp; POS</>} />
       <NetModeBar />
+      {/* Held sales: switch carts without losing items, customer or payment choices. */}
+      <div className="mb-3 flex items-center gap-1.5 overflow-x-auto" role="tablist" aria-label="ခြင်းတောင်းများ">
+        {carts.map((entry) => {
+          const active = entry.id === activeCart.id;
+          const count = cartCount(entry);
+          return (
+            <div key={entry.id} className={cn("flex min-h-9 shrink-0 items-center rounded-lg border text-sm", active ? "border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "border-gray-200 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300")}>
+              <button type="button" role="tab" aria-selected={active} onClick={() => setActiveCartId(entry.id)} className="flex min-h-9 items-center gap-1.5 py-1.5 pl-3 pr-1">
+                ခြင်းတောင်း {entry.id}
+                {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{count} · {fmtMoney(Math.round(cartTotal(entry) * 100).toString(), cur)}</span>}
+              </button>
+              {(carts.length > 1 || entry.lines.length > 0) && (
+                <button type="button" aria-label={`ခြင်းတောင်း ${entry.id} ပိတ်မည်`} title="ပိတ်မည်" onClick={() => closeCart(entry)} className="flex min-h-9 min-w-9 items-center justify-center rounded-r-lg text-gray-400 hover:text-red-600">
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {carts.length < MAX_CARTS && (
+          <button type="button" onClick={addCart} className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed border-gray-300 px-3 py-1.5 text-sm font-medium text-brand-600 dark:border-gray-700">
+            <Plus size={15} /> ခြင်းတောင်း အသစ်
+          </button>
+        )}
+      </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         {/* On a wide screen the items stay in view beside the cart, as tall as it, and the
             grid scrolls inside: down to the bottom of the screen, never stopping short. */}
