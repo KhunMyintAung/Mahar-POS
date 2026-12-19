@@ -335,7 +335,8 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   const visible = shopJobs.filter((job) => inFilter(job, filter) && [
     job.no, job.owner, job.model, job.request, partnerView ? undefined : techName(job) || undefined, job.receipt, job.returnOf,
     ...(showsQuote(job, partnerView) ? job.work.map((line) => line.name) : []),
-  ].some((value) => matchesWords(query, value)));
+  ].some((value) => matchesWords(query, value)))
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.no.localeCompare(a.no, undefined, { numeric: true }));
   const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const paged = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -694,8 +695,8 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
                   <select aria-label={`${job.no} ပြင်ဆင်မှုအခြေအနေ`} value={job.status}
                     className={cn(statusClass(job.status), "cursor-pointer border-0 outline-none")}
                     onChange={(event) => change(job, { status: event.target.value as Status })}>
-                    {(Object.keys(stateLabels) as Status[]).map((stage) => (
-                      <option key={stage} value={stage}>{stage === "WAITING" ? "Partner အဖြေစောင့်နေ" : stateLabels[stage]}</option>
+                    {([...new Set<Status>(["READY_TO_START", "DONE", "CANNOT_REPAIR", "WAITING", job.status])]).map((stage) => (
+                      <option key={stage} value={stage}>{stage === "WAITING" ? "စောင့်ဆိုင်း (အတည်ပြု)" : stateLabels[stage]}</option>
                     ))}
                   </select>
                   {job.status === "WAITING" && job.quoteRequestedAt && <p className="text-[11px] text-gray-500 dark:text-gray-400">{fmtDateTime(job.quoteRequestedAt)}</p>}
