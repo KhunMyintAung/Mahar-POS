@@ -2,6 +2,7 @@ import { Tx } from "@/lib/prisma";
 import { dateRangeUtc } from "@/lib/dates";
 import { bucketForKey } from "@/lib/incomeCategories";
 import { businessCurrency } from "@/services/currencyService";
+import type { Currency } from "@/lib/currency";
 import { repairFlowFromStored, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
 import { PAWN_INTEREST_LABEL } from "@/lib/pawnTerms";
 
@@ -19,19 +20,24 @@ export async function computeDaySummary(
   tx: Tx,
   businessId: string,
   date: string,
-  branchIds?: string[] // undefined = all branches
+  branchIds?: string[], // undefined = all branches
+  // The caller may already know the shop's currency (the dashboard reads it once for
+  // summary, income and expense together); left out, it is looked up here.
+  knownCurrency?: Currency
 ): Promise<DaySummary> {
   const range = dateRangeUtc(date);
   const branchFilter = branchIds ? { branchId: { in: branchIds } } : {};
 
-  // --- Wallets
-  const wallets = await tx.wallet.findMany({
-    where: { businessId, deletedAt: null, active: true, ...(branchIds ? { branchId: { in: branchIds } } : {}) },
-    select: { id: true, name: true, currency: true, currentBalance: true, minBalance: true },
-  });
+  // --- Wallets (and the currency, when the caller did not bring it)
+  const [wallets, main] = await Promise.all([
+    tx.wallet.findMany({
+      where: { businessId, deletedAt: null, active: true, ...(branchIds ? { branchId: { in: branchIds } } : {}) },
+      select: { id: true, name: true, currency: true, currentBalance: true, minBalance: true },
+    }),
+    knownCurrency ?? businessCurrency(businessId, tx),
+  ]);
   // totalMmk is the shop's main currency (MMK, USD or THB); THB is counted on its own only
   // as a second currency held beside it.
-  const main = await businessCurrency(businessId, tx);
   const primaryScope = { businessId, currency: main, ...branchFilter };
   let totalMmk = 0n, totalThb = 0n, thbWallets = 0;
   const lowBalance = [];
@@ -43,8 +49,9 @@ export async function computeDaySummary(
     }
   }
 
-  // --- Credit / Payable
-  const [newCredit, collected, outstandingCredit, newPayable, paidPayable, outstandingPayable] =
+  // --- Credit / Payable, income / expense and the day's net cash movement: none of
+  // these waits on another, so they go together rather than in three rounds.
+  const [newCredit, collected, outstandingCredit, newPayable, paidPayable, outstandingPayable, income, expense, ledger] =
     await Promise.all([
       tx.receivable.aggregate({
         where: { ...primaryScope, deletedAt: null, creditDate: date },
@@ -70,27 +77,25 @@ export async function computeDaySummary(
         where: { ...primaryScope, deletedAt: null, status: { notIn: ["PAID", "CANCELLED", "WRITTEN_OFF"] } },
         _sum: { remainingAmount: true },
       }),
+      tx.incomeExpense.aggregate({
+        where: { ...primaryScope, deletedAt: null, type: "INCOME", status: "COMPLETED", date },
+        _sum: { amount: true },
+      }),
+      tx.incomeExpense.aggregate({
+        where: { ...primaryScope, deletedAt: null, type: "EXPENSE", status: "COMPLETED", date },
+        _sum: { amount: true },
+      }),
+      // Net cash movement from the ledger for the date, summed in the database
+      // rather than fetching every entry of the day to add up here.
+      tx.walletLedgerEntry.groupBy({
+        by: ["direction"],
+        where: { businessId, createdAt: range, wallet: { currency: main }, ...branchFilter },
+        _sum: { amount: true },
+      }),
     ]);
 
-  // --- Income / Expense
-  const [income, expense] = await Promise.all([
-    tx.incomeExpense.aggregate({
-      where: { ...primaryScope, deletedAt: null, type: "INCOME", status: "COMPLETED", date },
-      _sum: { amount: true },
-    }),
-    tx.incomeExpense.aggregate({
-      where: { ...primaryScope, deletedAt: null, type: "EXPENSE", status: "COMPLETED", date },
-      _sum: { amount: true },
-    }),
-  ]);
-
-  // Net cash movement from the ledger for the date
-  const ledger = await tx.walletLedgerEntry.findMany({
-    where: { businessId, createdAt: range, wallet: { currency: main }, ...branchFilter },
-    select: { direction: true, amount: true },
-  });
   let netCash = 0n;
-  for (const l of ledger) netCash += l.direction === "DEBIT" ? l.amount : -l.amount;
+  for (const l of ledger) netCash += l.direction === "DEBIT" ? l._sum.amount ?? 0n : -(l._sum.amount ?? 0n);
 
   return {
     wallets: { totalMmk, totalThb, thbWallets, lowBalance },
@@ -132,12 +137,15 @@ export async function computeDayIncome(
   businessId: string,
   date: string,
   branchIds?: string[],
-  salesTotal?: bigint
+  salesTotal?: bigint,
+  knownCurrency?: Currency
 ): Promise<DayIncome> {
   const range = dateRangeUtc(date);
   const branch = branchIds ? { branchId: { in: branchIds } } : {};
-  const main = await businessCurrency(businessId, tx);
-  const repairSetting = await tx.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } });
+  const [main, repairSetting] = await Promise.all([
+    knownCurrency ?? businessCurrency(businessId, tx),
+    tx.systemSetting.findUnique({ where: { businessId_key: { businessId, key: REPAIR_FLOW_KEY } }, select: { value: true } }),
+  ]);
   const recordOnly = repairFlowFromStored(repairSetting?.value).money === "record";
   const [repairIn, repairOut, topup, sales, incomeByCategory, keyed, pawnInterest, pawnCredit] = await Promise.all([
     tx.walletLedgerEntry.aggregate({
@@ -212,8 +220,8 @@ export async function computeDayIncome(
 }
 
 /** What went out on a day, by expense category, biggest first. */
-export async function computeDayExpense(tx: Tx, businessId: string, date: string, branchIds?: string[]) {
-  const main = await businessCurrency(businessId, tx);
+export async function computeDayExpense(tx: Tx, businessId: string, date: string, branchIds?: string[], knownCurrency?: Currency) {
+  const main = knownCurrency ?? (await businessCurrency(businessId, tx));
   const rows = await tx.incomeExpense.groupBy({
     by: ["categoryName"],
     where: { businessId, deletedAt: null, type: "EXPENSE", status: "COMPLETED", date, currency: main, ...(branchIds ? { branchId: { in: branchIds } } : {}) },

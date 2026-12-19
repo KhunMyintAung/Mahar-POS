@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode, useMemo } from "react";
 import { Check, Download, X, type LucideIcon } from "lucide-react";
 import { STATUS_COLORS } from "@/lib/format";
 import { playError, playSuccess } from "@/lib/sound";
@@ -356,8 +356,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     else playError();
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500);
   }, []);
+  // Stable value: push never changes, and a fresh object here re-rendered
+  // every useToast() consumer each time a toast appeared or expired.
+  const value = useMemo(() => ({ push }), [push]);
   return (
-    <ToastCtx.Provider value={{ push }}>
+    <ToastCtx.Provider value={value}>
       {children}
       <div className="pointer-events-none fixed bottom-20 left-1/2 z-[60] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4 sm:bottom-6">
         {toasts.map((t) => (

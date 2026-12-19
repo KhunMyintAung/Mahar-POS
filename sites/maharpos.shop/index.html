@@ -191,11 +191,17 @@ footer nav{display:flex;flex-wrap:wrap;gap:6px 18px}
 html{scroll-padding-top:72px}
 .top{transition:box-shadow .3s ease,background-color .3s ease}
 .top.scrolled{background:rgba(11,61,46,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(6,36,27,.28)}
-.btn{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,border-color .18s ease}
+/* A phone re-blurs the whole header strip on every scroll frame; near-solid
+   green reads the same and scrolls for free. */
+@media (pointer:coarse){.top.scrolled{background:rgba(11,61,46,.97);-webkit-backdrop-filter:none;backdrop-filter:none}}
+.btn{transition:transform .18s ease,background-color .18s ease,border-color .18s ease}
 .btn:active{transform:scale(.98)}
 .lang button,.nav a,.top .login,footer a{transition:color .18s ease,background-color .18s ease}
-.card,.shot,.shop,.price,details{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
 @media (hover:hover){
+  /* Shadow/transform transitions only where hover exists; a tap should not
+     pay for shadow repaints. */
+  .btn{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,border-color .18s ease}
+  .card,.shot,.shop,.price,details{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
   .btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(245,154,12,.35)}
   .btn-light:hover,.btn-line:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(6,36,27,.14)}
   .card:hover,.shot:hover,.price:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(16,35,28,.10);border-color:#cfe0d6}
@@ -214,6 +220,13 @@ html{scroll-padding-top:72px}
 .phones .phone{animation:phone-in .85s cubic-bezier(.22,.61,.36,1) .18s both}
 .phones .phone.back{animation-name:phone-back-in;animation-delay:.05s}
 .rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.22,.61,.36,1)}
+/* Shorter entrances on touch: content is readable sooner and big layers
+   (the hero phones and their shadows) animate for half as long. */
+@media (pointer:coarse){
+  .hero-text>*{animation-duration:.45s}
+  .phones .phone{animation-duration:.55s}
+  .rv{transform:translateY(10px);transition-duration:.4s}
+}
 .rv.in{opacity:1;transform:none}
 @media (hover:hover){.card.rv.in:hover,.shot.rv.in:hover,.price.rv.in:hover{transform:translateY(-3px)}}
 .fade-img{opacity:0;transition:opacity .5s ease}
@@ -226,8 +239,10 @@ html{scroll-padding-top:72px}
 .shop:nth-child(2){animation-delay:.04s}.shop:nth-child(3){animation-delay:.08s}
 .shop:nth-child(4){animation-delay:.12s}.shop:nth-child(5){animation-delay:.16s}
 .shop:nth-child(6){animation-delay:.2s}.shop:nth-child(n+7){animation-delay:.24s}
-@keyframes dot-pulse{0%,100%{box-shadow:0 0 0 4px rgba(18,144,95,.18)}50%{box-shadow:0 0 0 7px rgba(18,144,95,.05)}}
-.dot{animation:dot-pulse 2.4s ease-in-out infinite}
+/* Transform, not box-shadow: the old pulse repainted every frame forever and
+   kept a cheap phone's GPU awake; scale runs on the compositor. */
+@keyframes dot-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+.dot{display:inline-block;animation:dot-pulse 2.4s ease-in-out infinite}
 summary{transition:background-color .18s ease}
 summary::after{transition:transform .25s ease}
 details[open] summary::after{transform:translateY(-50%) rotate(180deg)}
@@ -299,7 +314,7 @@ details[open] summary::after{transform:translateY(-50%) rotate(180deg)}
       </ul>
     </div>
     <div class="phones" aria-hidden="true">
-      <div class="phone back"><img data-shot="b" src="img/repair-my.webp" width="480" height="853" alt="" decoding="async"></div>
+      <div class="phone back"><img data-shot="b" src="img/repair-my.webp" width="480" height="853" alt="" decoding="async" fetchpriority="low"></div>
       <div class="phone"><img data-shot="a" src="img/pos-my.webp" width="480" height="853" alt="" fetchpriority="high"></div>
     </div>
   </div>

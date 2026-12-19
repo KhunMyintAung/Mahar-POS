@@ -5,13 +5,18 @@ import { MaharLogo } from "@/components/MaharLogo";
 import { Activity, BarChart3, Bot, Building2, CreditCard, HeartHandshake, Mail, Megaphone, RefreshCw, Search, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
 import { Button, Card, Input, Modal, Select, Spinner } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
-import { AdminShops } from "@/components/AdminShops";
-import { AdminProPayments } from "@/components/AdminProPayments";
-import { AdminEmail } from "@/components/AdminEmail";
-import { AdminOverview } from "@/components/AdminOverview";
-import { AdminAnnouncement } from "@/components/AdminAnnouncement";
-import { AdminCommunity } from "@/components/AdminCommunity";
-import { AdminAiQuestions } from "@/components/AdminAiQuestions";
+import dynamic from "next/dynamic";
+
+// Each tab is its own chunk, loaded when opened: the overview carries recharts
+// and the other tabs are never opened on most visits, so none of them belong
+// in the admin page's first bundle.
+const AdminOverview = dynamic(() => import("@/components/AdminOverview").then((m) => m.AdminOverview));
+const AdminShops = dynamic(() => import("@/components/AdminShops").then((m) => m.AdminShops));
+const AdminProPayments = dynamic(() => import("@/components/AdminProPayments").then((m) => m.AdminProPayments));
+const AdminEmail = dynamic(() => import("@/components/AdminEmail").then((m) => m.AdminEmail));
+const AdminAnnouncement = dynamic(() => import("@/components/AdminAnnouncement").then((m) => m.AdminAnnouncement));
+const AdminCommunity = dynamic(() => import("@/components/AdminCommunity").then((m) => m.AdminCommunity));
+const AdminAiQuestions = dynamic(() => import("@/components/AdminAiQuestions").then((m) => m.AdminAiQuestions));
 
 type Tab = "overview" | "shops" | "payments" | "users" | "activity" | "email" | "announcement" | "community" | "ai";
 const TABS: { key: Tab; label: string; icon: typeof Users }[] = [

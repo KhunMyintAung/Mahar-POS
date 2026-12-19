@@ -13,7 +13,7 @@ import { parseSettingValue } from "@/lib/settingJson";
 export const GET = withAuth(null, async ({ req, user }) => {
   // The shop's own details, so a printed slip can carry them. Anyone signed in already
   // belongs to this business, so there is nothing here they may not see.
-  const [business, branches, moduleSetting, printSetting, pawnSetting, partnerSetting] = await Promise.all([
+  const [business, branches, settings] = await Promise.all([
     prisma.business.findUnique({
       where: { id: user.businessId },
       select: { name: true, phone: true, address: true, city: true, currency: true, timezone: true, logoUrl: true, proUntil: true, proTier: true },
@@ -26,23 +26,20 @@ export const GET = withAuth(null, async ({ req, user }) => {
       },
       select: { id: true, name: true, code: true },
     }),
-    prisma.systemSetting.findUnique({
-      where: { businessId_key: { businessId: user.businessId, key: "modules" } },
-      select: { value: true },
-    }),
-    prisma.systemSetting.findUnique({
-      where: { businessId_key: { businessId: user.businessId, key: THIRD_PARTY_PRINT_KEY } },
-      select: { value: true },
-    }),
-    prisma.systemSetting.findUnique({
-      where: { businessId_key: { businessId: user.businessId, key: PAWN_SETTINGS_KEY } },
-      select: { value: true },
-    }),
-    prisma.systemSetting.findUnique({
-      where: { businessId_key: { businessId: user.businessId, key: PARTNER_SHOP_SETTINGS_KEY } },
-      select: { value: true },
+    // The four settings this screen keys off, in one read rather than four.
+    prisma.systemSetting.findMany({
+      where: {
+        businessId: user.businessId,
+        key: { in: ["modules", THIRD_PARTY_PRINT_KEY, PAWN_SETTINGS_KEY, PARTNER_SHOP_SETTINGS_KEY] },
+      },
+      select: { key: true, value: true },
     }),
   ]);
+  const settingOf = (key: string) => settings.find((row: { key: string }) => row.key === key);
+  const moduleSetting = settingOf("modules");
+  const printSetting = settingOf(THIRD_PARTY_PRINT_KEY);
+  const pawnSetting = settingOf(PAWN_SETTINGS_KEY);
+  const partnerSetting = settingOf(PARTNER_SHOP_SETTINGS_KEY);
 
   let modules = parseModuleAccess({ miniMartEnabled: true });
   if (moduleSetting) {

@@ -10,8 +10,11 @@ export const GET = withAuth("income_expense.view", async ({ req, user }) => {
   const type = req.nextUrl.searchParams.get("type") ?? undefined;
   // Every shop has the eight standard daily categories; one opened before they existed gets
   // them the first time the list is read.
-  await prisma.$transaction((tx) => ensureStandardCategories(tx, user.businessId));
-  const hidden: (string | null)[] = hiddenStandardKeys((await loadModuleAccess(user.businessId)).features);
+  const [, access] = await Promise.all([
+    prisma.$transaction((tx) => ensureStandardCategories(tx, user.businessId)),
+    loadModuleAccess(user.businessId),
+  ]);
+  const hidden: (string | null)[] = hiddenStandardKeys(access.features);
   const categories = (await prisma.category.findMany({
     where: { businessId: user.businessId, active: true, ...(type ? { type } : {}) },
     orderBy: { name: "asc" },

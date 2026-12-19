@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
 import { Sparkles, Check, Copy, Upload, Clock, X } from "lucide-react";
 import { Button, Card, CardTitle, Modal, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
@@ -133,7 +132,7 @@ function Qr({ payload, label }: { payload: string; label: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     let live = true;
-    QRCode.toDataURL(payload, { errorCorrectionLevel: "M", margin: 2, width: 420, color: { dark: "#111827", light: "#ffffff" } })
+    import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(payload, { errorCorrectionLevel: "M", margin: 2, width: 420, color: { dark: "#111827", light: "#ffffff" } }))
       .then((url) => { if (live) setSrc(url); })
       .catch(() => { if (live) setSrc(""); });
     return () => { live = false; };

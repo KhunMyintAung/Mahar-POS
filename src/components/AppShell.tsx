@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { MaharLogo } from "@/components/MaharLogo";
 import Image from "next/image";
@@ -327,7 +327,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const miniMartEnabled = me?.modules.miniMartEnabled ?? false;
   const walletsEnabled = me?.modules.walletsEnabled ?? true;
   const playEdition = me?.edition === "PLAY";
-  const featureEnabled = (feature: FeatureKey) => (me?.modules.features[feature] ?? false) && !(deviceShop && DEVICE_OFF.includes(feature));
+  const featureEnabled = useCallback(
+    (feature: FeatureKey) => (me?.modules.features[feature] ?? false) && !(deviceShop && DEVICE_OFF.includes(feature)),
+    [me, deviceShop]
+  );
+  const hasPerm = useCallback((perm: string) => me?.user.permissions.includes(perm) ?? false, [me]);
+  const authValue = useMemo(() => ({
+    me,
+    hasPerm,
+    branches: me?.branches ?? [],
+    defaultBranchId: me?.branches[0]?.id ?? "",
+    miniMartEnabled,
+    walletsEnabled,
+    moduleMode: me?.modules.mode ?? "WALLET_ONLY" as const,
+    featureEnabled,
+    phoneShop: me ? isPhoneShop(me.modules) : false,
+    playEdition,
+    refreshAuth,
+  }), [me, hasPerm, miniMartEnabled, walletsEnabled, featureEnabled, playEdition, refreshAuth]);
   const blockedModulePath = [...NAV, ...WALLET_TABS, ...COMPAT_WALLET_PAGES].some(
     (item) => {
       const alternative = "alternativeAccess" in item ? item.alternativeAccess : undefined;
@@ -368,7 +385,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const hasPerm = (p: string) => me.user.permissions.includes(p);
   const tabAllowed = (t: NavTab) => (hasPerm(t.perm) && featureEnabled(t.feature)) ||
     Boolean(t.alternativeAccess && hasPerm(t.alternativeAccess.perm) && featureEnabled(t.alternativeAccess.feature));
   const visibleNav = NAV.flatMap((n): NavItem[] => {
@@ -512,21 +528,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AuthCtx.Provider
-      value={{
-        me,
-        hasPerm,
-        branches: me.branches,
-        defaultBranchId: me.branches[0]?.id ?? "",
-        miniMartEnabled,
-        walletsEnabled,
-        moduleMode: me.modules.mode,
-        featureEnabled,
-        phoneShop: isPhoneShop(me.modules),
-        playEdition,
-        refreshAuth,
-      }}
-    >
+    <AuthCtx.Provider value={authValue}>
       <ToastProvider>
         <CloudPrintNotices />
         <div className="flex min-h-screen">

@@ -672,6 +672,9 @@ model WalletLedgerEntry {
 
   @@index([walletId, createdAt])
   @@index([refType, refId])
+  // The dashboard and reports sum a shop's entries for a day; without this that
+  // is a scan of every entry the shop has ever made.
+  @@index([businessId, createdAt])
 }
 
 model WalletTransfer {
@@ -747,6 +750,9 @@ model ReceivablePayment {
   notes        String?
   createdById  String
   createdAt    DateTime   @default(now())
+
+  @@index([receivableId, date])
+  @@index([date])
 }
 
 model Payable {
@@ -787,6 +793,9 @@ model PayablePayment {
   notes       String?
   createdById String
   createdAt   DateTime @default(now())
+
+  @@index([payableId, date])
+  @@index([date])
 }
 
 model Category {
@@ -1004,6 +1013,8 @@ model Item {
   @@unique([businessId, sku])
   @@index([businessId, name])
   @@index([businessId, model])
+  // The Items screen and the till read the catalogue newest first.
+  @@index([businessId, createdAt])
 }
 
 /// A barcode besides Item.barcode that belongs to the same item. Scanning any of them takes
@@ -1103,6 +1114,10 @@ model PurchaseLine {
   quantity   Int
   unitCost   BigInt
   lineTotal  BigInt
+
+  @@index([purchaseId])
+  // Each item's latest purchase price is read per item on the Items screen.
+  @@index([itemId])
 }
 
 model Sale {
@@ -1168,6 +1183,9 @@ model SaleLine {
    * Free text for this line, e.g. the IMEI or what the customer traded in.
    */
   note              String?
+
+  @@index([saleId])
+  @@index([itemId])
 }
 
 /// One unit of an IMEI-tracked item (a phone), from the day it comes in to the day it leaves.
@@ -1206,6 +1224,8 @@ model ItemSerial {
 
   @@unique([businessId, imei])
   @@index([businessId, itemId, status])
+  // The till loads every unit on the shelf (status, in its branch) at open.
+  @@index([businessId, status, branchId])
   @@index([saleId])
   @@index([purchaseId])
 }

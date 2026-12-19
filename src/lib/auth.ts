@@ -60,10 +60,21 @@ export async function getAuthUser(): Promise<AuthUser | null> {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
+  // Every API request pays for this lookup, so it reads only what AuthUser carries —
+  // not the whole user row (password hash, telegram secrets) or the whole role.
   const session = await prisma.authSession.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: {
-      user: { include: { role: true, branches: true } },
+    select: {
+      revokedAt: true,
+      expiresAt: true,
+      user: {
+        select: {
+          id: true, businessId: true, name: true, username: true,
+          allBranches: true, commissionRate: true, active: true, deletedAt: true,
+          role: { select: { name: true, permissions: true } },
+          branches: { select: { branchId: true } },
+        },
+      },
     },
   });
   if (!session || session.revokedAt || session.expiresAt < new Date()) return null;

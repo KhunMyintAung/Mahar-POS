@@ -18,6 +18,7 @@ import {
 import { BarcodeScannerModal, scanningSupported } from "@/components/BarcodeScanner";
 import { printSaleReceipt } from "@/lib/slipPrint";
 import { PageActions, PageHeader } from "@/components/PageHeader";
+import { useLanguage } from "@/components/LanguageProvider";
 import { BrandChip } from "@/components/BrandChip";
 import { RepairHandBack, type HandBackJob } from "@/components/RepairHandBack";
 import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
@@ -159,6 +160,7 @@ function cashSuggestions(total: number) {
 
 export default function PosPage() {
   const cur = useCurrency();
+  const language = useLanguage();
   const [items, setItems] = useState<Item[] | null>(null);
   const [topupCards, setTopupCards] = useState<PosTopupCard[]>([]);
   // Phone models the shop carries, to suggest when a cover is sold "for" a phone.
@@ -1037,7 +1039,7 @@ export default function PosPage() {
             cashier never scrolls the page to see what the sale comes to. Its height leaves
             room for the top bar above it, or the button would start below the screen. */}
         <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-zinc-900 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-4.5rem)]">
-          <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-3 py-2.5 dark:border-white/10">
+          <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-3 py-2 dark:border-white/10">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <ShoppingCart size={16} className="text-brand-600 dark:text-brand-300" />Cart
               {cart.length > 0 && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{cart.reduce((sum, line) => sum + line.quantity, 0)}</span>}
@@ -1057,9 +1059,9 @@ export default function PosPage() {
               <button type="button" className="shrink-0 font-medium hover:underline" onClick={() => setOnlineOrder(null)}>Unlink</button>
             </div>
           )}
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
           {cart.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Add items from the list</p>
+            <p className="py-3 text-center text-xs text-gray-400">Add items from the list</p>
           ) : (
             <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto dark:divide-white/10 lg:max-h-none lg:overflow-visible">
               {/* Phone-model suggestions for the "which phone" box on a cover line. */}
@@ -1231,62 +1233,64 @@ export default function PosPage() {
                 ))}
               </div>
               {outsideMode === "PAID" && (
-                <Select label="Paid out of" value={outsideWalletId} onChange={(event) => setOutsideWalletId(event.target.value)}>
+                <div><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Paid out of</span><Select aria-label="Paid out of" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={outsideWalletId} onChange={(event) => setOutsideWalletId(event.target.value)}>
                   <option value="">Choose…</option>
                   {wallets.filter((wallet) => wallet.currency === cur).map((wallet) => (
                     <option key={wallet.id} value={wallet.id}>{wallet.name} ({fmtMoney(wallet.currentBalance)})</option>
                   ))}
-                </Select>
+                </Select></div>
               )}
-              <Input label={outsideMode === "OWE" ? "Shop owed (Credit & Payable)" : "Shop name (optional)"} value={outsideShop} onChange={(event) => setOutsideShop(event.target.value)} />
+              <div><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">{outsideMode === "OWE" ? "Shop owed (Credit & Payable)" : "Shop name (optional)"}</span><Input aria-label={outsideMode === "OWE" ? "Shop owed (Credit & Payable)" : "Shop name (optional)"} className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={outsideShop} onChange={(event) => setOutsideShop(event.target.value)} /></div>
               <p className="text-[11px] text-gray-500 dark:text-zinc-400">{"Profit on these = selling price − the other shop's price."}</p>
             </div>
           )}
 
-          <div className="space-y-2 border-t border-gray-100 pt-2.5 dark:border-white/10">
-            <div className="flex items-end gap-2">
+          <div className="space-y-2 border-t border-gray-100 pt-2 dark:border-white/10">
+            <div className="flex items-end gap-1.5">
               <div className="min-w-0 flex-1">
-                <Select label="Customer" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+                <span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Customer</span>
+                <Select aria-label="Customer" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
                   <option value="">Walk-in customer</option>
                   {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
                 </Select>
               </div>
               {hasPerm("customer.manage") && (
-                <Button variant="secondary" className="shrink-0" onClick={() => setNewCustomer({ name: "", phone: "" })} aria-label="New customer">
+                <Button variant="secondary" size="sm" className="h-9 shrink-0 px-2.5" onClick={() => setNewCustomer({ name: "", phone: "" })} aria-label="New customer">
                   <Plus size={16} />
                 </Button>
               )}
             </div>
-            <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-[11px] dark:bg-zinc-800 sm:text-xs">
+            <div data-no-i18n className="flex gap-1 rounded-lg bg-gray-100 p-0.5 text-xs dark:bg-zinc-800">
               {([
-                ["full", "Full", "bg-emerald-600 text-white"],
-                ["partial", "Partial", "bg-brand-600 text-white"],
-                ["credit", "Credit", "bg-amber-600 text-white"],
-              ] as const).map(([mode, label, on]) => (
-                <button key={mode} type="button" onClick={() => setPayMode(mode)} className={cn("min-h-9 min-w-0 flex-1 rounded-md px-1 py-1.5 font-semibold sm:px-2", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-zinc-300")}>
-                  {label}
+                ["full", { en: "Full", mm: "အပြည့်", th: "เต็ม" }, { en: "Full payment", mm: "အပြည့်ပေးချေမည်", th: "ชำระเต็มจำนวน" }, "bg-emerald-600 text-white"],
+                ["partial", { en: "Partial", mm: "တစ်စိတ်တစ်ပိုင်း", th: "บางส่วน" }, { en: "Partial payment", mm: "တစ်စိတ်တစ်ပိုင်း ပေးချေမည်", th: "ชำระบางส่วน" }, "bg-brand-600 text-white"],
+                ["credit", { en: "Credit", mm: "အကြွေး", th: "เครดิต" }, { en: "Credit", mm: "အကြွေးဖြင့် ရောင်းမည်", th: "ขายเชื่อ" }, "bg-amber-600 text-white"],
+              ] as const).map(([mode, label, fullLabel, on]) => (
+                <button key={mode} type="button" aria-label={fullLabel[language]} aria-pressed={payMode === mode} onClick={() => setPayMode(mode)} className={cn("h-9 min-w-0 flex-1 truncate whitespace-nowrap rounded-md px-1 font-semibold leading-none", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-zinc-300")}>
+                  {label[language]}
                 </button>
               ))}
             </div>
-            {payMode === "partial" && <Input label="Amount received now" value={partialAmount} onChange={(event) => setPartialAmount(event.target.value)} inputMode="decimal" />}
+            {payMode === "partial" && <div><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Amount received now</span><Input aria-label="Amount received now" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={partialAmount} onChange={(event) => setPartialAmount(event.target.value)} inputMode="decimal" /></div>}
             {partialOver && <p className="text-xs font-medium text-red-600 dark:text-red-400">{`Amount received now is more than the total (${goodsTotal.toLocaleString()} MMK). Lower it, or choose Full.`}</p>}
             {payMode === "full" && (
               <>
-                <Input label="Cash received (optional)" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} inputMode="decimal" />
-                <div className="flex flex-wrap gap-1.5">
+                <div><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Cash received (optional)</span><Input aria-label="Cash received (optional)" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} inputMode="decimal" /></div>
+                <div className="flex flex-wrap gap-1">
                   {cashSuggestions(total).map((amount) => (
-                    <button key={amount} type="button" onClick={() => setCashReceived(amount.toString())} className="rounded-lg border border-gray-300 px-2 py-1 text-xs tabular-nums dark:border-white/15">
+                    <button key={amount} type="button" onClick={() => setCashReceived(amount.toString())} className="flex min-h-9 items-center rounded-lg border border-gray-300 px-2 text-xs tabular-nums dark:border-white/15">
                       {amount.toLocaleString()}
                     </button>
                   ))}
                 </div>
                 {cashReceived && received < total && <p className="text-xs text-red-600 dark:text-red-400">Cash received is less than the total.</p>}
-                {cashReceived && received >= total && <p className="text-sm font-semibold text-green-600 dark:text-green-400">Change: {change.toLocaleString()} MMK</p>}
+                {cashReceived && received >= total && <p className="text-xs font-semibold text-green-600 dark:text-green-400">Change: {change.toLocaleString()} MMK</p>}
               </>
             )}
             {paidAmount > 0 && (
               <div>
-                <Select label={split ? "First wallet" : "Receive into wallet"} value={walletId} onChange={(event) => setWalletId(event.target.value)}>
+                <span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">{split ? "First wallet" : "Receive into wallet"}</span>
+                <Select aria-label={split ? "First wallet" : "Receive into wallet"} className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={walletId} onChange={(event) => setWalletId(event.target.value)}>
                   {wallets.filter((wallet) => wallet.currency === cur).map((wallet) => (
                     <option key={wallet.id} value={wallet.id}>{wallet.name} ({fmtMoney(wallet.currentBalance)})</option>
                   ))}
@@ -1307,15 +1311,17 @@ export default function PosPage() {
               </button>
             )}
             {split && (
-              <div className="space-y-2 rounded-lg border border-gray-200 p-2 dark:border-white/15">
-                <div className="grid grid-cols-2 gap-2">
-                  <Select label="Second wallet" value={wallet2Id} onChange={(event) => setWallet2Id(event.target.value)}>
+              <div className="space-y-1.5 rounded-lg border border-gray-200 p-2 dark:border-white/15">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="min-w-0"><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Second wallet</span>
+                  <Select aria-label="Second wallet" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={wallet2Id} onChange={(event) => setWallet2Id(event.target.value)}>
                     <option value="">Choose…</option>
                     {wallets.filter((wallet) => wallet.currency === cur && wallet.id !== walletId).map((wallet) => (
                       <option key={wallet.id} value={wallet.id}>{wallet.name}</option>
                     ))}
-                  </Select>
-                  <Input label="Amount" value={splitAmount} onChange={(event) => setSplitAmount(event.target.value)} inputMode="decimal" />
+                  </Select></div>
+                  <div className="min-w-0"><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Amount</span>
+                  <Input aria-label="Amount" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={splitAmount} onChange={(event) => setSplitAmount(event.target.value)} inputMode="decimal" /></div>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-gray-500 dark:text-zinc-400">First wallet gets <b className="tabular-nums text-gray-800 dark:text-zinc-200">{part1.toLocaleString()}</b> MMK</span>
@@ -1336,12 +1342,12 @@ export default function PosPage() {
           </div>
 
           {/* Pinned foot: subtotal, discount, total and the button, always on screen. */}
-          <div className="shrink-0 space-y-2 border-t border-gray-200 bg-gray-50/80 px-3 py-2.5 dark:border-white/10 dark:bg-zinc-950/40">
+          <div className="shrink-0 space-y-1.5 border-t border-gray-200 bg-gray-50/80 p-3 dark:border-white/10 dark:bg-zinc-950/40">
             <div className="flex items-center justify-between gap-2 text-xs text-gray-600 dark:text-zinc-400">
               <span>Subtotal <b className="tabular-nums text-gray-900 dark:text-zinc-100">{subtotal.toLocaleString()}</b></span>
               <label className="flex items-center gap-1.5">
                 Discount
-                <input value={discount} onChange={(event) => setDiscount(event.target.value)} className="h-7 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-100" inputMode="decimal" />
+                <input value={discount} onChange={(event) => setDiscount(event.target.value)} className="h-9 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-100" inputMode="decimal" />
               </label>
             </div>
             {disc > goodsSubtotal && <p className="text-xs text-red-600 dark:text-red-400">Discount cannot exceed subtotal.</p>}
@@ -1354,9 +1360,9 @@ export default function PosPage() {
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-zinc-400">Total</div>
-                <div className="truncate text-xl font-bold tabular-nums text-brand-600 dark:text-brand-300">{total.toLocaleString()} <span className="text-xs font-semibold text-gray-500 dark:text-zinc-400">MMK</span></div>
+                <div className="truncate text-lg font-bold leading-tight tabular-nums text-brand-600 dark:text-brand-300">{total.toLocaleString()} <span className="text-xs font-semibold text-gray-500 dark:text-zinc-400">MMK</span></div>
               </div>
-              <Button className="min-h-11 shrink-0 px-5" disabled={busy || !canCheckout} onClick={() => setReviewOpen(true)}>
+              <Button className="min-h-10 shrink-0 px-4" disabled={busy || !canCheckout} onClick={() => setReviewOpen(true)}>
                 Review sale
               </Button>
             </div>

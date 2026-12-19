@@ -29,13 +29,14 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     ...(sp.get("categoryId") ? { categoryId: sp.get("categoryId")! } : {}),
     ...(sp.get("active") === "1" ? { active: true } : {}),
   };
-  const [items, total] = await Promise.all([
+  const [items, total, catRows] = await Promise.all([
     prisma.item.findMany({
       where,
       include: {
         category: { select: { name: true, parentId: true } },
         unit: { select: { name: true } },
-        stockLevels: true,
+        // Only what the screens read of a level: which branch, how many.
+        stockLevels: { select: { branchId: true, quantity: true } },
         barcodes: { select: { code: true }, orderBy: { code: "asc" as const } },
         modelTags: { select: { name: true }, orderBy: { name: "asc" as const } },
         purchaseLines: showLatest ? {
@@ -50,13 +51,14 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
       skip, take,
     }),
     prisma.item.count({ where }),
+    // The category tree, for the whole path below (Phone › Second › iPhone), so a
+    // brand filed under Second is still a second-hand phone at the till. It waits
+    // on nothing above, so it is read alongside rather than after.
+    prisma.itemCategory.findMany({
+      where: { businessId: user.businessId },
+      select: { id: true, name: true, parentId: true },
+    }),
   ]);
-  // A sub-category comes with the whole path (Phone › Second › iPhone), so a brand
-  // filed under Second is still a second-hand phone at the till.
-  const catRows = await prisma.itemCategory.findMany({
-    where: { businessId: user.businessId },
-    select: { id: true, name: true, parentId: true },
-  });
   const catById = new Map<string, CategoryNode>(catRows.map((c) => [c.id, c]));
   const withParent = items.map((it) => (it.category
     ? { ...it, category: { ...it.category, parentName: ancestorPath(it.category.parentId, catById) } }

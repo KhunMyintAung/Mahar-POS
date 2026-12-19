@@ -6,19 +6,10 @@ import { api } from "@/lib/client";
 import { ChevronRight, FileSpreadsheet, LayoutList, LocateFixed, MapPin, Printer, ShieldCheck, Sparkles, Store, TriangleAlert, UserCircle } from "lucide-react";
 import { Button, Card, CardTitle, Input, Spinner, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
-import { RepairVoucherSettingsCard } from "@/components/RepairVoucherSettingsCard";
-import { RepairPrintCard } from "@/components/RepairPrintCard";
 import { RepairFlowCard } from "@/components/RepairFlowCard";
 import { CurrencyCard } from "@/components/CurrencyCard";
 import { BusinessLogoCard } from "@/components/BusinessLogoCard";
-import { WarrantySettingsCard } from "@/components/WarrantySettingsCard";
 import { BranchesCard } from "@/components/BranchesCard";
-import { PrinterPaperCard } from "@/components/PrinterPaperCard";
-import { ThirdPartyPrintCard } from "@/components/ThirdPartyPrintCard";
-import { GsheetSyncCard } from "@/components/GsheetSyncCard";
-import { NetModeCard, PushNotifyCard } from "@/components/NetModeBar";
-import { DeviceShopCard } from "@/components/DeviceShopCard";
-import { DeviceShopAllowCard } from "@/components/DeviceShopAllowCard";
 import { isDeviceShop } from "@/lib/device";
 import {
   defaultFeaturesForMode,
@@ -29,10 +20,26 @@ import {
   type FeatureVisibility,
 } from "@/lib/modules";
 import { PageHeader } from "@/components/PageHeader";
-import { ProUpgradeCard } from "@/components/ProUpgradeCard";
-import { PawnSettingsCard } from "@/components/PawnSettingsCard";
-import { PartnerShopSettingsCard } from "@/components/PartnerShopSettingsCard";
-import { McpTokensCard } from "@/components/McpTokensCard";
+import dynamic from "next/dynamic";
+
+// Cards on the Printing / Google Sheet / Menu / Account tabs, and the Pro
+// upgrade card behind ?upgrade=1, load when their tab opens rather than in
+// the Settings first bundle. The Shop tab cards stay static.
+const RepairVoucherSettingsCard = dynamic(() => import("@/components/RepairVoucherSettingsCard").then((m) => m.RepairVoucherSettingsCard));
+const RepairPrintCard = dynamic(() => import("@/components/RepairPrintCard").then((m) => m.RepairPrintCard));
+const WarrantySettingsCard = dynamic(() => import("@/components/WarrantySettingsCard").then((m) => m.WarrantySettingsCard));
+const PrinterPaperCard = dynamic(() => import("@/components/PrinterPaperCard").then((m) => m.PrinterPaperCard));
+const ThirdPartyPrintCard = dynamic(() => import("@/components/ThirdPartyPrintCard").then((m) => m.ThirdPartyPrintCard));
+const GsheetSyncCard = dynamic(() => import("@/components/GsheetSyncCard").then((m) => m.GsheetSyncCard));
+const DeviceShopCard = dynamic(() => import("@/components/DeviceShopCard").then((m) => m.DeviceShopCard));
+const DeviceShopAllowCard = dynamic(() => import("@/components/DeviceShopAllowCard").then((m) => m.DeviceShopAllowCard));
+const ProUpgradeCard = dynamic(() => import("@/components/ProUpgradeCard").then((m) => m.ProUpgradeCard));
+const PawnSettingsCard = dynamic(() => import("@/components/PawnSettingsCard").then((m) => m.PawnSettingsCard));
+const PartnerShopSettingsCard = dynamic(() => import("@/components/PartnerShopSettingsCard").then((m) => m.PartnerShopSettingsCard));
+const McpTokensCard = dynamic(() => import("@/components/McpTokensCard").then((m) => m.McpTokensCard));
+const NetModeCard = dynamic(() => import("@/components/NetModeBar").then((m) => m.NetModeCard));
+const PushNotifyCard = dynamic(() => import("@/components/NetModeBar").then((m) => m.PushNotifyCard));
+
 interface SettingsData {
   business: { id: string; name: string; logoUrl?: string | null; phone?: string; address?: string; telegram?: string; website?: string; websiteLabel?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null; currency: string; timezone: string };
   settings: Record<string, Record<string, unknown>>;

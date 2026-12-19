@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Languages } from "lucide-react";
 import { cn } from "./ui";
 import { TH } from "@/lib/i18n/th";
@@ -2600,10 +2600,22 @@ let shopCurrency = "MMK";
 
 /** A label in the language and the shop's currency. Text naming two currencies (a THB/MMK
  *  exchange) is about those currencies, not the shop's, so it is left as written. */
+const localizeCache = new Map<string, string>();
+
 function localize(value: string, language: Language) {
+  if (!/[A-Za-z]/.test(value)) return value;
+  const key = `${language}|${shopCurrency}|${value}`;
+  const cached = localizeCache.get(key);
+  if (cached !== undefined) return cached;
   const out = translateTo(value, language);
-  if (shopCurrency === "MMK" || !/\bMMK\b/.test(value) || /\b(THB|USD)\b/.test(value)) return out;
-  return inCurrency(out, shopCurrency).replace(/ကျပ်/g, shopCurrency);
+  const result = shopCurrency === "MMK" || !/\bMMK\b/.test(value) || /\b(THB|USD)\b/.test(value)
+    ? out
+    : inCurrency(out, shopCurrency).replace(/ကျပ်/g, shopCurrency);
+  // Labels repeat; one-off text (names, amounts in a label) does not, so the
+  // cache is cleared rather than allowed to grow for the whole session.
+  if (localizeCache.size > 4000) localizeCache.clear();
+  localizeCache.set(key, result);
+  return result;
 }
 
 /** True when the text on screen is the English original or one of its translations, so a
@@ -2611,11 +2623,7 @@ function localize(value: string, language: Language) {
 const isOwnTranslation = (current: string, original: string) =>
   current === original || LANGUAGES.some((l) => current === localize(original, l));
 
-function translate(value: string) {
-  const trimmed = value.trim();
-  const exact = MM[trimmed];
-  if (exact) return value.replace(trimmed, exact);
-  const patterns: Array<[RegExp, (...matches: string[]) => string]> = [
+const MM_PATTERNS: Array<[RegExp, (...matches: string[]) => string]> = [
     // Pro plan screen.
     [/^You are on (Pro|Fully Access) — (\d+) days? left\.$/, (level, n) => `သင်သည် ${level} တွင် ရှိပါသည် — ${n} ရက် ကျန်ပါသည်။`],
     [/^Your payment for (Pro|Fully Access), (\d+) months? is being checked\. It turns on once it is confirmed\.$/, (level, n) => `သင့် ${level} ${n} လ ငွေပေးချေမှုကို စစ်ဆေးနေပါသည်။ အတည်ပြုပြီးတာနှင့် ဖွင့်ပေးပါမည်။`],
@@ -2817,7 +2825,12 @@ function translate(value: string) {
     [/^Cash given for (.+)$/, (ref) => `${ref} ချေးငွေ ထုတ်ပေး`],
     [/^(\S+) sale receipt$/, (ref) => `${ref} အရောင်း ငွေရ`],
   ];
-  for (const [pattern, formatter] of patterns) {
+
+function translate(value: string) {
+  const trimmed = value.trim();
+  const exact = MM[trimmed];
+  if (exact) return value.replace(trimmed, exact);
+  for (const [pattern, formatter] of MM_PATTERNS) {
     const match = trimmed.match(pattern);
     if (match) return value.replace(trimmed, formatter(...match.slice(1)));
   }
@@ -2844,11 +2857,15 @@ function applyLanguage(root: ParentNode, language: Language) {
     node = walker.nextNode();
   }
 
-  const elements = root instanceof Element ? [root, ...root.querySelectorAll("*")] : [...root.querySelectorAll("*")];
+  const withAttributes = root.querySelectorAll("[placeholder], [title], [aria-label]");
+  const elements = root instanceof Element && (root.hasAttribute("placeholder") || root.hasAttribute("title") || root.hasAttribute("aria-label"))
+    ? [root, ...withAttributes]
+    : [...withAttributes];
   for (const element of elements) {
+    if (element.closest("[data-no-i18n]")) continue;
     for (const attribute of ["placeholder", "title", "aria-label"]) {
       const current = element.getAttribute(attribute);
-      if (!current || element.closest("[data-no-i18n]")) continue;
+      if (!current) continue;
       let stored = originalAttributes.get(element);
       if (!stored) {
         stored = new Map();
@@ -2913,11 +2930,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     };
   }, [language, currency]);
 
-  function setLanguage(next: Language) {
+  const setLanguage = useCallback((next: Language) => {
     localStorage.setItem("wn-language", next);
     try { if (account.current) localStorage.setItem(accountKey(account.current), next); } catch { /* private mode */ }
     setLanguageState(next);
-  }
+  }, []);
 
   /** On sign-in: the language this user picked on this device, or else the one their shop's
    *  main currency stands for (THB Thai, USD English, MMK Myanmar). The device may have been
@@ -2931,11 +2948,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLanguageState(next);
   }, []);
 
-  return (
-    <LanguageContext.Provider value={{ language, setLanguage, setCurrency, setAccount }}>
-      {children}
-    </LanguageContext.Provider>
+  const value = useMemo(
+    () => ({ language, setLanguage, setCurrency, setAccount }),
+    [language, setLanguage, setAccount]
   );
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
 export function LanguageSwitch({ className }: { className?: string }) {

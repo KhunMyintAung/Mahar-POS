@@ -35,23 +35,26 @@ export const GET = withAuth("sale.view", async ({ req, user }) => {
     }),
   ]);
   const customerIds = [...new Set(sales.map((s) => s.customerId).filter(Boolean))] as string[];
-  const customers = await prisma.contact.findMany({
-    where: { id: { in: customerIds }, businessId: user.businessId },
-    select: { id: true, name: true },
-  });
-  const byId = new Map(customers.map((c) => [c.id, c.name]));
   // The cashier's name goes on a reprinted slip, as it did on the original.
   const cashierIds = [...new Set(sales.map((s) => s.createdById))];
-  const cashiers = await prisma.user.findMany({
-    where: { id: { in: cashierIds }, businessId: user.businessId },
-    select: { id: true, name: true },
-  });
+  // Customer names, cashier names and the IMEIs each line sold (so a reprint shows
+  // them as the original slip did) — three reads that wait on none of each other.
+  const [customers, cashiers, serials] = await Promise.all([
+    prisma.contact.findMany({
+      where: { id: { in: customerIds }, businessId: user.businessId },
+      select: { id: true, name: true },
+    }),
+    prisma.user.findMany({
+      where: { id: { in: cashierIds }, businessId: user.businessId },
+      select: { id: true, name: true },
+    }),
+    prisma.itemSerial.findMany({
+      where: { businessId: user.businessId, saleId: { in: sales.map((s) => s.id) } },
+      select: { saleLineId: true, imei: true },
+    }),
+  ]);
+  const byId = new Map(customers.map((c) => [c.id, c.name]));
   const cashierById = new Map(cashiers.map((c) => [c.id, c.name]));
-  // The IMEIs each line sold, so a reprint shows them as the original slip did.
-  const serials = await prisma.itemSerial.findMany({
-    where: { businessId: user.businessId, saleId: { in: sales.map((s) => s.id) } },
-    select: { saleLineId: true, imei: true },
-  });
   const imeisByLine = new Map<string, string[]>();
   for (const u of serials) if (u.saleLineId) imeisByLine.set(u.saleLineId, [...(imeisByLine.get(u.saleLineId) ?? []), u.imei]);
   // Profit and unit cost go to those who may see costs; a cashier gets 0 and the page shows "—".

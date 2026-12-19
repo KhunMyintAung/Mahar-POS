@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { MaharLogo } from "@/components/MaharLogo";
-import QRCode from "qrcode";
 import {
   ExternalLink, Globe2, HeartHandshake, MessageCircle, MessageSquareHeart,
   QrCode, ShieldCheck, Smartphone, Star, Trophy,
@@ -28,12 +27,12 @@ function DonationCard({ item }: { item: Donation }) {
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(item.payload, {
+    import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(item.payload, {
       errorCorrectionLevel: "M",
       margin: 2,
       width: 520,
       color: { dark: "#111827", light: "#ffffff" },
-    }).then((url) => {
+    })).then((url) => {
       if (active) setQr(url);
     }).catch(() => {
       if (active) setQr("");

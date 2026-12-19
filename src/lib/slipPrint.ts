@@ -9,7 +9,6 @@
  *  the slip is written into it when it is ready (the voucher's QR code takes a moment).
  */
 
-import QRCode from "qrcode";
 import type { ReceiptData } from "@/components/SaleReceipt";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
 import type { RepairStatus } from "@/lib/repairStatus";
@@ -255,6 +254,7 @@ export async function printRepairVoucher(repair: RepairVoucherData & { costItems
   let qr = "";
   if (repair.trackUrl) {
     try {
+      const QRCode = (await import("qrcode")).default;
       qr = await QRCode.toDataURL(repair.trackUrl, { margin: 1, width: 240, errorCorrectionLevel: "M" });
     } catch {
       qr = "";

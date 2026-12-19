@@ -25,24 +25,26 @@ export const GET = withAuth("stock.view", async ({ req, user }) => {
     // that month. The two views cannot disagree about whether the day had movements.
     const period = date || month || "";
     const range = period ? periodFetchRange(period) : null;
-    const fetchedMovements = await prisma.stockMovement.findMany({
-      where: {
-        businessId: user.businessId,
-        ...branchScope(user),
-        ...(sp.get("itemId") ? { itemId: sp.get("itemId")! } : {}),
-        ...(range ? { createdAt: range } : {}),
-      },
-      include: { item: { select: { name: true, sku: true, costPrice: true, category: { select: { name: true, parentId: true } } } } },
-      orderBy: { createdAt: "desc" },
-      take: range ? 5000 : 100,
-    });
+    const [fetchedMovements, catRows] = await Promise.all([
+      prisma.stockMovement.findMany({
+        where: {
+          businessId: user.businessId,
+          ...branchScope(user),
+          ...(sp.get("itemId") ? { itemId: sp.get("itemId")! } : {}),
+          ...(range ? { createdAt: range } : {}),
+        },
+        include: { item: { select: { name: true, sku: true, costPrice: true, category: { select: { name: true, parentId: true } } } } },
+        orderBy: { createdAt: "desc" },
+        take: range ? 5000 : 100,
+      }),
+      // The category tree (Spare Parts › LCD), so the list can be narrowed to a
+      // category; it waits on nothing, so it is read alongside the movements.
+      prisma.itemCategory.findMany({
+        where: { businessId: user.businessId },
+        select: { id: true, name: true, parentId: true },
+      }),
+    ]);
     const movements = range ? filterByBusinessPeriod(fetchedMovements, period) : fetchedMovements;
-    // Each item's category with its main category's name (Spare Parts › LCD), so the list can be
-    // narrowed to a category; the cost price only for those who may see it.
-    const catRows = await prisma.itemCategory.findMany({
-      where: { businessId: user.businessId },
-      select: { id: true, name: true, parentId: true },
-    });
     const catById = new Map<string, CategoryNode>(catRows.map((c) => [c.id, c]));
     const seeCost = canSeeCost(user.permissions);
     // A delivery shows what each unit was bought for, the purchase no and the supplier.
@@ -77,21 +79,27 @@ export const GET = withAuth("stock.view", async ({ req, user }) => {
     })));
   }
 
-  const items = await prisma.item.findMany({
-    where: { businessId: user.businessId, deletedAt: null, trackStock: true },
-    include: {
-      stockLevels: true,
-      unit: { select: { name: true } },
-      category: { select: { name: true } },
-    },
-    orderBy: { name: "asc" },
-  });
-  // How many units of each tracked item have an IMEI recorded on the shelf.
-  const serialCounts = await prisma.itemSerial.groupBy({
-    by: ["itemId"],
-    where: { businessId: user.businessId, status: "IN_STOCK" },
-    _count: true,
-  });
+  // Only the fields the levels list carries, and the IMEI counts alongside
+  // rather than after: this read is the whole tracked catalogue.
+  const [items, serialCounts] = await Promise.all([
+    prisma.item.findMany({
+      where: { businessId: user.businessId, deletedAt: null, trackStock: true },
+      select: {
+        id: true, name: true, sku: true, minStock: true,
+        costPrice: true, sellingPrice: true, trackSerial: true,
+        stockLevels: { select: { branchId: true, quantity: true } },
+        unit: { select: { name: true } },
+        category: { select: { name: true } },
+      },
+      orderBy: { name: "asc" },
+    }),
+    // How many units of each tracked item have an IMEI recorded on the shelf.
+    prisma.itemSerial.groupBy({
+      by: ["itemId"],
+      where: { businessId: user.businessId, status: "IN_STOCK" },
+      _count: true,
+    }),
+  ]);
   const imeiCount = new Map(serialCounts.map((r) => [r.itemId, r._count]));
   const levels = items.map((it) => {
     const totalQty = it.stockLevels.reduce((a, l) => a + l.quantity, 0);

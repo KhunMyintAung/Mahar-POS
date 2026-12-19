@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import QRCode from "qrcode";
 import { fmtDateTime } from "@/lib/format";
 import type { AppLanguage } from "@/lib/currency";
 import type { RepairStatus } from "@/lib/repairStatus";
@@ -73,8 +72,9 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    if (data.trackUrl) {
-      QRCode.toDataURL(data.trackUrl, { margin: 1, width: 240, errorCorrectionLevel: "M" })
+    const trackUrl = data.trackUrl;
+    if (trackUrl) {
+      import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(trackUrl, { margin: 1, width: 240, errorCorrectionLevel: "M" }))
         .then((url) => { if (live) setQr(url); })
         .catch(() => { if (live) setQr(null); });
     }

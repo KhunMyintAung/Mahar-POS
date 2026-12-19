@@ -272,31 +272,50 @@ html[lang="my"] {
   }
 }
 
-/* Smoothness pass: short, cheap motion everywhere. Transform/opacity/background
-   only, so low-end phones stay at 60fps and nothing shifts layout. */
-html { scroll-behavior: smooth; }
-body { transition: background-color 0.2s ease, color 0.2s ease; }
+/* Smoothness pass: short, cheap motion, priced for a low-end phone. The costly
+   parts — animating the whole page root, box-shadow transitions (a repaint every
+   frame), backdrop blur over scrolling content, smooth-scrolling a long page —
+   run only where a mouse says the device can afford them (hover + fine pointer).
+   A touch phone gets instant pages, solid bars and colour-only transitions,
+   which is what makes it feel fast; the press feedback below stays everywhere. */
+@media (hover: hover) and (pointer: fine) {
+  html { scroll-behavior: smooth; }
+  /* Theme switch cross-fades instead of snapping (desktop only: the colour
+     transition repaints inherited text across the whole page). */
+  body { transition: background-color 0.2s ease, color 0.2s ease; }
+}
 
 :where(button, a, [role="button"], summary, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) {
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease,
-    box-shadow 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    opacity 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  /* Hover shadows ease in on a computer; on a phone the shadow simply appears,
+     so a tap never pays for fifteen shadow repaints. */
+  :where(button, a, [role="button"], summary, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) {
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+      box-shadow 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+  }
 }
 :where(button, [role="button"]):active:not(:disabled):not([aria-disabled="true"]):not([role="switch"]) {
   transform: scale(0.98);
 }
 :where(input, select, textarea) {
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-}
-:focus-visible {
-  transition: box-shadow 0.15s ease, outline-color 0.15s ease;
+  /* No box-shadow here: the focus ring lands at once instead of fading in. */
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-/* Page content settles in on navigation (the page root remounts inside <main>). */
+/* Page content settles in on navigation (the page root remounts inside <main>) —
+   computers only. Fading/sliding the entire page subtree forces one huge
+   composited layer and starts every screen at opacity 0, which is exactly the
+   heaviness a cheap phone shows; there the new screen is simply there. */
 @keyframes page-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
-main > * { animation: page-in 0.18s ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  main > * { animation: page-in 0.18s ease-out; }
+}
 
 /* Dialogs, toasts, menus. */
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
@@ -312,13 +331,30 @@ main > * { animation: page-in 0.18s ease-out; }
 .animate-modal-in { animation: modal-in 0.18s ease-out; }
 .animate-toast-in { animation: toast-in 0.18s ease-out; }
 
-/* Lists: rows respond to hover/touch without moving. */
-:where(.rtable, .grid-table) tbody > tr { transition: background-color 0.12s ease; }
-:where(.rtable, .grid-table) tbody > tr:hover {
-  background-color: color-mix(in srgb, var(--color-brand-50) 65%, transparent);
+/* Lists: rows respond to hover without moving. Mouse only — on touch the hover
+   state sticks after a tap and every row of a long list carries a transition. */
+@media (hover: hover) and (pointer: fine) {
+  :where(.rtable, .grid-table) tbody > tr { transition: background-color 0.12s ease; }
+  :where(.rtable, .grid-table) tbody > tr:hover {
+    background-color: color-mix(in srgb, var(--color-brand-50) 65%, transparent);
+  }
+  .dark :where(.rtable, .grid-table) tbody > tr:hover {
+    background-color: color-mix(in srgb, var(--color-night-800) 70%, transparent);
+  }
 }
-.dark :where(.rtable, .grid-table) tbody > tr:hover {
-  background-color: color-mix(in srgb, var(--color-night-800) 70%, transparent);
+
+/* Frosted bars on a phone: backdrop blur re-blurs everything scrolling under a
+   sticky bar on every frame, the single most expensive effect in the app on a
+   cheap GPU. Touch devices get the same bars solid (they were 90–95% opaque
+   already, so the look barely moves); the dialog scrim keeps its tint, unblurred.
+   These rules are unlayered, so they win over the Tailwind utilities. */
+@media (pointer: coarse) {
+  .backdrop-blur, .backdrop-blur-\[2px\] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .backdrop-blur { background-color: #fff; }
+  .dark .backdrop-blur { background-color: var(--color-night-900); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -335,49 +371,12 @@ main > * { animation: page-in 0.18s ease-out; }
   main > * { animation: none !important; }
 }
 
-/* Dark-mode defaults for things utilities don't reach: text selection, the
-   scrollbar, and native form controls (date/time pickers, select dropdowns,
+/* Dark-mode defaults for things utilities don't reach: text selection and
+   native form controls (date/time pickers, select dropdowns,
    placeholders, autofill) which otherwise render light on a dark page.
    color-scheme: dark (set on .dark above) does most of the native work. */
 .dark ::selection { background: var(--color-brand-800); color: #f4f4f5; }
 
-/* Scrollbars: thin, transparent track, quiet rounded thumb — never the thick
-   white Windows bar. Applies everywhere (page, sidebar/drawer, modal bodies,
-   table sideways scroll); areas that hide their bar with a utility class
-   ([scrollbar-width:none] / [&::-webkit-scrollbar]:hidden) still win on
-   specificity. Thumb colors ride on variables so light/dark swap together. */
-:root {
-  --scrollbar-thumb: #c3cad4;
-  --scrollbar-thumb-hover: #9aa5b3;
-}
-.dark {
-  --scrollbar-thumb: #3f3f46; /* zinc-700 */
-  --scrollbar-thumb-hover: #52525b; /* zinc-600 */
-}
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-*::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-corner { background: transparent; }
-*::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 999px;
-  /* Transparent border + padding-box clip insets the thumb, so it reads as a
-     slim pill floating on the surface instead of a solid block. */
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-*::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); background-clip: padding-box; }
-*::-webkit-scrollbar-thumb:active { background: var(--scrollbar-thumb-hover); background-clip: padding-box; }
-/* Sidebar/drawer: reserve the gutter so nav rows don't jump sideways when the
-   bar appears. */
-aside { scrollbar-gutter: stable; }
-@media (max-width: 767px) {
-  *::-webkit-scrollbar { width: 4px; height: 4px; }
-  *::-webkit-scrollbar-thumb { border-width: 1px; }
-}
 .dark :where(input, select, textarea) { caret-color: var(--color-brand-400); }
 .dark :where(input, textarea)::placeholder { color: #8b8b93; opacity: 1; }
 .dark select option { background-color: var(--color-night-850); color: #f4f4f5; }

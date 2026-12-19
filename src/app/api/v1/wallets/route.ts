@@ -14,11 +14,13 @@ import { businessCurrency } from "@/services/currencyService";
 const cashRank = (w: { type: string; name: string }) => (/cash|ငွေသား/i.test(w.name) ? 0 : w.type === "CASH" ? 1 : 2);
 
 export const GET = withAuth("wallet.view", async ({ user }) => {
-  const wallets = await prisma.wallet.findMany({
-    where: { businessId: user.businessId, deletedAt: null, ...branchScope(user) },
-    orderBy: { name: "asc" },
-  });
-  const main = await businessCurrency(user.businessId);
+  const [wallets, main] = await Promise.all([
+    prisma.wallet.findMany({
+      where: { businessId: user.businessId, deletedAt: null, ...branchScope(user) },
+      orderBy: { name: "asc" },
+    }),
+    businessCurrency(user.businessId),
+  ]);
   wallets.sort((a, b) =>
     cashRank(a) - cashRank(b) ||
     Number(b.currency === main) - Number(a.currency === main) ||
