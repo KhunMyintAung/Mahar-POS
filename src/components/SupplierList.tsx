@@ -85,7 +85,7 @@ export function SupplierList({ suppliers, totals, onShowPurchases, onNewPurchase
         placeholder="Search supplier name or phone..."
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:max-w-xs sm:text-sm"
+        className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 sm:max-w-xs sm:text-sm"
       />
       {shown.length === 0 ? (
         <Card><Empty message={needle ? "No supplier matches that search" : "No suppliers yet"} actionLabel={!needle && onAdd ? "New supplier" : undefined} onAction={onAdd} /></Card>
@@ -97,7 +97,7 @@ export function SupplierList({ suppliers, totals, onShowPurchases, onNewPurchase
             return (
               <tr key={s.id} className={all === 0n ? "text-gray-400" : ""}>
                 <td className="px-3 py-2.5">
-                  <Link href={`/customers/${s.id}`} className="font-medium text-blue-600 hover:underline">{s.name}</Link>
+                  <Link href={`/customers/${s.id}`} className="font-medium text-brand-600 hover:underline">{s.name}</Link>
                   {s.address && <div className="max-w-[16rem] truncate text-xs text-gray-500">{s.address}</div>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-sm">{s.phone || "-"}</td>

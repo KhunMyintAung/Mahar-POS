@@ -36,7 +36,7 @@ export function ActionsMenu({ options, onPick, compact = false, label = "Actions
         aria-label={label}
         popoverTarget={id}
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-gray-300 dark:hover:bg-gray-800",
+          "inline-flex shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-gray-300 dark:hover:bg-gray-800",
           compact ? "h-8 w-8" : "h-8 w-8 border border-gray-300 bg-white sm:h-9 sm:w-9 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700",
         )}
         onClick={(event) => {

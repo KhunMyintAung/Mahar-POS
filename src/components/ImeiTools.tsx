@@ -16,7 +16,7 @@ export interface ImeiUnit {
 const STATUS_LABEL: Record<ImeiUnit["status"], string> = { IN_STOCK: "In stock", SOLD: "Sold", REMOVED: "Removed" };
 const STATUS_TONE: Record<ImeiUnit["status"], string> = {
   IN_STOCK: "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300",
-  SOLD: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+  SOLD: "bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300",
   REMOVED: "bg-gray-100 text-gray-500 dark:bg-gray-800",
 };
 
@@ -144,8 +144,8 @@ export function ImeiMatches({ query }: { query: string }) {
 
   if (!isImei || !found || found.needle !== needle || found.units.length === 0) return null;
   return (
-    <div className="divide-y divide-gray-100 rounded-lg border border-blue-200 bg-blue-50/40 dark:divide-gray-800 dark:border-blue-900 dark:bg-blue-950/20">
-      <div className="px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">IMEI match</div>
+    <div className="divide-y divide-gray-100 rounded-lg border border-brand-200 bg-brand-50/40 dark:divide-gray-800 dark:border-brand-900 dark:bg-brand-950/20">
+      <div className="px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300">IMEI match</div>
       {found.units.map((u) => (
         <div key={u.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
           <span className="font-mono">{u.imei}</span>

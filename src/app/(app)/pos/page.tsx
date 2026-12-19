@@ -832,7 +832,7 @@ export default function PosPage() {
                     <div className="text-[11px] text-amber-800 dark:text-amber-200">{POS_TOPUP_CATEGORY}</div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-bold tabular-nums text-blue-600">{card.amount.toLocaleString("en-US")}</span>
+                    <span className="text-sm font-bold tabular-nums text-brand-600">{card.amount.toLocaleString("en-US")}</span>
                     <span className="shrink-0 text-[11px] text-gray-500">{left == null ? "Card" : stockLabel(left)}</span>
                   </div>
                 </button>
@@ -850,7 +850,7 @@ export default function PosPage() {
                     disabled={left <= 0}
                     title={g.items.map((it) => it.name).join("\n")}
                     className={cn(
-                      "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-blue-200 bg-blue-50/40 p-2.5 text-left shadow-sm transition hover:border-blue-400 dark:border-blue-900 dark:bg-blue-950/20",
+                      "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-brand-200 bg-brand-50/40 p-2.5 text-left shadow-sm transition hover:border-brand-400 dark:border-brand-900 dark:bg-brand-950/20",
                       left <= 0 && "opacity-40"
                     )}
                   >
@@ -858,11 +858,11 @@ export default function PosPage() {
                       <ProductKindIcon item={g.items[0]} size={15} className="mt-0.5 h-7 w-7 rounded-md" />
                       <div className="min-w-0 flex-1">
                         <div className="line-clamp-2 text-xs font-medium leading-[1.35] [overflow-wrap:anywhere]">{g.model}</div>
-                        <div className="text-[11px] text-blue-700 dark:text-blue-300">{`${g.items.length} variants`}</div>
+                        <div className="text-[11px] text-brand-700 dark:text-brand-300">{`${g.items.length} variants`}</div>
                       </div>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-bold tabular-nums text-blue-600">{low === high ? fmtMoney(low.toString(), cur) : `${fmtMoney(low.toString(), cur)}+`}</span>
+                      <span className="text-sm font-bold tabular-nums text-brand-600">{low === high ? fmtMoney(low.toString(), cur) : `${fmtMoney(low.toString(), cur)}+`}</span>
                       <span className={cn("shrink-0 text-[11px]", left <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>
                         {stockLabel(left)}
                       </span>
@@ -882,7 +882,7 @@ export default function PosPage() {
                   // of parts with long compatibility lists stays the height of a short one.
                   title={`${item.name}\n${item.sku}`}
                   className={cn(
-                    "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-gray-200 bg-white p-2.5 text-left shadow-sm transition hover:border-blue-400 dark:border-gray-800 dark:bg-gray-900",
+                    "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-gray-200 bg-white p-2.5 text-left shadow-sm transition hover:border-brand-400 dark:border-gray-800 dark:bg-gray-900",
                     available <= 0 && "opacity-40",
                     flashing && "animate-tile-pop border-green-500 ring-2 ring-green-400/60"
                   )}
@@ -899,7 +899,7 @@ export default function PosPage() {
                     </div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-bold tabular-nums text-blue-600">{fmtMoney(item.sellingPrice, cur)}</span>
+                    <span className="text-sm font-bold tabular-nums text-brand-600">{fmtMoney(item.sellingPrice, cur)}</span>
                     <span className={cn("shrink-0 text-[11px]", available <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>
                       {stockLabel(available)}
                     </span>
@@ -919,11 +919,11 @@ export default function PosPage() {
         <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-4.5rem)]">
           <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-3 py-2.5 dark:border-gray-800">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <ShoppingCart size={16} className="text-blue-600" />Cart
-              {cart.length > 0 && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{cart.reduce((sum, line) => sum + line.quantity, 0)}</span>}
+              <ShoppingCart size={16} className="text-brand-600" />Cart
+              {cart.length > 0 && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">{cart.reduce((sum, line) => sum + line.quantity, 0)}</span>}
             </h3>
             <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setOutsideForm({ name: "", quantity: "1", price: "", cost: "", kind: "" })} className="text-xs font-medium text-blue-600" title="Sell something fetched from another shop">
+              <button type="button" onClick={() => setOutsideForm({ name: "", quantity: "1", price: "", cost: "", kind: "" })} className="text-xs font-medium text-brand-600" title="Sell something fetched from another shop">
                 + Outside item
               </button>
               {cart.length > 0 && (
@@ -954,7 +954,7 @@ export default function PosPage() {
                       {line.outside && <div className="text-[11px] text-amber-700 dark:text-amber-300"><span>Other shop</span> · <span>best price</span> {line.outside.cost.toLocaleString()}</div>}
                     </div>
                     {line.item.trackSerial ? (
-                      <span className="flex h-8 shrink-0 items-center rounded-md bg-blue-50 px-2 text-xs font-semibold tabular-nums text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                      <span className="flex h-8 shrink-0 items-center rounded-md bg-brand-50 px-2 text-xs font-semibold tabular-nums text-brand-700 dark:bg-brand-950 dark:text-brand-300">
                         {line.quantity} pc{line.quantity === 1 ? "" : "s"}
                       </span>
                     ) : (
@@ -1046,7 +1046,7 @@ export default function PosPage() {
                       maxLength={200}
                       placeholder="For which phone? (optional) — iPhone 15"
                       onChange={(e) => setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, note: e.target.value } : entry))}
-                      className="min-h-8 w-full rounded-md border border-blue-200 bg-white px-2 text-xs dark:border-blue-800 dark:bg-gray-800"
+                      className="min-h-8 w-full rounded-md border border-brand-200 bg-white px-2 text-xs dark:border-brand-800 dark:bg-gray-800"
                     />
                   )}
                   {line.item.trackSerial && (() => {
@@ -1060,7 +1060,7 @@ export default function PosPage() {
                       setImeiInput((m) => ({ ...m, [line.item.id]: "" }));
                     };
                     return (
-                      <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50/60 p-1.5 dark:border-blue-900 dark:bg-blue-950/30">
+                      <div className="space-y-1 rounded-md border border-brand-200 bg-brand-50/60 p-1.5 dark:border-brand-900 dark:bg-brand-950/30">
                         <div className="flex flex-wrap gap-1.5">
                           {(line.imeis ?? []).map((imei) => (
                             <span key={imei} className="flex items-center gap-1 rounded-md bg-white px-2 py-1 font-mono text-xs shadow-sm dark:bg-gray-800">
@@ -1082,7 +1082,7 @@ export default function PosPage() {
                             }}
                             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(typed); } }}
                             placeholder={free.length ? `Pick or scan IMEI (${free.length} in stock)` : "Scan or type IMEI"}
-                            className="min-h-9 min-w-0 flex-1 rounded-md border border-blue-200 bg-white px-2 font-mono text-xs dark:border-blue-800 dark:bg-gray-800"
+                            className="min-h-9 min-w-0 flex-1 rounded-md border border-brand-200 bg-white px-2 font-mono text-xs dark:border-brand-800 dark:bg-gray-800"
                           />
                           <datalist id={`imeis-${line.item.id}`}>
                             {free.map((i) => <option key={i} value={i} />)}
@@ -1140,7 +1140,7 @@ export default function PosPage() {
             <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-[11px] dark:bg-gray-800 sm:text-xs">
               {([
                 ["full", "Full", "bg-emerald-600 text-white"],
-                ["partial", "Partial", "bg-blue-600 text-white"],
+                ["partial", "Partial", "bg-brand-600 text-white"],
                 ["credit", "Credit", "bg-amber-600 text-white"],
               ] as const).map(([mode, label, on]) => (
                 <button key={mode} type="button" onClick={() => setPayMode(mode)} className={cn("min-h-9 min-w-0 flex-1 rounded-md px-1 py-1.5 font-semibold sm:px-2", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-gray-300")}>
@@ -1178,7 +1178,7 @@ export default function PosPage() {
               </div>
             )}
             {paidAmount > 0 && !splitOn && (
-              <button type="button" className="text-xs font-medium text-blue-600 hover:underline" onClick={() => {
+              <button type="button" className="text-xs font-medium text-brand-600 hover:underline" onClick={() => {
                 setSplitOn(true);
                 setWallet2Id(wallets.find((w) => w.currency === cur && w.id !== walletId)?.id ?? "");
                 setSplitAmount(String(Math.round(paidAmount / 2)));
@@ -1234,7 +1234,7 @@ export default function PosPage() {
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-medium uppercase tracking-wide text-gray-500">Total</div>
-                <div className="truncate text-xl font-bold tabular-nums text-blue-600">{total.toLocaleString()} <span className="text-xs font-semibold text-gray-500">MMK</span></div>
+                <div className="truncate text-xl font-bold tabular-nums text-brand-600">{total.toLocaleString()} <span className="text-xs font-semibold text-gray-500">MMK</span></div>
               </div>
               <Button className="min-h-11 shrink-0 px-5" disabled={busy || !canCheckout} onClick={() => setReviewOpen(true)}>
                 Review sale
@@ -1311,7 +1311,7 @@ export default function PosPage() {
                     <span className="block truncate text-[11px] text-gray-500">{it.sku}</span>
                   </span>
                   <span className={cn("shrink-0 text-xs", left <= 2 ? "font-medium text-amber-600" : "text-gray-500")}>{stockLabel(left)}</span>
-                  <b className="w-24 shrink-0 text-right text-sm tabular-nums text-blue-600">{fmtMoney(it.sellingPrice)}</b>
+                  <b className="w-24 shrink-0 text-right text-sm tabular-nums text-brand-600">{fmtMoney(it.sellingPrice)}</b>
                 </button>
               );
             })}
@@ -1365,7 +1365,7 @@ export default function PosPage() {
             <CheckCircle2 className="mx-auto text-green-600" size={48} />
             <div>
               <p className="font-mono text-lg font-bold">{lastSale.txnNo}</p>
-              <p className="mt-1 text-2xl font-bold text-blue-600">{fmtMoney(lastSale.total)} MMK</p>
+              <p className="mt-1 text-2xl font-bold text-brand-600">{fmtMoney(lastSale.total)} MMK</p>
             </div>
             {lastSale.offline && (
               <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -1403,7 +1403,7 @@ export default function PosPage() {
               <ul className="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
                 {matches.map((it) => (
                   <li key={it.id}>
-                    <button type="button" onClick={() => void saveBarcode(it)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-800">
+                    <button type="button" onClick={() => void saveBarcode(it)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-brand-50 dark:hover:bg-gray-800">
                       <span className="min-w-0 truncate">{it.name}</span>
                       {it.barcode && <span className="shrink-0 text-[11px] text-gray-500">Adds another barcode</span>}
                     </button>
@@ -1443,7 +1443,7 @@ export default function PosPage() {
         <button
           type="button"
           onClick={() => document.getElementById("pos-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          className="no-print fixed inset-x-3 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-xl bg-blue-600 px-4 py-3 text-white shadow-lg lg:hidden"
+          className="no-print fixed inset-x-3 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-xl bg-brand-600 px-4 py-3 text-white shadow-lg lg:hidden"
         >
           <span key={bump} className="animate-cart-bump relative">
             <ShoppingCart size={22} />

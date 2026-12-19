@@ -21,7 +21,7 @@ export function ColorPicker({ value, onChange }: { value: string | null; onChang
       <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Chip colour</span>
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" onClick={() => onChange(null)} title="Auto (match the name)"
-          className={cn("h-7 rounded-md border px-2 text-xs font-medium", !value ? "border-blue-600 ring-1 ring-blue-600" : "border-gray-300 dark:border-gray-600")}>
+          className={cn("h-7 rounded-md border px-2 text-xs font-medium", !value ? "border-brand-600 ring-1 ring-brand-600" : "border-gray-300 dark:border-gray-600")}>
           Auto
         </button>
         {SWATCHES.map((c) => (

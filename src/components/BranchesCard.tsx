@@ -56,7 +56,7 @@ export function BranchesCard({ usersOn, onShowUsers }: { usersOn: boolean; onSho
       <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
         {branches.map((b) => (
           <div key={b.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-            <Store size={16} className="shrink-0 text-blue-600" />
+            <Store size={16} className="shrink-0 text-brand-600" />
             <span className="min-w-0 flex-1 truncate font-medium">{b.name}</span>
             <span className="font-mono text-xs text-gray-400">{b.code}</span>
           </div>

@@ -45,7 +45,7 @@ export function RepairPartPicker({ branchId, picked, onPick }: {
         onChange={(e) => setQ(e.target.value)}
         placeholder="Part from stock (LCD, battery…)"
         aria-label="Part from stock"
-        className="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-900"
+        className="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none dark:border-gray-600 dark:bg-gray-900"
       />
       {hits.length > 0 && (
         <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm dark:divide-gray-800 dark:border-gray-700">
@@ -59,7 +59,7 @@ export function RepairPartPicker({ branchId, picked, onPick }: {
                   <span className="min-w-0 flex-1 truncate">{it.name}</span>
                   <span className="text-xs text-gray-500">{`${left} left`}</span>
                   <span className="w-20 text-right text-xs tabular-nums">{fmtMoney(it.costPrice)}</span>
-                  <Plus size={14} className="text-blue-600" />
+                  <Plus size={14} className="text-brand-600" />
                 </button>
               </li>
             );

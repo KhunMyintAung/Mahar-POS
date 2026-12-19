@@ -35,7 +35,7 @@ export default function ForgotPasswordPage() {
         {sent ? (
           <>
             <p className="text-sm text-gray-600 dark:text-gray-300">If an account uses that email, a reset link is on its way. Check your inbox (and spam). The link works for 1 hour.</p>
-            <Link href="/login" className="mt-5 block text-center text-sm font-medium text-blue-600">Back to sign in</Link>
+            <Link href="/login" className="mt-5 block text-center text-sm font-medium text-brand-600">Back to sign in</Link>
           </>
         ) : (
           <form onSubmit={submit} className="mt-3 space-y-4">
@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
             <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus autoComplete="email" />
             {error && <p className="text-sm text-red-600">{error}</p>}
             <Button type="submit" disabled={loading || !email.includes("@")} className="w-full">{loading ? "Sending…" : "Send reset link"}</Button>
-            <Link href="/login" className="block text-center text-sm text-gray-500 hover:text-blue-600">Back to sign in</Link>
+            <Link href="/login" className="block text-center text-sm text-gray-500 hover:text-brand-600">Back to sign in</Link>
           </form>
         )}
       </Card>

@@ -86,7 +86,7 @@ const SERVICE_WORKER_SCRIPT =
     : `if("serviceWorker" in navigator)navigator.serviceWorker.getRegistrations().then(rs=>{rs.forEach(r=>r.unregister());if(rs.length&&window.caches)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))))}).catch(()=>{});`;
 
 export const viewport: Viewport = {
-  themeColor: "#1d4ed8",
+  themeColor: "#0c7a3b",
   width: "device-width",
   initialScale: 1,
 };

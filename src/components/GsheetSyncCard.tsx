@@ -24,7 +24,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done?: b
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
       <span className={cn("z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold",
-        done ? "bg-green-600 text-white" : "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300")}>
+        done ? "bg-green-600 text-white" : "bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300")}>
         {done ? <Check size={15} /> : n}
       </span>
       <div className="min-w-0 flex-1">
@@ -173,7 +173,7 @@ export function GsheetSyncCard() {
           <p className="text-xs text-gray-500">Each sync sends this month (daily summary, Stock) and this year&apos;s monthly summary, one tab each.</p>
 
           <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-3 text-sm dark:border-gray-800">
-            <button type="button" className="flex items-center gap-1 text-blue-600" onClick={() => setSetupOpen(!setupOpen)}><Link2 size={14} />{setupOpen ? "Hide setup" : "Change sheet / update script"}</button>
+            <button type="button" className="flex items-center gap-1 text-brand-600" onClick={() => setSetupOpen(!setupOpen)}><Link2 size={14} />{setupOpen ? "Hide setup" : "Change sheet / update script"}</button>
             <button type="button" className="flex items-center gap-1 text-red-600" disabled={busy !== ""} onClick={() => { if (window.confirm("Disconnect this Google Sheet? Your sheet keeps what it has.")) { setUrl(""); save({ url: "", auto: false }); } }}><Unplug size={14} />Disconnect</button>
           </div>
         </div>

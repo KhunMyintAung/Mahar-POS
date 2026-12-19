@@ -51,7 +51,7 @@ export function CurrencyCard({ onSaved }: { onSaved?: () => void }) {
               className={cn(
                 "rounded-lg border px-3 py-2 text-left disabled:cursor-not-allowed",
                 c === state.currency
-                  ? "border-blue-600 bg-blue-50 dark:border-blue-500 dark:bg-blue-950"
+                  ? "border-brand-600 bg-brand-50 dark:border-brand-500 dark:bg-brand-950"
                   : "border-gray-300 dark:border-gray-700",
                 !state.canChange && c !== state.currency && "opacity-50",
               )}

@@ -47,7 +47,7 @@ export function DeviceBackupReminder() {
       <div className="min-w-0 flex-1">
         <p className="font-medium">{show === "never" ? "No backup yet" : `No backup for more than ${BACKUP_REMIND_DAYS} days`}</p>
         <p className="mt-0.5 text-xs">{"The shop's books are only on this device. Keep a backup file somewhere else."}</p>
-        <Link href="/settings#account" className="mt-1.5 inline-block text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400">{"Make a backup"}</Link>
+        <Link href="/settings#account" className="mt-1.5 inline-block text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400">{"Make a backup"}</Link>
       </div>
       <button onClick={hide} className="rounded p-1 hover:bg-amber-100 dark:hover:bg-amber-900/40" aria-label="Close" title="Close">
         <X size={16} />

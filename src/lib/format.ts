@@ -56,7 +56,7 @@ export function fmtDate(iso: string | Date): string {
 }
 
 export const STATUS_COLORS: Record<string, string> = {
-  OPEN: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+  OPEN: "bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300",
   DRAFT: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300",
   CLOSED: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
   RESULT_ENTERED: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",

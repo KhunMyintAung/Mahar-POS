@@ -24,7 +24,7 @@ export function PlanBanner({ plan }: { plan?: { plan: "FREE" | "PRO"; proUntil: 
       className={cn(
         "no-print mb-3 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm",
         free
-          ? "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200"
+          ? "border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-200"
           : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
       )}
     >

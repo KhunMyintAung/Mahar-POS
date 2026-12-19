@@ -41,7 +41,7 @@ export function RepairFlowCard() {
   }
   if (!flow) return null;
   const choice = (selected: boolean) =>
-    cn("rounded-lg border p-3 text-left", selected ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" : "border-gray-200 hover:border-gray-300 dark:border-gray-700");
+    cn("rounded-lg border p-3 text-left", selected ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20" : "border-gray-200 hover:border-gray-300 dark:border-gray-700");
   return (
     <Card className="space-y-2 p-4">
       <CardTitle icon={Wrench} title="Repair parts" />

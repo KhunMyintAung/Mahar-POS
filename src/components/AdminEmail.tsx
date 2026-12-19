@@ -154,7 +154,7 @@ export function AdminEmail() {
         <Stat label="Sent today" value={data?.counts.today ?? "-"} />
         <Stat label="Last 7 days" value={data?.counts.week ?? "-"} />
         <Stat label="Delivered (30d)" value={last30.delivered ?? 0} tone="text-green-600" />
-        <Stat label="Opened (30d)" value={(last30.opened ?? 0) + (last30.clicked ?? 0)} tone="text-blue-600" />
+        <Stat label="Opened (30d)" value={(last30.opened ?? 0) + (last30.clicked ?? 0)} tone="text-brand-600" />
         <Stat label="Bounced (30d)" value={(last30.bounced ?? 0) + (last30.complained ?? 0)} tone="text-red-600" />
         <Stat label="Failed (30d)" value={last30.FAILED ?? 0} tone="text-red-600" />
       </section>
@@ -171,7 +171,7 @@ export function AdminEmail() {
               <label className="mb-1 block text-xs font-medium text-gray-500">Send to</label>
               <div className="flex flex-wrap gap-2">
                 {([["owners", `Shop owners (${data?.audiences.owners ?? 0})`], ["users", `All users (${data?.audiences.users ?? 0})`], ["custom", "My own list"]] as const).map(([k, label]) => (
-                  <button key={k} type="button" onClick={() => setAudience(k)} className={cn("rounded-full border px-3 py-1.5 text-sm", audience === k ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 dark:border-gray-700")}>{label}</button>
+                  <button key={k} type="button" onClick={() => setAudience(k)} className={cn("rounded-full border px-3 py-1.5 text-sm", audience === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 dark:border-gray-700")}>{label}</button>
                 ))}
               </div>
             </div>
@@ -210,7 +210,7 @@ export function AdminEmail() {
                     <div className="text-xs text-gray-500">{fmtDateTime(b.createdAt)} · {b.audience} · by {b.createdBy ?? "admin"}</div>
                   </div>
                   <div className="w-40">
-                    <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"><div className="h-full bg-blue-600" style={{ width: `${pct}%` }} /></div>
+                    <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"><div className="h-full bg-brand-600" style={{ width: `${pct}%` }} /></div>
                     <div className="mt-1 text-xs text-gray-500">{b.sent} sent · {b.failed} failed · {b.recipients} total</div>
                   </div>
                   <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", b.status === "DONE" ? "bg-green-100 text-green-800" : b.status === "STOPPED" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800")}>{b.status === "STOPPED" ? "Stopped (quota)" : b.status}</span>

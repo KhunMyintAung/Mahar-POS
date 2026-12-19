@@ -260,7 +260,7 @@ export default function TelegramPage() {
       <ol className="space-y-2">
         {steps.map((s, i) => (
           <li key={i} className="flex items-start gap-2.5">
-            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">{i + 1}</span>
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
             <span className="min-w-0 flex-1 text-sm leading-relaxed text-gray-700 dark:text-gray-200">
               {s.text}
               {s.chip && <span className="mt-1 flex">{chip(s.chip)}</span>}
@@ -389,7 +389,7 @@ export default function TelegramPage() {
                     href={botUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 sm:min-h-10"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 sm:min-h-10"
                   >
                     <Send size={16} />
                     {t("openBot")} @{username}
@@ -405,7 +405,7 @@ export default function TelegramPage() {
               </div>
               {/* Already set up, so the guide folds away but stays reachable. */}
               <details className="border-t border-gray-100 pt-2 dark:border-gray-800">
-                <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium text-blue-700 dark:text-blue-300">
+                <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium text-brand-700 dark:text-brand-300">
                   {t("setupAgain")}
                 </summary>
                 <div className="pt-2">{setupSteps}</div>

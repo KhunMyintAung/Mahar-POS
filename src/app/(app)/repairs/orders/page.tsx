@@ -24,7 +24,7 @@ interface PartOrder {
   createdAt: string; updatedAt: string;
 }
 
-const input = "min-h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100";
+const input = "min-h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100";
 const asText = (list: PartOrder[]) => list.map((o) => `${o.item} ${o.quantity}`).join("\n");
 const daysFrom = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 86_400_000)) : 0);
 
@@ -152,7 +152,7 @@ export default function PartOrdersPage() {
         !orders ? <Spinner /> : all.length === 0 ? <Empty message="Nothing received yet" /> : (
           <Section title={`Received · ${all.length}`}>
             {all.map((o) => row(o, <Check size={18} className="shrink-0 text-green-600" />,
-              canEdit && <button type="button" onClick={() => change(o, { status: o.supplier ? "ORDERED" : "TODO" }, "Opened again")} className="shrink-0 rounded-md p-1 text-gray-400 hover:text-blue-600" title="Undo — not received" aria-label="Undo"><RotateCcw size={15} /></button>))}
+              canEdit && <button type="button" onClick={() => change(o, { status: o.supplier ? "ORDERED" : "TODO" }, "Opened again")} className="shrink-0 rounded-md p-1 text-gray-400 hover:text-brand-600" title="Undo — not received" aria-label="Undo"><RotateCcw size={15} /></button>))}
           </Section>
         )
       ) : (
@@ -187,7 +187,7 @@ export default function PartOrdersPage() {
                     </div>
                   )}
                   <div className="flex items-center gap-2">
-                    {!who && <button type="button" onClick={() => setWho({ customerName: "", customerPhone: "", deposit: "" })} className="flex items-center gap-1 text-xs font-medium text-blue-600"><UserPlus size={14} />Customer / deposit</button>}
+                    {!who && <button type="button" onClick={() => setWho({ customerName: "", customerPhone: "", deposit: "" })} className="flex items-center gap-1 text-xs font-medium text-brand-600"><UserPlus size={14} />Customer / deposit</button>}
                     <span className="flex-1" />
                     <Button size="sm" variant="ghost" onClick={() => { setText(""); setLines([]); setWho(null); }}>Cancel</Button>
                     <Button size="sm" disabled={busy} onClick={add}>{lines.length === 1 ? "Add" : `Add ${lines.length}`}</Button>
@@ -215,8 +215,8 @@ export default function PartOrdersPage() {
                   )}
                 >
                   {sendTo !== null && (
-                    <div className="flex flex-wrap items-center gap-1.5 bg-blue-50 px-2.5 py-2 dark:bg-blue-950/40">
-                      <Store size={15} className="text-blue-600" />
+                    <div className="flex flex-wrap items-center gap-1.5 bg-brand-50 px-2.5 py-2 dark:bg-brand-950/40">
+                      <Store size={15} className="text-brand-600" />
                       <input autoFocus list="part-suppliers" value={sendTo} onChange={(e) => setSendTo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Which supplier? (Ko Aung…)" className={cn(input, "min-w-0 flex-1")} />
                       <datalist id="part-suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
                       <Button size="sm" disabled={busy || !sendTo.trim()} onClick={send}>Sent + copy</Button>
@@ -233,7 +233,7 @@ export default function PartOrdersPage() {
                   key={supplier}
                   title={<>{supplier} · <span>{`${list.length} pcs`}</span> · <span>{daysFrom(list[0].orderedAt, now) === 0 ? "today" : `${daysFrom(list[0].orderedAt, now)} days`}</span></>}
                   tone="blue"
-                  action={<button type="button" onClick={() => copy(list, `${supplier} list copied`)} className="flex items-center gap-1 text-xs font-medium text-blue-600"><Copy size={13} />Copy</button>}
+                  action={<button type="button" onClick={() => copy(list, `${supplier} list copied`)} className="flex items-center gap-1 text-xs font-medium text-brand-600"><Copy size={13} />Copy</button>}
                 >
                   {list.map((o) => row(o,
                     <button type="button" disabled={!canEdit} onClick={() => change(o, { status: "RECEIVED" }, `${o.item} — received`)} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 text-transparent hover:border-green-600 hover:text-green-600 dark:border-gray-600" title="Received" aria-label={`Received ${o.item}`}><Check size={14} /></button>,
@@ -251,7 +251,7 @@ export default function PartOrdersPage() {
 function Section({ title, tone, action, children }: { title: React.ReactNode; tone?: "amber" | "blue"; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-      <div className={cn("flex items-center justify-between gap-2 px-2.5 py-1.5", tone === "amber" ? "bg-amber-50 dark:bg-amber-950/30" : tone === "blue" ? "bg-blue-50/70 dark:bg-blue-950/30" : "bg-gray-50 dark:bg-gray-800/60")}>
+      <div className={cn("flex items-center justify-between gap-2 px-2.5 py-1.5", tone === "amber" ? "bg-amber-50 dark:bg-amber-950/30" : tone === "blue" ? "bg-brand-50/70 dark:bg-brand-950/30" : "bg-gray-50 dark:bg-gray-800/60")}>
         <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
         {action}
       </div>
@@ -306,8 +306,8 @@ function OrderRow({ order: o, now, open, canEdit, lead, trail, onToggle, onChang
           {(o.customerName || o.customerPhone) && (
             <div className="flex flex-wrap items-center gap-3 text-sm">
               {o.customerName && <span>{o.customerName}</span>}
-              {o.customerPhone && <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1 text-blue-600"><Phone size={13} />{o.customerPhone}</a>}
-              {deposit > 0n && <span className="text-xs text-blue-700 dark:text-blue-300">{`Deposit ${fmtMoney(o.deposit)}`}</span>}
+              {o.customerPhone && <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1 text-brand-600"><Phone size={13} />{o.customerPhone}</a>}
+              {deposit > 0n && <span className="text-xs text-brand-700 dark:text-brand-300">{`Deposit ${fmtMoney(o.deposit)}`}</span>}
             </div>
           )}
           {o.note && <p className="whitespace-pre-line rounded-md bg-gray-50 px-2 py-1.5 text-xs text-gray-700 [overflow-wrap:anywhere] dark:bg-gray-800 dark:text-gray-300">{o.note}</p>}

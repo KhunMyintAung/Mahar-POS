@@ -469,8 +469,8 @@ export default function BillersPage() {
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-        <Card className="space-y-0.5 !p-2.5 border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/40">
-          <div className="text-xs font-medium text-blue-700 dark:text-blue-300">{date === today() ? "Today's sales total" : "Sales total"}</div>
+        <Card className="space-y-0.5 !p-2.5 border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-950/40">
+          <div className="text-xs font-medium text-brand-700 dark:text-brand-300">{date === today() ? "Today's sales total" : "Sales total"}</div>
           <div className="text-lg font-bold tabular-nums">{fmtMoney(summary?.soldFace ?? "0")}</div>
           <div className="text-xs text-gray-500"><span className="tabular-nums">{summary?.soldCount ?? 0}</span> sales</div>
         </Card>
@@ -497,7 +497,7 @@ export default function BillersPage() {
       {billers.length > 0 && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           {billers.some((b) => b.type === "TOPUP_CARD") && (
-            <button type="button" onClick={openReport} className="mr-auto rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:border-gray-700 dark:hover:bg-blue-950/40">
+            <button type="button" onClick={openReport} className="mr-auto rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:border-gray-700 dark:hover:bg-brand-950/40">
               Card report
             </button>
           )}
@@ -562,7 +562,7 @@ export default function BillersPage() {
                 {fmtMoney(b.currentBalance)}
               </div>
               {b.type === "TOPUP_CARD" && (onHand[b.id] || hasPerm("biller.manage")) && cardsOpen !== b.id && (
-                <button type="button" onClick={() => setCardsOpen(b.id)} className="text-[11px] text-gray-500 hover:text-blue-600">
+                <button type="button" onClick={() => setCardsOpen(b.id)} className="text-[11px] text-gray-500 hover:text-brand-600">
                   {`Cards${onHand[b.id] ? ` · ${Object.values(onHand[b.id]).reduce((a, n) => a + n, 0)}` : ""} ▾`}
                 </button>
               )}
@@ -575,14 +575,14 @@ export default function BillersPage() {
                       : <span className="text-gray-400">No cards counted</span>}
                   </div>
                   {hasPerm("biller.manage") && (
-                    <button type="button" className="shrink-0 text-blue-600 hover:underline"
+                    <button type="button" className="shrink-0 text-brand-600 hover:underline"
                       onClick={(e) => { e.stopPropagation(); setCounting(b); setCountForm(Object.fromEntries(cardAmounts.map((a) => [String(a), String(Math.max(0, onHand[b.id]?.[a] ?? 0) || "")]))); }}>Count</button>
                   )}
                 </div>
               )}
               {hasPerm("biller.trade") && b.active && (
                 <div className="flex flex-wrap gap-1 text-xs font-medium">
-                  <button type="button" onClick={() => startTrade(b, "SALE")} className="h-7 flex-1 whitespace-nowrap rounded-md bg-blue-600 px-2 text-white hover:bg-blue-700">Sell</button>
+                  <button type="button" onClick={() => startTrade(b, "SALE")} className="h-7 flex-1 whitespace-nowrap rounded-md bg-brand-600 px-2 text-white hover:bg-brand-700">Sell</button>
                   <button type="button" onClick={() => startTrade(b, "TOPUP")} className="h-7 flex-1 whitespace-nowrap rounded-md border border-gray-300 px-2 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">Buy float</button>
                   {editMode && <button type="button" onClick={() => startTrade(b, "ADJUST")} className="h-7 flex-1 whitespace-nowrap rounded-md border border-gray-300 px-2 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">Adjust</button>}
                 </div>
@@ -605,7 +605,7 @@ export default function BillersPage() {
               key={k}
               type="button"
               onClick={() => setHistoryKind(k)}
-              className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium", historyKind === k ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200")}
+              className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium", historyKind === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200")}
             >
               <span>{label}</span>
               <span className={cn("rounded-full px-1.5 text-xs tabular-nums", historyKind === k ? "bg-white/25" : "bg-gray-100 dark:bg-gray-800")}>{rows.length}</span>
@@ -615,7 +615,7 @@ export default function BillersPage() {
         })}
       </div>
       {historyKind === "SALE" && summary?.cards && summary.cards.length > 0 && !soldCardsOpen && (
-        <button type="button" onClick={() => setSoldCardsOpen(true)} className="text-sm text-blue-600 hover:underline">
+        <button type="button" onClick={() => setSoldCardsOpen(true)} className="text-sm text-brand-600 hover:underline">
           {`Cards sold on this day · ${summary.cards.reduce((a, b) => a + b.cards.reduce((x, c) => x + c.count, 0), 0)} ▾`}
         </button>
       )}
@@ -773,7 +773,7 @@ export default function BillersPage() {
             onChange={(e) => setForm({ ...form, openingBalance: e.target.value })}
             placeholder="0"
           />
-          <button type="button" onClick={() => setNewMore(!newMore)} className="text-sm text-blue-600 hover:underline">
+          <button type="button" onClick={() => setNewMore(!newMore)} className="text-sm text-brand-600 hover:underline">
             {newMore ? "Commission & notes ▴" : "Commission & notes ▾"}
           </button>
           {newMore && (
@@ -807,7 +807,7 @@ export default function BillersPage() {
             {trading.kind === "SALE" && (
               <div role="radiogroup" aria-label="Type" className="flex gap-2">
                 {(["ELOAD", "TOPUP"] as const).map((channel) => (
-                  <label key={channel} className={cn("flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium", trade.channel === channel ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-300 dark:border-gray-700")}>
+                  <label key={channel} className={cn("flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium", trade.channel === channel ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-300 dark:border-gray-700")}>
                     <input type="radio" name="sale-channel" className="h-4 w-4" checked={trade.channel === channel} onChange={() => setTrade({ ...trade, channel })} />
                     {channel === "ELOAD" ? "Eload" : "TOPUP"}
                   </label>
@@ -836,7 +836,7 @@ export default function BillersPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {cardAmounts.map((a) => (
                     <button key={a} type="button" onClick={() => tapCard(a, 1)}
-                      className="min-h-9 rounded-lg border border-blue-300 bg-blue-50 px-3 text-sm font-semibold tabular-nums text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
+                      className="min-h-9 rounded-lg border border-brand-300 bg-brand-50 px-3 text-sm font-semibold tabular-nums text-brand-700 hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-950/40 dark:text-brand-300">
                       {`+${a.toLocaleString("en-US")}`}
                       {onHand[trading.biller.id]?.[a] !== undefined && (
                         <span className={cn("ml-1 text-[11px] font-normal", (onHand[trading.biller.id][a] ?? 0) - (trading.kind === "SALE" ? trade.cards[a] ?? 0 : 0) < 0 ? "text-red-600" : "opacity-70")}>
@@ -849,7 +849,7 @@ export default function BillersPage() {
                     <button type="button" onClick={() => { onAmount(""); setTrade((t) => ({ ...t, cards: {} })); }} className="min-h-9 px-2 text-xs text-gray-500 hover:text-red-600">Clear</button>
                   )}
                   {hasPerm("biller.manage") && cardsText === null && (
-                    <button type="button" onClick={() => setCardsText(cardAmounts.join(", "))} className="ml-auto text-xs text-blue-600">Edit cards</button>
+                    <button type="button" onClick={() => setCardsText(cardAmounts.join(", "))} className="ml-auto text-xs text-brand-600">Edit cards</button>
                   )}
                 </div>
                 {cardsText !== null && (
@@ -926,7 +926,7 @@ export default function BillersPage() {
               <Input label="Date" type="date" max={todayDate()} value={trade.date || todayDate()} onChange={(e) => setTrade({ ...trade, date: e.target.value })} />
             )}
             {trading.kind === "TOPUP" && floatAlways && (
-              <p className="text-xs text-gray-500">The cash paid is added to expense automatically. <button type="button" className="text-blue-600" onClick={askAgain}>Ask me instead</button></p>
+              <p className="text-xs text-gray-500">The cash paid is added to expense automatically. <button type="button" className="text-brand-600" onClick={askAgain}>Ask me instead</button></p>
             )}
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="secondary" onClick={() => setTrading(null)}>Cancel</Button>
@@ -1064,7 +1064,7 @@ function DealFields({ value, onChange }: { value: Deal; onChange: (v: Partial<De
             }} />
           </div>
         ) : (
-          <button type="button" className="mt-1 text-xs font-medium text-blue-600 hover:underline" onClick={() => setSellCalc({ sold: "", back: "" })}>
+          <button type="button" className="mt-1 text-xs font-medium text-brand-600 hover:underline" onClick={() => setSellCalc({ sold: "", back: "" })}>
             Work out % from amounts
           </button>
         )}
@@ -1097,7 +1097,7 @@ function DealFields({ value, onChange }: { value: Deal; onChange: (v: Partial<De
             <Input label="Cash you pay" value={calc.pay} inputMode="decimal" placeholder="484000" onChange={(e) => fromAmounts({ ...calc, pay: e.target.value })} />
           </div>
         ) : (
-          <button type="button" className="text-xs font-medium text-blue-600 hover:underline" onClick={() => setCalc({ get: "", pay: "" })}>
+          <button type="button" className="text-xs font-medium text-brand-600 hover:underline" onClick={() => setCalc({ get: "", pay: "" })}>
             Work out % from amounts
           </button>
         )}

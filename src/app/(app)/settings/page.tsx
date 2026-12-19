@@ -208,7 +208,7 @@ export default function SettingsPage() {
             onClick={() => selectTab(t.key)}
             className={cn(
               "flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:min-w-0 sm:flex-1",
-              current === t.key ? "bg-white text-blue-600 shadow dark:bg-gray-900" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+              current === t.key ? "bg-white text-brand-600 shadow dark:bg-gray-900" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
             )}
           >
             <t.icon size={16} />{t.label}
@@ -223,12 +223,12 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={() => { setShowUpgrade(true); setTimeout(() => document.getElementById("upgrade")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
-          className="flex w-full items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3 text-left transition hover:bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 dark:hover:bg-blue-950/50"
+          className="flex w-full items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-left transition hover:bg-brand-50 dark:border-brand-900 dark:bg-brand-950/30 dark:hover:bg-brand-950/50"
         >
-          <span className="flex items-center gap-2 font-medium text-blue-800 dark:text-blue-200">
+          <span className="flex items-center gap-2 font-medium text-brand-800 dark:text-brand-200">
             <Sparkles size={16} className="shrink-0" />Mahar POS Pro
           </span>
-          <span className="flex items-center gap-1 text-sm text-blue-700 dark:text-blue-300">
+          <span className="flex items-center gap-1 text-sm text-brand-700 dark:text-brand-300">
             {me.plan.plan === "PRO"
               ? `Pro · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left`
               : "Free — upgrade"}
@@ -371,7 +371,7 @@ export default function SettingsPage() {
       {!deviceShop && <Card>
         <CardTitle icon={ShieldCheck} title="Privacy and account" />
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
-          <Link className="font-medium text-blue-600 hover:text-blue-700" href="/privacy">Privacy policy</Link>
+          <Link className="font-medium text-brand-600 hover:text-brand-700" href="/privacy">Privacy policy</Link>
           <Link className="font-medium text-red-600 hover:text-red-700" href="/account-deletion">Request account deletion</Link>
         </div>
       </Card>}

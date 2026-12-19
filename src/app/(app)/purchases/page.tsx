@@ -450,7 +450,7 @@ export default function PurchasesPage() {
       ) : (<>
       {supplierFilter && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 py-1 pl-3 pr-1 font-medium text-white">
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 py-1 pl-3 pr-1 font-medium text-white">
             {supplierFilter.name}
             <button type="button" aria-label="Show all suppliers" onClick={() => setSupplierFilterId("")} className="-my-1 grid min-h-9 min-w-9 place-items-center rounded-full hover:bg-white/20 sm:min-h-0 sm:min-w-0 sm:p-0.5"><X size={14} /></button>
           </span>
@@ -505,13 +505,13 @@ export default function PurchasesPage() {
           {pageRows.map((p) => (
             <tr key={p.id} className={p.status === "CANCELLED" ? "opacity-50" : ""}>
               <td className="px-3 py-2 text-xs">
-                <button type="button" className="whitespace-nowrap font-medium text-blue-600 hover:underline" onClick={() => setVoucherFor(p.id)}>{p.txnNo}</button>
+                <button type="button" className="whitespace-nowrap font-medium text-brand-600 hover:underline" onClick={() => setVoucherFor(p.id)}>{p.txnNo}</button>
                 {p.tradeIn && <div className="mt-0.5"><span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Trade-in</span></div>}
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-xs">{fmtDateTime(p.createdAt)}</td>
               <td className="px-3 py-2">
                 {p.supplierId && p.supplierName ? (
-                  <button type="button" className="text-left text-blue-600 hover:underline" onClick={() => setSupplierFilterId(p.supplierId!)}>{p.supplierName}</button>
+                  <button type="button" className="text-left text-brand-600 hover:underline" onClick={() => setSupplierFilterId(p.supplierId!)}>{p.supplierName}</button>
                 ) : (p.supplierName ?? "—")}
               </td>
               <td className="max-w-md px-3 py-2 text-xs">
@@ -523,7 +523,7 @@ export default function PurchasesPage() {
                     <>
                       <span className={open ? "" : "line-clamp-2"}>{shown.join(", ")}</span>
                       {names.length > 2 && (
-                        <button type="button" className="ml-1 min-h-9 px-1 font-medium text-blue-600 sm:min-h-0"
+                        <button type="button" className="ml-1 min-h-9 px-1 font-medium text-brand-600 sm:min-h-0"
                           onClick={() => setOpenLines((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}>
                           {open ? "less" : `+${names.length - 2} more`}
                         </button>
@@ -587,7 +587,7 @@ export default function PurchasesPage() {
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
             {hasPerm("customer.manage") && (
-              <button type="button" onClick={() => setNewSupplier(true)} className="inline-flex min-h-9 items-center text-xs font-semibold text-blue-600 hover:underline sm:min-h-0">
+              <button type="button" onClick={() => setNewSupplier(true)} className="inline-flex min-h-9 items-center text-xs font-semibold text-brand-600 hover:underline sm:min-h-0">
                 + New supplier
               </button>
             )}
@@ -613,7 +613,7 @@ export default function PurchasesPage() {
                   <button
                     type="button"
                     onClick={() => setQuickItem(query.trim())}
-                    className="flex w-full items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-left text-sm font-medium text-blue-600 hover:bg-blue-50 dark:border-gray-800 dark:hover:bg-gray-800"
+                    className="flex w-full items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-left text-sm font-medium text-brand-600 hover:bg-brand-50 dark:border-gray-800 dark:hover:bg-gray-800"
                   >
                     <Plus size={14} /><span>{"New item"}</span><span className="min-w-0 truncate font-normal text-gray-500">“{query.trim()}”</span>
                   </button>
@@ -623,7 +623,7 @@ export default function PurchasesPage() {
                     key={it.id}
                     type="button"
                     onClick={() => addItem(it)}
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-800"
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-brand-50 dark:hover:bg-gray-800"
                   >
                     <span className="min-w-0 truncate">
                       <span className="font-medium">{it.name}</span>
@@ -652,7 +652,7 @@ export default function PurchasesPage() {
                       <div className="text-xs tabular-nums text-gray-500">{(l.quantity * num(l.unitPrice)).toLocaleString()} MMK</div>
                     </div>
                     {l.imeiText !== undefined ? (
-                      <span className="rounded-lg bg-blue-50 px-2.5 py-2 text-sm font-medium tabular-nums text-blue-700 dark:bg-blue-950 dark:text-blue-300">{l.quantity} phone{l.quantity === 1 ? "" : "s"}</span>
+                      <span className="rounded-lg bg-brand-50 px-2.5 py-2 text-sm font-medium tabular-nums text-brand-700 dark:bg-brand-950 dark:text-brand-300">{l.quantity} phone{l.quantity === 1 ? "" : "s"}</span>
                     ) : (
                     <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-700">
                       <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 hover:text-gray-900 disabled:opacity-30" disabled={l.quantity <= 1} onClick={() => setLine(i, { quantity: l.quantity - 1 })} aria-label="Less">
@@ -750,7 +750,7 @@ export default function PurchasesPage() {
                     key={v}
                     type="button"
                     onClick={() => setForLine(v)}
-                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", forLine === v ? "bg-blue-600 text-white shadow" : "text-gray-600 dark:text-gray-400")}
+                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", forLine === v ? "bg-brand-600 text-white shadow" : "text-gray-600 dark:text-gray-400")}
                   >
                     {label}
                   </button>
@@ -763,7 +763,7 @@ export default function PurchasesPage() {
             <div className="space-y-1">
               <p className="text-xs font-medium text-gray-600 dark:text-gray-300">Payment</p>
               <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-gray-900">
-                {([["full", "Paid", "bg-emerald-600 text-white"], ["part", "Part paid", "bg-blue-600 text-white"], ["none", "Credit", "bg-amber-600 text-white"]] as const).map(([mode, label, on]) => (
+                {([["full", "Paid", "bg-emerald-600 text-white"], ["part", "Part paid", "bg-brand-600 text-white"], ["none", "Credit", "bg-amber-600 text-white"]] as const).map(([mode, label, on]) => (
                   <button
                     key={mode}
                     type="button"
@@ -807,9 +807,9 @@ export default function PurchasesPage() {
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-gray-300">Closing this records it as Daily Sale Expense.</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            <button type="button" onClick={() => void create("SALE")} className="rounded-lg bg-blue-600 px-3 py-3 text-left text-white">
+            <button type="button" onClick={() => void create("SALE")} className="rounded-lg bg-brand-600 px-3 py-3 text-left text-white">
               <span className="block text-sm font-semibold">Sale</span>
-              <span className="block text-xs text-blue-100">Daily Sale Expense</span>
+              <span className="block text-xs text-brand-100">Daily Sale Expense</span>
             </button>
             <button type="button" onClick={() => void create("SERVICE")} className="rounded-lg border border-gray-300 px-3 py-3 text-left dark:border-gray-600">
               <span className="block text-sm font-semibold">Service</span>

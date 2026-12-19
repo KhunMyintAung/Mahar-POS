@@ -83,7 +83,7 @@ export function PwaInstall({ compact = false }: { compact?: boolean }) {
       type="button"
       onClick={install}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-medium text-blue-600 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950",
+        "inline-flex items-center justify-center gap-2 rounded-lg font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-950",
         compact ? "min-h-10 min-w-10 p-2" : "min-h-10 px-3 py-2 text-sm"
       )}
       title="Install Mahar Mini POS"

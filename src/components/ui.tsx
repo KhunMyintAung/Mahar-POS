@@ -57,7 +57,7 @@ export function StatCard({ label, value, sub, onClick, tone }: {
 }
 
 const TITLE_TONES = {
-  blue: "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300",
+  blue: "bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-300",
   green: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
   red: "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300",
 };
@@ -83,7 +83,7 @@ export function ProgressBar({ value, label }: { value: number; label?: ReactNode
   return (
     <div>
       <div className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-        <div className="h-full bg-blue-600 transition-all" style={{ width: `${Math.round(value * 100)}%` }} />
+        <div className="h-full bg-brand-600 transition-all" style={{ width: `${Math.round(value * 100)}%` }} />
       </div>
       {label && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{label}</p>}
     </div>
@@ -94,7 +94,7 @@ export function ProgressBar({ value, label }: { value: number; label?: ReactNode
 export function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label?: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", on ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700")}>
+      className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", on ? "bg-brand-600" : "bg-gray-300 dark:bg-gray-700")}>
       <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", on ? "left-5" : "left-0.5")} />
     </button>
   );
@@ -108,7 +108,7 @@ export function Button({ children, onClick, type = "button", variant = "primary"
   title?: string; "aria-label"?: string;
 }) {
   const variants = {
-    primary: "bg-blue-600 text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-400",
+    primary: "bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-400",
     secondary: "border border-gray-300 bg-white text-gray-700 shadow-sm hover:bg-gray-50 disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:disabled:bg-gray-900 dark:disabled:text-gray-600",
     danger: "bg-red-600 text-white shadow-sm shadow-red-600/20 hover:bg-red-700 disabled:bg-rose-100 disabled:text-rose-400 disabled:shadow-none dark:disabled:bg-rose-950/40 dark:disabled:text-rose-300/50",
     ghost: "text-gray-600 hover:bg-gray-100 disabled:text-gray-300 dark:text-gray-300 dark:hover:bg-gray-800 dark:disabled:text-gray-600",
@@ -141,7 +141,7 @@ export function Input({ label, error, ...props }: {
       <input
         {...props}
         className={cn(
-          "min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100 sm:min-h-10 sm:text-sm",
+          "min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100 sm:min-h-10 sm:text-sm",
           props.className
         )}
       />
@@ -159,7 +159,7 @@ export function Select({ label, children, ...props }: {
       <select
         {...props}
         className={cn(
-          "min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100 sm:min-h-10 sm:text-sm",
+          "min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-100 sm:min-h-10 sm:text-sm",
           props.className
         )}
       >

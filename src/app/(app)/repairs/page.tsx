@@ -46,7 +46,7 @@ function TechnicianPicker({ techs, value, onChange, canAddUser }: {
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-500 dark:border-gray-700">
           <span>No Service Tech user yet.</span>
           {canAddUser ? (
-            <Link href="/users?new=1&role=Service%20Tech" className="font-medium text-blue-600 hover:underline">+ Add a Service Tech</Link>
+            <Link href="/users?new=1&role=Service%20Tech" className="font-medium text-brand-600 hover:underline">+ Add a Service Tech</Link>
           ) : (
             <span>Ask the owner to add one.</span>
           )}
@@ -659,7 +659,7 @@ export default function RepairsPage() {
           <>
             <label className="relative min-w-0 basis-full sm:flex-1 sm:basis-auto">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no, customer, phone, brand, model or IMEI" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pr-3 pl-9 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no, customer, phone, brand, model or IMEI" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pr-3 pl-9 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800" />
             </label>
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800 flex-1 sm:w-40 sm:flex-none">
               <option value="">All statuses</option>
@@ -683,7 +683,7 @@ export default function RepairsPage() {
       {/* One slim strip: the month's counts and the month they are for, side by side. */}
       <div className="flex items-stretch overflow-hidden rounded-lg border border-gray-200 bg-white text-center dark:border-gray-800 dark:bg-gray-900">
         {[
-          { label: "Total", value: summary.total, icon: Wrench, tone: "text-blue-600", status: "" },
+          { label: "Total", value: summary.total, icon: Wrench, tone: "text-brand-600", status: "" },
           { label: "Working", value: summary.inWorkflow, icon: Clock3, tone: "text-amber-500", status: "WORKING" },
           { label: "Done", value: summary.completed, icon: CheckCircle2, tone: "text-green-600", status: "DONE" },
           // Could not be repaired and still in the shop: shown once there is one, so it is not forgotten.
@@ -814,7 +814,7 @@ export default function RepairsPage() {
                       </Button>
                     )}
                     {job.serialId && job.status !== "DELIVERED" && (
-                      <Link href="/purchases?tab=tradein" className="inline-flex items-center rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700">Trade-in</Link>
+                      <Link href="/purchases?tab=tradein" className="inline-flex items-center rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700">Trade-in</Link>
                     )}
                     {canTakeMoney && hasPerm("repair.update") && job.status !== "CANCELLED" && !settled(job) && !job.serialId && (
                       <Button size="sm" onClick={() => startPay(job)}>Mark as paid</Button>
@@ -870,7 +870,7 @@ export default function RepairsPage() {
             </Select>
           )}
 
-          <button type="button" className="text-sm font-medium text-blue-600 hover:underline" onClick={() => setShowOptional((v) => !v)}>
+          <button type="button" className="text-sm font-medium text-brand-600 hover:underline" onClick={() => setShowOptional((v) => !v)}>
             {showOptional ? "Hide optional details" : "Add optional details"}
           </button>
           {showOptional && (

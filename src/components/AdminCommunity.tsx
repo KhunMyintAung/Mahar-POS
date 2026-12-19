@@ -103,7 +103,7 @@ export function AdminCommunity() {
 
       <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
         <div className="flex items-center gap-2">
-          <MessageSquareHeart size={18} className="text-blue-600" />
+          <MessageSquareHeart size={18} className="text-brand-600" />
           <h2 className="text-sm font-semibold">User feedback</h2>
           <span className="ml-auto text-xs text-gray-500">Tick &quot;Show&quot; to put one on the About page</span>
         </div>

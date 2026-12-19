@@ -96,7 +96,7 @@ export default function WelcomePage() {
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="w-full text-center text-sm text-gray-500 hover:text-blue-600 dark:text-gray-400"
+            className="w-full text-center text-sm text-gray-500 hover:text-brand-600 dark:text-gray-400"
           >
             Skip for now
           </button>

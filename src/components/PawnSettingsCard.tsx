@@ -70,7 +70,7 @@ export function PawnSettingsCard() {
   return <Card>
     <CardTitle icon={HandCoins} title="Pawn settings">
       {form?.enabled && <button type="button" aria-expanded={showTerms} disabled={saving}
-        className="rounded-md px-2 py-1 text-sm font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950"
+        className="rounded-md px-2 py-1 text-sm font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-950"
         onClick={() => setShowTerms((shown) => !shown)}>
         {showTerms ? "Hide details" : "Details"}
       </button>}

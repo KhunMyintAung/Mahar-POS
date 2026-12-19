@@ -11,7 +11,7 @@ export interface MetaUnit { id: string; name: string; itemCount?: number }
 
 type Kind = "category" | "unit";
 const smallField =
-  "h-8 rounded-md border border-gray-300 bg-white px-2 text-[13px]! leading-normal text-gray-900 focus:border-blue-500 focus:outline-none max-md:focus:text-[16px]! dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100";
+  "h-8 rounded-md border border-gray-300 bg-white px-2 text-[13px]! leading-normal text-gray-900 focus:border-brand-500 focus:outline-none max-md:focus:text-[16px]! dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100";
 const smallButton = "min-h-8 px-2 py-1 text-xs";
 interface Open { kind: Kind; id: string; name: string; moveTo: string; confirm: boolean }
 
@@ -138,14 +138,14 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           className={cn(
             "flex min-h-8 w-full items-center gap-1.5 border px-2 py-1 text-left text-xs",
             sub ? "text-gray-600 dark:text-gray-300" : "font-semibold",
-            isOpen ? "rounded-t-lg border-blue-300 bg-blue-50/60 dark:border-blue-700 dark:bg-blue-900/20" : "rounded-lg border-gray-200 hover:border-blue-300 dark:border-gray-700"
+            isOpen ? "rounded-t-lg border-brand-300 bg-brand-50/60 dark:border-brand-700 dark:bg-brand-900/20" : "rounded-lg border-gray-200 hover:border-brand-300 dark:border-gray-700"
           )}
         >
           <span className="min-w-0 flex-1 truncate">{item.name}</span>
           <span className={cn("rounded-full px-1.5 text-[11px] font-normal", count ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" : "text-gray-400")}>
             {count}
           </span>
-          {isOpen ? <ChevronDown size={13} className="text-blue-500" /> : <Pencil size={11} className="text-gray-400" />}
+          {isOpen ? <ChevronDown size={13} className="text-brand-500" /> : <Pencil size={11} className="text-gray-400" />}
         </button>
         {isOpen && editing && panel(editing, count, item.name, hasSubs)}
       </div>
@@ -180,7 +180,7 @@ export function CategoryManager({ open, onClose, categories, units, onChanged }:
           </div>
         ) : (
           <button type="button" onClick={() => { setSubFor({ id: parent.id, name: "" }); setEditing(null); }}
-            className="flex items-center gap-1 py-0.5 text-xs text-blue-600 hover:underline dark:text-blue-400">
+            className="flex items-center gap-1 py-0.5 text-xs text-brand-600 hover:underline dark:text-brand-400">
             <Plus size={12} className="shrink-0" />{`Sub-category under ${parent.name}`}
           </button>
         )}

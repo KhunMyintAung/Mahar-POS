@@ -117,7 +117,7 @@ export function RepairVoucherSettingsCard() {
             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800"
           />
         </label>
-        <button type="button" className="text-xs text-blue-600 hover:underline" onClick={() => setForm({ ...form, terms: defaultRepairTerms(printLanguage).join("\n") })}>
+        <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => setForm({ ...form, terms: defaultRepairTerms(printLanguage).join("\n") })}>
           Reset warnings to default
         </button>
         <Input label="Text under QR" value={form.qrCaption} onChange={(e) => setForm({ ...form, qrCaption: e.target.value })} />

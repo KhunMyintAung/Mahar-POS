@@ -107,14 +107,14 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
   };
   const description = (e: Entry) => (
     e.refType === "PURCHASE" && e.refId && hasPerm("purchase.view") ? (
-      <Link href={`/purchases?purchase=${encodeURIComponent(e.refId)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-300">{e.description ?? e.refId}</Link>
+      <Link href={`/purchases?purchase=${encodeURIComponent(e.refId)}`} className="font-medium text-brand-600 hover:underline dark:text-brand-300">{e.description ?? e.refId}</Link>
     ) : e.description ?? "—"
   );
 
   return (
     <div className="mx-auto max-w-5xl space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Link href="/wallets" className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300 sm:min-h-8">
+        <Link href="/wallets" className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300 sm:min-h-8">
           <ArrowLeft size={14} />ငွေစာရင်းများ
         </Link>
         <div className="min-w-0">

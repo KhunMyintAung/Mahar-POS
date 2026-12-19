@@ -12,16 +12,29 @@
   --foreground: #e6eaf2;
 }
 
-/* Mahar brand, the same navy and gold as the home page and the user manual. */
+/* Mahar brand from the logo (public/mahar-pos-logo.svg): green #12A150 with
+   dark #0C7A3B and light #8AD9AE, orange #F7941D as the secondary accent.
+   Navy stays only as a dark surface color. */
 @theme {
   --color-navy-950: #09131f;
   --color-navy-900: #0e1b2c;
   --color-navy-800: #182a40;
   --color-navy-700: #253a56;
-  --color-gold-300: #f8dd85;
-  --color-gold-400: #f3ce5c;
-  --color-gold-500: #c9950b;
-  --color-gold-600: #a67b08;
+  --color-brand-50: #e9f9f0;
+  --color-brand-100: #d2f2df;
+  --color-brand-200: #a9e5c2;
+  --color-brand-300: #8ad9ae;
+  --color-brand-400: #3fbd74;
+  --color-brand-500: #12a150;
+  --color-brand-600: #0c7a3b;
+  --color-brand-700: #0a6631;
+  --color-brand-800: #085228;
+  --color-brand-900: #063d1f;
+  --color-brand-950: #042a15;
+  --color-gold-300: #fbb45c;
+  --color-gold-400: #f7941d;
+  --color-gold-500: #d97a0a;
+  --color-gold-600: #b86408;
 }
 
 @theme inline {

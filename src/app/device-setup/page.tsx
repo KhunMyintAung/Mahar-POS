@@ -146,7 +146,7 @@ export default function DeviceSetupPage() {
 
         <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
           {"Have internet at the shop?"}{" "}
-          <Link className="font-medium text-blue-600 hover:text-blue-700" href="/register">{"Create a free account"}</Link>
+          <Link className="font-medium text-brand-600 hover:text-brand-700" href="/register">{"Create a free account"}</Link>
         </p>
       </Card>
     </main>

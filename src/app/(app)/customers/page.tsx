@@ -81,7 +81,7 @@ export default function CustomersPage() {
         title={<>Customers & Contacts</>}
         lead={
           <>
-            <input placeholder="Search name or phone…" value={q} onChange={(e) => setQ(e.target.value)} className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm min-w-0 flex-1 sm:max-w-xs" />
+            <input placeholder="Search name or phone…" value={q} onChange={(e) => setQ(e.target.value)} className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm min-w-0 flex-1 sm:max-w-xs" />
             <select value={type} onChange={(e) => setType(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800">
               <option value="">All types</option>
               {CONTACT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -111,7 +111,7 @@ export default function CustomersPage() {
           rightAlign={[3, 4, ...(showRec && showPay ? [5] : [])]}>
           {shown.map((c) => (
             <tr key={c.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => router.push(`/customers/${c.id}`)}>
-              <td className="px-3 py-2.5 font-medium text-blue-600">{c.name}</td>
+              <td className="px-3 py-2.5 font-medium text-brand-600">{c.name}</td>
               <td className="px-3 py-2.5">{c.phone ?? "—"}</td>
               <td className="px-3 py-2.5 text-xs">{c.type}</td>
               <td className="px-3 py-2.5 text-right text-xs tabular-nums">

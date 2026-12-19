@@ -110,7 +110,7 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
                 const file = e.target.files?.[0];
                 if (file) void readFile(file);
               }}
-              className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white"
+              className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white"
             />
             <Button variant="secondary" size="sm" onClick={downloadTemplate}>
               <Download size={15} className="mr-1 inline" />Template
@@ -135,7 +135,7 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
                   <div className="text-xs text-gray-500">new</div>
                 </Card>
                 <Card className="py-2">
-                  <div className="text-lg font-bold text-blue-600">{preview.willUpdate}</div>
+                  <div className="text-lg font-bold text-brand-600">{preview.willUpdate}</div>
                   <div className="text-xs text-gray-500">updated</div>
                 </Card>
                 <Card className="py-2">
@@ -209,7 +209,7 @@ export function ProductImport({ open, onClose, onDone }: { open: boolean; onClos
                             ) : row.quantity}
                           </td>
                           <td className="px-3 py-1.5">
-                            <span className={`text-xs font-medium ${row.action === "CREATE" ? "text-green-600" : "text-blue-600"}`}>
+                            <span className={`text-xs font-medium ${row.action === "CREATE" ? "text-green-600" : "text-brand-600"}`}>
                               {row.action === "CREATE" ? "new" : "update"}
                             </span>
                           </td>

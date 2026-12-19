@@ -49,7 +49,7 @@ function OptionList({ title, hint, rows, onChange }: {
           </button>
         </div>
       ))}
-      <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-blue-600" onClick={() => onChange([...rows, { label: "", days: "0" }])}>
+      <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600" onClick={() => onChange([...rows, { label: "", days: "0" }])}>
         <Plus size={14} />Add option
       </button>
     </div>

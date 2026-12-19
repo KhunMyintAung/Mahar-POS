@@ -386,7 +386,7 @@ export default function IncomeExpensePage() {
       {typeFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-gray-600 dark:text-gray-300">Showing {typeFilter === "INCOME" ? "income" : typeFilter === "EXPENSE" ? "expense" : "withdrawals"} only</span>
-          <button type="button" className="text-blue-600" onClick={() => { setTypeFilter(""); setSearchPage(1); }}>Show all</button>
+          <button type="button" className="text-brand-600" onClick={() => { setTypeFilter(""); setSearchPage(1); }}>Show all</button>
         </div>
       )}
 
@@ -406,7 +406,7 @@ export default function IncomeExpensePage() {
                 {it.supplierName && <span className="font-semibold text-gray-700 dark:text-gray-200">{it.supplierName}</span>}
                 {it.supplierName && it.description && " · "}
                 {(it.purchaseId || it.fromPurchaseId) && hasPerm("purchase.view")
-                  ? <button type="button" className="text-left text-blue-600 hover:underline" onClick={() => setVoucherFor((it.purchaseId || it.fromPurchaseId)!)}>{it.description ?? "Purchase voucher"}</button>
+                  ? <button type="button" className="text-left text-brand-600 hover:underline" onClick={() => setVoucherFor((it.purchaseId || it.fromPurchaseId)!)}>{it.description ?? "Purchase voucher"}</button>
                   : it.description ?? (it.supplierName ? "" : "—")}
               </td>
               <td className={`px-3 py-2 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-green-600" : "text-red-600"}`}>
@@ -563,7 +563,7 @@ export default function IncomeExpensePage() {
           {newCategory && (
             <button
               type="button"
-              className="text-left text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+              className="text-left text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
               onClick={() => {
                 setNewCategory(false);
                 setNewCategoryName("");
@@ -586,7 +586,7 @@ export default function IncomeExpensePage() {
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Select>
               {hasPerm("customer.manage") && (
-                <button type="button" onClick={() => setNewSupplier(true)} className="mt-1 text-xs font-semibold text-blue-600 hover:underline">
+                <button type="button" onClick={() => setNewSupplier(true)} className="mt-1 text-xs font-semibold text-brand-600 hover:underline">
                   + New supplier
                 </button>
               )}

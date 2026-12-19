@@ -103,7 +103,7 @@ export default function LoginPage() {
               <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
               Remember my username
             </label>
-            <Link className="shrink-0 text-sm text-gray-500 hover:text-blue-600" href="/forgot-password">Forgot password?</Link>
+            <Link className="shrink-0 text-sm text-gray-500 hover:text-brand-600" href="/forgot-password">Forgot password?</Link>
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           {!error && Boolean(username) !== Boolean(password) && (
@@ -118,13 +118,13 @@ export default function LoginPage() {
 
         <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
           New to Mahar Mini POS?{" "}
-          <Link className="font-medium text-blue-600 hover:text-blue-700" href="/register">
+          <Link className="font-medium text-brand-600 hover:text-brand-700" href="/register">
             Create a free account
           </Link>
         </p>
         {/* "This device only": only on a device the owner turned it on for (Settings → Account). */}
         {installed && deviceShopAllowed && (
-          <Link href="/device-setup" className="mt-4 flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2.5 text-left text-sm hover:border-blue-300 dark:border-gray-700">
+          <Link href="/device-setup" className="mt-4 flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2.5 text-left text-sm hover:border-brand-300 dark:border-gray-700">
             <HardDrive size={20} className="shrink-0 text-gray-500" />
             <span>
               <span className="block font-medium">{"No internet at the shop?"}</span>
@@ -136,9 +136,9 @@ export default function LoginPage() {
           <PwaInstall />
         </div>
         <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-gray-100 pt-4 text-sm dark:border-gray-800">
-          <a className="text-gray-500 hover:text-blue-600" href="https://maharpos.shop">Home page</a>
+          <a className="text-gray-500 hover:text-brand-600" href="https://maharpos.shop">Home page</a>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /manual is a route handler serving plain HTML */}
-          <a className="text-gray-500 hover:text-blue-600" href="/manual">User manual</a>
+          <a className="text-gray-500 hover:text-brand-600" href="/manual">User manual</a>
         </div>
       </Card>
     </main>

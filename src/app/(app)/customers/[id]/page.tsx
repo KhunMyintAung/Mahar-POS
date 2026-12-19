@@ -71,7 +71,7 @@ export default function CustomerDetail({ params }: { params: Promise<{ id: strin
         )}
         {/* A supplier's purchases are in Purchases, filtered to them. */}
         {c.type === "SUPPLIER" && (
-          <Link href={`/purchases?supplier=${c.id}`} className="mt-1 inline-block text-sm font-medium text-blue-600 hover:underline">Purchases from this supplier</Link>
+          <Link href={`/purchases?supplier=${c.id}`} className="mt-1 inline-block text-sm font-medium text-brand-600 hover:underline">Purchases from this supplier</Link>
         )}
       </div>
 

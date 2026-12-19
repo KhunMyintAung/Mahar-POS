@@ -66,7 +66,7 @@ export default function PrivacyPage() {
             also request deletion of your account and associated workspace data from the
             account deletion page.
           </p>
-          <Link className="mt-2 inline-block font-medium text-blue-600 hover:text-blue-700" href="/account-deletion">
+          <Link className="mt-2 inline-block font-medium text-brand-600 hover:text-brand-700" href="/account-deletion">
             Request account deletion
           </Link>
         </section>
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
         </section>
       </div>
 
-      <Link className="mt-8 inline-block text-sm font-medium text-blue-600 hover:text-blue-700" href="/">
+      <Link className="mt-8 inline-block text-sm font-medium text-brand-600 hover:text-brand-700" href="/">
         Back to Mahar Mini POS
       </Link>
     </main>

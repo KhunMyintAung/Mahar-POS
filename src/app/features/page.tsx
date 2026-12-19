@@ -164,7 +164,7 @@ export default function FeaturesPage() {
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             href="/register"
-            className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+            className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
           >
             Create a free account
           </Link>
@@ -189,7 +189,7 @@ export default function FeaturesPage() {
                   className="rounded-xl border border-gray-200 p-4 dark:border-gray-800"
                 >
                   <div className="flex items-center gap-2">
-                    <item.icon size={18} className="shrink-0 text-blue-600" />
+                    <item.icon size={18} className="shrink-0 text-brand-600" />
                     <h3 className="text-sm font-semibold">{item.label}</h3>
                   </div>
                   <p className="mt-1.5 text-sm leading-6 text-gray-600 dark:text-gray-300">
@@ -209,12 +209,12 @@ export default function FeaturesPage() {
               <div
                 key={plan.name}
                 className={plan.featured
-                  ? "rounded-xl border-2 border-blue-500 p-4 dark:border-blue-500"
+                  ? "rounded-xl border-2 border-brand-500 p-4 dark:border-brand-500"
                   : "rounded-xl border border-gray-200 p-4 dark:border-gray-800"}
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="text-base font-bold">{plan.name}</h3>
-                  {plan.featured && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">Free trial</span>}
+                  {plan.featured && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">Free trial</span>}
                 </div>
                 <div className="mt-1 text-2xl font-bold">
                   {plan.price} <span className="text-sm font-medium text-gray-500">{plan.per}</span>
@@ -223,7 +223,7 @@ export default function FeaturesPage() {
                 <ul className="mt-3 space-y-1.5 text-sm">
                   {plan.points.map((p) => (
                     <li key={p} className="flex items-start gap-2 text-gray-600 dark:text-gray-300">
-                      <span className="mt-0.5 shrink-0 text-blue-600">✓</span>
+                      <span className="mt-0.5 shrink-0 text-brand-600">✓</span>
                       <span>{p}</span>
                     </li>
                   ))}
@@ -255,13 +255,13 @@ export default function FeaturesPage() {
         <p className="text-sm text-gray-600 dark:text-gray-300">Ready to start?</p>
         <Link
           href="/register"
-          className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+          className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
         >
           Create a free account
         </Link>
         <div className="flex flex-wrap justify-center gap-4 text-xs">
-          <Link className="text-gray-500 hover:text-blue-600" href="/login">Sign in</Link>
-          <Link className="text-gray-500 hover:text-blue-600" href="/privacy">Privacy</Link>
+          <Link className="text-gray-500 hover:text-brand-600" href="/login">Sign in</Link>
+          <Link className="text-gray-500 hover:text-brand-600" href="/privacy">Privacy</Link>
           <Link className="text-gray-500 hover:text-red-600" href="/account-deletion">Delete account</Link>
         </div>
       </div>

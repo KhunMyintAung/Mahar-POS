@@ -234,7 +234,7 @@ export default function RegisterPage() {
 
         <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
           Already have an account?{" "}
-          <Link className="font-medium text-blue-600 hover:text-blue-700" href="/login">
+          <Link className="font-medium text-brand-600 hover:text-brand-700" href="/login">
             Sign in
           </Link>
         </p>
@@ -242,8 +242,8 @@ export default function RegisterPage() {
           <PwaInstall />
         </div>
         <div className="mt-4 flex flex-wrap justify-center gap-4 text-xs">
-          <Link className="text-gray-500 hover:text-blue-600" href="/features">What is Mahar Mini POS?</Link>
-          <Link className="text-gray-500 hover:text-blue-600" href="/privacy">Privacy</Link>
+          <Link className="text-gray-500 hover:text-brand-600" href="/features">What is Mahar Mini POS?</Link>
+          <Link className="text-gray-500 hover:text-brand-600" href="/privacy">Privacy</Link>
           <Link className="text-gray-500 hover:text-red-600" href="/account-deletion">Delete account</Link>
         </div>
       </Card>

@@ -288,7 +288,7 @@ export function DebtStatement({ kind, person, onClose }: {
                 </Table>
               )}
               {hasDetail && (
-                <button type="button" onClick={() => { if (person) setShowPaidFor(showPaid ? null : person.id); }} className="text-sm font-medium text-blue-600 hover:underline">
+                <button type="button" onClick={() => { if (person) setShowPaidFor(showPaid ? null : person.id); }} className="text-sm font-medium text-brand-600 hover:underline">
                   {showPaid ? "Hide details" : "Details"}
                 </button>
               )}

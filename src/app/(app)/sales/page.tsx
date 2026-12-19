@@ -84,14 +84,14 @@ export default function SalesPage() {
           <>
             <label className="relative min-w-0 basis-full sm:max-w-sm sm:flex-1 sm:basis-auto">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by transaction no" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm pl-9" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by transaction no" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm pl-9" />
             </label>
             <div className={`flex shrink-0 items-center gap-1 ${q.trim() ? "opacity-40" : ""}`} title={q.trim() ? "Searching every day" : undefined}>
               <button type="button" aria-label="Day before" onClick={() => setDate((d) => addDays(d || todayBusinessDate(), -1))} className="flex h-9 w-8 items-center justify-center rounded-lg border border-gray-300 dark:border-gray-700"><ChevronLeft size={16} /></button>
               <input type="date" aria-label="Day" value={date} max={todayBusinessDate()} onChange={(e) => setDate(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-800" />
               <button type="button" aria-label="Next day" disabled={date >= todayBusinessDate()} onClick={() => setDate((d) => addDays(d, 1))} className="flex h-9 w-8 items-center justify-center rounded-lg border border-gray-300 disabled:opacity-40 dark:border-gray-700"><ChevronRight size={16} /></button>
               {date !== todayBusinessDate() && (
-                <button type="button" onClick={() => setDate(todayBusinessDate())} className="whitespace-nowrap rounded-lg px-2 text-sm font-medium text-blue-600 hover:underline">Today</button>
+                <button type="button" onClick={() => setDate(todayBusinessDate())} className="whitespace-nowrap rounded-lg px-2 text-sm font-medium text-brand-600 hover:underline">Today</button>
               )}
             </div>
             <span className="flex flex-wrap gap-x-3 text-sm text-gray-600 dark:text-gray-300">
@@ -113,7 +113,7 @@ export default function SalesPage() {
               <td className="px-3 py-2 text-xs">{fmtDateTime(s.createdAt)}</td>
               <td className="px-3 py-2">{s.customerName ?? "Walk-in"}</td>
               <td className="px-3 py-2 text-xs">
-                <button className="text-blue-600 hover:underline" onClick={() => setExpanded(expanded === s.id ? null : s.id)}>
+                <button className="text-brand-600 hover:underline" onClick={() => setExpanded(expanded === s.id ? null : s.id)}>
                   {`${s.lines.length} item type${s.lines.length === 1 ? "" : "s"} · ${s.lines.reduce((n, l) => n + l.quantity, 0)} units`}
                 </button>
                 {expanded === s.id && (
@@ -135,7 +135,7 @@ export default function SalesPage() {
               <td className="px-3 py-2">
                 <div className="flex justify-end gap-3 text-xs font-medium">
                   {s.status === "COMPLETED" && (
-                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-blue-700 dark:text-gray-300" onClick={() => openReprint(s)}>
+                    <button type="button" className="inline-flex items-center gap-1 text-gray-600 hover:text-brand-700 dark:text-gray-300" onClick={() => openReprint(s)}>
                       <Printer size={13} />Reprint
                     </button>
                   )}

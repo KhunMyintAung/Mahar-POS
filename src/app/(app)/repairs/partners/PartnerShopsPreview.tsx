@@ -317,7 +317,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
       <PageHeader title="Partner Shops" />
       <Card className="space-y-2 text-sm">
         <p>Partner Shops ပိတ်ထားပါတယ်။</p>
-        {eligible && hasPerm("settings.manage") && <Link href="/settings#menu" className="font-medium text-blue-600 dark:text-blue-300">Settings ထဲတွင် ဖွင့်မည်</Link>}
+        {eligible && hasPerm("settings.manage") && <Link href="/settings#menu" className="font-medium text-brand-600 dark:text-brand-300">Settings ထဲတွင် ဖွင့်မည်</Link>}
       </Card>
     </>;
   }
@@ -400,7 +400,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   function costControl(job: Job) {
     if (editingCost?.no === job.no) {
       return <input autoFocus inputMode="decimal" aria-label={`${job.no} ကုန်ကျစရိတ်`} value={editingCost.value}
-        className="min-h-9 w-24 rounded-md border border-blue-400 bg-transparent px-1.5 py-0.5 text-right text-sm outline-none sm:min-h-0"
+        className="min-h-9 w-24 rounded-md border border-brand-400 bg-transparent px-1.5 py-0.5 text-right text-sm outline-none sm:min-h-0"
         onChange={(event) => setEditingCost({ no: job.no, value: event.target.value })}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
@@ -697,7 +697,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
     const item = "block min-h-9 w-full rounded px-2.5 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800";
     return (
       <details key={job.no} className="relative shrink-0">
-        <summary aria-label="လုပ်ဆောင်ချက်များ" title="လုပ်ဆောင်ချက်များ" className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-blue-600 dark:hover:bg-gray-800 dark:hover:text-gray-100 [&::-webkit-details-marker]:hidden">
+        <summary aria-label="လုပ်ဆောင်ချက်များ" title="လုပ်ဆောင်ချက်များ" className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-600 dark:hover:bg-gray-800 dark:hover:text-gray-100 [&::-webkit-details-marker]:hidden">
           <MoreHorizontal size={16} aria-hidden="true" />
         </summary>
         <div className="absolute end-0 top-full z-10 mt-1 w-44 rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-900">
@@ -748,12 +748,12 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           <span className="text-gray-500 dark:text-gray-400">မရှင်းရသေး {pageDue.length} ခု</span>
         </label>}
         {paged.map((job) => (
-          <div key={job.no} className={cn("flex gap-1 rounded-lg border bg-white p-2.5 dark:bg-gray-900", selected.includes(job.no) ? "border-blue-400 dark:border-blue-600" : "border-gray-200 dark:border-gray-800")}>
+          <div key={job.no} className={cn("flex gap-1 rounded-lg border bg-white p-2.5 dark:bg-gray-900", selected.includes(job.no) ? "border-brand-400 dark:border-brand-600" : "border-gray-200 dark:border-gray-800")}>
             {canSelect && <div className="shrink-0 pt-0.5">{selectionCheckbox(job)}</div>}
             <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <button type="button" className="min-h-9 min-w-0 text-left" onClick={() => setActiveJobNo(job.no)}>
-                <span className="block truncate text-sm font-semibold text-blue-700 dark:text-blue-300">{job.no}</span>
+                <span className="block truncate text-sm font-semibold text-brand-700 dark:text-brand-300">{job.no}</span>
                 <span className="block truncate text-sm font-medium">{job.owner || "—"} · {job.model}</span>
                 <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{fmtDate(job.receivedAt)}{(showsQuote(job, partnerView) && job.work.length > 0 ? job.work.map((line) => line.name).join(" · ") : job.request) ? ` · ${showsQuote(job, partnerView) && job.work.length > 0 ? job.work.map((line) => line.name).join(" · ") : job.request}` : ""}</span>
                 {job.returnOf && <span className="block text-xs text-gray-500">Return · {job.returnOf}</span>}
@@ -795,12 +795,12 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-800 dark:bg-gray-900">
         {paged.map((job) => {
           return (
-          <tr key={job.no} className={selected.includes(job.no) ? "bg-blue-50/70 dark:bg-blue-950/40" : undefined}>
+          <tr key={job.no} className={selected.includes(job.no) ? "bg-brand-50/70 dark:bg-brand-950/40" : undefined}>
             {canSelect && <td className="w-10 px-1 py-1 align-middle">{selectionCheckbox(job)}</td>}
             <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fmtDate(job.receivedAt)}</td>
             <td className="whitespace-nowrap px-1 py-1.5 text-xs font-medium">
               <div className="flex items-center gap-1.5">
-                <button type="button" className="whitespace-nowrap text-blue-700 hover:underline dark:text-blue-300" onClick={() => setActiveJobNo(job.no)}>{job.no}</button>
+                <button type="button" className="whitespace-nowrap text-brand-700 hover:underline dark:text-brand-300" onClick={() => setActiveJobNo(job.no)}>{job.no}</button>
               </div>
               {job.returnOf && <div className="text-xs text-gray-500">Return · {job.returnOf}</div>}
             </td>
@@ -843,8 +843,8 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
         </Card>
       ))}
 
-      {picked.length > 0 && <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 shadow-lg dark:border-blue-900 dark:bg-blue-950 lg:bottom-4">
-        <div className="min-w-0 text-xs text-blue-950 dark:text-blue-100">
+      {picked.length > 0 && <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 shadow-lg dark:border-brand-900 dark:bg-brand-950 lg:bottom-4">
+        <div className="min-w-0 text-xs text-brand-950 dark:text-brand-100">
           <b className="text-sm">ရွေးထား {picked.length} ခု</b>
           <span className="ml-2">စုစုပေါင်း <b className="tabular-nums">{display(total(picked))}</b></span>
           {hiddenPicked > 0 && <p>လက်ရှိ filter အပြင်ဘက်မှာ ရွေးထားတာ {hiddenPicked} ခု ပါပါတယ်။</p>}

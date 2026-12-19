@@ -36,9 +36,9 @@ export function CityPrompt() {
   }
 
   return (
-    <form onSubmit={save} className="rounded-xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-900 dark:bg-blue-950/40">
+    <form onSubmit={save} className="rounded-xl border border-brand-200 bg-brand-50 p-3 dark:border-brand-900 dark:bg-brand-950/40">
       <div className="flex items-start gap-2">
-        <MapPin size={18} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+        <MapPin size={18} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">Which city is your shop in?</div>
           <p className="text-xs text-gray-600 dark:text-gray-400">It is shown next to your shop name in the public list of shops using Mahar POS.</p>

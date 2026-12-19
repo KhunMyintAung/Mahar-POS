@@ -470,7 +470,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"><div className="h-full bg-blue-600 transition-all" style={{ width: `${lines.length ? Math.round((counted.length / lines.length) * 100) : 0}%` }} /></div>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"><div className="h-full bg-brand-600 transition-all" style={{ width: `${lines.length ? Math.round((counted.length / lines.length) * 100) : 0}%` }} /></div>
             <span className="text-[11px] tabular-nums text-gray-500">{counted.length} / {lines.length}</span>
           </div>
         </div>
@@ -498,7 +498,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
             onChange={(e) => setQ(e.target.value)}
             enterKeyHint="done"
             placeholder={editable ? "Scan, or search name, SKU or IMEI" : "Search name, SKU or barcode…"}
-            className="h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-8 text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800/80 sm:text-sm"
+            className="h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-8 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800/80 sm:text-sm"
           />
           {q && (
             <button type="button" aria-label="Clear" className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" onClick={() => { setQ(""); inputRef.current?.focus(); }}>
@@ -515,13 +515,13 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
 
       <div className="no-print -mx-3 flex gap-1 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
         {filters.map(([k, label, n]) => (
-          <button key={k} type="button" onClick={() => setFilter(k)} className={cn("shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium", activeFilter === k ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300")}>
+          <button key={k} type="button" onClick={() => setFilter(k)} className={cn("shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium", activeFilter === k ? "bg-brand-600 text-white" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300")}>
             <span>{label}</span> <span className="tabular-nums">{n}</span>
           </button>
         ))}
         {cats.length > 1 && <span className="mx-1 shrink-0 self-stretch border-l border-gray-200 dark:border-gray-700" />}
         {cats.length > 1 && ["", ...cats].map((c) => (
-          <button key={c || "all"} type="button" onClick={() => setCat(c)} className={cn("max-w-[12rem] shrink-0 truncate whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium", cat === c ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300")}>
+          <button key={c || "all"} type="button" onClick={() => setCat(c)} className={cn("max-w-[12rem] shrink-0 truncate whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium", cat === c ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300")}>
             {c || "All items"}
           </button>
         ))}
@@ -695,7 +695,7 @@ function CountLine({ line, editable, blind, onSave, onWhy, onImei, onMove }: {
             </button>
           )}
           {line.trackSerial ? (
-            <button type="button" onClick={onImei} title="Tick IMEIs" className="h-8 w-14 rounded border border-blue-400 px-1.5 text-right text-xs font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+            <button type="button" onClick={onImei} title="Tick IMEIs" className="h-8 w-14 rounded border border-brand-400 px-1.5 text-right text-xs font-semibold tabular-nums text-brand-600 dark:text-brand-400">
               {line.countedQty ?? "?"}<span className="ml-0.5 text-[10px] font-normal">▸</span>
             </button>
           ) : editable ? (
@@ -713,7 +713,7 @@ function CountLine({ line, editable, blind, onSave, onWhy, onImei, onMove }: {
                 else if (e.key === "ArrowUp") { e.preventDefault(); commit(); onMove(el, -1); }
               }}
               placeholder="?"
-              className="h-8 w-14 rounded border border-gray-300 bg-white px-1.5 text-right text-sm font-semibold tabular-nums outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
+              className="h-8 w-14 rounded border border-gray-300 bg-white px-1.5 text-right text-sm font-semibold tabular-nums outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800"
             />
           ) : (
             <span className="text-sm font-semibold tabular-nums">{line.countedQty ?? "—"}</span>
@@ -729,7 +729,7 @@ function CountLine({ line, editable, blind, onSave, onWhy, onImei, onMove }: {
             aria-label="Reason"
             value={line.reason ?? ""}
             onChange={(e) => onWhy(line.itemId, { reason: e.target.value || null })}
-            className="h-8 w-44 shrink-0 rounded border border-gray-300 bg-white px-1.5 text-xs text-gray-700 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+            className="h-8 w-44 shrink-0 rounded border border-gray-300 bg-white px-1.5 text-xs text-gray-700 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
           >
             <option value="">Reason (optional)</option>
             {COUNT_REASONS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
@@ -741,7 +741,7 @@ function CountLine({ line, editable, blind, onSave, onWhy, onImei, onMove }: {
             placeholder="Remark…"
             onChange={(e) => setRemark(e.target.value)}
             onBlur={() => { if (remark.trim() !== (line.note ?? "")) onWhy(line.itemId, { note: remark.trim() || null }); }}
-            className="h-8 min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 text-xs outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800"
+            className="h-8 min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 text-xs outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800"
           />
         </div>
       )}

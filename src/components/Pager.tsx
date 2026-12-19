@@ -59,7 +59,7 @@ export function Pager<T>({ paged }: { paged: Paged<T> }) {
             <button
               type="button"
               onClick={() => go(p)}
-              className={cn(btn, p === page ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800")}
+              className={cn(btn, p === page ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800")}
             >
               {p}
             </button>

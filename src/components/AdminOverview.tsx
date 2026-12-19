@@ -57,7 +57,7 @@ export function AdminOverview() {
             <YAxis allowDecimals={false} fontSize={11} width={30} />
             <Tooltip />
             <Legend />
-            <Bar dataKey="shops" name="New shops" fill="#2563eb" />
+            <Bar dataKey="shops" name="New shops" fill="#12a150" />
             <Bar dataKey="users" name="New users" fill="#16a34a" />
             <Bar dataKey="logins" name="Sign-ins" fill="#C9950B" />
           </BarChart>

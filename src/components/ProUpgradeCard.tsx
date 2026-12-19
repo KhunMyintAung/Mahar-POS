@@ -59,7 +59,7 @@ export function ProUpgradeCard() {
 
   return (
     <div id="upgrade">
-    <Card className="space-y-3 border-blue-200 dark:border-blue-900">
+    <Card className="space-y-3 border-brand-200 dark:border-brand-900">
       <CardTitle icon={Sparkles} title="Mahar POS Pro" />
 
       <div className={cn("rounded-lg px-3 py-2 text-sm", isPro
@@ -80,7 +80,7 @@ export function ProUpgradeCard() {
             ))}
           </ul>
         </div>
-        <div className="rounded-xl border-2 border-blue-500 p-3">
+        <div className="rounded-xl border-2 border-brand-500 p-3">
           <div className="font-semibold">Fully Access</div>
           <div className="text-2xl font-bold">{fullPrice}{" "}<span className="text-sm font-medium text-gray-500">Ks / month</span></div>
           <ul className="mt-2 space-y-1 text-sm">
@@ -104,7 +104,7 @@ export function ProUpgradeCard() {
           <Sparkles size={16} className="mr-1 inline" />{isPro ? "Renew / change plan" : "Upgrade to Pro"}
         </Button>
       ) : (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+        <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-100">
           Contact the shop that gave you Mahar POS to pay for Pro.
         </div>
       )}
@@ -214,11 +214,11 @@ function PayModal({ open, onClose, plan, onDone }: {
         <div className="space-y-4">
           <div className="flex gap-2">
             <button type="button" onClick={() => setMethod("KBZPAY")}
-              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", !baht ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 dark:border-gray-700")}>
+              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", !baht ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 dark:border-gray-700")}>
               KBZ Pay <span className="block text-[11px] font-normal text-gray-500">Myanmar</span>
             </button>
             <button type="button" onClick={() => setMethod("PROMPAY")}
-              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", baht ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 dark:border-gray-700")}>
+              className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium", baht ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 dark:border-gray-700")}>
               PromptPay <span className="block text-[11px] font-normal text-gray-500">Thailand</span>
             </button>
           </div>
@@ -227,7 +227,7 @@ function PayModal({ open, onClose, plan, onDone }: {
             {(["PRO", "FULL"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTier(t)}
                 className={cn("rounded-xl border p-3 text-left transition",
-                  tier === t ? "border-blue-500 bg-blue-50 ring-2 ring-blue-500/20 dark:bg-blue-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700")}>
+                  tier === t ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700")}>
                 <div className="font-semibold">{LEVEL[t]}</div>
                 <div className="text-lg font-bold">{monthly[t].toLocaleString("en-US")}{" "}<span className="text-xs font-medium text-gray-500">{baht ? "THB / month" : "Ks / month"}</span></div>
                 <div className="mt-1 text-xs text-gray-500">{t === "PRO" ? "Every Pro feature" : "Pro + unlimited data and photo input + quick support"}</div>
@@ -243,7 +243,7 @@ function PayModal({ open, onClose, plan, onDone }: {
                 return (
                   <button key={m} type="button" onClick={() => setMonths(m)}
                     className={cn("rounded-xl border p-3 text-center transition",
-                      months === m ? "border-blue-500 bg-blue-50 ring-2 ring-blue-500/20 dark:bg-blue-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700")}>
+                      months === m ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700")}>
                     <div className="text-lg font-bold">{m}</div>
                     <div className="text-xs text-gray-500">{m === 1 ? "month" : "months"}</div>
                     {saving ? <div className="mt-1 text-[11px] font-semibold text-green-600">{`Save ${Number(saving).toLocaleString("en-US")}`}</div> : <div className="mt-1 text-[11px]">&nbsp;</div>}
@@ -281,7 +281,7 @@ function PayModal({ open, onClose, plan, onDone }: {
             </div>
           </div>
           {baht && <p className="text-xs text-gray-500">Scan with your Thai banking app — the amount is already filled in.</p>}
-          {pay.note && <p className="whitespace-pre-wrap rounded-lg bg-blue-50 p-3 text-xs text-blue-900 dark:bg-blue-950/40 dark:text-blue-100">{pay.note}</p>}
+          {pay.note && <p className="whitespace-pre-wrap rounded-lg bg-brand-50 p-3 text-xs text-brand-900 dark:bg-brand-950/40 dark:text-brand-100">{pay.note}</p>}
 
           <div>
             <div className="mb-1 text-sm font-medium">Upload payment screenshot</div>
@@ -297,7 +297,7 @@ function PayModal({ open, onClose, plan, onDone }: {
               </div>
             ) : (
               <button type="button" onClick={() => fileInput.current?.click()}
-                className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-gray-300 py-6 text-sm text-gray-500 hover:border-blue-400 dark:border-gray-700">
+                className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-gray-300 py-6 text-sm text-gray-500 hover:border-brand-400 dark:border-gray-700">
                 <Upload size={20} />
                 <span>Click to upload</span>
                 <span className="text-xs">PNG or JPG</span>
@@ -316,7 +316,7 @@ function Row({ label, value, strong, onCopy }: { label: string; value: string; s
     <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
       <span className="text-gray-500">{label}</span>
       <span className="flex items-center gap-2">
-        <span className={cn(strong ? "text-lg font-bold text-blue-700 dark:text-blue-300" : "font-medium")}>{value}</span>
+        <span className={cn(strong ? "text-lg font-bold text-brand-700 dark:text-brand-300" : "font-medium")}>{value}</span>
         {onCopy && <button type="button" onClick={onCopy} aria-label={`Copy ${label}`} className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"><Copy size={14} /></button>}
       </span>
     </div>

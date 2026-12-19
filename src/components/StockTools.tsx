@@ -69,7 +69,7 @@ function RepairJobPicker({ jobs, value, onChange, walkIn, onWalkIn, partName, re
           <input value={walkIn.device} onChange={(e) => onWalkIn({ ...walkIn, device: e.target.value })} placeholder="Device, e.g. Vivo Y17s" className={field} />
           <div className="flex items-center justify-between text-xs">
             <span className="text-gray-500">All optional — kept on the stock record.</span>
-            <button type="button" className="text-blue-600" onClick={() => onWalkIn(null)}>Change</button>
+            <button type="button" className="text-brand-600" onClick={() => onWalkIn(null)}>Change</button>
           </div>
         </div>
       </div>
@@ -90,9 +90,9 @@ function RepairJobPicker({ jobs, value, onChange, walkIn, onWalkIn, partName, re
     <div>
       <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{returning ? "Back from repair job (optional, takes the part cost off it)" : "Repair job (adds the part cost to it)"}</span>
       {picked ? (
-        <div className="flex items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-sm dark:border-blue-800 dark:bg-blue-950/40">
+        <div className="flex items-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-sm dark:border-brand-800 dark:bg-brand-950/40">
           <span className="min-w-0 flex-1 truncate"><b>{picked.jobNo}</b> · {picked.deviceBrand} {picked.deviceModel}{picked.customerName ? ` · ${picked.customerName}` : ""}</span>
-          <button type="button" className="shrink-0 text-xs text-blue-600" onClick={() => onChange("")}>Change</button>
+          <button type="button" className="shrink-0 text-xs text-brand-600" onClick={() => onChange("")}>Change</button>
         </div>
       ) : (
         <>
@@ -266,7 +266,7 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
                 className={cn(
                   "rounded-full border px-3 py-1 text-sm",
                   adjust.reasonType === r.key
-                    ? "border-blue-600 bg-blue-600 text-white"
+                    ? "border-brand-600 bg-brand-600 text-white"
                     : "border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-200"
                 )}
               >
@@ -411,7 +411,7 @@ export function StockMovements() {
               key={k}
               type="button"
               onClick={() => choosePeriodKind(k)}
-              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-blue-600 text-white shadow" : "text-gray-500")}
+              className={cn("rounded-md px-3 py-1 font-medium", periodKind === k ? "bg-brand-600 text-white shadow" : "text-gray-500")}
             >
               {k === "day" ? "Day" : "Month"}
             </button>
@@ -468,7 +468,7 @@ export function StockMovements() {
         <Card className="space-y-2 p-0">
           <button type="button" onClick={() => setShowDays(!showDays)} className="flex w-full items-center justify-between px-4 pt-3 text-sm font-medium">
             <span>{"Day by day"}</span>
-            <span className="text-xs text-blue-600">{showDays ? "Hide" : "Show"}</span>
+            <span className="text-xs text-brand-600">{showDays ? "Hide" : "Show"}</span>
           </button>
           {showDays && (
             <Table headers={seeCost ? ["Day", "In", "Out", "In value", "Out value"] : ["Day", "In", "Out"]} rightAlign={seeCost ? [1, 2, 3, 4] : [1, 2]}>
@@ -496,7 +496,7 @@ export function StockMovements() {
             className={cn(
               "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium",
               moveType === t
-                ? "border-blue-600 bg-blue-600 text-white"
+                ? "border-brand-600 bg-brand-600 text-white"
                 : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
             )}
           >

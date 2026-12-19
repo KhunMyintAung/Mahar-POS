@@ -85,7 +85,7 @@ export function PrinterPaperCard() {
       )}
       {cloudShop && !phone && hasPerm("settings.manage") && (
         <p className="text-xs text-gray-500">
-          Phones print on the counter printer through the <Link href="/print-station" className="font-medium text-blue-600 hover:underline">print station</Link>. Keep it open on the PC the printer is attached to.
+          Phones print on the counter printer through the <Link href="/print-station" className="font-medium text-brand-600 hover:underline">print station</Link>. Keep it open on the PC the printer is attached to.
         </p>
       )}
 

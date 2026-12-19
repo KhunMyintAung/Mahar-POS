@@ -38,7 +38,7 @@ export function AdminAnnouncement() {
   return (
     <section className="max-w-3xl space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
       <div className="flex items-center gap-2">
-        <Megaphone size={18} className="text-blue-600" />
+        <Megaphone size={18} className="text-brand-600" />
         <h2 className="text-sm font-semibold">Announcement banner</h2>
         <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold", a.enabled ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600")}>{a.enabled ? "Live" : "Off"}</span>
       </div>

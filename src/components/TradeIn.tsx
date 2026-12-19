@@ -87,11 +87,11 @@ const STATUS_LOOK: Record<string, string> = {
   QC: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
   IN_REPAIR: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300",
   IN_STOCK: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
-  SOLD: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
+  SOLD: "bg-brand-100 text-brand-800 dark:bg-brand-900/40 dark:text-brand-300",
 };
 const STATUS_TEXT: Record<string, string> = { QC: "Waiting for QC", IN_REPAIR: "In repair", IN_STOCK: "Ready to sell", SOLD: "Sold", REMOVED: "Removed" };
 const GRADE_LOOK: Record<string, string> = {
-  A: "bg-green-600 text-white", B: "bg-blue-600 text-white", C: "bg-amber-500 text-white", D: "bg-red-600 text-white",
+  A: "bg-green-600 text-white", B: "bg-brand-600 text-white", C: "bg-amber-500 text-white", D: "bg-red-600 text-white",
 };
 
 function PhoneRow({ phone, children }: { phone: Phone; children?: ReactNode }) {
@@ -190,7 +190,7 @@ function GradePicker({ grade, onGrade, body, onBody }: { grade: string; onGrade:
         <div className="grid grid-cols-2 gap-1.5">
           {BODY_CONDITIONS.map((b) => (
             <button key={b} type="button" onClick={() => onBody(b)}
-              className={cn("rounded-lg border px-2 py-2 text-sm transition", body === b ? "border-blue-600 bg-blue-50 font-medium text-blue-800 dark:bg-blue-900/30 dark:text-blue-300" : PICK_LOOK)}>
+              className={cn("rounded-lg border px-2 py-2 text-sm transition", body === b ? "border-brand-600 bg-brand-50 font-medium text-brand-800 dark:bg-brand-900/30 dark:text-brand-300" : PICK_LOOK)}>
               {b}
             </button>
           ))}
@@ -471,7 +471,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
                 </div>
               )}
               {query.trim() && canMakeItems && (
-                <button type="button" onClick={() => setNewName(query.trim())} className={cn("mt-1 w-full rounded-lg border border-dashed px-3 py-2 text-left text-sm", newName ? "border-blue-500 text-blue-700 dark:text-blue-300" : "border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300")}>
+                <button type="button" onClick={() => setNewName(query.trim())} className={cn("mt-1 w-full rounded-lg border border-dashed px-3 py-2 text-left text-sm", newName ? "border-brand-500 text-brand-700 dark:text-brand-300" : "border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300")}>
                   <span>Add as a new phone: </span><b>{query.trim()}</b>
                 </button>
               )}

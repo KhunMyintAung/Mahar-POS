@@ -95,7 +95,7 @@ export function ThirdPartyPrintCard() {
             onClick={() => void save({ ...setting, app: app.id })}
             className={cn(
               "rounded-lg border p-3 text-left disabled:opacity-50",
-              setting.app === app.id && setting.enabled ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" : "border-gray-200 dark:border-gray-700",
+              setting.app === app.id && setting.enabled ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20" : "border-gray-200 dark:border-gray-700",
             )}
           >
             <div className="text-sm font-semibold">{app.title}</div>

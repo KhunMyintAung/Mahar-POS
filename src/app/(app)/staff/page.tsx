@@ -66,7 +66,7 @@ const STATUSES = [
   { v: "PRESENT", label: "Present", cls: "bg-emerald-600 text-white" },
   { v: "ABSENT", label: "Absent", cls: "bg-red-600 text-white" },
   { v: "HALF", label: "Half day", cls: "bg-amber-500 text-white" },
-  { v: "LEAVE", label: "Leave", cls: "bg-blue-600 text-white" },
+  { v: "LEAVE", label: "Leave", cls: "bg-brand-600 text-white" },
 ] as const;
 
 const today = () => todayBusinessDate();

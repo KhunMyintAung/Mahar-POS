@@ -195,7 +195,7 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
       }
     >
       <div className="space-y-3">
-        <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+        <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-800 dark:bg-brand-950/40 dark:text-brand-200">
           Stock leaves the sending branch and reaches the other branch straight away. A wrong transfer can be cancelled from the list.
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -243,7 +243,7 @@ function NewTransfer({ branches, fromChoices, defaultFrom, onClose, onDone }: {
                       onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: e.target.value.replace(/\D/g, "") } : x)))}
                       className={cn("h-9 w-20 rounded-lg border bg-white px-2 text-right text-sm tabular-nums dark:bg-gray-800", qtyOf(l) > onHand(l.item) ? "border-red-500" : "border-gray-300 dark:border-gray-700")}
                     />
-                    <button type="button" onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: String(onHand(l.item)) } : x)))} className="text-xs font-medium text-blue-600">All</button>
+                    <button type="button" onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: String(onHand(l.item)) } : x)))} className="text-xs font-medium text-brand-600">All</button>
                     </>
                   )}
                   <button type="button" aria-label="Remove" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>

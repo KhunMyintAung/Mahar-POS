@@ -76,7 +76,7 @@ export function NetModeCard() {
             onClick={() => { setNetMode(m.value); push(m.label); }}
             className={cn(
               "rounded-lg border-2 px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50",
-              mode === m.value ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
+              mode === m.value ? "border-brand-600 bg-brand-50 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
             )}
           >
             <span className="block text-sm font-semibold">{m.label}{m.value === "online" && <span className="ml-1 text-xs font-normal text-gray-500">{"(default)"}</span>}</span>

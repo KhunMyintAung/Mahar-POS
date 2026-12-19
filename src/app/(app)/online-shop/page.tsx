@@ -53,7 +53,7 @@ const STATUS: Record<Order["status"], { label: string; tone: string }> = {
 };
 
 const imageUrl = (id: string) => `/api/public/item-image/${id}`;
-const field = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 sm:text-sm";
+const field = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 sm:text-sm";
 
 /** စာမျက်နှာအရွယ်အစားအလိုက် တစ်မျက်နှာလျှင် ပြမည့် အရေအတွက် (ဖုန်းတွင် နည်းနည်း)။ */
 function usePageSize() {
@@ -88,7 +88,7 @@ function CopyLinkButton({ link, compact }: { link: string; compact?: boolean }) 
     }
   }
   return compact ? (
-    <button type="button" onClick={copy} aria-label="ဆိုင် link ကူးရန်" title="ဆိုင် link ကူးရန်" className="flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/40">
+    <button type="button" onClick={copy} aria-label="ဆိုင် link ကူးရန်" title="ဆိုင် link ကူးရန်" className="flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-brand-600 hover:bg-brand-100 dark:hover:bg-brand-900/40">
       {copied ? <Check size={16} className="text-green-600" /> : <Copy size={16} />}
     </button>
   ) : (
@@ -132,7 +132,7 @@ export default function OnlineShopPage() {
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={cn("min-h-9 min-w-0 flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium", tab === key ? "bg-white text-blue-600 shadow dark:bg-gray-900" : "text-gray-600 dark:text-gray-300")}
+            className={cn("min-h-9 min-w-0 flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium", tab === key ? "bg-white text-brand-600 shadow dark:bg-gray-900" : "text-gray-600 dark:text-gray-300")}
           >
             {label}
           </button>
@@ -172,12 +172,12 @@ function ShopStatusStrip({ saved, dirty, onGoSettings }: { saved: ShopSettings; 
         <>
           <span className="min-w-0 flex-1 truncate font-mono text-xs text-gray-500 dark:text-gray-400">{link}</span>
           <CopyLinkButton link={link} compact />
-          <a href={link} target="_blank" rel="noreferrer" aria-label="ဆိုင် စာမျက်နှာ ဖွင့်ရန်" title="ဆိုင် စာမျက်နှာ ဖွင့်ရန်" className="flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/40">
+          <a href={link} target="_blank" rel="noreferrer" aria-label="ဆိုင် စာမျက်နှာ ဖွင့်ရန်" title="ဆိုင် စာမျက်နှာ ဖွင့်ရန်" className="flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-brand-600 hover:bg-brand-100 dark:hover:bg-brand-900/40">
             <ExternalLink size={16} />
           </a>
         </>
       ) : (
-        <button type="button" onClick={onGoSettings} className="ml-auto min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40">
+        <button type="button" onClick={onGoSettings} className="ml-auto min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/40">
           စတင် သတ်မှတ်မည်
         </button>
       )}
@@ -254,7 +254,7 @@ function OrdersTab({ onGoSettings }: { onGoSettings: () => void }) {
             key={label}
             type="button"
             onClick={() => setFilter(key)}
-            className={cn("flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium", filter === key ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200")}
+            className={cn("flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium", filter === key ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200")}
           >
             {label}
             {key && counts[key] ? <span className={cn("rounded-full px-1.5 text-xs tabular-nums", filter === key ? "bg-white/25" : "bg-gray-100 dark:bg-gray-800")}>{counts[key]}</span> : null}
@@ -280,7 +280,7 @@ function OrdersTab({ onGoSettings }: { onGoSettings: () => void }) {
                 </div>
                 <div className="space-y-0.5 text-sm">
                   <div className="font-medium">{o.customerName}</div>
-                  <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex min-h-9 items-center gap-1.5 text-blue-600"><Phone size={14} />{o.customerPhone}</a>
+                  <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex min-h-9 items-center gap-1.5 text-brand-600"><Phone size={14} />{o.customerPhone}</a>
                   {o.address && <div className="flex items-start gap-1.5 text-gray-600 dark:text-gray-300"><MapPin size={14} className="mt-0.5 shrink-0" /><span className="[overflow-wrap:anywhere]">{o.address}</span></div>}
                   {o.note && <div className="rounded-md bg-gray-50 px-2 py-1 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">{o.note}</div>}
                 </div>
@@ -292,7 +292,7 @@ function OrdersTab({ onGoSettings }: { onGoSettings: () => void }) {
                       <b className="shrink-0 text-right tabular-nums">{fmtMoney(BigInt(l.unitPrice) * BigInt(l.quantity))}</b>
                     </div>
                   ))}
-                  <div className="flex justify-between px-2.5 py-1.5 font-semibold"><span>စုစုပေါင်း</span><span className="tabular-nums text-blue-600">{fmtMoney(o.total, cur)}</span></div>
+                  <div className="flex justify-between px-2.5 py-1.5 font-semibold"><span>စုစုပေါင်း</span><span className="tabular-nums text-brand-600">{fmtMoney(o.total, cur)}</span></div>
                 </div>
                 {canAct && (o.status === "NEW" || o.status === "CONFIRMED") && (
                   <div className="flex flex-wrap gap-2">
@@ -359,7 +359,7 @@ function ProductsTab() {
         <button
           type="button"
           onClick={() => setOnlyOnline((v) => !v)}
-          className={cn("min-h-10 whitespace-nowrap rounded-lg border px-3 text-sm font-medium", onlyOnline ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200")}
+          className={cn("min-h-10 whitespace-nowrap rounded-lg border px-3 text-sm font-medium", onlyOnline ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200")}
         >
           ပြထားသည်များ ({onlineCount})
         </button>
@@ -487,9 +487,9 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
             type="button"
             disabled={uploading}
             onClick={() => fileRef.current?.click()}
-            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-gray-300 text-xs text-gray-500 hover:border-blue-400 hover:text-blue-600 dark:border-gray-700"
+            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-gray-300 text-xs text-gray-500 hover:border-brand-400 hover:text-brand-600 dark:border-gray-700"
           >
-            {uploading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600" /> : <Camera size={20} />}
+            {uploading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-brand-600" /> : <Camera size={20} />}
             {uploading ? "တင်နေသည်…" : "ဓာတ်ပုံ ထည့်မည်"}
           </button>
         )}
@@ -573,7 +573,7 @@ function Section({ step, title, children }: { step: number; title: string; child
   return (
     <section className="space-y-3 border-t border-gray-100 pt-4 first:border-t-0 first:pt-0 dark:border-gray-800">
       <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600 dark:bg-blue-900/40">{step}</span>
+        <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-600 dark:bg-brand-900/40">{step}</span>
         {title}
       </h2>
       {children}
@@ -659,7 +659,7 @@ function SettingsTab({ cfg, setCfg, saved, setSaved, dirty, onGoProducts }: {
                 <span className="block truncate text-xs font-normal text-gray-500">{s.hint}</span>
               </span>
               {s.action && !s.done && (
-                <button type="button" onClick={s.action.onClick} className="min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40">{s.action.label}</button>
+                <button type="button" onClick={s.action.onClick} className="min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/40">{s.action.label}</button>
               )}
             </li>
           ))}
@@ -696,10 +696,10 @@ function SettingsTab({ cfg, setCfg, saved, setSaved, dirty, onGoProducts }: {
         </label>
         {cfg.slug && (
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm dark:bg-blue-950/40">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-blue-700 dark:text-blue-300">{link}</span>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm dark:bg-brand-950/40">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-brand-700 dark:text-brand-300">{link}</span>
               <CopyLinkButton link={link} />
-              <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-xs font-medium text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/40"><ExternalLink size={14} className="mr-1" />ဖွင့်ကြည့်မည်</a>
+              <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-xs font-medium text-brand-600 hover:bg-brand-100 dark:hover:bg-brand-900/40"><ExternalLink size={14} className="mr-1" />ဖွင့်ကြည့်မည်</a>
             </div>
             {(slugUnsaved || !cfg.enabled) && (
               <p className="text-xs font-medium text-amber-700 dark:text-amber-400">

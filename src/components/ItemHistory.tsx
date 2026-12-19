@@ -46,7 +46,7 @@ export function ItemHistory({ data, showCost, canViewPurchase = false, initialTa
   return (
     <div className="mx-auto max-w-6xl space-y-3">
       <PageHeader title={<>{item.name}</>}>
-        <Link href="/items" className="text-sm font-medium text-blue-600 hover:underline">Items</Link>
+        <Link href="/items" className="text-sm font-medium text-brand-600 hover:underline">Items</Link>
       </PageHeader>
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
         <span>{`SKU ${item.sku}`}</span>
@@ -106,7 +106,7 @@ function LedgerTable({ rows, trackStock, showBranch, canViewPurchase }: { rows: 
               onClick={() => setKind(key)}
               className={cn(
                 "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium",
-                kind === key ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200",
+                kind === key ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200",
               )}
             >
               {key === "ALL" ? "All" : rows.find((row) => row.kind === key)?.kindLabel}
@@ -132,7 +132,7 @@ function LedgerTable({ rows, trackStock, showBranch, canViewPurchase }: { rows: 
                 <td className="px-3 py-2 text-right font-medium tabular-nums">{row.balanceAfter}</td>
                 <td className="px-3 py-2 text-sm">
                   {row.purchaseId && row.reference && canViewPurchase ? (
-                    <Link href={`/purchases?purchase=${encodeURIComponent(row.purchaseId)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-300">{row.reference}</Link>
+                    <Link href={`/purchases?purchase=${encodeURIComponent(row.purchaseId)}`} className="font-medium text-brand-600 hover:underline dark:text-brand-300">{row.reference}</Link>
                   ) : <div>{row.reference ?? "—"}</div>}
                   {row.notes && <div className="text-xs text-gray-500">{row.notes}</div>}
                 </td>

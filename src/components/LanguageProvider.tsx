@@ -2957,7 +2957,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
           className={cn(
             "h-8 min-w-9 rounded-md px-2 text-xs font-semibold transition",
             language === item
-              ? "bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-300"
+              ? "bg-white text-brand-600 shadow-sm dark:bg-gray-700 dark:text-brand-300"
               : "text-gray-500 dark:text-gray-400"
           )}
         >

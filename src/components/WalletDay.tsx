@@ -67,7 +67,7 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
           <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)}
             className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-gray-700 dark:bg-gray-800 sm:text-sm" />
           <button type="button" aria-label="Next day" disabled={isToday} onClick={() => setDate(shiftDay(date, 1))} className="rounded-lg p-2 hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-800"><ChevronRight size={18} /></button>
-          {!isToday && <button type="button" onClick={() => setDate(today())} className="ml-1 text-sm text-blue-600">Today</button>}
+          {!isToday && <button type="button" onClick={() => setDate(today())} className="ml-1 text-sm text-brand-600">Today</button>}
         </div>
       </div>
 
@@ -105,7 +105,7 @@ export function WalletDay({ refreshKey }: { refreshKey?: unknown }) {
           {/* A filter with nothing in it is left out (All always stays). */}
           {FILTERS.filter(([k, , f]) => k === "all" || k === filter || (day?.entries ?? []).some(f)).map(([k, label, f]) => (
             <button key={k} type="button" onClick={() => setFilter(k)}
-              className={cn("shrink-0 rounded-full border px-3 py-1 text-sm", filter === k ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 dark:border-gray-700")}>
+              className={cn("shrink-0 rounded-full border px-3 py-1 text-sm", filter === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 dark:border-gray-700")}>
               {label} <span className="opacity-70">{(day?.entries ?? []).filter(f).length}</span>
             </button>
           ))}

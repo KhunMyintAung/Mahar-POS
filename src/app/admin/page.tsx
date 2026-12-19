@@ -62,7 +62,7 @@ interface AdminStats {
 }
 
 const stats = [
-  { key: "registeredAccounts", label: "Registered Accounts", icon: Building2, tone: "text-blue-600 dark:text-blue-400" },
+  { key: "registeredAccounts", label: "Registered Accounts", icon: Building2, tone: "text-brand-600 dark:text-brand-400" },
   { key: "registeredUsers", label: "Registered Users", icon: Users, tone: "text-gray-700 dark:text-gray-200" },
   { key: "activeUsers", label: "Valid Login Sessions", icon: ShieldCheck, tone: "text-green-600 dark:text-green-400" },
   { key: "enabledUsers", label: "Enabled Users", icon: UserCheck, tone: "text-teal-600 dark:text-teal-400" },
@@ -298,7 +298,7 @@ export default function AdminPage() {
         <nav className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
           {TABS.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${tab === t.key ? "bg-white text-blue-600 shadow dark:bg-gray-900" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"}`}>
+              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${tab === t.key ? "bg-white text-brand-600 shadow dark:bg-gray-900" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"}`}>
               <t.icon size={16} />{t.label}
             </button>
           ))}
@@ -327,7 +327,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => openUserAudit("all")}
                   aria-label="Show all registered user details"
-                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   {content}
                 </button>
@@ -341,7 +341,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => openUserAudit("today")}
                   aria-label="Show users registered today"
-                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   {content}
                 </button>
@@ -355,7 +355,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={openActivityAudit}
                   aria-label="Show activity audit logs"
-                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   {content}
                 </button>
@@ -394,14 +394,14 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setUserScope("all")}
-                  className={`min-h-8 px-3 text-xs font-semibold ${userScope === "all" ? "bg-blue-600 text-white" : "text-gray-600 dark:text-gray-300"}`}
+                  className={`min-h-8 px-3 text-xs font-semibold ${userScope === "all" ? "bg-brand-600 text-white" : "text-gray-600 dark:text-gray-300"}`}
                 >
                   All users
                 </button>
                 <button
                   type="button"
                   onClick={() => setUserScope("today")}
-                  className={`min-h-8 px-3 text-xs font-semibold ${userScope === "today" ? "bg-blue-600 text-white" : "text-gray-600 dark:text-gray-300"}`}
+                  className={`min-h-8 px-3 text-xs font-semibold ${userScope === "today" ? "bg-brand-600 text-white" : "text-gray-600 dark:text-gray-300"}`}
                 >
                   Today
                 </button>
@@ -417,7 +417,7 @@ export default function AdminPage() {
               </label>
             </div>
           </header>
-          {userNote && <div className="border-b border-gray-200 bg-blue-50 px-4 py-2 text-sm text-blue-800 dark:border-gray-800 dark:bg-blue-950/40 dark:text-blue-200">{userNote}</div>}
+          {userNote && <div className="border-b border-gray-200 bg-brand-50 px-4 py-2 text-sm text-brand-800 dark:border-gray-800 dark:bg-brand-950/40 dark:text-brand-200">{userNote}</div>}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-sm">
               <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-950">
@@ -436,7 +436,7 @@ export default function AdminPage() {
                   <tr key={user.id}>
                     <td className="px-4 py-3 font-medium">{user.businessName}</td>
                     <td className="px-4 py-3">{user.name}</td>
-                    <td className="px-4 py-3 font-mono font-semibold text-blue-700 dark:text-blue-400">{user.username}</td>
+                    <td className="px-4 py-3 font-mono font-semibold text-brand-700 dark:text-brand-400">{user.username}</td>
                     <td className="px-4 py-3">
                       <span className={user.active ? "text-green-700 dark:text-green-400" : "text-red-600"}>
                         {user.active ? "Enabled" : "Disabled"}
@@ -515,7 +515,7 @@ export default function AdminPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">{fmtDateTime(log.createdAt)}</td>
                     {named && <td className="px-4 py-3 font-medium">{log.businessName}</td>}
                     {named && <td className="px-4 py-3">{log.userDisplayName}</td>}
-                    {named && <td className="px-4 py-3 font-mono font-semibold text-blue-700 dark:text-blue-400">{log.username}</td>}
+                    {named && <td className="px-4 py-3 font-mono font-semibold text-brand-700 dark:text-brand-400">{log.username}</td>}
                     <td className="px-4 py-3">
                       <span className="rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold dark:bg-gray-800">{log.action}</span>
                     </td>

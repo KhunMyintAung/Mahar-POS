@@ -34,7 +34,7 @@ export function CustomerLive() {
       <div className="grid grid-cols-4 gap-2">
         {figures.map(([label, v]) => (
           <div key={label} className="rounded-lg bg-gray-50 p-2 text-center dark:bg-gray-800">
-            <div className="text-lg font-bold tabular-nums text-blue-700 dark:text-blue-400">{v === undefined ? "–" : v.toLocaleString()}</div>
+            <div className="text-lg font-bold tabular-nums text-brand-700 dark:text-brand-400">{v === undefined ? "–" : v.toLocaleString()}</div>
             <div className="text-[11px] text-gray-500">{label}</div>
           </div>
         ))}

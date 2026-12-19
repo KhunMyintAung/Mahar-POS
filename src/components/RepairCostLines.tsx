@@ -25,7 +25,7 @@ export function RepairCostLines({ lines, onChange }: {
         <button
           type="button"
           onClick={() => onChange([...lines, { id: newCostItemId(), name: "", amount: "", pending: true }])}
-          className="text-sm font-medium text-blue-600 hover:underline"
+          className="text-sm font-medium text-brand-600 hover:underline"
         >
           Add cost item
         </button>

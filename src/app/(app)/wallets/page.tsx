@@ -263,7 +263,7 @@ export default function WalletsPage() {
                     <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left" onClick={() => router.push(`/wallets/${w.id}`)}>
                       <BrandChip name={w.name} logo={w.logoUrl} color={w.color} />
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold text-blue-700 dark:text-blue-300">{w.name}</span>
+                        <span className="block truncate text-sm font-semibold text-brand-700 dark:text-brand-300">{w.name}</span>
                         <span className="block truncate text-xs text-gray-500">
                           {walletSubtitle({ code: w.code, type: w.type, currency: w.currency, typeLabel: TYPE_LABELS[w.type] ?? w.type })}
                           {branchName(w) ? ` · ${branchName(w)}` : ""}{w.active ? "" : " · Inactive"}
@@ -307,7 +307,7 @@ export default function WalletsPage() {
                       <div className="flex items-center gap-2">
                         <BrandChip name={w.name} logo={w.logoUrl} color={w.color} />
                         <div className="min-w-0">
-                          <div className="font-medium text-blue-600">{w.name}{w.active ? "" : <span className="ml-1.5 text-xs font-normal text-gray-500">Inactive</span>}</div>
+                          <div className="font-medium text-brand-600">{w.name}{w.active ? "" : <span className="ml-1.5 text-xs font-normal text-gray-500">Inactive</span>}</div>
                           <div className="text-xs text-gray-500">
                             {walletSubtitle({ code: w.code, type: w.type, currency: w.currency, typeLabel: TYPE_LABELS[w.type] ?? w.type })}
                             {branchName(w) ? ` · ${branchName(w)}` : ""}

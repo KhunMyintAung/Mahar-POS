@@ -72,8 +72,8 @@ export default function AccountDeletionPage() {
         </form>
 
         <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm">
-          <Link className="font-medium text-blue-600 hover:text-blue-700" href="/privacy">Privacy policy</Link>
-          <Link className="font-medium text-blue-600 hover:text-blue-700" href="/">Back to Mahar Mini POS</Link>
+          <Link className="font-medium text-brand-600 hover:text-brand-700" href="/privacy">Privacy policy</Link>
+          <Link className="font-medium text-brand-600 hover:text-brand-700" href="/">Back to Mahar Mini POS</Link>
         </div>
       </Card>
     </main>

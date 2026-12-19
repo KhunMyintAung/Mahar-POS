@@ -128,7 +128,7 @@ export function TelegramReportsCard() {
           )}
         </div>
         {chats && chats.length > 0 && (
-          <div className="space-y-1 rounded-lg border border-blue-200 bg-blue-50 p-2 text-sm dark:border-blue-900 dark:bg-blue-950/30">
+          <div className="space-y-1 rounded-lg border border-brand-200 bg-brand-50 p-2 text-sm dark:border-brand-900 dark:bg-brand-950/30">
             <div className="text-xs text-gray-500">Chats that messaged the bot:</div>
             {chats.map((c) => (
               <div key={c.id} className="flex items-center justify-between gap-2">
@@ -182,7 +182,7 @@ export function TelegramReportsCard() {
           onClick={() => setCfg({ ...cfg, enabled: !cfg.enabled })}
           className="flex items-center gap-2 pb-2 text-sm font-medium"
         >
-          <span className={cn("relative h-6 w-11 rounded-full transition", cfg.enabled ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700")}>
+          <span className={cn("relative h-6 w-11 rounded-full transition", cfg.enabled ? "bg-brand-600" : "bg-gray-300 dark:bg-gray-700")}>
             <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", cfg.enabled ? "left-5" : "left-0.5")} />
           </span>
           {cfg.enabled ? "On" : "Off"}
@@ -200,7 +200,7 @@ export function TelegramReportsCard() {
         <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60">
           <div className="mb-2 flex items-center justify-between text-xs font-semibold text-gray-500">
             <span>Preview — today&apos;s daily report</span>
-            <button type="button" className="text-blue-600" onClick={() => setPreviewText(null)}>Close</button>
+            <button type="button" className="text-brand-600" onClick={() => setPreviewText(null)}>Close</button>
           </div>
           <pre className="whitespace-pre-wrap font-sans text-sm">{previewText}</pre>
         </div>

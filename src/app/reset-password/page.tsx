@@ -44,10 +44,10 @@ export default function ResetPasswordPage() {
         {done ? (
           <>
             <p className="text-sm text-gray-600 dark:text-gray-300">Your password is changed. Sign in with username <b>{done}</b> and the new password.</p>
-            <Link href="/login" className="mt-5 block rounded-lg bg-blue-600 px-3 py-2.5 text-center text-sm font-medium text-white">Sign in</Link>
+            <Link href="/login" className="mt-5 block rounded-lg bg-brand-600 px-3 py-2.5 text-center text-sm font-medium text-white">Sign in</Link>
           </>
         ) : !token ? (
-          <p className="text-sm text-gray-600 dark:text-gray-300">This link is not complete. Open the link from the email again, or <Link href="/forgot-password" className="text-blue-600">ask for a new one</Link>.</p>
+          <p className="text-sm text-gray-600 dark:text-gray-300">This link is not complete. Open the link from the email again, or <Link href="/forgot-password" className="text-brand-600">ask for a new one</Link>.</p>
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <Input label="New password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />

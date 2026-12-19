@@ -22,7 +22,7 @@ export default async function RepairSheetIndexPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
       <header className="mb-6 flex items-center gap-3">
-        <div className="flex size-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+        <div className="flex size-11 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
           <Wrench className="size-5" />
         </div>
         <div>
@@ -40,7 +40,7 @@ export default async function RepairSheetIndexPage() {
           {shops.map((shop) => (
             <li key={shop.gid}>
               <Link href={`/repair-sheet/${shop.slug}`} className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-800/60">
-                <Store className="size-5 text-blue-600" />
+                <Store className="size-5 text-brand-600" />
                 <span className="flex-1 font-medium">{shop.name}</span>
                 <span className="text-xs text-gray-400">/repair-sheet/{shop.slug}</span>
                 <ChevronRight className="size-4 text-gray-400" />

@@ -37,7 +37,7 @@ function DebtFor({ it, onReprint }: { it: Item; onReprint?: (saleNo: string) => 
       </div>
       {it.sale && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => setOpen(!open)} className="inline-flex items-center gap-0.5 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 font-medium text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+          <button type="button" onClick={() => setOpen(!open)} className="inline-flex items-center gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-2 py-1 font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-300">
             {it.sale.saleNo} <ChevronDown size={12} className={cn("transition", open && "rotate-180")} />
           </button>
           {onReprint && (
@@ -183,7 +183,7 @@ function CreditContent() {
     const who = personOf(it);
     const name = (isRec ? it.customer : it.supplier)?.name;
     return who
-      ? <button type="button" onClick={() => setStatementFor(who)} className={cn("text-left text-blue-600 hover:underline", className)}>{name}</button>
+      ? <button type="button" onClick={() => setStatementFor(who)} className={cn("text-left text-brand-600 hover:underline", className)}>{name}</button>
       : <span className={className}>{name}</span>;
   };
   const people = everyRecord ? peopleStillOwing(debtsByPerson(everyRecord, isRec ? "receivable" : "payable")) : null;
@@ -236,7 +236,7 @@ function CreditContent() {
         <Table headers={[isRec ? "Customer" : "Supplier", "Still owed", "Records", "Took", "Paid"]} rightAlign={[1, 2, 3, 4]}>
           {people.map((p) => (
             <tr key={p.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50" onClick={() => setStatementFor({ id: p.id, name: p.name })}>
-              <td className="px-3 py-2.5 font-medium text-blue-600">{p.name}</td>
+              <td className="px-3 py-2.5 font-medium text-brand-600">{p.name}</td>
               <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtMoney(p.owed.toString())}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{p.count}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(p.took.toString())}</td>

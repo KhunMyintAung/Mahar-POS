@@ -146,7 +146,7 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
         <div className="flex flex-wrap gap-1">
           {repairFilters.map(({ id, label }) => (
             <button type="button" key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}
-              className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${filter === id ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"}`}>
+              className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-600 ${filter === id ? "bg-brand-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"}`}>
               {label}
             </button>
           ))}
@@ -180,7 +180,7 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
               setDecisionNotice(`${row.no} · ${approved ? "ပြင်မယ်" : "မပြင်ဘူး"}`);
             });
             return <tr key={row.no}>
-            <td className="px-2 py-1.5"><button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setPriceDraft({
+            <td className="px-2 py-1.5"><button type="button" className="font-semibold text-brand-700 hover:underline dark:text-brand-300" onClick={() => setPriceDraft({
               no: row.no, price: row.customerPrice === undefined ? "" : minorToDecimalString(BigInt(row.customerPrice)),
               comment: "", commentId: crypto.randomUUID(),
             })}>{row.no}</button><p className="text-xs">{fmtDate(row.receivedAt)}</p></td>
@@ -204,17 +204,17 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
               {needsDecision && <div className="w-max space-y-1.5">
                 <div className="flex items-center gap-0.5">
                   <button type="button" disabled={busy} onClick={() => decide(true)}
-                    className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950">
+                    className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:text-brand-300 dark:hover:bg-brand-950">
                     <Check size={14} aria-hidden="true" />ပြင်မယ်
                   </button>
                   <button type="button" disabled={busy} onClick={() => decide(false)}
-                    className="min-h-8 rounded-md px-2 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100">မပြင်ဘူး</button>
+                    className="min-h-8 rounded-md px-2 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100">မပြင်ဘူး</button>
                   <button type="button" disabled={busy} aria-label={`${row.no} မှတ်ချက်`} title="မှတ်ချက်" aria-expanded={commentOpen}
                     aria-controls={commentOpen ? commentField : undefined}
                     onClick={() => setEditingDecisionNote(commentOpen ? null : decisionKey)}
-                    className={`relative inline-grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50 ${commentOpen || commentValue.trim() ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300" : "text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"}`}>
+                    className={`relative inline-grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 ${commentOpen || commentValue.trim() ? "bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300" : "text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"}`}>
                     <MessageSquare size={15} aria-hidden="true" />
-                    {(commentValue.trim() || latestComment) && <span className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-blue-500" aria-hidden="true" />}
+                    {(commentValue.trim() || latestComment) && <span className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-brand-500" aria-hidden="true" />}
                   </button>
                 </div>
                 {commentOpen && <div id={commentField} className="w-48 space-y-1">

@@ -121,7 +121,7 @@ export default function ReportsPage() {
           <div className="inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">
             {([["day", "Day"], ["month", "Month"], ["year", "Year"], ["range", "Custom"]] as const).map(([k, label]) => (
               <button key={k} onClick={() => pick(k)}
-                className={cn("min-h-9 rounded-md px-3 text-sm font-medium", kind === k ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800")}>
+                className={cn("min-h-9 rounded-md px-3 text-sm font-medium", kind === k ? "bg-brand-600 text-white" : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800")}>
                 {label}
               </button>
             ))}
@@ -199,7 +199,7 @@ export default function ReportsPage() {
                           const tappable = i === parts.length && ((report.otherIncomeBy?.[r.period]?.length ?? 0) > 0 || big(r.inc.topup) !== 0n);
                           // The Service income cell opens the repair payments behind it.
                           const serviceCell = parts[i]?.[0] === "service" && (report.serviceBy?.[r.period]?.length ?? 0) > 0;
-                          const link = "text-blue-600 underline decoration-dotted underline-offset-2";
+                          const link = "text-brand-600 underline decoration-dotted underline-offset-2";
                           return (
                             <td key={i} className={cn("px-1.5 py-1.5 text-right tabular-nums", (i === 0 || i === half) && "border-l border-gray-100 dark:border-gray-800", (i === half - 1 || i === 2 * half - 1) && "font-semibold")}>
                               {tappable
@@ -226,7 +226,7 @@ export default function ReportsPage() {
           {owner && (
             <Link href="/settings#sheets" className="no-print flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm hover:border-green-400 dark:border-gray-800 dark:bg-gray-900">
               <span className="flex items-center gap-2"><FileSpreadsheet size={18} className="text-green-600" />Google Sheet sync</span>
-              <span className="text-blue-600">Settings →</span>
+              <span className="text-brand-600">Settings →</span>
             </Link>
           )}
         </>

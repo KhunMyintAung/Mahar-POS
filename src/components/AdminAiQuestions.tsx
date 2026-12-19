@@ -51,7 +51,7 @@ export function AdminAiQuestions() {
                     <p className="truncate font-medium">{p.name} <span className="text-xs font-normal text-gray-500">@{p.username}</span></p>
                     <p className="truncate text-xs text-gray-500">{p.shop} · {PROVIDER_NAME[p.provider as AiProvider] ?? p.provider}</p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">{p.count} questions</span>
+                  <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">{p.count} questions</span>
                 </div>
                 <p className="mt-2 text-sm font-medium text-teal-700 dark:text-teal-300">{p.persona}</p>
                 <div className="mt-2 space-y-1">

@@ -91,7 +91,7 @@ const minStockBox = (n: number) => (n === 0 ? "" : String(n));
 const minStockValue = (box: string) => Math.max(0, parseInt(box) || 0);
 
 const UnlimitedPill = () => (
-  <span className="inline-block rounded-md bg-blue-50 px-1.5 py-0.5 text-center text-xs text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">Unlimited</span>
+  <span className="inline-block rounded-md bg-brand-50 px-1.5 py-0.5 text-center text-xs text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">Unlimited</span>
 );
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: shopZone() }).format(new Date());
@@ -391,7 +391,7 @@ export default function ItemsPage() {
         )}
         {view === "items" && (
           <>
-            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="col-span-2 col-start-1 row-start-1 h-8 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-blue-500 max-md:focus:text-[16px]! sm:h-9 sm:flex-1 dark:border-gray-700 dark:bg-gray-800" />
+            <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="col-span-2 col-start-1 row-start-1 h-8 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-brand-500 max-md:focus:text-[16px]! sm:h-9 sm:flex-1 dark:border-gray-700 dark:bg-gray-800" />
             <div className="col-start-2 ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               <ActionsMenu options={[
                 { value: "export", label: "Export CSV" },
@@ -457,8 +457,8 @@ export default function ItemsPage() {
               className={cn(
                 "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm",
                 (c === "ALL" ? category === "ALL" : openMain === c)
-                  ? "border-blue-600 bg-blue-600 text-white"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
               )}
             >
               {c === "ALL" ? "All" : c === NONE ? "No category" : c}
@@ -479,8 +479,8 @@ export default function ItemsPage() {
               className={cn(
                 "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
                 category === c
-                  ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-900/40 dark:text-blue-200"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/40 dark:text-brand-200"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
               )}
             >
               {c === openMain ? "All" : c.split(CATEGORY_SEP)[1]}
@@ -501,8 +501,8 @@ export default function ItemsPage() {
               className={cn(
                 "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
                 category === c
-                  ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-900/40 dark:text-blue-200"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/40 dark:text-brand-200"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
               )}
             >
               {c === openMid ? "All" : c.split(CATEGORY_SEP)[2]}
@@ -520,7 +520,7 @@ export default function ItemsPage() {
         <div className={cn(
           "sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 sm:text-sm",
           selected.size > 0
-            ? "border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/30"
+            ? "border-brand-300 bg-brand-50 dark:border-brand-800 dark:bg-brand-900/30"
             : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
         )}>
           <label className="flex items-center gap-2 font-medium">
@@ -538,7 +538,7 @@ export default function ItemsPage() {
               })}
             />
             {category === "ALL" ? "Select all" : `Select all in ${category === NONE ? "No category" : category}`}
-            {selected.size > 0 && <span className="text-blue-600">· {selected.size} selected</span>}
+            {selected.size > 0 && <span className="text-brand-600">· {selected.size} selected</span>}
           </label>
           {selected.size > 0 && (
             <div className="ml-auto flex gap-2">
@@ -601,7 +601,7 @@ export default function ItemsPage() {
             const inGroup = g.items.length > 1;
             const stockLevel = levels.get(it.id);
             return [(
-              <tr key={it.id} className={cn(!it.active && "opacity-50", inGroup && "bg-gray-50/70 dark:bg-gray-800/40", isLow(it) && "bg-red-50 dark:bg-red-900/10", selected.has(it.id) && "bg-blue-50 dark:bg-blue-900/20")}>
+              <tr key={it.id} className={cn(!it.active && "opacity-50", inGroup && "bg-gray-50/70 dark:bg-gray-800/40", isLow(it) && "bg-red-50 dark:bg-red-900/10", selected.has(it.id) && "bg-brand-50 dark:bg-brand-900/20")}>
                 <td className="w-8 px-2 py-1.5">
                   {hasPerm("item.manage") && (
                     <input type="checkbox" className="h-4 w-4" aria-label={`Select ${it.name}`} checked={selected.has(it.id)} onChange={() => toggle(it.id)} />
@@ -613,14 +613,14 @@ export default function ItemsPage() {
                     aria-expanded={detailId === it.id}
                     title={it.name}
                     onClick={() => setDetailId((id) => (id === it.id ? null : it.id))}
-                    className="flex max-w-[18rem] items-center gap-1.5 text-left hover:text-blue-600"
+                    className="flex max-w-[18rem] items-center gap-1.5 text-left hover:text-brand-600"
                   >
                     <span className="min-w-0 truncate">{inGroup ? <><span className="text-gray-400">└ </span>{variantLabel(it)}</> : it.name}</span>
                     {it.expiresAt && <ExpiryPill expiresAt={it.expiresAt} />}
-                    {!miniMart && it.trackSerial && <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">IMEI</span>}
+                    {!miniMart && it.trackSerial && <span className="shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">IMEI</span>}
                   </button>
                   {!miniMart && conditionText(it) && <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>{conditionText(it)}</div>}
-                  {!miniMart && it.fitsModel && <div className={cn("text-xs font-normal text-blue-600 dark:text-blue-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
+                  {!miniMart && it.fitsModel && <div className={cn("text-xs font-normal text-brand-600 dark:text-brand-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
                   {!miniMart && isStickerCategory(categoryPath(it.categoryId, it)) && (it.labelName || (it.compatibleModels && it.compatibleModels.length > 0)) && (
                     <div className={cn("text-xs font-normal text-gray-500", inGroup && "pl-3")}>
                       {it.labelName && <div className="truncate">{it.labelName}</div>}
@@ -695,7 +695,7 @@ export default function ItemsPage() {
                 </td>
               </tr>
             ), ...(detailId === it.id ? [(
-              <tr key={`${it.id}-detail`} className="bg-blue-50/40 dark:bg-blue-950/20">
+              <tr key={`${it.id}-detail`} className="bg-brand-50/40 dark:bg-brand-950/20">
                 <td />
                 <td colSpan={8} className="px-3 pb-3 pt-1 text-sm">
                   <div className="whitespace-normal break-words font-medium">{it.name}</div>
@@ -709,8 +709,8 @@ export default function ItemsPage() {
                     {it.stockLevels.length > 1 && it.stockLevels.map((l) => (
                       <span key={l.branchId}>{`${branches.find((b) => b.id === l.branchId)?.name ?? "Branch"}: ${l.quantity}`}</span>
                     ))}
-                    <Link href={`/items/${it.id}`} className="font-medium text-blue-600 hover:underline">Stock Movement History</Link>
-                    <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "item", itemId: it.id }); }}>Print label</button>
+                    <Link href={`/items/${it.id}`} className="font-medium text-brand-600 hover:underline">Stock Movement History</Link>
+                    <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "item", itemId: it.id }); }}>Print label</button>
                   </div>
                 </td>
               </tr>
@@ -844,7 +844,7 @@ export default function ItemsPage() {
                 </Select>
               </div>
               {newCat && (
-                <div className="flex items-end gap-2 rounded-lg border border-blue-200 bg-blue-50/50 p-2 dark:border-blue-900 dark:bg-blue-900/10">
+                <div className="flex items-end gap-2 rounded-lg border border-brand-200 bg-brand-50/50 p-2 dark:border-brand-900 dark:bg-brand-900/10">
                   <div className="min-w-0 flex-1">
                     <Input
                       autoFocus
@@ -1099,7 +1099,7 @@ export default function ItemsPage() {
                           <td className="px-3 py-1.5">{it.name}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">{fmtMoney(it.costPrice)}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(it.sellingPrice)}</td>
-                          <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", belowCost ? "text-red-600" : "text-blue-600")}>
+                          <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", belowCost ? "text-red-600" : "text-brand-600")}>
                             {fmtMoney(next.toString())}
                           </td>
                         </tr>

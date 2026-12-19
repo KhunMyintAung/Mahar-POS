@@ -113,10 +113,10 @@ function UserFeedback({ list }: { list: ShownFeedback[] }) {
   return (
     <section className="border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
       <header className="flex items-start justify-between gap-4 border-b border-gray-200 p-4 dark:border-gray-800">
-        <div><span className="text-xs font-bold text-blue-700 dark:text-blue-400">USER FEEDBACK</span>
+        <div><span className="text-xs font-bold text-brand-700 dark:text-brand-400">USER FEEDBACK</span>
           <h2 className="mt-1 text-lg font-bold">What shops say</h2>
           <p className="mt-1 text-sm text-gray-500">Tell us what works, what is hard, or what you want next.</p></div>
-        <MessageSquareHeart className="text-blue-700 dark:text-blue-400" size={28} />
+        <MessageSquareHeart className="text-brand-700 dark:text-brand-400" size={28} />
       </header>
       <div className="grid gap-4 p-4 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-2">
@@ -152,7 +152,7 @@ function UserFeedback({ list }: { list: ShownFeedback[] }) {
               </div>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={1000}
                 placeholder="Write your feedback…"
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm" />
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-800 sm:text-sm" />
               <Button size="sm" disabled={busy || message.trim().length < 3} onClick={send}>Send feedback</Button>
             </>
           )}
@@ -227,9 +227,9 @@ export default function AboutPage() {
 
         <article className="flex flex-col border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
           <header className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-800">
-            <div><span className="text-xs font-bold text-blue-700 dark:text-blue-400">CUSTOMER LIVE</span>
+            <div><span className="text-xs font-bold text-brand-700 dark:text-brand-400">CUSTOMER LIVE</span>
               <h2 className="mt-1 text-lg font-bold">Show our customer live</h2></div>
-            <Smartphone className="text-blue-700 dark:text-blue-400" size={24} />
+            <Smartphone className="text-brand-700 dark:text-brand-400" size={24} />
           </header>
           <p className="p-4 pb-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
             Shops using Mahar POS right now. Latest updates, customer service and support are on our website.
@@ -237,7 +237,7 @@ export default function AboutPage() {
           <CustomerLive />
           {about.customerLiveUrl && (
             <a href={externalUrl(about.customerLiveUrl)} target="_blank" rel="noreferrer"
-              className="mx-4 mb-4 mt-auto inline-flex min-h-11 w-fit items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white">
+              className="mx-4 mb-4 mt-auto inline-flex min-h-11 w-fit items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white">
               <Globe2 size={18} /> Open Website
             </a>
           )}

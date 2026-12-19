@@ -30,7 +30,7 @@ export function RepairTabs({ openOrders }: { openOrders?: number }) {
           href={t.href}
           className={cn(
             "flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-semibold transition",
-            t.on ? "bg-white text-blue-600 shadow-sm dark:bg-gray-900" : "font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400"
+            t.on ? "bg-white text-brand-600 shadow-sm dark:bg-gray-900" : "font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400"
           )}
         >
           {t.label}

@@ -70,7 +70,7 @@ export function ContactCsvTools({ type, label, onDone }: { type: "CUSTOMER" | "S
           <div className="flex flex-wrap items-center gap-2">
             <input ref={fileRef} type="file" accept=".csv,text/csv"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setText(t); setResult(null); }); }}
-              className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white" />
+              className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white" />
             <Button variant="secondary" size="sm" onClick={() => downloadCsv("contacts-template", "﻿" + CONTACT_TEMPLATE)}>
               <Download size={15} className="mr-1 inline" />Template
             </Button>

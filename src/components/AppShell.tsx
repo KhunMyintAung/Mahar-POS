@@ -354,7 +354,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="font-medium">{"The shop on this device could not open."}</p>
         <p className="max-w-sm text-sm text-gray-500">{deviceError}</p>
-        <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">{"Try again"}</button>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white">{"Try again"}</button>
       </div>
     );
   }
@@ -644,7 +644,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={n.href}
                     className={cn(
                       "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium",
-                      active ? "text-blue-600 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
+                      active ? "text-brand-600 dark:text-brand-400" : "text-gray-500 dark:text-gray-400"
                     )}
                   >
                     {active && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gold-500" />}
@@ -663,7 +663,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href={`${createAction.section}?new=1`}
                 onClick={() => window.dispatchEvent(new Event(NEW_EVENT))}
-                className="no-print fixed bottom-16 right-4 z-30 rounded-full bg-blue-600 p-3.5 text-white shadow-lg shadow-blue-600/30 ring-4 ring-white dark:ring-gray-950 lg:hidden"
+                className="no-print fixed bottom-16 right-4 z-30 rounded-full bg-brand-600 p-3.5 text-white shadow-lg shadow-brand-600/30 ring-4 ring-white dark:ring-gray-950 lg:hidden"
                 title={createAction.label}
                 aria-label={createAction.label}
               >

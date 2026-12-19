@@ -165,7 +165,7 @@ export default function TechniciansPage() {
               <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(r.charged)}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(r.parts)}</td>
               <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${BigInt(r.profit) < 0n ? "text-red-600" : ""}`}>{fmtMoney(r.profit)}</td>
-              <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-blue-700 dark:text-blue-300">{r.userId ? fmtMoney(r.commission) : "—"}</td>
+              <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-brand-700 dark:text-brand-300">{r.userId ? fmtMoney(r.commission) : "—"}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{r.avgDays ?? "—"}</td>
               {canSet && (
                 <td className="px-3 py-2.5 text-right">

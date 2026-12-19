@@ -75,7 +75,7 @@ export function layout(title: string, body: string): string {
   return `<!doctype html><html><body style="margin:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
-<tr><td style="background:#1d4ed8;color:#ffffff;font-size:18px;font-weight:bold;padding:18px 28px">${esc(appName())}</td></tr>
+<tr><td style="background:#0c7a3b;color:#ffffff;font-size:18px;font-weight:bold;padding:18px 28px">${esc(appName())}</td></tr>
 <tr><td style="font-size:21px;font-weight:bold;padding:24px 28px 4px">${esc(title)}</td></tr>
 <tr><td style="font-size:15px;line-height:1.6;padding:8px 28px 24px">${body}</td></tr>
 <tr><td style="font-size:12px;color:#6b7280;background:#f9fafb;border-top:1px solid #e5e7eb;padding:16px 28px">${esc(appName())} · <a href="${esc(appUrl())}" style="color:#6b7280">${esc(appUrl().replace(/^https?:\/\//, ""))}</a></td></tr>
@@ -83,7 +83,7 @@ export function layout(title: string, body: string): string {
 }
 
 export const button = (href: string, label: string) =>
-  `<p style="margin:20px 0"><a href="${esc(href)}" style="background:#2563eb;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;display:inline-block">${esc(label)}</a></p>`;
+  `<p style="margin:20px 0"><a href="${esc(href)}" style="background:#0c7a3b;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;display:inline-block">${esc(label)}</a></p>`;
 
 /** Label and value rows in a tinted box: the account's details. */
 const details = (rows: [string, string][]) =>
@@ -132,9 +132,9 @@ export function welcomeEmail(p: WelcomeEmail): { subject: string; html: string; 
     ? `<p>Sign in with <b>Continue with Google</b>, using this same Google account${p.temporaryPassword ? ", or with the username and temporary password above" : ""}.</p>`
     : "<p>Sign in with your username or this email address, and your password.</p>";
   const change = p.temporaryPassword
-    ? `<p style="color:#6b7280;font-size:13px">The temporary password was made for you and is only in this email. To choose your own, use <a href="${esc(forgot)}" style="color:#2563eb">Forgot password?</a> on the sign-in page.</p>`
-    : `<p style="color:#6b7280;font-size:13px">Forgot your password? Use <a href="${esc(forgot)}" style="color:#2563eb">Forgot password?</a> on the sign-in page.</p>`;
-  const steps = `<p style="margin:18px 0 6px;font-weight:bold">Where to start</p><ol style="margin:0;padding-left:20px"><li style="margin:4px 0">Settings: add your shop's phone, address and logo. They print on your receipts.</li><li style="margin:4px 0">Wallets: enter the cash and account balances you start with.</li><li style="margin:4px 0">Items: add what you sell, then make your first sale.</li></ol><p>The <a href="${esc(manual)}" style="color:#2563eb">user manual</a> explains each screen. Reply to this email if you need help.</p>`;
+    ? `<p style="color:#6b7280;font-size:13px">The temporary password was made for you and is only in this email. To choose your own, use <a href="${esc(forgot)}" style="color:#0c7a3b">Forgot password?</a> on the sign-in page.</p>`
+    : `<p style="color:#6b7280;font-size:13px">Forgot your password? Use <a href="${esc(forgot)}" style="color:#0c7a3b">Forgot password?</a> on the sign-in page.</p>`;
+  const steps = `<p style="margin:18px 0 6px;font-weight:bold">Where to start</p><ol style="margin:0;padding-left:20px"><li style="margin:4px 0">Settings: add your shop's phone, address and logo. They print on your receipts.</li><li style="margin:4px 0">Wallets: enter the cash and account balances you start with.</li><li style="margin:4px 0">Items: add what you sell, then make your first sale.</li></ol><p>The <a href="${esc(manual)}" style="color:#0c7a3b">user manual</a> explains each screen. Reply to this email if you need help.</p>`;
   const greeting = GREETING[currencyLanguage(p.currency)];
   const html = layout(
     `Welcome, ${p.name}!`,
@@ -211,7 +211,7 @@ export function renderBroadcast(subject: string, body: string): { html: string; 
   const inline = (line: string) =>
     esc(line)
       .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#2563eb">$1</a>');
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0c7a3b">$1</a>');
   const blocks = body.replace(/\r/g, "").split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   const html = blocks.map((b) => {
     const btn = b.match(/^\[button:\s*(.+?)\]\((https?:\/\/[^\s)]+)\)$/i);

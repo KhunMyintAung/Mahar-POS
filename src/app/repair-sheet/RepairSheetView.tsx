@@ -76,7 +76,7 @@ export default function RepairSheetView({ shopName, slug, sheet: firstSheet }: {
         </p>
       ) : (
         <>
-          <p className="mb-2 rounded border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs dark:border-blue-900 dark:bg-blue-950/40">
+          <p className="mb-2 rounded border border-brand-200 bg-brand-50 px-2 py-1.5 text-xs dark:border-brand-900 dark:bg-brand-950/40">
             {sheet.totalLabel ?? "ငွေရှင်းရန် စုစုပေါင်း"} - <b className="tabular-nums">{amount(sheet.sheetTotal ?? stats.total)}</b>
             <span className="ml-2 text-gray-500">({stats.count} လုံး · ပြင်ပြီး {stats.done} · ပြင်ရန် {stats.pending})</span>
           </p>
@@ -88,7 +88,7 @@ export default function RepairSheetView({ shopName, slug, sheet: firstSheet }: {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="ရှာရန်"
-                className="w-full rounded border border-gray-300 bg-white py-1 pl-7 pr-2 text-xs outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900"
+                className="w-full rounded border border-gray-300 bg-white py-1 pl-7 pr-2 text-xs outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900"
               />
             </label>
             {FILTERS.map((f) => (
@@ -97,7 +97,7 @@ export default function RepairSheetView({ shopName, slug, sheet: firstSheet }: {
                 onClick={() => setFilter(f.key)}
                 className={`rounded border px-2 py-1 text-xs ${
                   filter === f.key
-                    ? "border-blue-600 bg-blue-600 text-white"
+                    ? "border-brand-600 bg-brand-600 text-white"
                     : "border-gray-300 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
                 }`}
               >

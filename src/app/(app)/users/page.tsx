@@ -347,7 +347,7 @@ export default function UsersPage() {
       value={u.role.id}
       disabled={busyUserId === u.id}
       onChange={(e) => { if (e.target.value !== u.role.id) setPendingRole({ user: u, roleId: e.target.value }); }}
-      className={cn("min-h-9 max-w-full cursor-pointer truncate rounded-lg border border-gray-200 bg-transparent px-1.5 py-0.5 text-[13px] outline-none focus:border-blue-500 disabled:opacity-50 dark:border-gray-700 sm:min-h-8", className)}
+      className={cn("min-h-9 max-w-full cursor-pointer truncate rounded-lg border border-gray-200 bg-transparent px-1.5 py-0.5 text-[13px] outline-none focus:border-brand-500 disabled:opacity-50 dark:border-gray-700 sm:min-h-8", className)}
     >
       {roles.map((r) => <option key={r.id} value={r.id}>{roleLabel(r.name)}</option>)}
     </select>
@@ -413,7 +413,7 @@ export default function UsersPage() {
               {branches.map((b) => {
                 const checked = uform.branchIds.includes(b.id);
                 return (
-                  <label key={b.id} className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm", checked ? "border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40" : "border-gray-200 dark:border-gray-700")}>
+                  <label key={b.id} className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm", checked ? "border-brand-300 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/40" : "border-gray-200 dark:border-gray-700")}>
                     <input
                       type="checkbox"
                       className="size-5 shrink-0 sm:size-4"
@@ -534,7 +534,7 @@ export default function UsersPage() {
                   <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}
                     className={cn("min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-medium sm:min-h-8",
                       statusFilter === value
-                        ? "border-blue-600 bg-blue-600 text-white"
+                        ? "border-brand-600 bg-brand-600 text-white"
                         : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800")}>
                     {label} <span className="tabular-nums opacity-75">{count}</span>
                   </button>
@@ -648,7 +648,7 @@ export default function UsersPage() {
                         <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium",
                           r.isSystem
                             ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                            : "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300")}>
+                            : "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300")}>
                           {r.isSystem ? "စနစ်ပါ အခန်းကဏ္ဍ" : "ကိုယ်ပိုင် အခန်းကဏ္ဍ"}
                         </span>
                         <span className="ml-auto whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
@@ -686,7 +686,7 @@ export default function UsersPage() {
                       {r.permissions.length > 8 && (
                         <button type="button"
                           onClick={() => setExpandedRoles((list) => expanded ? list.filter((id) => id !== r.id) : [...list, r.id])}
-                          className="mt-1 flex min-h-9 items-center text-xs font-medium text-blue-600 hover:underline dark:text-blue-300 sm:min-h-8">
+                          className="mt-1 flex min-h-9 items-center text-xs font-medium text-brand-600 hover:underline dark:text-brand-300 sm:min-h-8">
                           {expanded ? "ခေါက်သိမ်းမည်" : `နောက်ထပ် ${r.permissions.length - 8} ခု ကြည့်မည်`}
                         </button>
                       )}
@@ -760,7 +760,7 @@ export default function UsersPage() {
                       <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-200">{g.heading}</h4>
                       <span className="text-[11px] tabular-nums text-gray-400">{picked}/{keys.length}</span>
                       <button type="button" onClick={() => toggleGroup(keys, !allPicked)}
-                        className="ml-auto flex min-h-9 items-center px-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-300 sm:min-h-8">
+                        className="ml-auto flex min-h-9 items-center px-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-300 sm:min-h-8">
                         {allPicked ? "ဒီအုပ်စု ဖြုတ်မည်" : "ဒီအုပ်စု အားလုံးရွေးမည်"}
                       </button>
                     </div>
@@ -770,7 +770,7 @@ export default function UsersPage() {
                         return (
                           <label key={key} title={key}
                             className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-[13px] leading-snug",
-                              checked ? "border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40" : "border-gray-200 dark:border-gray-700")}>
+                              checked ? "border-brand-300 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/40" : "border-gray-200 dark:border-gray-700")}>
                             <input
                               type="checkbox"
                               className="size-5 shrink-0 sm:size-4"
