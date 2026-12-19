@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/client";
+import { isValidPhone, PHONE_ERROR } from "@/lib/phone";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, useToast } from "@/components/ui";
 import { fmtMoney } from "@/lib/format";
 import { ContactCsvTools, type ContactBalanceRow } from "@/components/ContactCsv";
@@ -43,10 +44,14 @@ export default function CustomersPage() {
   const [form, setForm] = useState({ name: "", phone: "", telegram: "", address: "", type: "CUSTOMER", notes: "" });
 
   // Every contact of the type with what they owe and are owed; the search filters here.
+  // Only the newest load may set the list, so a slow earlier answer cannot overwrite
+  // the list a create just refreshed.
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     api<ContactBalanceRow[]>(`/api/v1/customers/balances${type ? `?type=${type}` : ""}`)
-      .then(setContacts)
-      .catch((e) => push(e.message, "error"));
+      .then((rows) => { if (seq === loadSeq.current) setContacts(rows); })
+      .catch((e) => { if (seq === loadSeq.current) push(e.message, "error"); });
   }, [type, push]);
   useEffect(load, [load]);
   const needle = q.trim().toLowerCase();
@@ -125,7 +130,7 @@ export default function CustomersPage() {
         <div className="space-y-3">
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Input label="Phone" inputMode="tel" error={isValidPhone(form.phone) ? undefined : PHONE_ERROR} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <Select label="Type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
               {CONTACT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </Select>
@@ -135,7 +140,7 @@ export default function CustomersPage() {
           <Input label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button onClick={create} disabled={busy || !form.name}>Create</Button>
+            <Button onClick={create} disabled={busy || !form.name || !isValidPhone(form.phone)}>Create</Button>
           </div>
         </div>
       </Modal>

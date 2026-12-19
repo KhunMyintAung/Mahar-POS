@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { MapPin, Pencil } from "lucide-react";
 import { api } from "@/lib/client";
+import { isValidPhone, PHONE_ERROR } from "@/lib/phone";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Modal, Spinner, Badge, Table, Empty, StatCard, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
@@ -104,12 +105,12 @@ export default function CustomerDetail({ params }: { params: Promise<{ id: strin
         {edit && (
           <div className="space-y-3">
             <Input label="Name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-            <Input label="Phone" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} />
+            <Input label="Phone" inputMode="tel" error={isValidPhone(edit.phone) ? undefined : PHONE_ERROR} value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} />
             <Input label="Shop address" value={edit.address} onChange={(e) => setEdit({ ...edit, address: e.target.value })} />
             <Input label="Notes" value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setEdit(null)}>Cancel</Button>
-              <Button onClick={save} disabled={busy || !edit.name.trim()}>Save</Button>
+              <Button onClick={save} disabled={busy || !edit.name.trim() || !isValidPhone(edit.phone)}>Save</Button>
             </div>
           </div>
         )}

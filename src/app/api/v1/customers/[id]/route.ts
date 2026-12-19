@@ -3,6 +3,7 @@ import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { audit } from "@/lib/audit";
+import { isValidPhone, PHONE_ERROR } from "@/lib/phone";
 import { creditSalesFor } from "@/lib/creditSales";
 
 export const GET = withAuth("customer.view", async ({ user, params }) => {
@@ -36,7 +37,7 @@ export const GET = withAuth("customer.view", async ({ user, params }) => {
 
 const patchSchema = z.object({
   name: z.string().min(1).optional(),
-  phone: z.string().optional(),
+  phone: z.string().refine(isValidPhone, PHONE_ERROR).optional(),
   telegram: z.string().optional(),
   address: z.string().optional(),
   type: z.enum(["CUSTOMER", "SUPPLIER", "AGENT", "CREDITOR", "DEBTOR", "OTHER"]).optional(),

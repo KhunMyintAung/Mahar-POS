@@ -90,7 +90,7 @@ export default function LoginPage() {
           <p className="text-sm text-gray-500 dark:text-gray-400">Sign in to your account</p>
         </div>
         <form onSubmit={submit} className="space-y-4">
-          <Input label="Username or email" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" />
+          <Input label="Username or email" error={username.includes("@") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username.trim()) ? "Enter a valid email address" : undefined} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" />
           <div className="relative">
             <Input label="Password" type={shown ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className="pr-10" />
             <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? "Hide password" : "Show password"}
@@ -106,6 +106,9 @@ export default function LoginPage() {
             <Link className="shrink-0 text-sm text-gray-500 hover:text-blue-600" href="/forgot-password">Forgot password?</Link>
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
+          {!error && Boolean(username) !== Boolean(password) && (
+            <p className="text-xs text-gray-500">{username ? "Enter your password" : "Enter your username or email"}</p>
+          )}
           <Button type="submit" disabled={loading || !username || !password} className="w-full">
             {loading ? "Signing in…" : "Sign in"}
           </Button>

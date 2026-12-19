@@ -1,7 +1,7 @@
 "use client";
 
 import { shopZone } from "@/lib/dates";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { correctProductName } from "@/lib/autoCorrect";
@@ -218,7 +218,11 @@ export default function ItemsPage() {
   const categoryPath = (id: string | null | undefined, item?: { categoryId?: string | null; category?: { name?: string | null; parentName?: string | null } | null } | null) =>
     catLabel(id, item && item.categoryId === id ? [item.category?.parentName, item.category?.name].filter(Boolean).join(CATEGORY_SEP) : undefined) ?? "";
 
+  // Only the newest load may set the list: a slow earlier answer (the first page load,
+  // a search) must not overwrite the list a create/adjust just refreshed.
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     const params = new URLSearchParams({ pageSize: "1000", latestPurchasePrice: "1" });
     if (q) params.set("q", q);
     const original = "/api/v1/items?pageSize=1000";
@@ -238,14 +242,15 @@ export default function ItemsPage() {
         return { items: kept.items.filter((it) => itemMatchesQuery(words, it)) };
       })
       .then((d) => {
+        if (seq !== loadSeq.current) return;
         setItems(d.items);
         // A bulk action only ever touches what is on screen.
         const shown = new Set(d.items.map((it) => it.id));
         setSelected((current) => new Set([...current].filter((id) => shown.has(id))));
       })
-      .catch((e) => push(e.message, "error"));
-    api<Meta>("/api/v1/item-meta").then(setMeta).catch(() => {});
-    if (canStock) api<StockLevel[]>("/api/v1/stock").then((ls) => setLevels(new Map(ls.map((l) => [l.itemId, l])))).catch(() => {});
+      .catch((e) => { if (seq === loadSeq.current) push(e.message, "error"); });
+    api<Meta>("/api/v1/item-meta").then((m) => { if (seq === loadSeq.current) setMeta(m); }).catch(() => {});
+    if (canStock) api<StockLevel[]>("/api/v1/stock").then((ls) => { if (seq === loadSeq.current) setLevels(new Map(ls.map((l) => [l.itemId, l]))); }).catch(() => {});
   }, [q, push, canStock]);
 
   useEffect(() => {

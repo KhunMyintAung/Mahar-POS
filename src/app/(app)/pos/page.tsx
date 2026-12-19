@@ -564,9 +564,14 @@ export default function PosPage() {
   const part1 = paidAmount - part2;
   const splitOk = !split || (part2 > 0 && part1 > 0 && Boolean(wallet2Id) && wallet2Id !== walletId);
   const missingImei = cart.find((l) => l.item.trackSerial && l.quantity < 1);
+  // A partial amount over the total used to be capped silently, so the till took less
+  // than the cashier typed with no sign of it. Say so, and do not check out until fixed.
+  const partialOver = payMode === "partial" && readAmount(partialAmount) > goodsTotal;
+  // A line priced at 0 that was not marked FOC goes out free; warn before checkout.
+  const zeroPriced = cart.filter((l) => !l.topup && !l.foc && l.unitPrice === 0);
   const outsideCost = cart.reduce((total, line) => total + (line.outside ? line.outside.cost * line.quantity : 0), 0);
   const outsideOk = outsideCost <= 0 || (outsideMode === "PAID" ? Boolean(outsideWalletId) : outsideShop.trim().length > 0);
-  const canCheckout = cart.length > 0 && !missingImei && outsideOk && disc >= 0 && disc <= goodsSubtotal &&
+  const canCheckout = cart.length > 0 && !missingImei && !partialOver && outsideOk && disc >= 0 && disc <= goodsSubtotal &&
     (paidAmount === 0 || Boolean(walletId)) && splitOk &&
     (creditAmount === 0 || Boolean(customerId)) &&
     (payMode !== "full" || !cashReceived || received >= total);
@@ -1144,6 +1149,7 @@ export default function PosPage() {
               ))}
             </div>
             {payMode === "partial" && <Input label="Amount received now" value={partialAmount} onChange={(event) => setPartialAmount(event.target.value)} inputMode="decimal" />}
+            {partialOver && <p className="text-xs font-medium text-red-600">{`Amount received now is more than the total (${goodsTotal.toLocaleString()} MMK). Lower it, or choose Full.`}</p>}
             {payMode === "full" && (
               <>
                 <Input label="Cash received (optional)" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} inputMode="decimal" />
@@ -1219,6 +1225,7 @@ export default function PosPage() {
               </label>
             </div>
             {disc > goodsSubtotal && <p className="text-xs text-red-600">Discount cannot exceed subtotal.</p>}
+            {zeroPriced.length > 0 && <p className="text-xs font-medium text-amber-600">Some items are priced at 0 and will be given free. Check the prices before completing the sale.</p>}
             {missingImei && (
               <p className="text-xs font-medium text-red-600">
                 <span>Pick the IMEI for</span> <span>{missingImei.item.name}</span>
@@ -1341,6 +1348,7 @@ export default function PosPage() {
             )}
             {change > 0 && <div className="flex justify-between text-green-600"><span>Change</span><b>{change.toLocaleString()} MMK</b></div>}
           </div>
+          {zeroPriced.length > 0 && <p className="rounded-md bg-amber-50 p-2 text-sm font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Some items are priced at 0 and will be given free. Check the prices before completing the sale.</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" disabled={busy} onClick={() => setReviewOpen(false)}>Back</Button>
             <Button disabled={busy} onClick={checkout}>{busy ? "Processing..." : "Complete sale"}</Button>

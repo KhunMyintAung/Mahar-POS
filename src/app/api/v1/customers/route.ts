@@ -5,6 +5,7 @@ import { withAuth, json, parseBody, pagination } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { audit } from "@/lib/audit";
+import { isValidPhone, PHONE_ERROR } from "@/lib/phone";
 
 export const GET = withAuth("customer.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -26,7 +27,7 @@ export const GET = withAuth("customer.view", async ({ req, user }) => {
 
 const schema = z.object({
   name: z.string().min(1),
-  phone: z.string().optional(),
+  phone: z.string().refine(isValidPhone, PHONE_ERROR).optional(),
   telegram: z.string().optional(),
   address: z.string().optional(),
   type: z.enum(["CUSTOMER", "SUPPLIER", "AGENT", "CREDITOR", "DEBTOR", "OTHER"]).default("CUSTOMER"),

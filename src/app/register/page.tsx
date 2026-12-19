@@ -10,6 +10,7 @@ import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { SELECTABLE_BUSINESS_CATEGORIES, BUSINESS_CATEGORY_LABELS } from "@/lib/modules";
 import { PageToggles } from "@/components/ThemeToggle";
 import { api } from "@/lib/client";
+import { isValidPhone, PHONE_ERROR } from "@/lib/phone";
 
 /** A category named in the link, for sending people here from somewhere that already knows
  *  what kind of shop they run.
@@ -38,6 +39,10 @@ export default function RegisterPage() {
     confirmPassword: "",
   });
   const [presetCategory, setPresetCategory] = useState(false);
+  const emailInvalid = form.email !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
+  const passwordShort = form.password !== "" && form.password.length < 8;
+  const passwordMismatch = form.confirmPassword !== "" && form.password !== form.confirmPassword;
+  const phoneInvalid = !isValidPhone(form.phone);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -116,6 +121,7 @@ export default function RegisterPage() {
           <Input
             label="Phone"
             type="tel"
+            error={phoneInvalid ? PHONE_ERROR : undefined}
             value={form.phone}
             onChange={(event) => update("phone", event.target.value)}
             autoComplete="tel"
@@ -171,6 +177,7 @@ export default function RegisterPage() {
           <Input
             label="Email"
             type="email"
+            error={emailInvalid ? "Enter a valid email address" : undefined}
             value={form.email}
             onChange={(event) => update("email", event.target.value)}
             autoComplete="email"
@@ -180,6 +187,7 @@ export default function RegisterPage() {
             <Input
               label="Password"
               type="password"
+              error={passwordShort ? "Password must be at least 8 characters" : undefined}
               value={form.password}
               onChange={(event) => update("password", event.target.value)}
               autoComplete="new-password"
@@ -189,6 +197,7 @@ export default function RegisterPage() {
             <Input
               label="Confirm password"
               type="password"
+              error={passwordMismatch ? "Passwords do not match" : undefined}
               value={form.confirmPassword}
               onChange={(event) => update("confirmPassword", event.target.value)}
               autoComplete="new-password"
@@ -209,7 +218,11 @@ export default function RegisterPage() {
               !form.businessCategory ||
               !form.username ||
               !form.email ||
-              !form.password
+              emailInvalid ||
+              phoneInvalid ||
+              !form.password ||
+              passwordShort ||
+              passwordMismatch
             }
             className="w-full"
           >
