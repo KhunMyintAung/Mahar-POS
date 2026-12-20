@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "../prisma";
-import { MCP_SCOPES, type McpContext, type McpScope } from "./types";
+import { extractMcpToken, MCP_SCOPES, type McpContext, type McpScope } from "./types";
+
+export { extractMcpToken };
 
 /** Bearer tokens for the MCP server: "mcp_" + 32 random bytes, base64url. Only the
  *  SHA-256 hash is stored (McpToken.tokenHash), so a leaked database leaks no tokens. */
@@ -81,13 +83,17 @@ export type McpAuthResult =
   | { ok: false; status: 401 | 429; message: string };
 
 /** Authenticate an MCP request from its Authorization header. No session cookie: the
- *  bearer token alone decides the business, scopes and branches. */
+ *  bearer token alone decides the business, scopes and branches. Pass a full
+ *  Headers object to also accept the x-api-key fallback (bot builders). */
 export async function authenticateMcp(
-  authorization: string | null,
+  authorization: string | { get(name: string): string | null } | null,
   meta?: { ip?: string; userAgent?: string }
 ): Promise<McpAuthResult> {
-  const match = authorization?.match(/^Bearer\s+(.+)$/i);
-  const token = match?.[1]?.trim();
+  const token =
+    authorization && typeof authorization === "object"
+      ? extractMcpToken(authorization)
+      : authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ||
+        (authorization?.trim().startsWith(MCP_TOKEN_PREFIX) ? authorization.trim() : null);
   if (!token || !token.startsWith(MCP_TOKEN_PREFIX)) {
     return { ok: false, status: 401, message: "Missing or invalid MCP token. Send Authorization: Bearer mcp_..." };
   }

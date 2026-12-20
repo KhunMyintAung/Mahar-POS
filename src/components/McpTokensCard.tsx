@@ -7,6 +7,23 @@ import { Button, Card, CardTitle, ConfirmDialog, Input, Select, useToast } from 
 import { useAuth } from "@/components/AppShell";
 
 const ENDPOINT = "https://app.maharpos.shop/api/mcp";
+const BOT_BASE = "https://app.maharpos.shop/api/bot";
+
+function grokSnippet(token: string) {
+  return [
+    "from xai_sdk.tools import mcp",
+    "",
+    "tools = [mcp(",
+    `    server_url="${ENDPOINT}",`,
+    '    server_label="mahar-pos",',
+    `    authorization="Bearer ${token}",`,
+    ")]",
+  ].join("\n");
+}
+
+function botCurl(token: string) {
+  return `curl ${BOT_BASE}/summary -H "Authorization: Bearer ${token}"`;
+}
 
 const SCOPES = [
   { key: "read", label: "ဖတ်ရန်", hint: "အချက်အလက် ကြည့်ရုံသာ" },
@@ -299,6 +316,48 @@ export function McpTokensCard() {
                 variant="secondary"
                 className="absolute right-1.5 top-1.5"
                 onClick={() => copy(configJson(snippetToken), "Config")}
+              >
+                <Copy size={14} />
+              </Button>
+            </div>
+            <p className="text-gray-600 dark:text-zinc-300">
+              Muse / claude.ai / ChatGPT ဆိုရင် Connector မှာ URL ပဲ ထည့်ပါ၊ Token မလိုပါ (login approve လုပ်ရုံပါ):
+            </p>
+            <div className="flex items-start gap-2">
+              <code className="min-w-0 flex-1 break-all rounded bg-gray-100 px-2 py-1.5 text-xs dark:bg-night-800">
+                {ENDPOINT}
+              </code>
+              <Button size="sm" variant="secondary" className="shrink-0" onClick={() => copy(ENDPOINT, "URL")}>
+                <Copy size={14} />
+              </Button>
+            </div>
+            <p className="text-gray-600 dark:text-zinc-300">
+              Grok (xAI) ဆိုရင် Responses API မှာ ဒီလို ထည့်ပါ:
+            </p>
+            <div className="relative">
+              <pre className="overflow-x-auto rounded bg-gray-100 p-2 text-xs dark:bg-night-800">{grokSnippet(snippetToken)}</pre>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="absolute right-1.5 top-1.5"
+                onClick={() => copy(grokSnippet(snippetToken), "Grok config")}
+              >
+                <Copy size={14} />
+              </Button>
+            </div>
+            <p className="text-gray-600 dark:text-zinc-300">
+              Bot (Telegram / n8n / Make) ဆိုရင် Bot API ကို သုံးပါ — Base URL:{" "}
+              <code className="break-all rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-night-800">{BOT_BASE}</code>
+            </p>
+            <div className="flex items-start gap-2">
+              <code className="min-w-0 flex-1 break-all rounded bg-gray-100 px-2 py-1.5 text-xs dark:bg-night-800">
+                {botCurl(snippetToken)}
+              </code>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="shrink-0"
+                onClick={() => copy(botCurl(snippetToken), "Bot API curl")}
               >
                 <Copy size={14} />
               </Button>

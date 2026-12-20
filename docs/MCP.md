@@ -95,6 +95,45 @@ instead of `url` on older versions).
 }
 ```
 
+### Grok / xAI (Responses API remote MCP tool)
+
+xAI calls the server itself and sends the token as a Bearer header; answers
+are plain JSON (no SSE needed) and no session is required:
+
+```python
+from xai_sdk import Client
+from xai_sdk.chat import user
+from xai_sdk.tools import mcp
+
+client = Client(api_key="xai-...")
+chat = client.chat.create(
+    model="grok-4",
+    tools=[
+        mcp(
+            server_url="https://app.maharpos.shop/api/mcp",
+            server_label="mahar-pos",
+            authorization="Bearer mcp_...",
+        )
+    ],
+)
+chat.append(user("What sold best this week, and what is low on stock?"))
+print(chat.sample().content)
+```
+
+The same shape works over raw HTTP (`POST https://api.x.ai/v1/responses`
+with `"tools": [{ "type": "mcp", "server_url": "...", "server_label":
+"mahar-pos", "authorization": "Bearer mcp_..." }]`). Give Grok its own
+token, `read` scope unless it must write.
+
+### Muse (Meta Muse personal agent, custom connector)
+
+Add a custom MCP connector with server URL
+`https://app.maharpos.shop/api/mcp`. Muse discovers the OAuth server from
+the URL (protected-resource + authorization-server metadata, dynamic client
+registration), opens Mahar POS in your browser, and you sign in and approve
+the scopes — the same flow as claude.ai/ChatGPT. If your Muse setup asks
+for a header instead, use a Settings token: `Authorization: Bearer mcp_...`.
+
 ### VS Code Copilot (`.vscode/mcp.json`)
 
 ```json
@@ -141,6 +180,43 @@ always shows exactly what that token can do. In categories, the server offers:
 
 Money amounts in tool arguments and results are in **currency units** (e.g. MMK kyat), not minor units, unless a tool's description
 says otherwise — e.g. `1500` is 1,500 kyat.
+
+## Bot API (Telegram / Discord / WhatsApp bots, n8n, Make, Zapier)
+
+Bot builders and webhook platforms that cannot speak MCP get a plain REST
+layer over the same tools, with the **same `mcp_...` token** (same scopes,
+branches, rate limit and audit log). Send it as `Authorization: Bearer
+mcp_...` or, where only a custom header is possible, `x-api-key: mcp_...`.
+Base URL: `https://app.maharpos.shop/api/bot`. JSON in, JSON out; errors
+are `{ "error": { "code": "...", "message": "..." } }`.
+
+| Endpoint | Scope | What |
+| -------- | ----- | ---- |
+| `GET /api/bot` | any | Endpoint index + token check (name, scopes, branches) |
+| `GET /api/bot/summary` | `read` | Today at a glance (`?branchId=`) |
+| `GET /api/bot/items` | `read` | Search items (`?search=`/`?q=`, `category`, `branchId`, `low_stock_only=1`, `limit`) |
+| `GET /api/bot/stock` | `read` | Stock per item/branch, lowest first (`?search=`, `branchId`, `low_stock_only=1`, `limit`) |
+| `GET /api/bot/sales` | `read` | Sales in a range with totals (`?from=YYYY-MM-DD&to=YYYY-MM-DD&branchId=&search=&limit=`) |
+| `GET /api/bot/sales/today` | `read` | Today's sales with totals (`?branchId=&limit=`) |
+| `GET /api/bot/repairs` | `read` | Repair jobs, newest first (`?status=DONE&search=&branchId=&limit=`) |
+| `POST /api/bot/sale` | `sale` | Create a sale (201). Body = `create_sale` arguments |
+
+```sh
+# Today's summary for a Telegram bot command
+curl https://app.maharpos.shop/api/bot/summary \
+  -H "Authorization: Bearer mcp_..."
+
+# Ring up a sale from n8n/Make (clientRef makes retries safe;
+# an Idempotency-Key header works instead of the body field)
+curl -X POST https://app.maharpos.shop/api/bot/sale \
+  -H "Authorization: Bearer mcp_..." -H "Content-Type: application/json" \
+  -d '{"items":[{"itemId":"<item id>","qty":2}],"clientRef":"bot-2026-12-20-001",
+       "payment":{"mode":"cash"}}'
+```
+
+Money is in currency units, as with MCP. Writes are audit-logged exactly
+like MCP tool calls. A bot that only answers questions needs a `read`
+token; only give `sale` to a bot that really rings up sales.
 
 ## Security notes
 

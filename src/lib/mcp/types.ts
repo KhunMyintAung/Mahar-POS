@@ -54,3 +54,16 @@ export function resolveBranchId(ctx: McpContext, requested?: string | null): str
 
 export const MAX_LIST = 200;
 export const MAX_EXPORT_ROWS = 5000;
+
+/** Pull the mcp_ token out of request headers. Standard is
+ *  `Authorization: Bearer mcp_...` (Claude, ChatGPT, Grok/xAI, Cursor); bot
+ *  builders and webhook tools often can only set a custom header, so
+ *  `x-api-key: mcp_...` and a bare token in Authorization work too. */
+export function extractMcpToken(headers: { get(name: string): string | null }): string | null {
+  const authorization = headers.get("authorization")?.trim();
+  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  if (bearer) return bearer;
+  if (authorization?.startsWith("mcp_")) return authorization;
+  const apiKey = headers.get("x-api-key")?.trim() || headers.get("api-key")?.trim();
+  return apiKey || null;
+}

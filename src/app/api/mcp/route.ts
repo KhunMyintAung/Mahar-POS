@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateMcp } from "@/lib/mcp/auth";
-import { handleMcpRequest, MCP_PROTOCOL_VERSIONS, MCP_SERVER_INFO } from "@/lib/mcp/server";
+import { handleMcpRequest, MCP_SERVER_INFO } from "@/lib/mcp/server";
 import type { McpContext } from "@/lib/mcp/types";
 import { inShopZone } from "@/lib/shopZone";
 import { clientIp } from "@/lib/client-ip";
@@ -60,18 +60,10 @@ function checkOrigin(req: NextRequest): NextResponse | null {
   return null;
 }
 
-/** Clients send MCP-Protocol-Version on every request after initialize; an
- *  unsupported revision is a 400 rather than a silent downgrade. */
-function checkProtocolVersion(req: NextRequest): NextResponse | null {
-  const version = req.headers.get("mcp-protocol-version")?.trim();
-  if (!version) return null;
-  if ((MCP_PROTOCOL_VERSIONS as readonly string[]).includes(version)) return null;
-  return rpcErrorResponse(
-    400,
-    -32600,
-    `Unsupported MCP-Protocol-Version: ${version}. Supported: ${MCP_PROTOCOL_VERSIONS.join(", ")}`
-  );
-}
+/** MCP-Protocol-Version headers are accepted whatever the revision: this
+ *  server is stateless JSON-RPC, initialize negotiates down to a supported
+ *  version, and rejecting unknown future revisions would break new clients
+ *  (Grok/xAI, Muse, …) before we list their version. */
 
 /** Media types the Accept header allows, or null when it is absent (simple
  *  clients that send no Accept are let through). q=0 means "not acceptable". */
@@ -93,16 +85,17 @@ function accepts(types: string[], target: string): boolean {
   return types.includes(target) || types.includes(`${group}/*`) || types.includes("*/*");
 }
 
-/** Streamable HTTP POSTs must be able to take both a JSON answer and an SSE
- *  stream; anything narrower that names an Accept gets a 406. */
+/** POST answers are plain JSON (never SSE-only), so a client that accepts
+ *  JSON alone — Grok/xAI remote MCP tools do — works; the spec's
+ *  json+SSE Accept works too. Only an Accept that allows neither is a 406. */
 function checkPostAccept(req: NextRequest): NextResponse | null {
   const types = acceptedTypes(req);
   if (!types) return null;
-  if (accepts(types, "application/json") && accepts(types, "text/event-stream")) return null;
+  if (accepts(types, "application/json") || accepts(types, "text/event-stream")) return null;
   return rpcErrorResponse(
     406,
     -32000,
-    "Not Acceptable: Accept must include application/json and text/event-stream"
+    "Not Acceptable: Accept must include application/json (answers are JSON) or text/event-stream"
   );
 }
 
@@ -110,7 +103,7 @@ type AuthOutcome = { ctx: McpContext } | { response: NextResponse };
 
 /** Bearer mcp_ token auth, including the per-token rate limit in authenticateMcp. */
 async function authenticate(req: NextRequest): Promise<AuthOutcome> {
-  const auth = await authenticateMcp(req.headers.get("authorization"), {
+  const auth = await authenticateMcp(req.headers, {
     ip: clientIp(req.headers),
     userAgent: req.headers.get("user-agent") ?? undefined,
   });
@@ -139,7 +132,7 @@ function containsInitialize(body: unknown): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  const rejected = checkOrigin(req) ?? checkProtocolVersion(req) ?? checkPostAccept(req);
+  const rejected = checkOrigin(req) ?? checkPostAccept(req);
   if (rejected) return rejected;
   const auth = await authenticate(req);
   if ("response" in auth) return auth.response;
@@ -166,7 +159,7 @@ export async function POST(req: NextRequest) {
  *  the stream is heartbeats only, keeping strict clients that open it happy.
  *  A plain GET (browser, health check) gets a 405 explaining the endpoint. */
 export async function GET(req: NextRequest) {
-  const rejected = checkOrigin(req) ?? checkProtocolVersion(req);
+  const rejected = checkOrigin(req);
   if (rejected) return rejected;
   const types = acceptedTypes(req);
   if (!types || !accepts(types, "text/event-stream")) {
@@ -225,7 +218,7 @@ export async function GET(req: NextRequest) {
 /** Session termination. Stateless, so there is nothing to tear down; any
  *  Mcp-Session-Id is accepted and the answer is always 204 once authed. */
 export async function DELETE(req: NextRequest) {
-  const rejected = checkOrigin(req) ?? checkProtocolVersion(req);
+  const rejected = checkOrigin(req);
   if (rejected) return rejected;
   const auth = await authenticate(req);
   if ("response" in auth) return auth.response;
