@@ -155,7 +155,7 @@ export function paySlipHtml(slip: PaySlip, language: AppLanguage = readAppLangua
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(t.title)}</title>
 <style>
   @page { size: 80mm auto; margin: 0; }
-  body { width: 72mm; margin: 0 auto; padding: 2mm 1mm; box-sizing: border-box; overflow-wrap: anywhere; font-family: Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif; color: #111; font-size: 12px; background: #fff; }
+  body { width: 70mm; margin: 0 auto; padding: 2mm 1mm; box-sizing: border-box; overflow-wrap: anywhere; font-family: Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif; color: #111; font-size: 12px; background: #fff; }
   .slip-logo { display: block; max-width: 64mm; height: 16mm; object-fit: contain; margin: 0 auto 4px; }
   @media print { .slip-logo { filter: grayscale(1) contrast(1.8); } .slip-logo[src^="data:image/png"] { filter: grayscale(1) brightness(0); } }
   h1 { font-size: 16px; text-align: center; margin: 0; }

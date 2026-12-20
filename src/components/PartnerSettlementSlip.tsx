@@ -18,7 +18,7 @@ export function PartnerSettlementSlip({ receipt, partner, currency, onClose }: {
     <Modal open compact onClose={onClose} title="ငွေရှင်းစလစ်" footer={<Button size="sm" onClick={() => {
       if (printable.current) void printElement(printable.current).catch(() => window.alert("စလစ် ထုတ်လို့ မရပါ။"));
     }}>Print slip</Button>}>
-      <div ref={printable} className="mx-auto w-full max-w-[72mm] space-y-2 bg-white p-3 text-xs leading-relaxed text-black">
+      <div ref={printable} className="mx-auto w-full max-w-[70mm] space-y-2 bg-white p-3 text-xs leading-relaxed text-black">
         <header className="flex flex-wrap items-baseline justify-between gap-x-2 border-b border-gray-300 pb-2">
           <b className="break-words text-sm">{partner}</b>
           <span className="text-[11px] tabular-nums">{receipt.id}</span>

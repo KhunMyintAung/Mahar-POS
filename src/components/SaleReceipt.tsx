@@ -79,11 +79,11 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
   const t = receiptText(useLanguage());
   const cur = data.currency ?? "MMK";
   return (
-    <div data-slip-preview="sale" data-no-i18n className="mx-auto w-[72mm] max-w-full bg-white px-1 text-[12px] leading-snug text-black" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
+    <div data-slip-preview="sale" data-no-i18n className="mx-auto w-[70mm] max-w-full bg-white px-[1mm] text-[12px] leading-snug text-black" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
       <div className="text-center">
         {data.shopLogo && (
           // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
-          <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[64mm] object-contain" />
+          <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[60mm] object-contain" />
         )}
         <div className={`font-bold leading-tight [overflow-wrap:anywhere] ${data.shopName.length > 34 ? "text-[13px]" : data.shopName.length > 24 ? "text-[15px]" : "text-[16px]"}`}>{data.shopName}</div>
         <div className="mt-0.5">{t.title}</div>

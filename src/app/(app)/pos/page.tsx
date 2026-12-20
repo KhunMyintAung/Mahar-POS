@@ -554,14 +554,22 @@ export default function PosPage() {
    *  opens the hand-back window; not found, the scan is reported as an unknown code. */
   async function openRepairByCode(code: string): Promise<boolean> {
     const text = code.trim();
-    if (!featureEnabled("repair") || !hasPerm("repair.view") || !(/\/track\//.test(text) || /^[A-Za-z]{1,8}[\s-]?\d{1,8}$/.test(text))) return false;
+    const looksRepair = /\/track\//.test(text) || /^[A-Za-z]{1,8}[\s-]?\d{1,8}$/.test(text);
+    if (!looksRepair) return false;
+    if (!hasPerm("repair.view")) {
+      push("Repair QR ဖတ်ရန် ခွင့်ပြုချက် မရှိပါ။", "error");
+      return true;
+    }
     try {
       const job = await api<HandBackJob>(`/api/v1/repairs/lookup?code=${encodeURIComponent(text)}`);
       playBeep();
+      // Opening the window hands a finished, priced job back at once (ယူပြီး);
+      // see RepairHandBack. The balance lands in the till wallet.
       setHandBack(job);
       return true;
     } catch {
-      return false;
+      push("Repair Voucher မတွေ့ပါ — QR ကို ပြန်ဖတ်ကြည့်ပါ။", "error");
+      return true;
     }
   }
 
@@ -1557,7 +1565,7 @@ export default function PosPage() {
           return true;
         }}
       />
-      {handBack && <RepairHandBack job={handBack} wallets={wallets} onClose={() => setHandBack(null)} />}
+      {handBack && <RepairHandBack job={handBack} wallets={wallets} autoCollect defaultWalletId={walletId} onClose={() => setHandBack(null)} />}
       {receipt && <SaleReceipt data={receipt} />}
       {/* Phones: the cart is below the products, so a bar above the bottom menu says what is
           in it and takes the cashier there. It bounces each time something is added. */}

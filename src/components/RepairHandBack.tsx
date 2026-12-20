@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Printer } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
@@ -11,6 +11,7 @@ import { printRepairVoucher } from "@/lib/slipPrint";
 import { currencyLanguage, type AppLanguage } from "@/lib/currency";
 import { playSuccess } from "@/lib/sound";
 import { parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
+import { autoCollectBlock } from "@/lib/repairHandBack";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
 
 /** A repair voucher scanned at the till: the phone goes back to its owner in one step —
@@ -27,7 +28,13 @@ interface Wallet { id: string; name: string; currency: string }
 
 const kyat = (minor: string) => Number(minor) / 100;
 
-export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | null; wallets: Wallet[]; onClose: () => void }) {
+export function RepairHandBack({ job, wallets, onClose, autoCollect = false, defaultWalletId = "" }: {
+  job: HandBackJob | null; wallets: Wallet[]; onClose: () => void;
+  /** Scanned at the POS: a finished, priced job is handed back (ယူပြီး) at once. */
+  autoCollect?: boolean;
+  /** The till's wallet, where an auto-collected balance lands. */
+  defaultWalletId?: string;
+}) {
   const cur = useCurrency();
   const { me, hasPerm } = useAuth();
   const { push } = useToast();
@@ -38,10 +45,12 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
   const mmk = wallets.filter((w) => w.currency === cur);
   // Record only (Settings → Repairs): handing back takes no money into a wallet.
   const [recordOnly, setRecordOnly] = useState(false);
+  const [flowLoaded, setFlowLoaded] = useState(false);
   useEffect(() => {
     api<{ settings: Record<string, unknown> }>(`/api/v1/settings?key=${REPAIR_FLOW_KEY}`)
       .then((d) => setRecordOnly(parseRepairFlow(d.settings[REPAIR_FLOW_KEY]).money === "record"))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setFlowLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -49,7 +58,7 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
     const t = window.setTimeout(() => {
       setCurrent(job);
       if (job) setCharge(String(kyat(Number(job.finalCost) ? job.finalCost : job.estimatedCost) || ""));
-      setWalletId((w) => w || mmk[0]?.id || "");
+      setWalletId(defaultWalletId && mmk.some((w) => w.id === defaultWalletId) ? defaultWalletId : mmk[0]?.id || "");
     }, 0);
     return () => window.clearTimeout(t);
   }, [job]); // eslint-disable-line react-hooks/exhaustive-deps -- reset on a new scan only
@@ -61,6 +70,18 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
       .then((d) => setVoucherLang(d.printLanguage))
       .catch(() => {});
   }, []);
+
+  const autoTried = useRef<string | null>(null);
+  useEffect(() => {
+    // Scan = collected: once the flow setting is known, a finished, priced job is
+    // handed back straight away into the till wallet. Anything else stays open
+    // with the reason shown, for the cashier to finish by hand.
+    if (!current || !autoCollect || !flowLoaded || busy || autoTried.current === current.id) return;
+    const canHandBackNow = hasPerm("repair.update") && (hasPerm("wallet.view") || recordOnly);
+    if (autoCollectBlock(current, { canHandBack: canHandBackNow, recordOnly, walletId })) return;
+    autoTried.current = current.id;
+    void handBack();
+  });
 
   if (!current) return null;
   const delivered = current.status === "DELIVERED";
@@ -99,14 +120,18 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
 
   async function handBack() {
     if (!current) return;
+    // Auto-collect can fire before the charge box has been prefilled; the job's own
+    // final cost is the charge then, and its balance decides the wallet.
+    const effectiveCharge = chargeKyat > 0 ? chargeKyat : kyat(current.finalCost);
+    const effectiveBalance = Math.max(0, effectiveCharge - paid);
     setBusy(true);
     try {
       const updated = await api<HandBackJob>(`/api/v1/repairs/${current.id}`, {
         method: "PATCH",
         body: {
           status: "DELIVERED",
-          finalCost: chargeKyat > 0 ? String(chargeKyat) : undefined,
-          walletId: balance > 0 && !recordOnly ? walletId : undefined,
+          finalCost: chargeKyat > 0 ? String(chargeKyat) : Number(current.finalCost) > 0 ? String(kyat(current.finalCost)) : undefined,
+          walletId: effectiveBalance > 0 && !recordOnly ? walletId : undefined,
         },
       });
       playSuccess();
@@ -119,6 +144,7 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
     }
   }
 
+  const notFinished = !delivered && !cancelled && current.status !== "DONE" && current.status !== "CANNOT_REPAIR";
   function printReceipt() {
     if (!current) return;
     void printRepairVoucher(voucherData(current)).then((ok) => {
@@ -164,6 +190,11 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
           </>
         ) : (
           <>
+            {notFinished && (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                ပြင်ဆင်မှု မပြီးသေးပါ — ပြင်ပြီးမှ ယူပြီး လုပ်လို့ရပါမယ်။
+              </p>
+            )}
             <Input label="Charge (MMK)" inputMode="numeric" value={charge} onChange={(e) => setCharge(e.target.value.replace(/[^\d]/g, ""))} />
             <div className="space-y-0.5 text-sm">
               {paid > 0 && <div className="flex justify-between"><span>Already paid</span><span className="tabular-nums">{fmtMoney(current.paidAmount)}</span></div>}
@@ -177,7 +208,7 @@ export function RepairHandBack({ job, wallets, onClose }: { job: HandBackJob | n
             )}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={onClose}>Cancel</Button>
-              <Button onClick={handBack} disabled={busy || needsCharge || (balance > 0 && !walletId && !recordOnly)}>
+              <Button onClick={handBack} disabled={busy || notFinished || needsCharge || (balance > 0 && !walletId && !recordOnly)}>
                 {busy ? "Saving…" : "Hand back"}
               </Button>
             </div>

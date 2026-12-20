@@ -95,8 +95,8 @@ describe("pay slip", () => {
     expect(html).toContain("312,000");
   });
 
-  it("is a 72mm printable slip on the 80mm roll, and follows the app language when one is passed", () => {
-    expect(html).toContain("width: 72mm");
+  it("is a 70mm slip inside the printable area on the 80mm roll, and follows the app language when one is passed", () => {
+    expect(html).toContain("width: 70mm");
     expect(html).not.toContain("58mm");
     const mm = paySlipHtml({
       shopName: "Shop", shopLogo: "data:image/png;base64,aaaa", staffName: "Su Su", month: "2026-11", currency: "MMK",

@@ -32,7 +32,7 @@ function frameDocument(slip: Element): string {
   return `<!doctype html><html lang="my" class="${htmlClass}"><head><meta charset="utf-8">`
     + `<title>${document.title}</title>${styles}`
     + `<style>${pageCss()}html,body{margin:0;padding:0;background:#fff;color:#000}`
-    // Slip drawn at 72mm printable width, centred on the 80mm roll page.
+    // Slip drawn at 70mm, centred on the 80mm roll page with safe side margins.
     + `.slip-box{width:${SLIP_LAYOUT_MM}mm;margin:0 auto}.slip-box>*{margin-left:auto;margin-right:auto;width:100%}`
     // A thermal head prints black or nothing, so a coloured logo loses every shade lighter
     // than mid-grey (yellow and orange vanish). A see-through PNG logo prints solid black;

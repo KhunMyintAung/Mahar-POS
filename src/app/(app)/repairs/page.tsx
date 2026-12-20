@@ -1110,7 +1110,7 @@ export default function RepairsPage() {
           <div className="space-y-3">
             {/* What will print, on a paper-white strip the width of the roll. */}
             <div className="max-h-[55vh] overflow-y-auto rounded-xl bg-gray-100 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-night-800">
-              <div className="mx-auto w-[72mm] max-w-full bg-white py-2 shadow">
+              <div className="mx-auto w-[70mm] max-w-full bg-white py-2 shadow">
                 <RepairVoucherSlip data={voucher} />
               </div>
             </div>

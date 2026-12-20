@@ -32,10 +32,12 @@ export async function findRepairJobWhere(where: Prisma.RepairJobWhereInput, type
 /** The repair a scanned voucher stands for: the QR (the customer's status link, /track/<token>)
  *  or the voucher number. Null when the code is neither, or the job is not this user's to see. */
 export async function findRepairByCode(user: AuthUser, code: string) {
-  const text = code.trim();
-  const track = text.match(/\/track\/([^/?#\s]+)/);
+  let text = code.trim();
+  // Some scanners hand the QR over still percent-encoded, or as the bare token.
+  try { text = decodeURIComponent(text); } catch { /* keep the raw text */ }
+  const track = text.match(/\/track\/([^/?#\s]+)/) ?? text.match(/^([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/);
   if (track) {
-    const jobId = verifyTrackToken(decodeURIComponent(track[1]));
+    const jobId = verifyTrackToken(track[1]);
     if (!jobId) return null;
     return prisma.repairJob.findFirst({ where: { id: jobId, businessId: user.businessId, deletedAt: null, ...branchScope(user) } });
   }

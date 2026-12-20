@@ -108,11 +108,11 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
       // overflow-wrap:anywhere: a long run with no spaces (an email, an Apple ID) wraps
       // instead of widening the slip past the paper and losing its end.
       // data-no-i18n: the words are already in the app language.
-      <div data-slip-preview="repair" data-no-i18n className="mx-auto w-[72mm] max-w-full bg-white px-1 text-[12px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
+      <div data-slip-preview="repair" data-no-i18n className="mx-auto w-[70mm] max-w-full bg-white px-[1mm] text-[12px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
         <div className="text-center">
           {data.shopLogo && (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
-            <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[64mm] object-contain" />
+            <img src={data.shopLogo} alt="" className="slip-logo mx-auto mb-1 max-h-[18mm] max-w-[60mm] object-contain" />
           )}
           <div className={`font-bold leading-tight [overflow-wrap:anywhere] ${data.shopName.length > 34 ? "text-[12px]" : "text-[14px]"}`}>{data.shopName}</div>
           <div className="mt-0.5">{receipt ? t.receiptTitle : t.voucherTitle}</div>

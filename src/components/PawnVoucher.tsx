@@ -34,7 +34,7 @@ export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }:
   const barcode = pawn.serial && code128DataUrl(pawn.serial);
 
   return (
-    <div ref={printableRef} className="mx-auto w-full max-w-[72mm] space-y-2 bg-white px-2 py-3 text-xs leading-relaxed text-black [overflow-wrap:anywhere]">
+    <div ref={printableRef} className="mx-auto w-full max-w-[70mm] space-y-2 bg-white px-2 py-3 text-xs leading-relaxed text-black [overflow-wrap:anywhere]">
       <header className="break-inside-avoid border-b border-dashed border-gray-500 pb-2 text-center">
         {shopName && <p className="text-base font-bold">{shopName}</p>}
         <p className="font-bold">Pawn voucher</p>

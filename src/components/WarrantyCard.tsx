@@ -32,7 +32,7 @@ export function WarrantyCardDialog({ receipt, onClose, settings }: { receipt: Re
       {receipt && (
         <div className="space-y-3">
           <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-gray-100 p-3 dark:bg-night-800">
-            <div ref={slip} className="mx-auto w-[72mm] max-w-full bg-white py-2 shadow">
+            <div ref={slip} className="mx-auto w-[70mm] max-w-full bg-white py-2 shadow">
               <WarrantyCardSlip receipt={receipt} terms={cardTerms} />
             </div>
           </div>
@@ -67,7 +67,7 @@ export function WarrantyCardSlip({ receipt, terms }: {
 }) {
   const t = warrantyWords(useLanguage());
   return (
-    <div data-slip-preview="warranty" data-no-i18n className="w-[72mm] max-w-full bg-white text-black">
+    <div data-slip-preview="warranty" data-no-i18n className="w-[70mm] max-w-full bg-white text-black">
       {warrantyCardUnits(receipt.lines).map((line, index) => {
         const [heading, ...body] = (line.warrantyCondition === "SECOND" ? terms.SECOND : terms.NEW)
           .split("\n").map((l) => l.trim()).filter(Boolean);

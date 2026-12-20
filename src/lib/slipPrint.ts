@@ -104,7 +104,7 @@ function printWindow(targetWindow: Window | null, html: string, title: string): 
   return true;
 }
 
-const paper = () => "72mm";
+const paper = () => "70mm";
 
 /** Prints once the slip (and its logo and QR) has loaded. With closeAfter, the window
  *  closes itself once the print dialog is done, on a computer. A phone returns from print()
@@ -117,12 +117,13 @@ function autoPrint(closeAfter = false): string {
 function baseStyles(): string {
   const width = paper();
   return `
-    /* Page is the full 80mm roll, no margins. The slip body is 72mm (the M810/Aprinter
-       printable width) centred in it, so the head never clips the sides. */
+    /* Page is the full 80mm roll, no margins. The slip body is 70mm centred in it
+       (68mm of content inside 1mm padding), so the M810/Aprinter head never clips
+       the shop name at either side. */
     @page{size:80mm auto;margin:0}
     *{box-sizing:border-box}
     body{width:${width};max-width:100%;margin:0 auto;padding:1mm 1mm;font-family:Arial,'Pyidaungsu','Myanmar Text',sans-serif;color:#111;font-size:11px;background:#fff;overflow-wrap:anywhere}
-    .slip-logo{display:block;max-width:64mm;height:18mm;object-fit:contain;margin:0 auto 4px auto}
+    .slip-logo{display:block;max-width:60mm;height:18mm;object-fit:contain;margin:0 auto 4px auto}
     /* A thermal head prints black or nothing, so a coloured logo loses every shade lighter
        than mid-grey. A see-through PNG logo prints solid black; a JPEG in strong greys. */
     @media print{.slip-logo{filter:grayscale(1) contrast(1.8)}.slip-logo[src^="data:image/png"]{filter:grayscale(1) brightness(0)}}
@@ -144,7 +145,7 @@ function baseStyles(): string {
     .footer{margin-top:8px;padding-top:5px;border-top:1px dashed #777;text-align:center;white-space:normal}.footer-tag{display:block;margin-top:8px;font-weight:900}.warranty{margin-top:9px;font-size:9px;color:#444;text-align:center}.qr-link{word-break:break-all;font-size:9px;color:#333}
     .terms{margin:4px 0 0 0;padding-left:14px;text-align:left;font-size:9.5px;line-height:1.3}.qr{display:block;width:28mm;height:28mm;margin:5px auto 1px auto}
     .sign{display:flex;justify-content:space-between;margin-top:18px}.sign div{border-top:1px solid #111;padding:2px 6px;text-align:center}
-    @media print{body{padding:1mm 0}.no-print{display:none!important}}
+    @media print{body{padding:1mm 1mm}.no-print{display:none!important}}
   `;
 }
 

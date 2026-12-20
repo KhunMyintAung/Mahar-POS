@@ -21,7 +21,7 @@ export function PawnPaymentSlip({ pawn, transaction, shopName, shopPhone, logo, 
   const money = (amount: string) => fmtMoneyPlain(amount, pawn.currency);
 
   return (
-    <div ref={printableRef} className="mx-auto w-full max-w-[72mm] space-y-2 bg-white px-2 py-3 text-xs leading-relaxed text-black [overflow-wrap:anywhere]">
+    <div ref={printableRef} className="mx-auto w-full max-w-[70mm] space-y-2 bg-white px-2 py-3 text-xs leading-relaxed text-black [overflow-wrap:anywhere]">
       <header className="break-inside-avoid border-b border-dashed border-gray-500 pb-2 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element -- The print frame uses the shop image directly. */}
         {logo ? <img src={logo} alt="" className="slip-logo mx-auto mb-1 h-10 max-w-28 object-contain" /> : (
