@@ -1,8 +1,8 @@
 "use client";
 
 import { UNLIMITED_STOCK } from "@/lib/unlimitedStock";
-import { useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, Gamepad2, MapPin, Minus, Navigation, Phone, Plus, Search, ShieldCheck, ShoppingBag, Truck, Wallet, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { CheckCircle2, ChevronDown, ChevronRight, Gamepad2, MapPin, Minus, Navigation, Phone, Plus, Search, Loader2, ShieldCheck, ShoppingBag, Trash2, Truck, Wallet, X } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
 import { cn } from "@/components/ui";
 import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
@@ -36,7 +36,17 @@ const LINK_STYLE: Record<ShopLink["kind"], { label: string; className: string }>
 };
 const chip = "flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium";
 const card = "rounded-[20px] border border-[#DCE3D8] bg-white shadow-[0_2px_16px_rgba(20,22,19,0.05)] dark:border-night-750 dark:bg-night-850";
-const field = "min-h-11 w-full rounded-full border border-[#DCE3D8] dark:border-night-700 bg-white dark:bg-night-800 px-4 py-2.5 text-base text-[#141613] dark:text-zinc-100 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20";
+const field = "min-h-11 w-full rounded-full border border-[#DCE3D8] dark:border-night-700 bg-white dark:bg-night-800 px-4 py-2.5 text-base text-[#141613] dark:text-zinc-100 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:opacity-60";
+const fieldError = "border-red-400 focus:border-red-500 focus:ring-red-500/20 dark:border-red-400/60";
+
+type SortKey = "default" | "price-asc" | "price-desc" | "name";
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "default", label: "ပုံမှန်အတိုင်း" },
+  { value: "price-asc", label: "ဈေးနည်း → များ" },
+  { value: "price-desc", label: "ဈေးများ → နည်း" },
+  { value: "name", label: "အမည်အလိုက်" },
+];
+interface DoneOrder { orderNo: string; total: string; lines: { name: string; quantity: number; price: string }[] }
 
 export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo; items: ShopItem[] }) {
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -44,12 +54,21 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
   const [category, setCategory] = useState("");
   const [viewing, setViewing] = useState<ModelGroup<ShopItem> | null>(null);
   const [checkout, setCheckout] = useState(false);
-  const [done, setDone] = useState<{ orderNo: string; total: string } | null>(null);
+  const [sort, setSort] = useState<SortKey>("default");
+  const [done, setDone] = useState<DoneOrder | null>(null);
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const categories = useMemo(() => [...new Set(items.map((i) => i.category).filter(Boolean))].sort(), [items]);
   const needle = q.trim().toLowerCase();
-  const shown = items.filter((i) => (!category || i.category === category) && (!needle || matchesWords(needle, i.name)));
+  const shown = items.filter((i) => (!category || i.category === category) && (!needle || matchesWords(needle, i.name, i.category, i.model, i.variant)));
+  const groups = [...groupByModel(shown)].sort((a, b) => {
+    if (sort === "name") return a.model.localeCompare(b.model, "my", { numeric: true });
+    if (sort === "default") return 0;
+    const low = (g: ModelGroup<ShopItem>) => priceSpan(g.items.map((it) => BigInt(it.price))).low;
+    const diff = low(a) < low(b) ? -1 : low(a) > low(b) ? 1 : 0;
+    return sort === "price-asc" ? diff : -diff;
+  });
+  const clearFilters = () => { setQ(""); setCategory(""); };
   const lines = Object.entries(cart).flatMap(([id, quantity]) => { const item = byId.get(id); return item && quantity > 0 ? [{ item, quantity }] : []; });
   const count = lines.reduce((n, l) => n + l.quantity, 0);
   const total = lines.reduce((t, l) => t + BigInt(l.item.price) * BigInt(l.quantity), 0n);
@@ -65,28 +84,53 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
     setCart((c) => ({ ...c, [item.id]: Math.max(0, Math.min(item.stock, quantity)) }));
 
   if (done) {
+    const doneCount = done.lines.reduce((n, l) => n + l.quantity, 0);
     return (
       <main className="flex min-h-dvh items-center justify-center bg-[#EEF2EC] dark:bg-night-900 p-4">
-        <div className="w-full max-w-sm space-y-4 rounded-[24px] border border-[#DCE3D8] bg-white dark:border-night-750 dark:bg-night-850 p-6 text-center shadow-[0_8px_32px_rgba(20,22,19,0.08)]">
+        <div className="w-full max-w-md space-y-4 rounded-[24px] border border-[#DCE3D8] bg-white dark:border-night-750 dark:bg-night-850 p-5 text-center shadow-[0_8px_32px_rgba(20,22,19,0.08)] sm:p-6">
           <CheckCircle2 size={56} className="mx-auto text-green-600 dark:text-emerald-400" />
           <div>
             <h1 className="text-xl font-bold text-gray-900 dark:text-zinc-100">မှာယူမှု လက်ခံရရှိပါပြီ</h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">ဆိုင်မှ မကြာမီ ဖုန်းဆက်ပြီး အတည်ပြုပေးပါမည်</p>
+            <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">ဆိုင်မှ မကြာမီ ဖုန်းဆက်ပြီး အတည်ပြုပေးပါမည်။ Order No. ကို မှတ်ထားပေးပါ။</p>
           </div>
           <div className="rounded-2xl bg-[#F4F6F0] dark:bg-night-800/60 p-3">
             <div className="text-xs text-gray-500 dark:text-zinc-400">Order No.</div>
-            <div className="font-mono text-2xl font-bold text-gray-900 dark:text-zinc-100">{done.orderNo}</div>
-            <div className="mt-1 text-lg font-semibold text-brand-600 dark:text-brand-400">{fmtMoney(done.total)} ကျပ်</div>
+            <div className="break-all font-mono text-2xl font-bold text-gray-900 dark:text-zinc-100">{done.orderNo}</div>
+          </div>
+          {done.lines.length > 0 && (
+            <div className="rounded-2xl border border-[#DCE3D8] dark:border-night-750 p-3 text-left">
+              <p className="text-sm font-bold">မှာယူထားသော ပစ္စည်းများ ({doneCount} ခု)</p>
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {done.lines.map((l, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{l.name} <span className="text-gray-500 dark:text-zinc-400">× {l.quantity}</span></span>
+                    <span className="shrink-0 tabular-nums">{fmtMoney((BigInt(l.price) * BigInt(l.quantity)).toString())} ကျပ်</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2 flex items-baseline justify-between border-t border-[#EEF2EC] dark:border-night-800 pt-2 font-bold">
+                <span>စုစုပေါင်း</span>
+                <span className="tabular-nums text-brand-600 dark:text-brand-400">{fmtMoney(done.total)} ကျပ်</span>
+              </div>
+            </div>
+          )}
+          <div className="rounded-2xl bg-[#F4F6F0] dark:bg-night-800/60 p-3 text-left">
+            <p className="text-sm font-bold">နောက်တစ်ဆင့်</p>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-gray-600 dark:text-zinc-300">
+              <li>ဆိုင်မှ ဖုန်းဆက်၍ ပစ္စည်းနှင့် ပို့ဆောင်ခကို အတည်ပြုပါမည်။</li>
+              <li>အတည်ပြုပြီးနောက် ပို့ဆောင်ပေးမည် (သို့) ဆိုင်တွင် လာယူနိုင်ပါသည်။</li>
+              <li>ငွေကို အတည်ပြုပြီးမှသာ ပေးချေရပါမည်။</li>
+            </ol>
           </div>
           {shop.phone && <a href={`tel:${shop.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#DCE3D8] dark:border-night-700 font-medium text-gray-700 dark:text-zinc-200"><Phone size={16} />{shop.phone}</a>}
-          <button type="button" onClick={() => { setDone(null); setCart({}); }} className="min-h-11 w-full rounded-full bg-brand-600 font-semibold text-white">ဆက်ဝယ်မည်</button>
+          <button type="button" onClick={() => { setDone(null); setCart({}); }} className="min-h-12 w-full rounded-full bg-brand-600 font-semibold text-white">ဆက်ဝယ်မည်</button>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-dvh bg-[#EEF2EC] pb-28 text-[#141613] dark:bg-night-900 dark:text-zinc-100">
+    <main className="min-h-dvh bg-[#EEF2EC] pb-28 motion-safe:scroll-smooth text-[#141613] dark:bg-night-900 dark:text-zinc-100">
       {/* Sticky pill header */}
       <header className="sticky top-0 z-30 px-4 pt-3">
         <div className="mx-auto flex max-w-6xl items-center gap-2 rounded-full border border-[#DCE3D8] bg-white/95 py-2 pl-2 pr-2 shadow-[0_4px_24px_rgba(20,22,19,0.07)] backdrop-blur dark:border-night-750 dark:bg-night-850/95 sm:gap-3 sm:pl-3">
@@ -99,7 +143,12 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
           </a>
           <label className="relative min-w-0 flex-1">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7168] dark:text-zinc-500" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ပစ္စည်း ရှာရန်…" className="min-h-11 w-full rounded-full border border-[#DCE3D8] bg-[#F4F6F0] pl-10 pr-3 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }} placeholder="ပစ္စည်း ရှာရန်…" inputMode="search" enterKeyHint="search" aria-label="ပစ္စည်း ရှာရန်" className={cn("min-h-11 w-full rounded-full border border-[#DCE3D8] bg-[#F4F6F0] pl-10 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800", q ? "pr-11" : "pr-3")} />
+            {q && (
+              <button type="button" onClick={() => setQ("")} aria-label="ရှာဖွေမှု ရှင်းမည်" className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[#6B7168] dark:text-zinc-400">
+                <X size={18} />
+              </button>
+            )}
           </label>
           <nav className="hidden shrink-0 items-center gap-1 rounded-full bg-[#F4F6F0] p-1 text-sm font-medium dark:bg-night-800 lg:flex">
             <a href="#categories" className="rounded-full px-3 py-2 hover:bg-white dark:hover:bg-night-750">အမျိုးအစား</a>
@@ -176,7 +225,11 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
               <p className="mt-1 text-sm text-white/70">{featured.category}{featured.stock < UNLIMITED_STOCK ? ` · ကျန် ${featured.stock} ခု` : ""}</p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <span className="text-2xl font-extrabold tabular-nums">{fmtMoney(featured.price)} ကျပ်</span>
-                <button type="button" onClick={() => setQty(featured, (cart[featured.id] ?? 0) + 1)} className="min-h-11 rounded-full bg-white px-5 font-bold text-[#141613]">ဝယ်မည်</button>
+                {(cart[featured.id] ?? 0) > 0 ? (
+                  <div className="w-36"><Stepper value={cart[featured.id]} max={featured.stock} onChange={(n) => setQty(featured, n)} /></div>
+                ) : (
+                  <button type="button" disabled={featured.stock <= 0} onClick={() => setQty(featured, 1)} className="min-h-11 rounded-full bg-white px-5 font-bold text-[#141613] disabled:opacity-50">{featured.stock <= 0 ? "ကုန်သွားပါပြီ" : "ဝယ်မည်"}</button>
+                )}
               </div>
             </div>
             {featured.images[0] && (
@@ -216,7 +269,14 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
                     </span>
                     <ChevronDown size={18} className={cn("shrink-0 text-[#6B7168] transition-transform", open && "rotate-180")} />
                   </button>
-                  {open && <p className="border-t border-[#EEF2EC] px-4 py-2.5 text-sm text-[#6B7168] dark:border-night-800 dark:text-zinc-400">ဒီအမျိုးအစား ပစ္စည်း {c.count} မျိုး အောက်မှာ ပြထားပါသည်။</p>}
+                  <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+                    <div className="overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2EC] px-4 py-2 dark:border-night-800">
+                        <p className="text-sm text-[#6B7168] dark:text-zinc-400">ဒီအမျိုးအစား ပစ္စည်း {c.count} မျိုး အောက်မှာ ပြထားပါသည်။</p>
+                        <a href="#products" tabIndex={open ? 0 : -1} aria-hidden={!open} className="flex min-h-11 items-center rounded-full bg-brand-600 px-4 text-sm font-semibold text-white">ပစ္စည်းများ ကြည့်မည်</a>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -231,9 +291,32 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
 
       {/* Products */}
       <section id="products" className="mx-auto max-w-6xl scroll-mt-24 px-4">
-        <h2 className="mb-3 text-2xl font-extrabold">{category || "ပစ္စည်းများ"}</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-2xl font-extrabold">{category || "ပစ္စည်းများ"}</h2>
+            <p className="text-xs text-[#6B7168] dark:text-zinc-400" aria-live="polite">ပစ္စည်း {shown.length} မျိုး{needle ? ` · “${q.trim()}” ရှာထားသည်` : ""}</p>
+          </div>
+          <label className="relative shrink-0">
+            <span className="sr-only">စီရန်</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="ပစ္စည်း စီရန်" className="min-h-11 max-w-[11.5rem] appearance-none rounded-full border border-[#DCE3D8] bg-white py-2.5 pl-4 pr-10 text-sm font-semibold outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-750 dark:bg-night-850">
+              {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6B7168] dark:text-zinc-400" />
+          </label>
+        </div>
+        {(needle || category) && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
+            {category && (
+              <button type="button" onClick={() => setCategory("")} className="flex min-h-11 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-sm font-semibold text-white">{category}<X size={15} aria-hidden="true" /></button>
+            )}
+            {needle && (
+              <button type="button" onClick={() => setQ("")} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-[#DCE3D8] bg-white px-4 text-sm font-semibold dark:border-night-750 dark:bg-night-850"><span className="truncate">“{q.trim()}”</span><X size={15} aria-hidden="true" /></button>
+            )}
+            <button type="button" onClick={clearFilters} className="min-h-11 rounded-full px-3 text-sm font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-300">အားလုံး ရှင်းမည်</button>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {groupByModel(shown).map((g) => {
+        {groups.map((g) => {
           const item = g.items[0];
           const many = g.items.length > 1;
           const stock = g.items.reduce((n, it) => n + it.stock, 0);
@@ -248,25 +331,25 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
                   // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
                   ? <img src={imageUrl(cover)} alt={g.model} loading="lazy" className="h-full w-full object-cover" />
                   : <ShoppingBag size={32} className="absolute inset-0 m-auto text-brand-600/50" />}
-                <span className={cn("absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-bold", out ? "bg-[#141613]/85 text-white" : "bg-white/95 text-brand-700")}>{out ? "ကုန်သွားပါပြီ" : "ရနိုင်သည်"}</span>
+                <span className={cn("absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-bold", out ? "bg-[#141613]/85 text-white" : stock <= 3 && stock < UNLIMITED_STOCK ? "bg-amber-100/95 text-amber-800" : "bg-white/95 text-brand-700")}>{out ? "ကုန်သွားပါပြီ" : stock <= 3 && stock < UNLIMITED_STOCK ? `ကျန် ${stock} ခုသာ` : "ရနိုင်သည်"}</span>
                 {many && <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#141613]">{g.items.length} မျိုး</span>}
               </button>
               <div className="flex flex-1 flex-col gap-1.5 px-1.5 pb-1.5 pt-2.5">
-                <button type="button" onClick={() => setViewing(g)} className="line-clamp-2 min-h-[2.5rem] text-left text-sm font-bold leading-tight [overflow-wrap:anywhere]">{g.model}</button>
+                <button type="button" onClick={() => setViewing(g)} className="line-clamp-2 min-h-11 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere]">{g.model}</button>
                 <div className="flex items-baseline justify-between gap-1">
                   <span className="text-base font-extrabold text-[#141613] tabular-nums dark:text-zinc-100">{low === high ? fmtMoney(low.toString()) : `${fmtMoney(low.toString())}+`} <span className="text-xs font-medium text-[#6B7168] dark:text-zinc-400">ကျပ်</span></span>
-                  <span className={cn("shrink-0 text-[11px]", stock <= 2 ? "font-semibold text-amber-600 dark:text-amber-400" : "text-[#6B7168] dark:text-zinc-400")}>{out || stock >= UNLIMITED_STOCK ? "" : `ကျန် ${stock}`}</span>
+                  {!out && stock > 3 && stock < UNLIMITED_STOCK && <span className="shrink-0 text-[11px] text-[#6B7168] dark:text-zinc-400">ကျန် {stock}</span>}
                 </div>
                 <div className="mt-auto pt-1">
                   {many ? (
                     <button type="button" disabled={out} onClick={() => setViewing(g)} className="flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-brand-600 text-sm font-bold text-white disabled:bg-[#DCE3D8] disabled:text-[#6B7168] dark:disabled:bg-night-700">
-                      {inCart > 0 ? `ခြင်းထဲ ${inCart} · ရွေးမည်` : "အမျိုးအစား ရွေးမည်"}
+                      {out ? "ကုန်သွားပါပြီ" : inCart > 0 ? `ခြင်းထဲ ${inCart} · ရွေးမည်` : "အမျိုးအစား ရွေးမည်"}
                     </button>
                   ) : inCart > 0 ? (
                     <Stepper value={inCart} max={item.stock} onChange={(n) => setQty(item, n)} />
                   ) : (
                     <button type="button" disabled={out} onClick={() => setQty(item, 1)} className="flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-brand-600 text-sm font-bold text-white disabled:bg-[#DCE3D8] disabled:text-[#6B7168] dark:disabled:bg-night-700">
-                      <Plus size={16} />ခြင်းထဲထည့်
+                      {out ? "ကုန်သွားပါပြီ" : <><Plus size={16} />ခြင်းထဲထည့်</>}
                     </button>
                   )}
                 </div>
@@ -274,7 +357,22 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
             </div>
           );
         })}
-        {shown.length === 0 && <p className={cn(card, "col-span-full px-4 py-16 text-center text-sm text-[#6B7168] dark:text-zinc-400")}>{items.length ? "ရှာသည့် ပစ္စည်း မတွေ့ပါ" : "ပစ္စည်းများ မကြာမီ တင်ပေးပါမည်"}</p>}
+        {shown.length === 0 && (
+          <div className={cn(card, "col-span-full px-4 py-12 text-center")}>
+            <Search size={36} className="mx-auto text-brand-600/60" />
+            <p className="mt-3 font-bold">{items.length ? "ပစ္စည်း မတွေ့ပါ" : "ပစ္စည်းများ မကြာမီ တင်ပေးပါမည်"}</p>
+            {items.length > 0 && (
+              <>
+                <p className="mx-auto mt-1 max-w-sm text-sm text-[#6B7168] dark:text-zinc-400">
+                  {needle && category ? `“${q.trim()}” ကို ${category} ထဲမှာ မတွေ့ပါ။ စာလုံးပေါင်း စစ်ကြည့်ပါ (သို့) စစ်ထုတ်ထားတာတွေ ရှင်းပြီး ပြန်ရှာပါ။`
+                    : needle ? `“${q.trim()}” နှင့် ကိုက်ညီသော ပစ္စည်း မရှိပါ။ စာလုံးပေါင်း စစ်ကြည့်ပါ (သို့) အခြားအမည် ရှာကြည့်ပါ။`
+                    : "ဒီအမျိုးအစားမှာ ပစ္စည်း မရှိသေးပါ။"}
+                </p>
+                <button type="button" onClick={clearFilters} className="mt-4 min-h-11 rounded-full bg-brand-600 px-5 font-semibold text-white">ပစ္စည်းအားလုံး ပြမည်</button>
+              </>
+            )}
+          </div>
+        )}
         </div>
       </section>
 
@@ -322,22 +420,28 @@ function Stepper({ value, max, onChange }: { value: number; max: number; onChang
   return (
     <div className="flex min-h-11 items-center overflow-hidden rounded-full border border-brand-200 dark:border-brand-500/30 bg-brand-50 dark:bg-brand-500/10">
       <button type="button" onClick={() => onChange(value - 1)} className="flex h-11 w-11 items-center justify-center text-brand-700 dark:text-brand-300" aria-label="One less"><Minus size={16} /></button>
-      <span className="flex-1 text-center font-semibold tabular-nums text-brand-700 dark:text-brand-300">{value}</span>
+      <span aria-live="polite" className="flex-1 text-center font-semibold tabular-nums text-brand-700 dark:text-brand-300">{value}</span>
       <button type="button" disabled={value >= max} onClick={() => onChange(value + 1)} className="flex h-11 w-11 items-center justify-center text-brand-700 dark:text-brand-300 disabled:opacity-30" aria-label="One more"><Plus size={16} /></button>
     </div>
   );
 }
 
-/** A bottom sheet on a phone, a centred panel on a computer. */
-function Sheet({ children, onClose, title }: { children: React.ReactNode; onClose: () => void; title: string }) {
+/** A bottom sheet on a phone, a centred panel on a computer. The footer, when given,
+ *  stays pinned under the scrolling body so the main action is always reachable. */
+function Sheet({ children, onClose, title, footer }: { children: React.ReactNode; onClose: () => void; title: string; footer?: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
-      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[24px] bg-white dark:bg-night-850 sm:rounded-[24px]" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#EEF2EC] dark:border-night-750 bg-white dark:bg-night-850 px-4 py-3">
-          <h2 className="truncate font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="rounded-full p-1.5 text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-night-800" aria-label="Close"><X size={20} /></button>
+    <div className="animate-backdrop-in fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="animate-modal-in flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] bg-white dark:bg-night-850 sm:rounded-[24px]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF2EC] dark:border-night-750 bg-white dark:bg-night-850 py-1.5 pl-4 pr-1.5">
+          <h2 className="min-w-0 truncate font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-night-800" aria-label="ပိတ်မည်"><X size={20} /></button>
         </div>
-        {children}
+        <div className="min-h-0 overflow-y-auto">{children}</div>
+        {footer && (
+          <div className="shrink-0 border-t border-[#EEF2EC] dark:border-night-750 bg-white dark:bg-night-850 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -352,7 +456,15 @@ function ItemSheet({ group, cart, onQty, onClose }: {
   const item = group.items.find((it) => it.id === chosen) ?? group.items[0];
   const inCart = cart[item.id] ?? 0;
   return (
-    <Sheet title={group.model} onClose={onClose}>
+    <Sheet
+      title={group.model}
+      onClose={onClose}
+      footer={item.stock > 0
+        ? (inCart > 0
+          ? <Stepper value={inCart} max={item.stock} onChange={(n) => onQty(item, n)} />
+          : <button type="button" onClick={() => onQty(item, 1)} className="flex min-h-12 w-full items-center justify-center gap-1 rounded-full bg-brand-600 font-semibold text-white"><Plus size={18} />ခြင်းထဲထည့် · {fmtMoney(item.price)} ကျပ်</button>)
+        : <button type="button" disabled className="min-h-12 w-full rounded-full bg-[#DCE3D8] font-semibold text-[#6B7168] dark:bg-night-700 dark:text-zinc-400">ကုန်သွားပါပြီ</button>}
+    >
       <div className="aspect-square bg-[#F4F6F0] dark:bg-night-800">
         {item.images[shown]
           // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
@@ -396,9 +508,6 @@ function ItemSheet({ group, cart, onQty, onClose }: {
           </div>
         </div>
         {item.description && <p className="whitespace-pre-line text-sm text-gray-600 dark:text-zinc-300">{item.description}</p>}
-        {item.stock > 0 && (inCart > 0
-          ? <Stepper value={inCart} max={item.stock} onChange={(n) => onQty(item, n)} />
-          : <button type="button" onClick={() => onQty(item, 1)} className="flex min-h-12 w-full items-center justify-center gap-1 rounded-full bg-brand-600 font-semibold text-white"><Plus size={18} />ခြင်းထဲထည့်</button>)}
       </div>
     </Sheet>
   );
@@ -406,7 +515,7 @@ function ItemSheet({ group, cart, onQty, onClose }: {
 
 function Checkout({ slug, lines, total, onQty, onClose, onDone }: {
   slug: string; lines: { item: ShopItem; quantity: number }[]; total: bigint;
-  onQty: (item: ShopItem, n: number) => void; onClose: () => void; onDone: (r: { orderNo: string; total: string }) => void;
+  onQty: (item: ShopItem, n: number) => void; onClose: () => void; onDone: (r: DoneOrder) => void;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -415,11 +524,36 @@ function Checkout({ slug, lines, total, onQty, onClose, onDone }: {
   const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const sending = useRef(false);
+
+  const count = lines.reduce((n, l) => n + l.quantity, 0);
+
+  function validate(): Record<string, string> {
+    const errs: Record<string, string> = {};
+    if (!name.trim()) errs.name = "နာမည် ထည့်ပါ";
+    const digits = phone.replace(/\D/g, "");
+    if (!phone.trim()) errs.phone = "ဖုန်းနံပါတ် ထည့်ပါ";
+    else if (!/^\+?[0-9\s-]+$/.test(phone.trim()) || digits.length < 7 || digits.length > 15) {
+      errs.phone = "ဖုန်းနံပါတ် မှန်မှန် ထည့်ပါ (ဥပမာ 09xxxxxxxxx)";
+    }
+    if (!address.trim()) errs.address = "ပို့ရမည့် လိပ်စာ ထည့်ပါ (ဆိုင်လာယူမည်ဆိုလျှင် “ဆိုင်လာယူမည်” ဟု ရေးပါ)";
+    return errs;
+  }
+  const errors = validate();
+  const errorList = Object.entries(errors);
+  const showError = (key: string) => (attempted || touched[key]) && errors[key];
+  const blur = (key: string) => () => setTouched((t) => ({ ...t, [key]: true }));
+  const focusField = (key: string) => document.getElementById(`checkout-${key}`)?.focus();
 
   async function send() {
+    if (sending.current) return;
     setError("");
-    if (!name.trim()) return setError("နာမည် ထည့်ပါ");
-    if (!/^[0-9+\-\s]{6,20}$/.test(phone.trim())) return setError("ဖုန်းနံပါတ် မှန်မှန် ထည့်ပါ");
+    setAttempted(true);
+    if (lines.length === 0) return setError("ခြင်းထဲမှာ ပစ္စည်း မရှိပါ");
+    if (errorList.length > 0) { focusField(errorList[0][0]); return; }
+    sending.current = true;
     setBusy(true);
     try {
       const res = await fetch(`/api/public/shop/${encodeURIComponent(slug)}/order`, {
@@ -432,47 +566,125 @@ function Checkout({ slug, lines, total, onQty, onClose, onDone }: {
       });
       const data = await res.json().catch(() => null) as { ok?: boolean; error?: string; orderNo?: string; total?: string } | null;
       if (!res.ok || !data?.ok || !data.orderNo) throw new Error(data?.error ?? "မှာယူ၍ မရပါ။ ပြန်စမ်းကြည့်ပါ");
-      onDone({ orderNo: data.orderNo, total: data.total ?? total.toString() });
+      onDone({
+        orderNo: data.orderNo,
+        total: data.total ?? total.toString(),
+        lines: lines.map((l) => ({ name: l.item.name, quantity: l.quantity, price: l.item.price })),
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "မှာယူ၍ မရပါ");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
 
-  return (
-    <Sheet title="ခြင်းတောင်း" onClose={onClose}>
-      <div className="space-y-4 p-4">
-        <div className="divide-y divide-[#EEF2EC] dark:divide-night-800 rounded-[20px] ring-1 ring-[#DCE3D8] dark:ring-night-750">
-          {lines.map(({ item, quantity }) => (
-            <div key={item.id} className="flex items-center gap-3 p-2.5">
-              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl bg-[#F4F6F0] dark:bg-night-800">
-                {/* eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route */}
-                {item.images[0] && <img src={imageUrl(item.images[0])} alt="" className="h-full w-full object-cover" />}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{item.name}</div>
-                <div className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">{fmtMoney(item.price)} × {quantity}</div>
-              </div>
-              <div className="w-28 shrink-0"><Stepper value={quantity} max={item.stock} onChange={(n) => onQty(item, n)} /></div>
-            </div>
-          ))}
-          <div className="flex justify-between p-3 text-base font-bold"><span>စုစုပေါင်း</span><span className="tabular-nums text-brand-600 dark:text-brand-400">{fmtMoney(total.toString())} ကျပ်</span></div>
-        </div>
+  const textField = (
+    key: "name" | "phone" | "address" | "note", label: string, required: boolean,
+    control: React.ReactNode,
+  ) => (
+    <div>
+      <label htmlFor={`checkout-${key}`} className="mb-1 block text-sm font-semibold">
+        {label}{required && <span className="text-red-600 dark:text-red-400"> *</span>}
+      </label>
+      {control}
+      {showError(key) && <p id={`checkout-${key}-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">{errors[key]}</p>}
+    </div>
+  );
+  const fieldProps = (key: "name" | "phone" | "address") => ({
+    id: `checkout-${key}`,
+    disabled: busy,
+    onBlur: blur(key),
+    "aria-invalid": Boolean(showError(key)),
+    "aria-describedby": showError(key) ? `checkout-${key}-error` : undefined,
+  });
 
-        <div className="space-y-2.5">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="နာမည် *" autoComplete="name" className={field} />
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="ဖုန်းနံပါတ် *" inputMode="tel" autoComplete="tel" className={field} />
-          <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="ပို့ရမည့် လိပ်စာ (ဆိုင်လာယူမည်ဆိုလျှင် မထည့်လည်းရ)" rows={2} className={cn(field, "rounded-[20px]")} />
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="မှတ်ချက် (အရောင်၊ အချိန် စသည်)" className={field} />
-          {/* Left empty by people; bots fill it. */}
-          <input value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-        </div>
-        {error && <p className="rounded-2xl bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-        <button type="button" disabled={busy || lines.length === 0} onClick={send} className="min-h-12 w-full rounded-full bg-brand-600 text-base font-semibold text-white disabled:bg-brand-300">
-          {busy ? "ပို့နေသည်…" : `မှာယူမည် · ${fmtMoney(total.toString())} ကျပ်`}
+  return (
+    <Sheet
+      title="ခြင်းတောင်း · မှာယူရန်"
+      onClose={() => { if (!busy) onClose(); }}
+      footer={lines.length > 0 ? (
+        <button type="button" disabled={busy} onClick={send} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-600 text-base font-semibold text-white disabled:bg-brand-300 dark:disabled:bg-brand-500/40">
+          {busy
+            ? <><Loader2 size={18} className="animate-spin" />မှာယူမှု ပို့နေသည်…</>
+            : `မှာယူမည် · ${fmtMoney(total.toString())} ကျပ်`}
         </button>
-        <p className="text-center text-xs text-gray-500 dark:text-zinc-400">ဆိုင်မှ ဖုန်းဆက်ပြီး အတည်ပြုမှသာ ငွေချေရပါမည်</p>
+      ) : undefined}
+    >
+      <div className="space-y-4 p-4">
+        {lines.length === 0 ? (
+          <div className="py-10 text-center">
+            <ShoppingBag size={40} className="mx-auto text-brand-600/60" />
+            <p className="mt-3 font-bold">ခြင်းထဲမှာ ပစ္စည်း မရှိပါ</p>
+            <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">ကြိုက်တဲ့ ပစ္စည်းကို ခြင်းထဲ ထည့်ပြီး မှာယူလိုက်ပါ။</p>
+            <button type="button" onClick={onClose} className="mt-4 min-h-11 rounded-full bg-brand-600 px-5 font-semibold text-white">ဆက်ဝယ်မည်</button>
+          </div>
+        ) : (
+          <>
+            <section aria-label="ခြင်းထဲက ပစ္စည်းများ">
+              <h3 className="mb-2 text-sm font-bold">ခြင်းထဲက ပစ္စည်းများ ({count} ခု)</h3>
+              <div className="divide-y divide-[#EEF2EC] dark:divide-night-800 rounded-[20px] ring-1 ring-[#DCE3D8] dark:ring-night-750">
+                {lines.map(({ item, quantity }) => (
+                  <div key={item.id} className="space-y-2 p-3">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#F4F6F0] dark:bg-night-800">
+                        {item.images[0]
+                          // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
+                          ? <img src={imageUrl(item.images[0])} alt="" className="h-full w-full object-cover" />
+                          : <ShoppingBag size={22} className="text-brand-600/50" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="line-clamp-2 text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{item.name}</div>
+                        <div className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400 tabular-nums">{fmtMoney(item.price)} ကျပ် / ခု</div>
+                      </div>
+                      <button type="button" disabled={busy} onClick={() => onQty(item, 0)} aria-label={`${item.name} ခြင်းမှ ဖယ်မည်`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-red-600 hover:bg-red-50 disabled:opacity-40 dark:text-red-400 dark:hover:bg-red-500/10">
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="w-32 shrink-0"><Stepper value={quantity} max={item.stock} onChange={(n) => { if (!busy) onQty(item, n); }} /></div>
+                      <span className="font-bold tabular-nums">{fmtMoney((BigInt(item.price) * BigInt(quantity)).toString())} ကျပ်</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <dl className="mt-3 space-y-1.5 rounded-[20px] bg-[#F4F6F0] dark:bg-night-800/60 p-3 text-sm">
+                <div className="flex justify-between gap-3"><dt>ပစ္စည်း စုစုပေါင်း</dt><dd className="tabular-nums">{fmtMoney(total.toString())} ကျပ်</dd></div>
+                <div className="flex justify-between gap-3 text-gray-500 dark:text-zinc-400"><dt>ပို့ဆောင်ခ</dt><dd className="text-right">ဆိုင်မှ အတည်ပြုချိန်တွင် ပြောပါမည်</dd></div>
+                <div className="flex justify-between gap-3 border-t border-[#DCE3D8] dark:border-night-750 pt-2 text-base font-bold"><dt>စုစုပေါင်း</dt><dd className="tabular-nums text-brand-600 dark:text-brand-400">{fmtMoney(total.toString())} ကျပ်</dd></div>
+              </dl>
+            </section>
+
+            <section aria-label="ပို့ဆောင်ရန် အချက်အလက်" className="space-y-3">
+              <h3 className="text-sm font-bold">ပို့ဆောင်ရန် အချက်အလက်</h3>
+              {attempted && errorList.length > 0 && (
+                <div role="alert" className="rounded-2xl bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+                  <p className="font-semibold">မှာယူရန် အောက်ပါတို့ကို ပြင်ပေးပါ</p>
+                  <ul className="mt-1">
+                    {errorList.map(([key, message]) => (
+                      <li key={key}>
+                        <button type="button" onClick={() => focusField(key)} className="flex min-h-11 items-center text-left underline underline-offset-2">{message}</button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {textField("name", "နာမည်", true,
+                <input {...fieldProps("name")} value={name} onChange={(e) => setName(e.target.value)} placeholder="နာမည်" autoComplete="name" className={cn(field, showError("name") && fieldError)} />)}
+              {textField("phone", "ဖုန်းနံပါတ်", true,
+                <input {...fieldProps("phone")} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxxx" inputMode="tel" autoComplete="tel" className={cn(field, showError("phone") && fieldError)} />)}
+              {textField("address", "ပို့ရမည့် လိပ်စာ", true,
+                <textarea {...fieldProps("address")} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="မြို့၊ ရပ်ကွက်၊ လမ်း၊ အိမ်နံပါတ် (ဆိုင်လာယူမည်ဆိုလျှင် “ဆိုင်လာယူမည်” ဟု ရေးပါ)" rows={2} autoComplete="street-address" className={cn(field, "rounded-[20px]", showError("address") && fieldError)} />)}
+              {textField("note", "မှတ်ချက်", false,
+                <input id="checkout-note" disabled={busy} value={note} onChange={(e) => setNote(e.target.value)} placeholder="အရောင်၊ အချိန် စသည် (မထည့်လည်းရ)" className={field} />)}
+              {/* Left empty by people; bots fill it. */}
+              <input value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+            </section>
+
+            {error && <p role="alert" className="rounded-2xl bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+            <p className="text-center text-xs text-gray-500 dark:text-zinc-400">ဆိုင်မှ ဖုန်းဆက်ပြီး အတည်ပြုမှသာ ငွေချေရပါမည်</p>
+          </>
+        )}
       </div>
     </Sheet>
   );

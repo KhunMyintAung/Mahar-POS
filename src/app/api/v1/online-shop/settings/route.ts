@@ -2,17 +2,20 @@ import { z } from "zod";
 import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
-import { loadOnlineShop, loadShopCover, parseOnlineShop, saveOnlineShop, slugProblem, suggestSlug, SHOP_LINK_KINDS } from "@/lib/onlineShop";
+import { countPublishedItems, loadOnlineShop, loadShopCover, parseOnlineShop, saveOnlineShop, slugProblem, suggestSlug, SHOP_LINK_KINDS } from "@/lib/onlineShop";
 
-/** The Online Shop's address and the words on its page. */
+/** The Online Shop's address and the words on its page. `publishedCount` is what the
+ *  storefront lists (onlineVisible + active + not deleted, as in publicShop). */
 export const GET = withAuth("item.view", async ({ user }) => {
-  const [business, cfg, cover] = await Promise.all([
+  const [business, cfg, cover, publishedCount] = await Promise.all([
     prisma.business.findUnique({ where: { id: user.businessId }, select: { name: true, phone: true, shopSlug: true, latitude: true, address: true } }),
     loadOnlineShop(user.businessId),
     loadShopCover(user.businessId),
+    countPublishedItems(user.businessId),
   ]);
   return json({
     ...cfg,
+    publishedCount,
     slug: business?.shopSlug ?? "",
     suggestedSlug: suggestSlug(business?.name ?? ""),
     shopPhone: business?.phone ?? "",
@@ -23,17 +26,18 @@ export const GET = withAuth("item.view", async ({ user }) => {
   });
 });
 
+const tooLong = (what: string, max: number) => `${what} ရှည်လွန်းပါသည်။ စာလုံး ${max} ထက် မပိုပါနှင့်။`;
 const schema = z.object({
-  slug: z.string().trim().toLowerCase(),
-  enabled: z.boolean(),
-  intro: z.string().max(300),
-  delivery: z.string().max(300),
-  payment: z.string().max(300),
-  phone: z.string().max(40),
+  slug: z.string({ error: "ဆိုင် လိပ်စာ ထည့်ပါ။" }).trim().toLowerCase(),
+  enabled: z.boolean({ error: "ဆိုင် ဖွင့်မည်/ပိတ်မည် မမှန်ပါ။" }),
+  intro: z.string({ error: "မိတ်ဆက် စာသား မမှန်ပါ။" }).max(300, tooLong("မိတ်ဆက် စာသား", 300)),
+  delivery: z.string({ error: "ပို့ဆောင်ရေး စာသား မမှန်ပါ။" }).max(300, tooLong("ပို့ဆောင်ရေး စာသား", 300)),
+  payment: z.string({ error: "ငွေပေးချေမှု စာသား မမှန်ပါ။" }).max(300, tooLong("ငွေပေးချေမှု စာသား", 300)),
+  phone: z.string({ error: "ဖုန်းနံပါတ် မမှန်ပါ။" }).max(40, tooLong("ဖုန်းနံပါတ်", 40)),
   // Optional, so a page still open from before these existed can save.
-  mapUrl: z.string().max(500).optional(),
-  links: z.object(Object.fromEntries(SHOP_LINK_KINDS.map((k) => [k, z.string().max(200).optional()]))).optional(),
-  gameTopupUrl: z.string().max(500).optional(),
+  mapUrl: z.string({ error: "မြေပုံ လင့်ခ် မမှန်ပါ။" }).max(500, tooLong("မြေပုံ လင့်ခ်", 500)).optional(),
+  links: z.object(Object.fromEntries(SHOP_LINK_KINDS.map((k) => [k, z.string({ error: "လင့်ခ် မမှန်ပါ။" }).max(200, tooLong("လင့်ခ်", 200)).optional()]))).optional(),
+  gameTopupUrl: z.string({ error: "Game Top-up လင့်ခ် မမှန်ပါ။" }).max(500, tooLong("Game Top-up လင့်ခ်", 500)).optional(),
 });
 
 export const PUT = withAuth("item.manage", async ({ req, user }) => {

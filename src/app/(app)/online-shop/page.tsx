@@ -1,9 +1,9 @@
 "use client";
 
 import { UNLIMITED_STOCK } from "@/lib/unlimitedStock";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Check, CheckCircle2, Copy, ExternalLink, ImagePlus, MapPin, Phone, Search, ShoppingCart, Star, Trash2, X } from "lucide-react";
+import { Camera, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, EyeOff, ImagePlus, MapPin, Phone, RefreshCw, Search, ShoppingCart, Star, Trash2, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { resizeImage } from "@/lib/imageResize";
@@ -32,6 +32,8 @@ interface ShopSettings {
   mapUrl: string; links: Record<LinkKind, string>; gameTopupUrl: string;
   hasLocation: boolean; hasAddress: boolean; cover: string;
 }
+/** Tab များပေါ်က အရေအတွက် — list ဒေတာကပဲ လာသည်၊ tab တစ်ခုခုတွင် ပြောင်းလျှင် ဒီမှာပါ လိုက်ပြောင်းသည်။ */
+interface ShopCounts { newOrders: number | null; totalOrders: number | null; visibleProducts: number | null; totalProducts: number | null }
 
 type LinkKind = "facebook" | "messenger" | "telegram" | "viber" | "tiktok";
 const LINK_FIELDS: [LinkKind, string, string][] = [
@@ -54,6 +56,8 @@ const STATUS: Record<Order["status"], { label: string; tone: string }> = {
 
 const imageUrl = (id: string) => `/api/public/item-image/${id}`;
 const field = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 sm:text-sm";
+const selectField = "min-h-9 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-750 dark:bg-night-850 dark:text-zinc-100 sm:text-sm";
+const digits = (s: string) => s.replace(/\D/g, "");
 
 /** စာမျက်နှာအရွယ်အစားအလိုက် တစ်မျက်နှာလျှင် ပြမည့် အရေအတွက် (ဖုန်းတွင် နည်းနည်း)။ */
 function usePageSize() {
@@ -65,6 +69,43 @@ function usePageSize() {
     return () => window.removeEventListener("resize", fit);
   }, []);
   return size;
+}
+
+/** စစ်ထုတ်ရန် chip — အရေအတွက်ပါ တွဲပြသည်၊ နှိပ်ရန် အမြင့် ၃၆px အနည်းဆုံး။ */
+function FilterChip({ active, label, count, onClick }: { active: boolean; label: string; count?: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn("flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-medium sm:text-sm", active ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-night-750 dark:bg-night-850 dark:text-zinc-200")}
+    >
+      {label}
+      {count !== undefined && <span className={cn("rounded-full px-1.5 text-xs leading-tight tabular-nums", active ? "bg-white/25" : "bg-gray-100 dark:bg-night-800")}>{count}</span>}
+    </button>
+  );
+}
+
+function SearchBox({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
+  return (
+    <label className="relative min-w-0 flex-1">
+      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={label} className={cn(field, "min-h-9 py-1.5 pl-9 pr-9")} />
+      {value && (
+        <button type="button" aria-label="ရှာထားသည် ဖျက်မည်" onClick={() => onChange("")} className="absolute right-0.5 top-1/2 flex min-h-9 min-w-9 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200">
+          <X size={16} />
+        </button>
+      )}
+    </label>
+  );
+}
+
+function RefreshButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-label="ပြန်ဖတ်မည်" title="ပြန်ဖတ်မည်" disabled={busy} onClick={onClick} className="flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 disabled:opacity-50 dark:border-night-750 dark:bg-night-850 dark:text-zinc-300">
+      <RefreshCw size={16} className={busy ? "animate-spin" : undefined} />
+    </button>
+  );
 }
 
 /** ဆိုင် link: live app တွင် မျှဝေရန် link သည် တိုသော maharpos.shop လိပ်စာ ဖြစ်သည်။ */
@@ -107,6 +148,7 @@ export default function OnlineShopPage() {
   const [cfg, setCfg] = useState<ShopSettings | null>(null);
   const [saved, setSaved] = useState<ShopSettings | null>(null);
   const [cfgError, setCfgError] = useState("");
+  const [counts, setCounts] = useState<ShopCounts>({ newOrders: null, totalOrders: null, visibleProducts: null, totalProducts: null });
 
   const loadSettings = useCallback(() => {
     setCfgError("");
@@ -117,6 +159,23 @@ export default function OnlineShopPage() {
       .catch((e) => { setCfgError(e instanceof Error ? e.message : "ဖတ်၍ မရပါ"); });
   }, []);
   useEffect(loadSettings, [loadSettings]);
+
+  // Tab အရေအတွက်များ: အစတွင် တစ်ခါ ဖတ်ပြီး၊ tab ထဲတွင် ပြောင်းတိုင်း tab က ပြန်ပြောသည်။
+  // ခွင့်ပြုချက် မရှိသော ဘက်ကို တိတ်တိတ် ကျော်သည် (အရေအတွက် မပြရုံသာ)။
+  useEffect(() => {
+    api<{ orders: Order[] }>("/api/v1/online-shop/orders?pageSize=1000")
+      .then((d) => setCounts((c) => ({ ...c, newOrders: d.orders.filter((o) => o.status === "NEW").length, totalOrders: d.orders.length })))
+      .catch(() => {});
+    api<{ items: Product[] }>("/api/v1/online-shop/products")
+      .then((d) => setCounts((c) => ({ ...c, visibleProducts: d.items.filter((i) => i.onlineVisible).length, totalProducts: d.items.length })))
+      .catch(() => {});
+  }, []);
+  const reportOrders = useCallback((newOrders: number, totalOrders: number) => {
+    setCounts((c) => (c.newOrders === newOrders && c.totalOrders === totalOrders ? c : { ...c, newOrders, totalOrders }));
+  }, []);
+  const reportProducts = useCallback((visibleProducts: number, totalProducts: number) => {
+    setCounts((c) => (c.visibleProducts === visibleProducts && c.totalProducts === totalProducts ? c : { ...c, visibleProducts, totalProducts }));
+  }, []);
 
   const dirty = !!cfg && !!saved && JSON.stringify(editable(cfg)) !== JSON.stringify(editable(saved));
 
@@ -132,14 +191,20 @@ export default function OnlineShopPage() {
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={cn("min-h-9 min-w-0 flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium sm:px-3 sm:text-sm", tab === key ? "bg-white text-brand-700 shadow dark:bg-night-700 dark:text-brand-300" : "text-gray-600 dark:text-zinc-300")}
+            className={cn("flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium sm:px-3 sm:text-sm", tab === key ? "bg-white text-brand-700 shadow dark:bg-night-700 dark:text-brand-300" : "text-gray-600 dark:text-zinc-300")}
           >
             {label}
+            {key === "orders" && counts.newOrders !== null && counts.newOrders > 0 && (
+              <span className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold leading-tight tabular-nums text-white" title={`အော်ဒါအသစ် ${counts.newOrders} ခု`}>{counts.newOrders}</span>
+            )}
+            {key === "products" && counts.visibleProducts !== null && counts.totalProducts !== null && (
+              <span className="rounded-full bg-gray-200/80 px-1.5 text-xs leading-tight tabular-nums text-gray-600 dark:bg-night-800 dark:text-zinc-300" title={`ပြထားသည် ${counts.visibleProducts} / စုစုပေါင်း ${counts.totalProducts}`}>{counts.visibleProducts}/{counts.totalProducts}</span>
+            )}
           </button>
         ))}
       </div>
-      {tab === "orders" && <OrdersTab onGoSettings={() => setTab("settings")} />}
-      {tab === "products" && <ProductsTab />}
+      {tab === "orders" && <OrdersTab onGoSettings={() => setTab("settings")} onCounts={reportOrders} />}
+      {tab === "products" && <ProductsTab onCounts={reportProducts} />}
       {tab === "settings" && (
         cfg && saved
           ? <SettingsTab cfg={cfg} setCfg={setCfg} saved={saved} setSaved={setSaved} dirty={dirty} onGoProducts={() => setTab("products")} />
@@ -222,32 +287,74 @@ function putOrderInPos(key: string, order: Order): "ok" | "kept" | "failed" {
   }
 }
 
-function OrdersTab({ onGoSettings }: { onGoSettings: () => void }) {
+type OrderFilter = "" | Order["status"];
+type DateRange = "all" | "today" | "7" | "30" | "day";
+
+/** ဒေသစံတော်ချိန် ရက်စွဲ (YYYY-MM-DD) — ရက်အလိုက် စစ်ရန်။ */
+function localDay(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function OrdersTab({ onGoSettings, onCounts }: { onGoSettings: () => void; onCounts: (newOrders: number, total: number) => void }) {
   const cur = useCurrency();
   const [orders, setOrders] = useState<Order[] | null>(null);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [filter, setFilter] = useState<"" | Order["status"]>("NEW");
+  const [ordersTotal, setOrdersTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<OrderFilter>("NEW");
+  const [range, setRange] = useState<DateRange>("all");
+  const [day, setDay] = useState(() => localDay(new Date()));
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const { push } = useToast();
   const { me, hasPerm } = useAuth();
   const router = useRouter();
   const pageSize = usePageSize();
-  const paged = usePaged(orders ?? [], [filter, pageSize], pageSize);
 
+  // အားလုံးကို တစ်ခါတည်း ဖတ်ပြီး client ဘက်တွင် စစ်သည် — ရှာရန်/ရက်စွဲ စစ်ရန်နှင့်
+  // chip အရေအတွက်များ list နှင့် အမြဲ ကိုက်ညီနေရန် (server က အများဆုံး ၁၀၀၀ ခု ပို့သည်)။
   const load = useCallback(() => {
-    api<{ orders: Order[]; counts: Record<string, number> }>(`/api/v1/online-shop/orders${filter ? `?status=${filter}` : ""}`)
-      .then((d) => { setOrders(d.orders); setCounts(d.counts); })
-      .catch((e) => push(e.message, "error"));
-  }, [filter, push]);
+    api<{ orders: Order[]; total?: number }>("/api/v1/online-shop/orders?pageSize=1000")
+      .then((d) => { setOrders(d.orders); setOrdersTotal(d.total ?? d.orders.length); })
+      .catch((e) => push(e instanceof Error ? e.message : "ဖတ်၍ မရပါ", "error"))
+      .finally(() => setLoading(false));
+  }, [push]);
   useEffect(load, [load]);
+
+  const counts = useMemo(() => {
+    const c: Record<OrderFilter, number> = { "": 0, NEW: 0, CONFIRMED: 0, COMPLETED: 0, CANCELLED: 0 };
+    for (const o of orders ?? []) { c[""]++; c[o.status]++; }
+    return c;
+  }, [orders]);
+  useEffect(() => { if (orders) onCounts(counts.NEW, counts[""]); }, [orders, counts, onCounts]);
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const needleDigits = digits(q);
+    const today = localDay(new Date());
+    const since = (days: number) => { const d = new Date(); d.setDate(d.getDate() - (days - 1)); return localDay(d); };
+    return (orders ?? []).filter((o) => {
+      if (filter && o.status !== filter) return false;
+      const created = localDay(new Date(o.createdAt));
+      if (range === "today" && created !== today) return false;
+      if (range === "7" && created < since(7)) return false;
+      if (range === "30" && created < since(30)) return false;
+      if (range === "day" && day && created !== day) return false;
+      if (!needle) return true;
+      return matchesWords(needle, o.customerName, o.orderNo)
+        || (needleDigits.length >= 3 && digits(o.customerPhone).includes(needleDigits));
+    });
+  }, [orders, q, filter, range, day]);
+  const paged = usePaged(shown, [q, filter, range, day, pageSize], pageSize);
 
   async function setStatus(order: Order, status: Order["status"]) {
     setBusy(order.id);
+    setOrders((list) => list?.map((o) => (o.id === order.id ? { ...o, status } : o)) ?? list);
     try {
       await api(`/api/v1/online-shop/orders/${order.id}`, { method: "PATCH", body: { status } });
       push(status === "CANCELLED" ? `${order.orderNo} ပယ်ဖျက်ပြီး` : `${order.orderNo} အတည်ပြုပြီး`);
-      load();
     } catch (e) {
+      setOrders((list) => list?.map((o) => (o.id === order.id ? { ...o, status: order.status } : o)) ?? list);
       push(e instanceof Error ? e.message : "မအောင်မြင်ပါ", "error");
     } finally {
       setBusy(null);
@@ -260,66 +367,128 @@ function OrdersTab({ onGoSettings }: { onGoSettings: () => void }) {
     if (done === "ok") router.push("/pos");
   }
 
-  const chips: ["" | Order["status"], string][] = [["NEW", "အသစ်"], ["CONFIRMED", "အတည်ပြုပြီး"], ["COMPLETED", "ပြီးစီးပြီး"], ["CANCELLED", "ပယ်ဖျက်ပြီး"], ["", "အားလုံး"]];
+  const chips: [OrderFilter, string][] = [["NEW", "အသစ်"], ["CONFIRMED", "အတည်ပြုပြီး"], ["COMPLETED", "ပြီးစီးပြီး"], ["CANCELLED", "ပယ်ဖျက်ပြီး"], ["", "အားလုံး"]];
   const canAct = hasPerm("sale.create");
+  const filtering = !!q.trim() || range !== "all";
+  const clearFilters = () => { setQ(""); setRange("all"); setFilter(""); };
+  const rowGrid = "grid grid-cols-[minmax(0,1fr)_auto_36px] items-center gap-x-2 md:grid-cols-[160px_minmax(0,1.2fr)_minmax(0,1fr)_104px_116px_36px]";
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex items-center gap-2">
+        <SearchBox value={q} onChange={setQ} placeholder="အမည် / ဖုန်း / အော်ဒါနံပါတ် ရှာရန်" label="အော်ဒါ ရှာရန်" />
+        <label className="w-[118px] shrink-0 sm:w-36">
+          <span className="sr-only">ရက်စွဲ စစ်ရန်</span>
+          <select value={range} onChange={(e) => setRange(e.target.value as DateRange)} className={selectField}>
+            <option value="all">ရက်အားလုံး</option>
+            <option value="today">ယနေ့</option>
+            <option value="7">၇ ရက်အတွင်း</option>
+            <option value="30">၃၀ ရက်အတွင်း</option>
+            <option value="day">ရက်ရွေးရန်</option>
+          </select>
+        </label>
+        <RefreshButton busy={loading} onClick={() => { setLoading(true); load(); }} />
+      </div>
+      {range === "day" && (
+        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-zinc-300">
+          ရက်စွဲ
+          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={cn(field, "min-h-9 w-auto py-1.5")} />
+        </label>
+      )}
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {chips.map(([key, label]) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => setFilter(key)}
-            className={cn("flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-medium sm:text-sm", filter === key ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-night-750 dark:bg-night-850 dark:text-zinc-200")}
-          >
-            {label}
-            {key && counts[key] ? <span className={cn("rounded-full px-1.5 text-xs leading-tight tabular-nums", filter === key ? "bg-white/25" : "bg-gray-100 dark:bg-night-800")}>{counts[key]}</span> : null}
-          </button>
+          <FilterChip key={label} active={filter === key} label={label} count={counts[key]} onClick={() => setFilter(key)} />
         ))}
       </div>
 
       {!orders ? <Spinner /> : orders.length === 0 ? (
-        filter === "NEW"
-          ? <Empty message="အော်ဒါအသစ် မရှိသေးပါ။ ဝယ်သူများ ဆိုင် စာမျက်နှာမှ ပို့သော အော်ဒါများ ဒီမှာ ပေါ်လာမည်။ ဆိုင် ဖွင့်ထားပြီး ပစ္စည်း ပြထားမှ အော်ဒါ ရမည်။" actionLabel="ဆိုင် ဆက်တင် စစ်မည်" onAction={onGoSettings} />
-          : <Empty message="ဒီအမျိုးအစားတွင် အော်ဒါ မရှိပါ" />
+        <Empty message="အော်ဒါ မရှိသေးပါ။ ဝယ်သူများ ဆိုင် စာမျက်နှာမှ ပို့သော အော်ဒါများ ဒီမှာ ပေါ်လာမည်။ ဆိုင် ဖွင့်ထားပြီး ပစ္စည်း ပြထားမှ အော်ဒါ ရမည်။" actionLabel="ဆိုင် ဆက်တင် စစ်မည်" onAction={onGoSettings} />
+      ) : shown.length === 0 ? (
+        filter === "NEW" && !filtering
+          ? <Empty message="အော်ဒါအသစ် မရှိပါ။" actionLabel="အားလုံး ကြည့်မည်" onAction={() => setFilter("")} />
+          : <Empty message="စစ်ထားသည်နှင့် ကိုက်သော အော်ဒါ မရှိပါ" actionLabel="စစ်ထားသည် ဖျက်မည်" onAction={clearFilters} />
       ) : (
         <>
-          <div className="grid gap-2.5 md:grid-cols-2">
-            {paged.rows.map((o) => (
-              <Card key={o.id} className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="truncate font-mono text-sm font-semibold">{o.orderNo}</div>
-                    <div className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(o.createdAt)}</div>
-                  </div>
-                  <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]", STATUS[o.status].tone)}>{STATUS[o.status].label}</span>
-                </div>
-                <div className="space-y-0.5 text-sm">
-                  <div className="break-words font-medium leading-snug">{o.customerName}</div>
-                  <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex min-h-9 w-fit max-w-full items-center gap-1.5 tabular-nums text-brand-600 dark:text-brand-300"><Phone size={14} className="shrink-0" /><span className="truncate">{o.customerPhone}</span></a>
-                  {o.address && <div className="flex items-start gap-1.5 text-gray-600 dark:text-zinc-300"><MapPin size={14} className="mt-0.5 shrink-0" /><span className="[overflow-wrap:anywhere]">{o.address}</span></div>}
-                  {o.note && <div className="rounded-md bg-gray-50 px-2 py-1 text-xs text-gray-600 dark:bg-night-800 dark:text-zinc-300">{o.note}</div>}
-                </div>
-                <div className="divide-y divide-gray-100 rounded-lg border border-gray-100 text-sm dark:divide-night-750 dark:border-night-750">
-                  {o.lines.map((l) => (
-                    <div key={l.id} className="flex items-center gap-2 px-2.5 py-1.5">
-                      <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                      <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">× {l.quantity}</span>
-                      <b className="shrink-0 text-right tabular-nums">{fmtMoney(BigInt(l.unitPrice) * BigInt(l.quantity))}</b>
+          <p className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">
+            {shown.length} ခု ပြနေသည်{filter || filtering ? ` (စုစုပေါင်း ${orders.length} ခုထဲမှ)` : ""}
+            {ordersTotal > orders.length && ` · နောက်ဆုံး ${orders.length} ခုသာ ပြထားသည် (စုစုပေါင်း ${ordersTotal} ခု)`}
+          </p>
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
+            <div className={cn(rowGrid, "hidden border-b border-gray-100 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-500 dark:border-night-750 dark:bg-night-800/60 dark:text-zinc-400 md:grid")}>
+              <span>အော်ဒါ</span><span>ဝယ်သူ</span><span>ပစ္စည်း</span><span>အခြေအနေ</span><span className="text-right">စုစုပေါင်း</span><span />
+            </div>
+            <div className="divide-y divide-gray-100 dark:divide-night-750">
+              {paged.rows.map((o) => {
+                const expanded = open === o.id;
+                const itemCount = o.lines.reduce((n, l) => n + l.quantity, 0);
+                const summary = o.lines.map((l) => `${l.name} ×${l.quantity}`).join("၊ ");
+                return (
+                  <article key={o.id} className={cn(o.status === "NEW" && "bg-amber-50/50 dark:bg-amber-500/5")}>
+                    <div className={cn(rowGrid, "px-2.5 pt-2")}>
+                      <div className="min-w-0">
+                        <div className="truncate font-mono text-sm font-semibold">{o.orderNo}</div>
+                        <div className="truncate text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(o.createdAt)}</div>
+                      </div>
+                      <div className="hidden min-w-0 md:block">
+                        <div className="truncate text-sm font-medium">{o.customerName}</div>
+                        <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="block truncate text-xs tabular-nums text-brand-600 dark:text-brand-300">{o.customerPhone}</a>
+                      </div>
+                      <div className="hidden min-w-0 md:block">
+                        <div className="truncate text-sm" title={summary}>{summary}</div>
+                        <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{itemCount} ခု{o.address ? ` · ${o.address}` : ""}</div>
+                      </div>
+                      <div className="hidden md:block">
+                        <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]", STATUS[o.status].tone)}>{STATUS[o.status].label}</span>
+                      </div>
+                      <div className="text-right">
+                        <div className="whitespace-nowrap text-sm font-bold tabular-nums text-brand-700 dark:text-brand-300">{fmtMoney(o.total, cur)}</div>
+                        <span className={cn("mt-0.5 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all] md:hidden", STATUS[o.status].tone)}>{STATUS[o.status].label}</span>
+                      </div>
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-label={`${o.orderNo} အသေးစိတ် ${expanded ? "ပိတ်ရန်" : "ကြည့်ရန်"}`}
+                        onClick={() => setOpen(expanded ? null : o.id)}
+                        className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800"
+                      >
+                        <ChevronDown size={18} className={cn("transition-transform", expanded && "rotate-180")} />
+                      </button>
                     </div>
-                  ))}
-                  <div className="flex justify-between px-2.5 py-1.5 font-semibold"><span>စုစုပေါင်း</span><span className="tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(o.total, cur)}</span></div>
-                </div>
-                {canAct && (o.status === "NEW" || o.status === "CONFIRMED") && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => ringUp(o)}><ShoppingCart size={14} className="mr-1 inline" />POS တွင် ရောင်းမည်</Button>
-                    {o.status === "NEW" && <Button size="sm" variant="secondary" disabled={busy === o.id} onClick={() => setStatus(o, "CONFIRMED")}><Check size={14} className="mr-1 inline" />အတည်ပြုမည်</Button>}
-                    <Button size="sm" variant="ghost" disabled={busy === o.id} onClick={() => window.confirm(`${o.orderNo} ကို ပယ်ဖျက်မလား?`) && setStatus(o, "CANCELLED")}><X size={14} className="mr-1 inline" />ပယ်ဖျက်မည်</Button>
-                  </div>
-                )}
-              </Card>
-            ))}
+                    <div className="space-y-0.5 px-2.5 pb-2 md:hidden">
+                      <div className="flex min-w-0 items-center gap-2 text-sm">
+                        <span className="min-w-0 truncate font-medium">{o.customerName}</span>
+                        <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, "")}`} className="flex min-h-9 shrink-0 items-center gap-1 tabular-nums text-brand-600 dark:text-brand-300"><Phone size={14} />{o.customerPhone}</a>
+                      </div>
+                      <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{summary} · {itemCount} ခု</div>
+                    </div>
+                    {expanded && (
+                      <div className="space-y-2 px-2.5 pb-2.5">
+                        {o.address && <div className="flex items-start gap-1.5 text-sm text-gray-600 dark:text-zinc-300"><MapPin size={14} className="mt-0.5 shrink-0" /><span className="[overflow-wrap:anywhere]">{o.address}</span></div>}
+                        {o.note && <div className="rounded-md bg-gray-50 px-2 py-1 text-xs text-gray-600 dark:bg-night-800 dark:text-zinc-300">{o.note}</div>}
+                        <div className="divide-y divide-gray-100 rounded-lg border border-gray-100 text-sm dark:divide-night-750 dark:border-night-750">
+                          {o.lines.map((l) => (
+                            <div key={l.id} className="flex items-center gap-2 px-2.5 py-1.5">
+                              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{l.name}</span>
+                              <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtMoney(l.unitPrice)} × {l.quantity}</span>
+                              <b className="shrink-0 text-right tabular-nums">{fmtMoney(BigInt(l.unitPrice) * BigInt(l.quantity))}</b>
+                            </div>
+                          ))}
+                          <div className="flex justify-between px-2.5 py-1.5 font-semibold"><span>စုစုပေါင်း</span><span className="tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(o.total, cur)}</span></div>
+                        </div>
+                        {o.status === "COMPLETED" && o.saleId && <p className="text-xs text-gray-500 dark:text-zinc-400">POS အရောင်းနှင့် ချိတ်ထားပြီး ဖြစ်သည်။</p>}
+                      </div>
+                    )}
+                    {canAct && (o.status === "NEW" || o.status === "CONFIRMED") && (
+                      <div className="flex flex-wrap gap-2 px-2.5 pb-2.5">
+                        <Button size="sm" className="min-h-9 flex-1 sm:flex-none" onClick={() => ringUp(o)}><ShoppingCart size={14} className="mr-1 inline" />POS တွင် ရောင်းမည်</Button>
+                        {o.status === "NEW" && <Button size="sm" variant="secondary" className="min-h-9" disabled={busy === o.id} onClick={() => setStatus(o, "CONFIRMED")}><Check size={14} className="mr-1 inline" />အတည်ပြုမည်</Button>}
+                        <Button size="sm" variant="ghost" className="min-h-9 text-red-600 dark:text-red-400" disabled={busy === o.id} onClick={() => window.confirm(`${o.orderNo} ကို ပယ်ဖျက်မလား?`) && setStatus(o, "CANCELLED")}><X size={14} className="mr-1 inline" />ပယ်ဖျက်မည်</Button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
           </div>
           <Pager paged={paged} />
         </>
@@ -330,98 +499,284 @@ function OrdersTab({ onGoSettings }: { onGoSettings: () => void }) {
 
 /* ---------------- ပစ္စည်းများ ---------------- */
 
-function ProductsTab() {
+type ProductFilter = "all" | "visible" | "hidden" | "out";
+type ProductSort = "shown" | "name" | "priceAsc" | "priceDesc" | "stockAsc" | "stockDesc";
+
+const isOut = (i: Product) => i.stock < UNLIMITED_STOCK && i.stock <= 0;
+const priceVal = (i: Product) => { try { return BigInt(i.price); } catch { return BigInt(0); } };
+
+function stockText(i: Product) {
+  if (i.stock >= UNLIMITED_STOCK) return "အကန့်အသတ်မရှိ";
+  if (i.stock <= 0) return "လက်ကျန်ကုန်";
+  return `လက်ကျန် ${i.stock}`;
+}
+
+function ProductsTab({ onCounts }: { onCounts: (visible: number, total: number) => void }) {
   const [items, setItems] = useState<Product[] | null>(null);
+  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
-  const [onlyOnline, setOnlyOnline] = useState(false);
+  const [category, setCategory] = useState("");
+  const [filter, setFilter] = useState<ProductFilter>("all");
+  const [noPhoto, setNoPhoto] = useState(false);
+  const [sort, setSort] = useState<ProductSort>("shown");
   const [open, setOpen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [toggling, setToggling] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const { push } = useToast();
   const { hasPerm } = useAuth();
   const canEdit = hasPerm("item.manage");
   const pageSize = usePageSize();
+  const cur = useCurrency();
 
   const load = useCallback(() => {
-    api<{ items: Product[] }>("/api/v1/online-shop/products").then((d) => setItems(d.items)).catch((e) => push(e.message, "error"));
+    api<{ items: Product[] }>("/api/v1/online-shop/products")
+      .then((d) => {
+        setItems(d.items);
+        const ids = new Set(d.items.map((i) => i.id));
+        setSelected((sel) => new Set([...sel].filter((id) => ids.has(id))));
+      })
+      .catch((e) => push(e instanceof Error ? e.message : "ဖတ်၍ မရပါ", "error"))
+      .finally(() => setLoading(false));
   }, [push]);
   useEffect(load, [load]);
 
-  const patchLocal = (id: string, patch: Partial<Product>) => setItems((list) => list?.map((i) => (i.id === id ? { ...i, ...patch } : i)) ?? list);
+  const counts = useMemo(() => {
+    const list = items ?? [];
+    return {
+      total: list.length,
+      visible: list.filter((i) => i.onlineVisible).length,
+      hidden: list.filter((i) => !i.onlineVisible).length,
+      out: list.filter(isOut).length,
+      noPhoto: list.filter((i) => i.onlineVisible && i.images.length === 0).length,
+    };
+  }, [items]);
+  useEffect(() => { if (items) onCounts(counts.visible, counts.total); }, [items, counts, onCounts]);
+
+  const categories = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const i of items ?? []) map.set(i.category, (map.get(i.category) ?? 0) + 1);
+    return [...map.entries()].sort((a, b) => (a[0] === "" ? 1 : b[0] === "" ? -1 : a[0].localeCompare(b[0])));
+  }, [items]);
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const list = (items ?? []).filter((i) =>
+      (filter === "all" || (filter === "visible" && i.onlineVisible) || (filter === "hidden" && !i.onlineVisible) || (filter === "out" && isOut(i)))
+      && (!noPhoto || (i.onlineVisible && i.images.length === 0))
+      && (!category || (category === "__none" ? i.category === "" : i.category === category))
+      && (!needle || matchesWords(needle, i.name, i.sku, i.category)));
+    const byName = (a: Product, b: Product) => a.name.localeCompare(b.name);
+    const stock = (i: Product) => (i.stock >= UNLIMITED_STOCK ? Number.MAX_SAFE_INTEGER : i.stock);
+    switch (sort) {
+      case "name": return [...list].sort(byName);
+      case "priceAsc": return [...list].sort((a, b) => (priceVal(a) < priceVal(b) ? -1 : priceVal(a) > priceVal(b) ? 1 : byName(a, b)));
+      case "priceDesc": return [...list].sort((a, b) => (priceVal(b) < priceVal(a) ? -1 : priceVal(b) > priceVal(a) ? 1 : byName(a, b)));
+      case "stockAsc": return [...list].sort((a, b) => stock(a) - stock(b) || byName(a, b));
+      case "stockDesc": return [...list].sort((a, b) => stock(b) - stock(a) || byName(a, b));
+      default: return [...list].sort((a, b) => Number(b.onlineVisible) - Number(a.onlineVisible) || byName(a, b));
+    }
+  }, [items, q, category, filter, noPhoto, sort]);
+  const paged = usePaged(shown, [q, category, filter, noPhoto, sort, pageSize], pageSize);
+
+  const patchLocal = useCallback((id: string, patch: Partial<Product>) => {
+    setItems((list) => list?.map((i) => (i.id === id ? { ...i, ...patch } : i)) ?? list);
+  }, []);
 
   async function toggle(item: Product) {
     const next = !item.onlineVisible;
     patchLocal(item.id, { onlineVisible: next });
+    setToggling((s) => new Set(s).add(item.id));
     try {
       await api(`/api/v1/online-shop/products/${item.id}`, { method: "PATCH", body: { onlineVisible: next } });
     } catch (e) {
       patchLocal(item.id, { onlineVisible: !next });
       push(e instanceof Error ? e.message : "မအောင်မြင်ပါ", "error");
+    } finally {
+      setToggling((s) => { const n = new Set(s); n.delete(item.id); return n; });
     }
   }
 
-  const needle = q.trim().toLowerCase();
-  const shown = (items ?? []).filter((i) => (!onlyOnline || i.onlineVisible) && (!needle || matchesWords(needle, i.name, i.sku, i.category)));
-  const paged = usePaged(shown, [q, onlyOnline, pageSize], pageSize);
+  // Bulk အတွက် သီးသန့် endpoint မရှိ — ရှိပြီးသား တစ်ခုချင်း PATCH ကိုပဲ အသုတ်လိုက် ပို့သည်။
+  async function bulkSet(visible: boolean) {
+    const targets = (items ?? []).filter((i) => selected.has(i.id) && i.onlineVisible !== visible);
+    if (targets.length === 0) {
+      push(visible ? "ရွေးထားသည်များ ပြထားပြီးသား ဖြစ်သည်" : "ရွေးထားသည်များ မပြထားပါ");
+      return;
+    }
+    setBulkBusy(true);
+    for (const t of targets) patchLocal(t.id, { onlineVisible: visible });
+    const failed: string[] = [];
+    for (let at = 0; at < targets.length; at += 5) {
+      const batch = targets.slice(at, at + 5);
+      const results = await Promise.allSettled(batch.map((t) => api(`/api/v1/online-shop/products/${t.id}`, { method: "PATCH", body: { onlineVisible: visible } })));
+      results.forEach((r, idx) => { if (r.status === "rejected") failed.push(batch[idx].id); });
+    }
+    for (const id of failed) patchLocal(id, { onlineVisible: !visible });
+    setSelected(new Set(failed));
+    setBulkBusy(false);
+    const done = targets.length - failed.length;
+    if (done > 0) push(visible ? `ပစ္စည်း ${done} ခု ပြထားပြီး` : `ပစ္စည်း ${done} ခု မပြတော့ပါ`);
+    if (failed.length > 0) push(`ပစ္စည်း ${failed.length} ခု မအောင်မြင်ပါ — ရွေးထားဆဲ ဖြစ်သည်`, "error");
+  }
+
+  const pageIds = paged.rows.map((i) => i.id);
+  const pageSelected = pageIds.filter((id) => selected.has(id)).length;
+  const allPageSelected = pageIds.length > 0 && pageSelected === pageIds.length;
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = pageSelected > 0 && !allPageSelected;
+  }, [pageSelected, allPageSelected]);
+
+  function toggleSelect(id: string, checked: boolean) {
+    setSelected((s) => { const n = new Set(s); if (checked) n.add(id); else n.delete(id); return n; });
+  }
+  function selectPage(checked: boolean) {
+    setSelected((s) => { const n = new Set(s); for (const id of pageIds) { if (checked) n.add(id); else n.delete(id); } return n; });
+  }
+  function selectShown() {
+    setSelected(new Set(shown.map((i) => i.id)));
+  }
+
+  const filtering = !!q.trim() || !!category || filter !== "all" || noPhoto;
+  const clearFilters = () => { setQ(""); setCategory(""); setFilter("all"); setNoPhoto(false); };
+  const rowGrid = "grid grid-cols-[36px_48px_minmax(0,1fr)_48px_36px] items-center gap-x-1.5 md:grid-cols-[36px_48px_minmax(0,1fr)_104px_88px_108px_36px] lg:grid-cols-[36px_48px_minmax(0,1fr)_118px_108px_92px_60px_108px_36px]";
 
   if (!items) return <Spinner />;
-  const onlineCount = items.filter((i) => i.onlineVisible).length;
-  const noPhotoCount = items.filter((i) => i.onlineVisible && i.images.length === 0).length;
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-0 flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ပစ္စည်း ရှာရန်" className={cn(field, "min-h-9 py-1.5 pl-9")} />
-        </label>
-        <button
-          type="button"
-          onClick={() => setOnlyOnline((v) => !v)}
-          className={cn("min-h-9 whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium tabular-nums sm:text-sm", onlyOnline ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white text-gray-700 dark:border-night-750 dark:bg-night-850 dark:text-zinc-200")}
-        >
-          ပြထားသည်များ ({onlineCount})
-        </button>
+      <div className="flex items-center gap-2">
+        <SearchBox value={q} onChange={setQ} placeholder="ပစ္စည်း / SKU ရှာရန်" label="ပစ္စည်း ရှာရန်" />
+        <RefreshButton busy={loading} onClick={() => { setLoading(true); load(); }} />
       </div>
-      <p className="text-xs text-gray-500 dark:text-zinc-400">
-        ဝယ်သူ မြင်ပြီး မှာနိုင်သော ပစ္စည်းများကို ဖွင့်ပါ။ ပြထားသည် <b className="tabular-nums">{onlineCount}</b> / စုစုပေါင်း <b className="tabular-nums">{items.length}</b> ခု။
-        {noPhotoCount > 0 && <span className="text-amber-700 dark:text-amber-400"> ဓာတ်ပုံ မရှိသော ပြထားပစ္စည်း {noPhotoCount} ခု ရှိသည် — ဓာတ်ပုံ ထည့်လျှင် ပိုရောင်းရမည်။</span>}
+      <div className="flex gap-2">
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">အမျိုးအစား စစ်ရန်</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className={selectField}>
+            <option value="">အမျိုးအစား အားလုံး ({counts.total})</option>
+            {categories.map(([name, n]) => (
+              <option key={name || "__none"} value={name || "__none"}>{name || "အမျိုးအစား မရှိ"} ({n})</option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">စီရန်</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as ProductSort)} className={selectField}>
+            <option value="shown">စီရန် — ပြထားသည် အရင်</option>
+            <option value="name">စီရန် — အမည်</option>
+            <option value="priceAsc">စီရန် — ဈေး နည်းရာမှ</option>
+            <option value="priceDesc">စီရန် — ဈေး များရာမှ</option>
+            <option value="stockAsc">စီရန် — လက်ကျန် နည်းရာမှ</option>
+            <option value="stockDesc">စီရန် — လက်ကျန် များရာမှ</option>
+          </select>
+        </label>
+      </div>
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <FilterChip active={filter === "all"} label="အားလုံး" count={counts.total} onClick={() => setFilter("all")} />
+        <FilterChip active={filter === "visible"} label="ပြထားသည်" count={counts.visible} onClick={() => setFilter("visible")} />
+        <FilterChip active={filter === "hidden"} label="မပြရသေး" count={counts.hidden} onClick={() => setFilter("hidden")} />
+        <FilterChip active={filter === "out"} label="လက်ကျန်ကုန်" count={counts.out} onClick={() => setFilter("out")} />
+        {counts.noPhoto > 0 && <FilterChip active={noPhoto} label="ပြထားပြီး ဓာတ်ပုံမရှိ" count={counts.noPhoto} onClick={() => setNoPhoto((v) => !v)} />}
+      </div>
+      <p className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">
+        {shown.length} ခု ပြနေသည် · Online ပြထားသည် {counts.visible} / {counts.total} ခု
+        {counts.noPhoto > 0 && !noPhoto && <span className="text-amber-700 dark:text-amber-400"> · ဓာတ်ပုံ မရှိသော ပြထားပစ္စည်း {counts.noPhoto} ခု</span>}
+        {filtering && <button type="button" onClick={clearFilters} className="ml-2 min-h-9 font-medium text-brand-600 dark:text-brand-300">စစ်ထားသည် ဖျက်မည်</button>}
       </p>
 
-      {shown.length === 0 ? (
-        items.length === 0
-          ? <Empty message="ပစ္စည်း မရှိသေးပါ။ ပစ္စည်းများ စာမျက်နှာတွင် အရင် ထည့်ပါ။" />
-          : onlyOnline && onlineCount === 0
-            ? <Empty message="Online တွင် ပြထားသော ပစ္စည်း မရှိသေးပါ။ အားလုံး ပြပြီး ဖွင့်လိုသော ပစ္စည်းကို ဖွင့်ပါ။" actionLabel="အားလုံး ပြမည်" onAction={() => setOnlyOnline(false)} />
-            : <Empty message="ရှာသည်နှင့် ကိုက်သော ပစ္စည်း မရှိပါ" actionLabel="ရှာထားသည် ဖျက်မည်" onAction={() => setQ("")} />
+      {items.length === 0 ? (
+        <Empty message="ပစ္စည်း မရှိသေးပါ။ ပစ္စည်းများ စာမျက်နှာတွင် အရင် ထည့်ပါ။" />
+      ) : shown.length === 0 ? (
+        filter === "visible" && counts.visible === 0 && !q.trim() && !category
+          ? <Empty message="Online တွင် ပြထားသော ပစ္စည်း မရှိသေးပါ။ အားလုံး ပြပြီး ဖွင့်လိုသော ပစ္စည်းကို ဖွင့်ပါ။" actionLabel="အားလုံး ပြမည်" onAction={clearFilters} />
+          : <Empty message="စစ်ထားသည်နှင့် ကိုက်သော ပစ္စည်း မရှိပါ" actionLabel="စစ်ထားသည် ဖျက်မည်" onAction={clearFilters} />
       ) : (
         <>
-          <div className="space-y-2">
-            {paged.rows.map((item) => (
-              <Card key={item.id} className="space-y-2.5 p-2.5 sm:p-3">
-                <div className="flex items-center gap-2.5">
-                  <button type="button" onClick={() => setOpen(open === item.id ? null : item.id)} className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-night-800 sm:h-14 sm:w-14" aria-label={`${item.name} ဓာတ်ပုံများ`}>
-                    {item.images[0]
-                      // eslint-disable-next-line @next/next/no-img-element -- served by our own route; nothing for next/image to optimise
-                      ? <img src={imageUrl(item.images[0])} alt="" className="h-full w-full object-cover" />
-                      : <ImagePlus size={20} className="m-auto text-gray-400" />}
-                  </button>
-                  <button type="button" onClick={() => setOpen(open === item.id ? null : item.id)} className="min-h-9 min-w-0 flex-1 text-left">
-                    <div className="truncate text-sm font-medium">{item.name}</div>
-                    <div className="truncate text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtMoney(item.price)} MMK · {item.stock >= UNLIMITED_STOCK ? "အကန့်အသတ်မရှိ" : `လက်ကျန် ${item.stock}`} · ဓာတ်ပုံ {item.images.length} ပုံ</div>
-                  </button>
-                  <label className="flex min-h-9 shrink-0 cursor-pointer items-center gap-2 px-1 text-xs font-medium text-gray-600 dark:text-zinc-300" title={item.onlineVisible ? "Online တွင် ပြထားသည်" : "Online တွင် မပြပါ"}>
-                    <span className="hidden sm:inline">{item.onlineVisible ? "ပြထားသည်" : "မပြပါ"}</span>
-                    <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition", item.onlineVisible ? "bg-brand-600" : "bg-gray-300 dark:bg-night-700")}>
-                      <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", item.onlineVisible ? "left-5" : "left-0.5")} />
-                    </span>
-                    <input type="checkbox" className="sr-only" aria-label={`${item.name} ကို Online တွင် ပြရန်`} checked={item.onlineVisible} disabled={!canEdit} onChange={() => toggle(item)} />
-                  </label>
-                </div>
-                {open === item.id && <ProductEditor item={item} canEdit={canEdit} onChange={(patch) => patchLocal(item.id, patch)} />}
-              </Card>
-            ))}
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
+            <div className={cn(rowGrid, "border-b border-gray-100 bg-gray-50 px-1.5 py-1 text-xs font-medium text-gray-500 dark:border-night-750 dark:bg-night-800/60 dark:text-zinc-400 sm:px-2.5")}>
+              <label className="flex min-h-9 cursor-pointer items-center justify-center" title="ဒီစာမျက်နှာရှိ ပစ္စည်းအားလုံး ရွေးရန်">
+                <input ref={selectAllRef} type="checkbox" aria-label="ဒီစာမျက်နှာရှိ ပစ္စည်းအားလုံး ရွေးရန်" className="size-5 cursor-pointer accent-brand-600 disabled:cursor-not-allowed disabled:opacity-40" checked={allPageSelected} disabled={!canEdit} onChange={(e) => selectPage(e.target.checked)} />
+              </label>
+              <span><span className="hidden md:inline">ဓာတ်ပုံ</span></span>
+              <span>ပစ္စည်း</span>
+              <span className="hidden lg:block">အမျိုးအစား</span>
+              <span className="hidden text-right md:block">ဈေး</span>
+              <span className="hidden text-right md:block">လက်ကျန်</span>
+              <span className="hidden text-right lg:block">ဓာတ်ပုံ</span>
+              <span className="truncate text-right md:text-left"><span className="md:hidden">Online</span><span className="hidden md:inline">Online ပြရန်</span></span>
+              <span />
+            </div>
+            <div className="divide-y divide-gray-100 dark:divide-night-750">
+              {paged.rows.map((item) => {
+                const expanded = open === item.id;
+                const out = isOut(item);
+                return (
+                  <div key={item.id} className={cn(selected.has(item.id) && "bg-brand-50/70 dark:bg-brand-500/10")}>
+                    <div className={cn(rowGrid, "px-1.5 py-1.5 sm:px-2.5")}>
+                      <label className="flex min-h-11 cursor-pointer items-center justify-center">
+                        <input type="checkbox" aria-label={`${item.name} ရွေးရန်`} className="size-5 cursor-pointer accent-brand-600 disabled:cursor-not-allowed disabled:opacity-40" checked={selected.has(item.id)} disabled={!canEdit} onChange={(e) => toggleSelect(item.id, e.target.checked)} />
+                      </label>
+                      <button type="button" onClick={() => setOpen(expanded ? null : item.id)} className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-night-800" aria-label={`${item.name} ဓာတ်ပုံနှင့် အသေးစိတ်`}>
+                        {item.images[0]
+                          // eslint-disable-next-line @next/next/no-img-element -- served by our own route; nothing for next/image to optimise
+                          ? <img src={imageUrl(item.images[0])} alt="" className="h-full w-full object-cover" loading="lazy" />
+                          : <ImagePlus size={20} className="text-gray-400" />}
+                        {item.images.length > 1 && <span className="absolute bottom-0.5 right-0.5 rounded bg-black/60 px-1 text-[10px] font-medium leading-tight tabular-nums text-white">{item.images.length}</span>}
+                      </button>
+                      <button type="button" onClick={() => setOpen(expanded ? null : item.id)} className="min-h-11 min-w-0 text-left" aria-expanded={expanded}>
+                        <span className="line-clamp-2 text-sm font-medium leading-snug [overflow-wrap:anywhere]">{item.name}</span>
+                        <span className="block truncate text-xs tabular-nums text-gray-500 dark:text-zinc-400">
+                          <span className="md:hidden">{fmtMoney(item.price, cur)} · </span>
+                          <span className={cn(out && "font-semibold text-red-600 dark:text-red-400", !out && item.stock < UNLIMITED_STOCK && item.stock <= 5 && "font-semibold text-amber-700 dark:text-amber-400")}>{stockText(item)}</span>
+                          {item.category && <span className="lg:hidden"> · {item.category}</span>}
+                          {item.sku && <span className="hidden sm:inline"> · {item.sku}</span>}
+                          <span className="lg:hidden"> · ဓာတ်ပုံ {item.images.length} ပုံ</span>
+                        </span>
+                      </button>
+                      <span className="hidden min-w-0 truncate text-xs text-gray-600 dark:text-zinc-300 lg:block">{item.category || "—"}</span>
+                      <span className="hidden whitespace-nowrap text-right text-sm font-semibold tabular-nums md:block">{fmtMoney(item.price, cur)}</span>
+                      <span className={cn("hidden whitespace-nowrap text-right text-sm tabular-nums md:block", out ? "font-semibold text-red-600 dark:text-red-400" : item.stock < UNLIMITED_STOCK && item.stock <= 5 ? "font-semibold text-amber-700 dark:text-amber-400" : "text-gray-600 dark:text-zinc-300")}>
+                        {item.stock >= UNLIMITED_STOCK ? "အကန့်အသတ်မရှိ" : out ? "ကုန်ပြီ" : item.stock}
+                      </span>
+                      <span className={cn("hidden whitespace-nowrap text-right text-xs tabular-nums lg:block", item.images.length === 0 && item.onlineVisible ? "font-semibold text-amber-700 dark:text-amber-400" : "text-gray-500 dark:text-zinc-400")}>{item.images.length} ပုံ</span>
+                      <label className={cn("flex min-h-11 shrink-0 items-center justify-end gap-2 px-0.5 text-xs font-medium text-gray-600 dark:text-zinc-300 md:justify-start", canEdit ? "cursor-pointer" : "cursor-not-allowed opacity-60")} title={item.onlineVisible ? "Online တွင် ပြထားသည်" : "Online တွင် မပြပါ"}>
+                        <span className="hidden md:inline">{item.onlineVisible ? "ပြထားသည်" : "မပြပါ"}</span>
+                        <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition", item.onlineVisible ? "bg-brand-600" : "bg-gray-300 dark:bg-night-700")}>
+                          <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", item.onlineVisible ? "left-5" : "left-0.5")} />
+                        </span>
+                        <input type="checkbox" className="sr-only" aria-label={`${item.name} ကို Online တွင် ပြရန်`} checked={item.onlineVisible} disabled={!canEdit || bulkBusy || toggling.has(item.id)} onChange={() => toggle(item)} />
+                      </label>
+                      <button type="button" aria-expanded={expanded} aria-label={`${item.name} အသေးစိတ် ${expanded ? "ပိတ်ရန်" : "ကြည့်ရန်"}`} onClick={() => setOpen(expanded ? null : item.id)} className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800">
+                        <ChevronDown size={18} className={cn("transition-transform", expanded && "rotate-180")} />
+                      </button>
+                    </div>
+                    {expanded && (
+                      <div className="px-2.5 pb-2.5 sm:px-3">
+                        <ProductEditor item={item} canEdit={canEdit} onChange={(patch) => patchLocal(item.id, patch)} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
           <Pager paged={paged} />
         </>
+      )}
+
+      {canEdit && selected.size > 0 && (
+        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur dark:border-brand-500/30 dark:bg-night-850/95 lg:bottom-4">
+          <span className="whitespace-nowrap text-sm font-semibold tabular-nums">ရွေးထားသည် {selected.size} ခု</span>
+          {selected.size < shown.length && (
+            <button type="button" onClick={selectShown} className="min-h-9 whitespace-nowrap rounded-full px-2 text-[13px] font-medium text-brand-600 dark:text-brand-300">စစ်ထားအားလုံး ({shown.length}) ရွေးမည်</button>
+          )}
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button size="sm" className="min-h-9" disabled={bulkBusy} onClick={() => bulkSet(true)}><Eye size={14} className="mr-1 inline" />{bulkBusy ? "လုပ်နေသည်…" : "ပြမည်"}</Button>
+            <Button size="sm" variant="secondary" className="min-h-9" disabled={bulkBusy} onClick={() => bulkSet(false)}><EyeOff size={14} className="mr-1 inline" />မပြပါ</Button>
+            <button type="button" aria-label="ရွေးထားသည် ဖျက်မည်" title="ရွေးထားသည် ဖျက်မည်" disabled={bulkBusy} onClick={() => setSelected(new Set())} className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800"><X size={17} /></button>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -430,21 +785,29 @@ function ProductsTab() {
 function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: boolean; onChange: (patch: Partial<Product>) => void }) {
   const [uploading, setUploading] = useState(false);
   const [description, setDescription] = useState(item.description);
+  const [preview, setPreview] = useState(0);
+  const [lightbox, setLightbox] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { push } = useToast();
   const { phoneShop } = useAuth();
 
+  const previewId = item.images[Math.min(preview, Math.max(0, item.images.length - 1))];
+
+  // ဓာတ်ပုံ တင်ရန်: POST /api/v1/online-shop/products/{id} { dataUrl } (ရှိပြီးသား endpoint)။
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
+    const room = 4 - item.images.length;
+    if (room <= 0) { push("ဓာတ်ပုံ ၄ ပုံ ပြည့်နေပြီ", "error"); return; }
     setUploading(true);
     let images = item.images;
     try {
-      for (const file of [...files].slice(0, 4 - images.length)) {
+      for (const file of [...files].slice(0, room)) {
         const dataUrl = await resizeImage(file);
         const created = await api<{ id: string }>(`/api/v1/online-shop/products/${item.id}`, { method: "POST", body: { dataUrl } });
         images = [...images, created.id];
         onChange({ images });
       }
+      push("ဓာတ်ပုံ တင်ပြီး");
     } catch (e) {
       push(e instanceof Error ? e.message : "ဓာတ်ပုံ တင်၍ မရပါ", "error");
     } finally {
@@ -458,6 +821,7 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
     try {
       await api(`/api/v1/online-shop/images/${id}`, { method: "DELETE" });
       onChange({ images: item.images.filter((x) => x !== id) });
+      setPreview(0);
     } catch (e) {
       push(e instanceof Error ? e.message : "မအောင်မြင်ပါ", "error");
     }
@@ -467,6 +831,7 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
     try {
       await api(`/api/v1/online-shop/images/${id}`, { method: "PATCH", body: { first: true } });
       onChange({ images: [id, ...item.images.filter((x) => x !== id)] });
+      setPreview(0);
     } catch (e) {
       push(e instanceof Error ? e.message : "မအောင်မြင်ပါ", "error");
     }
@@ -484,19 +849,28 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
   }
 
   return (
-    <div className="space-y-2.5 border-t border-gray-100 pt-2.5 dark:border-night-750">
-      <div className="grid grid-cols-4 gap-2">
+    <div className="space-y-2.5 rounded-xl border border-gray-100 bg-gray-50/60 p-2.5 dark:border-night-750 dark:bg-night-800/40">
+      {previewId ? (
+        <button type="button" onClick={() => setLightbox(true)} className="relative block w-full overflow-hidden rounded-lg bg-gray-100 dark:bg-night-800" aria-label="ဓာတ်ပုံ အကြီး ကြည့်ရန်">
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
+          <img src={imageUrl(previewId)} alt="" className="aspect-[16/10] w-full object-contain sm:aspect-[21/9]" />
+          {item.images.indexOf(previewId) === 0 && <span className="absolute left-2 top-2 whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white">ပင်မပုံ</span>}
+          <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium leading-tight tabular-nums text-white">{item.images.indexOf(previewId) + 1} / {item.images.length}</span>
+        </button>
+      ) : (
+        <div className="flex aspect-[16/7] w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-gray-300 text-sm text-gray-500 dark:border-night-750 dark:text-zinc-400">
+          <ImagePlus size={24} />
+          ဓာတ်ပုံ မရှိသေးပါ
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
         {item.images.map((id, i) => (
-          <div key={id} className="group relative aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-night-800">
-            {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
-            <img src={imageUrl(id)} alt="" className="h-full w-full object-cover" />
-            {i === 0 && <span className="absolute left-1 top-1 whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-white">ပင်မပုံ</span>}
-            {canEdit && (
-              <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-gradient-to-t from-black/60 p-1">
-                {i > 0 && <button type="button" onClick={() => makeFirst(id)} className="flex min-h-9 min-w-9 items-center justify-center rounded bg-white/90 text-gray-700" title="ပင်မပုံ လုပ်မည်" aria-label="ပင်မပုံ လုပ်မည်"><Star size={15} /></button>}
-                <button type="button" onClick={() => remove(id)} className="flex min-h-9 min-w-9 items-center justify-center rounded bg-white/90 text-red-600" title="ဓာတ်ပုံ ဖျက်မည်" aria-label="ဓာတ်ပုံ ဖျက်မည်"><Trash2 size={15} /></button>
-              </div>
-            )}
+          <div key={id} className={cn("relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-2 dark:bg-night-800", id === previewId ? "ring-brand-500" : "ring-transparent")}>
+            <button type="button" onClick={() => setPreview(i)} className="block h-full w-full" aria-label={`ဓာတ်ပုံ ${i + 1} ကြည့်ရန်`}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
+              <img src={imageUrl(id)} alt="" className="h-full w-full object-cover" loading="lazy" />
+            </button>
+            {i === 0 && <span className="absolute left-0.5 top-0.5 whitespace-nowrap rounded bg-black/60 px-1 py-px text-[9px] font-medium leading-tight text-white">ပင်မ</span>}
           </div>
         ))}
         {canEdit && item.images.length < 4 && (
@@ -504,15 +878,23 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
             type="button"
             disabled={uploading}
             onClick={() => fileRef.current?.click()}
-            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-gray-300 text-xs text-gray-500 dark:text-zinc-400 hover:border-brand-400 hover:text-brand-600 dark:hover:text-brand-300 dark:border-night-750"
+            className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-dashed border-gray-300 px-1 text-center text-[11px] leading-tight text-gray-500 hover:border-brand-400 hover:text-brand-600 dark:border-night-750 dark:text-zinc-400 dark:hover:text-brand-300"
           >
             {uploading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-brand-600 dark:border-night-700 dark:border-t-brand-400" /> : <Camera size={20} />}
             {uploading ? "တင်နေသည်…" : "ဓာတ်ပုံ ထည့်မည်"}
           </button>
         )}
       </div>
+      {canEdit && previewId && (
+        <div className="flex flex-wrap gap-2">
+          {item.images.indexOf(previewId) > 0 && (
+            <Button size="sm" variant="secondary" className="min-h-9" onClick={() => makeFirst(previewId)}><Star size={14} className="mr-1 inline" />ပင်မပုံ လုပ်မည်</Button>
+          )}
+          <Button size="sm" variant="ghost" className="min-h-9 text-red-600 dark:text-red-400" onClick={() => remove(previewId)}><Trash2 size={14} className="mr-1 inline" />ဒီပုံ ဖျက်မည်</Button>
+        </div>
+      )}
       <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} />
-      <p className="text-xs text-gray-500 dark:text-zinc-400">ဓာတ်ပုံ ၄ ပုံအထိ ရသည်။ ပထမပုံက ဆိုင် စာမျက်နှာတွင် ပင်မပုံ ဖြစ်သည်။ တင်မီ အရွယ်အစား လျှော့ပေးသည်။</p>
+      <p className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">ဓာတ်ပုံ {item.images.length} / ၄ ပုံ။ ပထမပုံက ဆိုင် စာမျက်နှာတွင် ပင်မပုံ ဖြစ်သည်။ တင်မီ အရွယ်အစား လျှော့ပေးသည်။</p>
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">အသေးစိတ် (ဝယ်သူ မြင်ရမည်)</span>
         <textarea
@@ -527,6 +909,19 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
         />
         <span className="mt-1 block text-xs text-gray-500 dark:text-zinc-400">ရေးပြီး အပြင် နှိပ်လျှင် အလိုအလျောက် သိမ်းမည်။</span>
       </label>
+      {lightbox && previewId && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/85 p-3" role="dialog" aria-label="ဓာတ်ပုံ အကြီး" onClick={() => setLightbox(false)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
+          <img src={imageUrl(previewId)} alt="" className="max-h-[86vh] max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+          <button type="button" aria-label="ပိတ်ရန်" onClick={() => setLightbox(false)} className="absolute right-3 top-3 flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/15 text-white"><X size={20} /></button>
+          {item.images.length > 1 && (
+            <>
+              <button type="button" aria-label="ရှေ့ပုံ" onClick={(e) => { e.stopPropagation(); setPreview((p) => (p - 1 + item.images.length) % item.images.length); }} className="absolute left-2 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white"><ChevronLeft size={22} /></button>
+              <button type="button" aria-label="နောက်ပုံ" onClick={(e) => { e.stopPropagation(); setPreview((p) => (p + 1) % item.images.length); }} className="absolute right-2 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white"><ChevronRight size={22} /></button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -201,6 +201,46 @@ export const IMAGE_DATA_URL = /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0
 export const ORDER_STATUSES = ["NEW", "CONFIRMED", "COMPLETED", "CANCELLED"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/** Where an order may go next. COMPLETED and CANCELLED are closed: nothing leaves them,
+ *  and no order goes back to NEW. Completing also needs the POS sale (checked in the
+ *  orders route), because the sale is what takes the stock off the shelf — an order on
+ *  its own never moves stock, so closing one without a sale would lose that decrement. */
+export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  NEW: ["CONFIRMED", "COMPLETED", "CANCELLED"],
+  CONFIRMED: ["COMPLETED", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+export function canTransitionOrder(from: string, to: OrderStatus): boolean {
+  return (ORDER_TRANSITIONS[from as OrderStatus] ?? []).includes(to);
+}
+
+/** The items a visitor can see, in one place so the storefront and every published
+ *  count agree: shown online, still active, not deleted. */
+export function publishedItemWhere(businessId: string) {
+  return { businessId, onlineVisible: true, active: true, deletedAt: null };
+}
+
+/** How many items the storefront would list for this shop right now. */
+export function countPublishedItems(businessId: string): Promise<number> {
+  return prisma.item.count({ where: publishedItemWhere(businessId) });
+}
+
+/** A photo data URL decoded, or null when it is not really the JPEG/PNG/WebP it claims
+ *  to be. The declared type alone is not trusted: the bytes must start with that
+ *  format's own signature, so a renamed file cannot be stored and served as a photo. */
+export function decodeImageDataUrl(dataUrl: string): { mime: string; data: Buffer } | null {
+  const m = dataUrl.match(IMAGE_DATA_URL);
+  if (!m) return null;
+  const data = Buffer.from(m[2], "base64");
+  const isJpeg = data.length > 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+  const isPng = data.length > 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const isWebp = data.length > 12 && data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP";
+  const ok = m[1] === "image/jpeg" ? isJpeg : m[1] === "image/png" ? isPng : isWebp;
+  return ok ? { mime: m[1], data } : null;
+}
+
 /** Stock on hand of each item, over all branches. */
 export async function stockByItem(itemIds: string[]): Promise<Map<string, number>> {
   const [levels, unlimited] = await Promise.all([
@@ -223,7 +263,7 @@ export async function publicShop(slug: string) {
   const cfg = await loadOnlineShop(business.id);
   if (!cfg.enabled) return null;
   const items = await prisma.item.findMany({
-    where: { businessId: business.id, onlineVisible: true, active: true, deletedAt: null },
+    where: publishedItemWhere(business.id),
     select: {
       id: true, name: true, description: true, sellingPrice: true, model: true, variant: true, trackSerial: true,
       category: { select: { name: true, parentId: true } },
