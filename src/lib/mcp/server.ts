@@ -38,7 +38,7 @@ export type { McpStructuredError } from "./errors";
  *  version when it is one of these and otherwise answers with the latest. The
  *  route rejects an MCP-Protocol-Version header outside this list with 400. */
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
-export const MCP_SERVER_INFO = { name: "mahar-pos", title: "Mahar POS", version: "1.0.0" };
+export const MCP_SERVER_INFO = { name: "mahar-pos", title: "Mahar POS", version: "1.1.0" };
 
 export function isSupportedProtocolVersion(value: string): boolean {
   return (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(value);
@@ -137,13 +137,11 @@ export function canRunTool(ctx: McpContext, tool: McpToolDef): boolean {
 
 // --- Annotations -----------------------------------------------------------
 
-const READ_ONLY_NAME =
-  /^(list_|get_|search_|lookup_|check_)|(_summary|_history|_balances|_levels|_detail|_status)$|^(dashboard_|reports_|branches$|whoami$|partner_jobs$|best_selling_|stock_levels$|credit_balances$|daily_close_status$)/;
-
-/** tools/list annotations. Read-only when the scope is read/export or the name
- *  is a read shape (list_*, *_summary, …) — export tools only read, despite
+/** tools/list annotations. Read-only is decided by scope alone (read/export):
+ *  a name heuristic mislabelled write tools such as update_repair_status
+ *  (ends in _status) as read-only/idempotent. Export tools only read, despite
  *  their distinct scope. Idempotent defaults to read-only; a tool may declare
- *  `idempotent` itself (e.g. clientRef-keyed writes) to override either way. */
+ *  `idempotent` itself to override either way. */
 export function toolAnnotations(tool: {
   name: string;
   title: string;
@@ -151,8 +149,7 @@ export function toolAnnotations(tool: {
   destructive?: boolean;
   idempotent?: boolean;
 }) {
-  const readOnlyHint =
-    tool.scope === "read" || tool.scope === "export" || READ_ONLY_NAME.test(tool.name);
+  const readOnlyHint = tool.scope === "read" || tool.scope === "export";
   return {
     title: tool.title,
     readOnlyHint,
@@ -311,7 +308,7 @@ async function callTool(
     return toolErrorResult(classifyMcpError(e, requestId, { toolName: tool.name }));
   }
   try {
-    return toolResult(await tool.run(ctx, parsed as never));
+    return toolResult(await tool.run({ ...ctx, requestId }, parsed as never));
   } catch (e) {
     if (!(e instanceof McpToolError)) console.error(`[mcp] tool ${tool.name} failed`, e);
     return toolErrorResult(classifyMcpError(e, requestId, { toolName: tool.name }));
@@ -398,7 +395,8 @@ async function handleOne(
         serverInfo: MCP_SERVER_INFO,
         instructions:
           "Mahar POS shop data. Money amounts in tool arguments and results are in currency units (e.g. MMK kyat), not minor units. " +
-          "Tools are limited by this token's scopes and branches; destructive tools need confirm: true. " +
+          "Tools are limited by this token's scopes and branches; destructive tools need confirm: true or a preview confirmToken for every token, admin included (preview: true writes nothing and returns a 5-minute confirmToken bound to the exact arguments). " +
+          "Batch requests (a JSON array of JSON-RPC messages) are accepted; notifications in a batch get no response entry, an empty batch is an error, and one requestId covers the whole batch. " +
           "List tools paginate with limit/offset and report total, hasMore and nextOffset. " +
           "This server is stateless: any Mcp-Session-Id (or none) is accepted after initialize; there is no session to resume. " +
           "Call whoami to see this token's scopes and branches. Tool errors carry structuredContent.error {code, message, field?, retryable, requestId}. " +

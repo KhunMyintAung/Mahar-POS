@@ -6,6 +6,7 @@ within the limits you set, change — your shop's data: items, stock, sales, cus
 reports, imports and exports.
 
 - **Endpoint:** `https://app.maharpos.shop/api/mcp`
+- **Server version:** `1.1.0` (`serverInfo.version` in `initialize`, `whoami.server`)
 - **Transport:** Streamable HTTP JSON-RPC 2.0 (`POST`; `GET` with
   `Accept: text/event-stream` opens an SSE heartbeat stream; `DELETE` ends a session).
   Protocol versions: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`.
@@ -37,7 +38,7 @@ a reporting assistant needs only `read`; reserve `admin` for your own machine.
 | `sale`   | Create and void sales                                         |
 | `import` | Import data (CSV)                                             |
 | `export` | Export data (CSV)                                             |
-| `admin`  | Everything above, and destructive tools without confirmation  |
+| `admin`  | Everything above (destructive tools still need confirmation)  |
 
 `tools/list` only advertises the tools the token's scopes allow, and `tools/call`
 enforces the same check. Destructive tools additionally require the
@@ -65,6 +66,13 @@ mixed on one token; the effective permission is the union.
 | `pos:write`       | Create/cancel sales, collect credit, record purchases               |
 | `finance:write`   | Record income/expense, wallet transfer/adjust, biller top-up, pay supplier/repair |
 | `inventory:write` | Create/update items, adjust stock                                    |
+| `customers:write` | Create/update customers, collect credit                              |
+| `suppliers:read` / `suppliers:write` | Supplier list / create-update suppliers           |
+| `repairs:write`   | Create/update repair jobs, collect repair money                      |
+| `partners:read` / `partners:write`   | Partner repair jobs / update them                 |
+| `reports:read`    | Dashboard, reports, daily-close status                               |
+| `hr:write`        | Staff-area writes                                                    |
+| `audit:read`      | `list_audit_logs` only (also unlocked by `admin`; coarse `read` does not) |
 
 In Settings → Account the MCP Token card offers the fine scopes as their own
 checkbox group under the coarse scopes, so a token can be limited to, say,
@@ -216,7 +224,9 @@ object schema. In categories, the server offers:
   - `lookup_imei` — find a serial/IMEI across stock, sales and purchases.
   - `list_credit_records` — individual credit records with their ids (the
     `receivableId` `collect_credit` accepts), not just per-customer totals.
-  - `list_audit_logs` — the audit trail, including MCP writes (`mcp.<tool>`).
+  - `list_audit_logs` — the audit trail (`audit:read` or `admin`), including
+    MCP writes (module `mcp`, action `mcp.<tool>`, with actor, token,
+    `requestId` and timestamp).
   - `list_pawns` — pawn tickets (status, overdue filter, principal/due date).
   - `money_service_summary` — money-transfer/cash-out totals by kind plus the
     transactions.
@@ -485,3 +495,15 @@ token; only give `sale` to a bot that really rings up sales.
   `tests/mcpReview.test.ts` (error sanitization, extra tools, pagination),
   `tests/mcpAuditC.test.ts` (branch validation, alias conflicts, read-tool
   annotations).
+
+## Changelog
+
+- **1.1.0** (2026-12-20) — re-audit fixes: write-tool annotations corrected
+  (`update_repair_status` is no longer advertised read-only/idempotent;
+  read-only is decided by scope alone); `list_audit_logs` explicitly unlocked
+  by `audit:read` (or `admin`) and returns actor/tool/token/`requestId`/
+  timestamp for MCP writes, which now record the request id; guide resource
+  and initialize instructions updated (destructive preview/`confirmToken` for
+  every token incl. admin, batch-request policy, stateless sessions);
+  `tools/list` descriptions trimmed (detail moved to `maharpos://guide`).
+- **1.0.0** — initial MCP server (tools, OAuth, fine scopes, prompts/resources).

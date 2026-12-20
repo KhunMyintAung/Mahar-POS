@@ -13,6 +13,7 @@ import {
   McpToolError,
   resolveBranchId,
   type McpContext,
+  type McpFineScope,
   type McpScope,
   type McpToolDef,
 } from "./types";
@@ -289,8 +290,10 @@ function tool<S extends z.ZodType>(def: {
   description: string;
   inputSchema: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
-  /** Defaults to "read"; list_audit_logs is the one admin-scope read tool. */
+  /** Defaults to "read"; list_audit_logs is admin-scope with an audit:read
+   *  fine-scope alternative (see fineScope). */
   scope?: McpScope;
+  fineScope?: McpFineScope | null;
   schema: S;
   run: (ctx: McpContext, args: z.infer<S>) => Promise<unknown>;
 }): McpToolDef {
@@ -2857,8 +2860,9 @@ const listAuditLogs = tool({
   name: "list_audit_logs",
   title: "List audit logs",
   description:
-    "Audit log entries (admin scope only), newest first, default last 30 days. Filter by module, action, resource type/id, user, or date range. Before/after payloads, IP address and user agent are never returned. Paginated with limit/offset.",
+    "Audit log entries (audit:read or admin scope), newest first, default last 30 days. MCP writes appear as module mcp, action mcp.<tool>, with actor, token, requestId and timestamp. Filter by module/action/resource/user/date. Before/after payloads, IP and user agent are never returned. Paginated limit/offset.",
   scope: "admin",
+  fineScope: "audit:read",
   inputSchema: jObj({
     from: jDate("Start date YYYY-MM-DD (default 29 days before to)"),
     to: jDate("End date YYYY-MM-DD (default today)"),
@@ -2916,11 +2920,14 @@ const listAuditLogs = tool({
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: args.limit,
           skip: args.offset,
-          // Deliberately no before/after, ip or userAgent: payloads can hold
-          // anything the original write carried.
+          // Deliberately no before/ip/userAgent returned: payloads can hold
+          // anything the original write carried. `after` is read only to
+          // lift the MCP attribution fields (token/requestId/tool) out of
+          // it; the payload itself never leaves the server.
           select: {
             id: true, userId: true, branchId: true, action: true, module: true,
             resourceType: true, resourceId: true, reason: true, createdAt: true,
+            after: true,
             user: { select: { name: true } },
           },
         }),
@@ -2929,10 +2936,19 @@ const listAuditLogs = tool({
       return {
         from, to, total,
         ...pageFields(total, args.offset, args.limit, rows.length),
-        logs: rows.map((r) => ({
+        logs: rows.map((r) => {
+          let meta: Record<string, unknown> = {};
+          try { meta = JSON.parse(r.after ?? "{}") as Record<string, unknown>; } catch { meta = {}; }
+          const str = (v: unknown) => (typeof v === "string" ? v : null);
+          return {
           id: r.id,
           userId: r.userId,
           user: r.user?.name ?? null,
+          actor: r.user?.name ?? str(meta.tokenName),
+          tool: r.action.startsWith("mcp.") ? r.action.slice(4) : str(meta.tool),
+          tokenId: str(meta.tokenId),
+          tokenName: str(meta.tokenName),
+          requestId: str(meta.requestId),
           branchId: r.branchId,
           branch: r.branchId ? branches.get(r.branchId) ?? null : null,
           action: r.action,
@@ -2941,7 +2957,9 @@ const listAuditLogs = tool({
           resourceId: r.resourceId,
           reason: r.reason,
           createdAt: iso(r.createdAt),
-        })),
+          timestamp: iso(r.createdAt),
+          };
+        }),
       };
     }),
 });

@@ -140,7 +140,8 @@ async function auditMcp(
     ip: ctx.ip,
     userAgent: ctx.userAgent,
     after: {
-      tokenId: ctx.tokenId, tokenName: ctx.tokenName,
+      tokenId: ctx.tokenId, tokenName: ctx.tokenName, tool,
+      ...(ctx.requestId ? { requestId: ctx.requestId } : {}),
       ...(ctx.createdById ? {} : { actorFallback: "business Owner (token has no linked user)" }),
       ...opts.after,
     },
@@ -544,10 +545,10 @@ const jDate = (description?: string) => ({ type: "string", pattern: "^\\d{4}-\\d
 const jObj = (properties: Record<string, unknown>, required: string[] = []) => ({
   type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false,
 });
-const jConfirm = jBool("Required true to execute a destructive tool (every token, admin included), unless a valid confirmToken from a preview is passed instead");
+const jConfirm = jBool("True to execute (admin included), unless confirmToken from preview is passed");
 const jPreview = jBool("Destructive tools only: true = write nothing, return a preview plus a confirmToken (valid 5 minutes) to execute with");
 const jConfirmToken = jStr("Token from a preview:true call; executes only with the exact same arguments, within 5 minutes");
-const jClientRef = jStr("Optional idempotency key (e.g. a UUID): repeating the same clientRef with the same arguments returns the original result with idempotent:true instead of writing twice; the same clientRef with different arguments is an IDEMPOTENCY_CONFLICT error. Use a fresh clientRef per distinct operation");
+const jClientRef = jStr("Idempotency key: same clientRef+args returns original result; different args = IDEMPOTENCY_CONFLICT. Fresh key per operation");
 
 // ---------------------------------------------------------------------------
 // Destructive confirmation: confirm:true, or preview -> confirmToken.
@@ -734,7 +735,7 @@ function saleOut(s: {
 const createItem = define({
   name: "create_item",
   title: "Create item",
-  description: "Create a stock item. Prices are in currency units. Category is a name (created if new; 'Phone › Second' makes a path) or pass categoryId. Unit is a name such as pcs, box, kg or ခု (created if new, matched case-insensitively) or pass unitId. SKU is generated from the name when omitted. openingStock is put on the shelf in branchId (required only when the branch is ambiguous). Pass clientRef to make a retry safe.",
+  description: "Create a stock item. Prices in currency units. Category/unit by name (created if new) or id. SKU generated if omitted. openingStock needs branchId only when ambiguous. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     name: jStr("Item name"), category: jStr("Category name, created if new"), categoryId: jStr(),
@@ -805,7 +806,7 @@ const createItem = define({
 const updateItem = define({
   name: "update_item",
   title: "Update item",
-  description: "Update an item's name, prices (sellingPrice/price, costPrice/cost), barcode (null clears), SKU, category, unit (name such as pcs/box/kg/ခု, created if new; null clears) or unitId, active flag, description, minStock or trackStock. Only the fields passed change. Pass clientRef to make a retry safe (a repeat returns the original result instead of updating again).",
+  description: "Update an item: name, prices, barcode/SKU, category, unit/unitId (null clears), active, description, minStock, trackStock. Only passed fields change. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     id: jStr("Item id"), name: jStr(), category: jStr("Category name, created if new"),
@@ -889,7 +890,7 @@ const updateItem = define({
 const adjustStock = define({
   name: "adjust_stock",
   title: "Adjust stock",
-  description: "DESTRUCTIVE (confirm:true or a preview confirmToken required for every token, admin included; preview:true writes nothing and returns a confirmToken): adjust an item's stock in a branch: pass quantity as a signed delta (e.g. -2 damaged, +10 found) OR setTo as the counted quantity on the shelf. A reason is required and is written on the stock movement. IMEI-tracked items can be adjusted only by naming the units: pass imeis with one IMEI/serial per unit added or removed (the count must match the size of the change); use lookup_imei to find a unit's item, branch and status first. Pass clientRef to make a retry safe.",
+  description: "DESTRUCTIVE (confirm:true or preview confirmToken, admin included; reason required): adjust stock by signed quantity delta OR setTo counted quantity. IMEI-tracked items: pass imeis, one per unit changed. Pass clientRef to make a retry safe.",
   scope: "write",
   destructive: true,
   inputSchema: jObj({
@@ -1067,7 +1068,7 @@ function incomeExpenseTool(name: "record_expense" | "record_income", type: "EXPE
   return define({
     name,
     title: isExpense ? "Record expense" : "Record income",
-    description: `Record an ${isExpense ? "expense (money out of a wallet)" : "income (money into a wallet)"}. Amount is in currency units. walletId may be omitted only when the branch has exactly one active wallet; the wallet must belong to the branch. Date defaults to today (shop time).${isExpense ? " supplierId only tags the expense; to pay down what is owed to a supplier use pay_supplier." : ""} Pass clientRef to make a retry safe (same clientRef returns the original entry, idempotent:true).`,
+    description: `Record an ${isExpense ? "expense (money out)" : "income (money in)"} in currency units. walletId omitted only when unambiguous. Date defaults today.${isExpense ? " supplierId only tags; pay_supplier pays down debt." : ""} Pass clientRef to make a retry safe.`,
     scope: "write",
     inputSchema: jObj({
       category: jStr("Category name, e.g. Rent, Electricity, Other income"),
@@ -1198,7 +1199,7 @@ function promisedAtOf(date: string): Date {
 const updateRepairStatusTool = define({
   name: "update_repair_status",
   title: "Update repair status",
-  description: `Move a repair job to a new status (${REPAIR_STATUSES.join(", ")}); status may be omitted to only set the technician / promised date. technician_id is a staff user id (their name is recorded too, unless technician_name is also given); technician_name alone names a technician without a login (null clears it). promised_date is YYYY-MM-DD in shop time (null clears it). Delivering collects the outstanding balance: pass finalCost (the charge) and walletId for the balance unless already paid or the shop records repair money separately. partsCost records internal parts cost and moves no money. To collect money without delivering, use pay_repair. Pass clientRef to make a retry safe.`,
+  description: `Move a repair job to a new status (${REPAIR_STATUSES.join(", ")}); status may be omitted to set technician/promised date only. Delivering collects the balance (finalCost + walletId unless paid/recorded separately). Collect without delivering via pay_repair. Pass clientRef to make a retry safe.`,
   scope: "write",
   inputSchema: jObj({
     id: jStr("Repair job id"),
@@ -1307,7 +1308,7 @@ const updateRepairStatusTool = define({
 const payRepair = define({
   name: "pay_repair",
   title: "Collect repair payment",
-  description: "Collect money for a repair job without delivering it (the app's repairs/[id]/pay). Identify the job by id or jobNo. Omit amount to collect the whole outstanding balance; pass a smaller amount for a part payment. finalCost sets the charge first when it is not set yet (or corrects it before delivery). Money enters walletId (omitted only when unambiguous), unless the shop records repair money separately, in which case no wallet is touched. Amounts in currency units. Pass clientRef to make a retry safe (same clientRef returns the original result, idempotent:true).",
+  description: "Collect repair money without delivering (id or jobNo). Omit amount = whole balance; smaller = part payment. finalCost sets/corrects the charge before delivery. Money enters walletId unless repair money is recorded separately. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     id: jStr("Repair job id"), jobNo: jStr("Repair job number, e.g. MS0001"),
@@ -1406,7 +1407,7 @@ const PARTNER_STAGES = ["REQUESTED", "CHECKING", "WAITING", "APPROVED", "READY_T
 const partnerJobUpdate = define({
   name: "partner_job_update",
   title: "Update partner repair job",
-  description: "Update one partner-shop repair job in the partner workspace (the sheet workflow): status stage, collected (handed back to the partner), cost (the quote charged to the partner, currency units), customerPrice, or notes. Identify the job by partner name and voucher (job no). Settled (paid) jobs are locked. This does not record settlement payment. Pass clientRef to make a retry safe.",
+  description: "Update a partner-shop repair job (partner name + voucher): status, collected, cost, customerPrice, notes. Settled jobs locked; no settlement payment recorded. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     branchId: jStr("Branch whose partner workspace holds the job"),
@@ -1505,7 +1506,7 @@ const partnerJobUpdate = define({
 const walletTransfer = define({
   name: "wallet_transfer",
   title: "Transfer between wallets",
-  description: "DESTRUCTIVE (confirm:true or a preview confirmToken required for every token, admin included; preview:true writes nothing and returns a confirmToken): move money from one wallet to another. Amount (and fee, charged on top to the source wallet) are in currency units. Cross-currency transfers need rate (dest units per 1 source unit). Pass clientRef to make a retry safe (same clientRef returns the original transfer, idempotent:true).",
+  description: "DESTRUCTIVE (confirm:true or preview confirmToken, admin included): move money between wallets (fee charged on top to source; cross-currency needs rate). Amounts in currency units. Pass clientRef to make a retry safe.",
   scope: "write",
   destructive: true,
   inputSchema: jObj({
@@ -1565,7 +1566,7 @@ const walletTransfer = define({
 const walletAdjust = define({
   name: "wallet_adjust",
   title: "Adjust wallet balance",
-  description: "DESTRUCTIVE (confirm:true or a preview confirmToken required for every token, admin included; preview:true writes nothing and returns a confirmToken): post a signed balance adjustment to a wallet (positive adds money, negative removes it) with a required reason. Pass clientRef to make a retry safe. Use only to correct the wallet to a counted balance; ordinary money in/out belongs in record_income / record_expense / wallet_transfer.",
+  description: "DESTRUCTIVE (confirm:true or preview confirmToken, admin included; reason required): signed wallet balance adjustment (positive adds, negative removes). Only to correct to a counted balance.",
   scope: "write",
   destructive: true,
   inputSchema: jObj({
@@ -1608,7 +1609,7 @@ const walletAdjust = define({
 const billerTopup = define({
   name: "biller_topup",
   title: "Top up biller float",
-  description: "Buy float/credit from a top-up biller: the biller balance rises by amount (face value, currency units) and cashAmount leaves the wallet. cashAmount defaults to the biller's refill deal (discount/bonus percent), or the face value when no deal is set. walletId may be omitted only when unambiguous. Pass clientRef to make a retry safe (same clientRef returns the original top-up, idempotent:true).",
+  description: "Buy biller float: balance rises by amount (face value), cashAmount leaves the wallet (defaults to the biller deal or face value). Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     billerId: jStr(), amount: jPosMoney("Face value of float bought"),
@@ -1686,7 +1687,7 @@ const jLine = (priceField: string, priceDesc: string) => ({
 const purchaseCreate = define({
   name: "purchase_create",
   title: "Create purchase",
-  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). purpose SALE (goods to sell) or SERVICE (repair parts) is the report side: omit it and the supplier's supplier_type decides silently; if the supplier has no type set, this returns an error asking Sale or Service — ask the user, pass purpose, and save it with update_supplier. Amounts in currency units. The purchase is always recorded on today (shop time) even if the goods were bought earlier — a past or future date is ignored and reported back as dateNote. Pass clientRef to make a retry safe (same clientRef returns the original purchase, idempotent:true).",
+  description: "Buy stock in: stock rises, paid part leaves a wallet, unpaid becomes a supplier payable. purpose SALE/SERVICE (report side; omitted = supplier type, unset = error asking). Always recorded today. Amounts in currency units. Pass clientRef to make a retry safe. See maharpos://guide.",
   scope: "write",
   inputSchema: jObj({
     supplierId: jStr(), branchId: jStr(),
@@ -1759,7 +1760,7 @@ const purchaseCreate = define({
 const paySupplier = define({
   name: "pay_supplier",
   title: "Pay supplier",
-  description: "Pay money owed to a supplier, reducing the payable (unlike record_expense with supplierId, which only tags an expense). Identify the debt by payableId (amount defaults to its full remaining balance), or by supplierId + amount (applied to that supplier's oldest open payables first, splitting across them if needed). Money leaves walletId (omitted only when unambiguous). Amount in currency units; date defaults to today (shop time). Pass clientRef to make a retry safe (same clientRef returns the original payment, idempotent:true).",
+  description: "Pay a supplier payable (payableId, amount defaults to full balance; or supplierId + amount, oldest first). Money leaves walletId. Amount in currency units. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     payableId: jStr("Payable to pay"), supplierId: jStr("Supplier whose open payables to pay"),
@@ -1890,7 +1891,7 @@ async function assertSalePayload(
 const createSaleTool = define({
   name: "create_sale",
   title: "Create sale",
-  description: "Ring up a sale through the POS service: stock falls, money received enters a wallet, any unpaid part becomes a receivable for the customer. Line price defaults to the item's selling price. payment.mode: cash = paid in full, credit = nothing paid (customerId required), partial = paidAmount received now. clientRef is REQUIRED and idempotent: repeating the same clientRef returns the original sale instead of selling twice. apply_tax: leave out to follow the shop's tax setting (Settings tax: rate, name, EXCLUSIVE adds tax on top / INCLUSIVE prices already contain it); true forces tax on (refused when tax is switched off in Settings), false sells without tax. The result carries taxAmount/taxRate/taxName/taxMode. Amounts in currency units.",
+  description: "Ring up a sale: stock falls, money received enters a wallet, unpaid becomes customer credit. payment.mode cash/credit/partial. clientRef REQUIRED and idempotent. apply_tax omitted = shop setting. Amounts in currency units. See guide.",
   scope: "sale",
   inputSchema: jObj({
     branchId: jStr(), customerId: jStr(),
@@ -2166,7 +2167,7 @@ const MAX_IMPORT_CSV_CHARS = 2_000_000;
 const importItemsCsv = define({
   name: "import_items_csv",
   title: "Import items from CSV",
-  description: "Import items from CSV text with a header row. Recognised columns: name (required), category, sub category, cost, price, barcode, sku, stock, min stock, unit, expiry (aliases and Myanmar headers also work). Rows match existing items by SKU, then barcode, then exact name, and update them (only filled-in cost/price change; stock is SET to the file's count in the branch, not added). New rows are created, categories made as needed. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. Limits: at most 1000 rows are processed per call and the csv text is at most 2,000,000 characters (about 2 MB); split larger files. Every row is reported. Pass clientRef on a real import (dry_run:false) to make a retry safe; it is ignored on a dry run.",
+  description: "Import items from CSV (header row; name required, category/cost/price/barcode/sku/stock/min stock/unit/expiry; Myanmar headers work). Matches by SKU/barcode/name and updates; stock is SET. dry_run defaults TRUE; dry_run:false imports. Max 1000 rows, csv at most 2,000,000 characters. clientRef dedupes a real import. See guide.",
   scope: "import",
   inputSchema: jObj({
     csv: { type: "string", maxLength: MAX_IMPORT_CSV_CHARS, description: "CSV text including the header row (max 2,000,000 characters, about 2 MB; at most 1000 rows processed)" },
@@ -2361,7 +2362,7 @@ const importItemsCsv = define({
 const importCustomersCsv = define({
   name: "import_customers_csv",
   title: "Import customers from CSV",
-  description: "Import customers (or suppliers, via a type column) from CSV text with a header row. Columns: name (required), phone, address, telegram, notes, type, credit limit. Rows match existing contacts by phone, then by name+type, and update filled-in fields; new rows are created. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. Limits: at most 1000 rows are processed per call and the csv text is at most 2,000,000 characters (about 2 MB); split larger files. Every row is reported. Pass clientRef on a real import (dry_run:false) to make a retry safe; it is ignored on a dry run.",
+  description: "Import customers/suppliers from CSV (name required; phone/address/telegram/notes/type/credit limit). Matches by phone, then name+type; updates filled fields. dry_run defaults TRUE; dry_run:false imports. Max 1000 rows, csv at most 2,000,000 characters. clientRef dedupes a real import. See guide.",
   scope: "import",
   inputSchema: jObj({
     csv: { type: "string", maxLength: MAX_IMPORT_CSV_CHARS, description: "CSV text including the header row (max 2,000,000 characters, about 2 MB; at most 1000 rows processed)" },
@@ -2520,7 +2521,7 @@ function dateRange(args: { from?: string; to?: string }): { from: string; to: st
 const exportItemsCsv = define({
   name: "export_items_csv",
   title: "Export items CSV",
-  description: `Export items as CSV (id, name, category, unit, sku, barcode, cost, price, stock, active) — the unit column round-trips through import_items_csv. Stock is the total across the token's branches, or branchId when given. Money in currency units. include_inactive defaults to false, like the other tools (the old includeInactive spelling is still accepted and honoured when passed explicitly). Capped at ${MAX_EXPORT_ROWS} rows; truncated says whether more exist.`,
+  description: `Export items as CSV (unit column round-trips through import). Stock across token branches or branchId. Money in currency units. Capped at ${MAX_EXPORT_ROWS} rows; truncated flags more.`,
   scope: "export",
   inputSchema: jObj({
     branchId: jStr("Branch whose stock to report"),

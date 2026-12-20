@@ -69,7 +69,9 @@ export function effectiveFineScopes(scopes: readonly string[]): McpFineScope[] {
     if ((MCP_FINE_SCOPES as readonly string[]).includes(s)) out.add(s as McpFineScope);
   }
   if (scopes.includes("read") || scopes.includes("export")) {
-    for (const s of MCP_FINE_SCOPES) if (s.endsWith(":read")) out.add(s);
+    // audit:read is NOT implied by read/export: list_audit_logs needs
+    // audit:read or admin, so whoami must not claim it for a read token.
+    for (const s of MCP_FINE_SCOPES) if (s.endsWith(":read") && s !== "audit:read") out.add(s);
   }
   if (scopes.includes("write")) {
     for (const s of MCP_FINE_SCOPES) if (s.endsWith(":write") && s !== "pos:write") out.add(s);
@@ -91,6 +93,8 @@ export interface McpContext {
   /** Empty = all branches of the business. */
   branchIds: string[];
   createdById?: string | null;
+  /** Per-request id (x-request-id), set by dispatch so audit rows carry it. */
+  requestId?: string;
   ip?: string;
   userAgent?: string;
 }
@@ -112,7 +116,7 @@ export interface McpToolDef {
   outputSchema?: Record<string, unknown>;
   /** Zod schema used to validate arguments before run(). */
   schema: ZodType;
-  /** Destructive tools require scope admin OR args.confirm === true. */
+  /** Destructive tools require confirm:true or a preview confirmToken, admin included. */
   destructive?: boolean;
   /** Advertised as idempotentHint in tools/list. Defaults to true for
    *  read-scope tools and false for every other scope. */

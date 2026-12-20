@@ -47,6 +47,15 @@ const FINE_SCOPES = [
   { key: "pos:write", label: "အရောင်း ရေး", hint: "အရောင်း ဖန်တီး/ပြင်" },
   { key: "finance:write", label: "ငွေကြေး ရေး", hint: "ငွေဝင်/ထွက် မှတ်တမ်း" },
   { key: "inventory:write", label: "ပစ္စည်း ရေး", hint: "ပစ္စည်း၊ လက်ကျန် ပြင်" },
+  { key: "customers:write", label: "ဖောက်သည် ရေး", hint: "ဖောက်သည် ထည့်/ပြင်၊ အကြွေး ကောက်" },
+  { key: "suppliers:read", label: "ပစ္စည်းပေးသူ ဖတ်", hint: "Supplier စာရင်း" },
+  { key: "suppliers:write", label: "ပစ္စည်းပေးသူ ရေး", hint: "Supplier ထည့်/ပြင်" },
+  { key: "repairs:write", label: "ပြင်ဆင် ရေး", hint: "Repair ထည့်/ပြင်" },
+  { key: "partners:read", label: "Partner ဖတ်", hint: "Partner repair စာရင်း" },
+  { key: "partners:write", label: "Partner ရေး", hint: "Partner repair ပြင်" },
+  { key: "reports:read", label: "အစီရင်ခံစာ ဖတ်", hint: "Dashboard၊ report" },
+  { key: "hr:write", label: "ဝန်ထမ်း ရေး", hint: "ဝန်ထမ်း မှတ်တမ်း" },
+  { key: "audit:read", label: "Audit ဖတ်", hint: "Audit log ကြည့်ရန်" },
 ] as const;
 
 type ScopeKey = (typeof SCOPES)[number]["key"] | (typeof FINE_SCOPES)[number]["key"];
