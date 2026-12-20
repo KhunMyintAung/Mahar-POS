@@ -577,7 +577,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   {sidebarHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
                 </button>
-                <MaharLogo size={30} className={cn("hidden shrink-0 rounded-md bg-white min-[420px]:block", !sidebarHidden && "lg:hidden")} />
                 {/* The page's name. A page with a <PageHeader> puts its own here (a
                     customer's name, say), and the menu name steps aside for it. */}
                 <div ref={setTitleSlot} className="flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden">
