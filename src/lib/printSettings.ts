@@ -29,11 +29,6 @@ export function forgetLegacyPaperWidth() {
   }
 }
 
-export function getPaperWidth(): typeof ROLL_MM {
-  forgetLegacyPaperWidth();
-  return ROLL_MM;
-}
-
 /** Printable width the slip is laid out at. */
 export function printableMm(): number {
   return PRINTABLE_MM;

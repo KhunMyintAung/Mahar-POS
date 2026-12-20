@@ -7,6 +7,7 @@ import { inShopZone } from "./shopZone";
 import { computeDaySummary } from "@/services/summaryService";
 import { buildReport } from "@/services/reportService";
 import { summaryStatement } from "./reportSummary";
+import { fmtMoneyPlain as money } from "./format";
 
 /** The shop's send-only Telegram bot: it posts the live transaction feed and a daily
  *  report to chats the owner picks (themselves, a staff group, a channel) and never
@@ -105,14 +106,6 @@ export function notifyReportTargets(businessId: string, text: string): void {
     const results = await sendToTargets(cfg, "live", text);
     for (const r of results) if (!r.ok) console.error(`[telegram reports] live to ${r.chatId}: ${r.error}`);
   })().catch((e) => console.error("[telegram reports] live feed failed:", e));
-}
-
-function money(minor: bigint): string {
-  const neg = minor < 0n;
-  const absolute = neg ? -minor : minor;
-  const whole = (absolute / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const fraction = absolute % 100n;
-  return `${neg ? "-" : ""}${whole}${fraction ? `.${fraction.toString().padStart(2, "0")}` : ""}`;
 }
 
 /** One day's figures as a Telegram message: the day's income and expense by part of the

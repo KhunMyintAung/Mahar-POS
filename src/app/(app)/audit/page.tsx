@@ -78,13 +78,13 @@ export default function AuditPage() {
         <Table grid dense headers={["Time", "User", "Action", "Module", "Resource", "Reason", ""]}>
           {data.logs.map((l) => (
             <tr key={l.id}>
-              <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(l.createdAt)}</td>
-              <td className="px-3 py-2 text-xs">{l.user?.name ?? "—"}</td>
-              <td className="px-3 py-2 text-xs font-semibold">{l.action}</td>
-              <td className="px-3 py-2 text-xs">{l.module}</td>
-              <td className="px-3 py-2 text-xs">{l.resourceType ?? loginMethod(l) ?? ""}</td>
-              <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{l.reason ?? ""}</td>
-              <td className="px-3 py-2">
+              <td className="whitespace-nowrap px-2.5 py-1.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(l.createdAt)}</td>
+              <td className="px-2.5 py-1.5 text-xs">{l.user?.name ?? "—"}</td>
+              <td className="px-2.5 py-1.5 text-xs font-semibold">{l.action}</td>
+              <td className="px-2.5 py-1.5 text-xs">{l.module}</td>
+              <td className="px-2.5 py-1.5 text-xs">{l.resourceType ?? loginMethod(l) ?? ""}</td>
+              <td className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{l.reason ?? ""}</td>
+              <td className="px-2.5 py-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   {(l.before || l.after) && (
                     <Button size="sm" variant="ghost" onClick={() => setExpanded(expanded === l.id ? null : l.id)}>
@@ -95,7 +95,7 @@ export default function AuditPage() {
                 {expanded === l.id && l.action === "IMPORT" && l.module === "item" && l.after ? (
                   <ImportDetails after={l.after} />
                 ) : expanded === l.id && (
-                  <pre className="mt-1 max-w-md overflow-x-auto rounded bg-gray-50 p-2 text-[10px] dark:bg-zinc-800">
+                  <pre className="mt-1 max-w-[min(28rem,calc(100vw-3rem))] overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-gray-50 p-2 text-[11px] leading-relaxed dark:bg-night-800">
                     {l.before && `Before: ${l.before}\n`}
                     {l.after && `After: ${l.after}`}
                   </pre>
@@ -107,15 +107,15 @@ export default function AuditPage() {
       )}
 
       {pages > 1 && (
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span className="text-sm text-gray-500 dark:text-zinc-400">Page {page} of {pages}</span>
+          <span className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">Page {page} of {pages}</span>
           <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
       )}
       {owner && (
-        <details className="rounded-lg border border-red-200 bg-white px-3 py-2 dark:border-red-500/30 dark:bg-zinc-900">
-          <summary className="cursor-pointer text-sm font-semibold text-red-700 dark:text-red-300">Danger zone — owner only</summary>
+        <details className="rounded-lg border border-red-200 bg-white px-3 py-2 dark:border-red-500/30 dark:bg-night-850">
+          <summary className="flex min-h-9 cursor-pointer items-center text-sm font-semibold text-red-700 dark:text-red-300">Danger zone — owner only</summary>
           {reversible.length ? (
             <div className="mt-2 flex flex-wrap items-end gap-2">
               <div className="min-w-0 flex-1">
@@ -128,7 +128,7 @@ export default function AuditPage() {
                   ))}
                 </Select>
               </div>
-              <Button size="sm" variant="danger" disabled={!selected || undoing} onClick={() => { if (selected) setUndoId(selected.id); }}>Undo</Button>
+              <Button variant="danger" disabled={!selected || undoing} onClick={() => { if (selected) setUndoId(selected.id); }}>Undo</Button>
             </div>
           ) : <p className="mt-2 text-xs text-gray-500 dark:text-zinc-400">No reversible actions on this page</p>}
           <ConfirmDialog
@@ -160,12 +160,12 @@ function ImportDetails({ after }: { after: string }) {
   try {
     d = JSON.parse(after) as ImportAfter;
   } catch {
-    return <pre className="mt-1 text-[10px]">{after}</pre>;
+    return <pre className="mt-1 max-w-[calc(100vw-3rem)] whitespace-pre-wrap break-all text-[11px]">{after}</pre>;
   }
   const value = (field: string, v: string) => (field === "price" || field === "cost" ? fmtMoney(v) : v);
   const fieldName: Record<string, string> = { price: "Price", cost: "Cost", stock: "Stock", category: "Category" };
   return (
-    <div className="mt-1 max-w-xl space-y-2 rounded bg-gray-50 p-2 text-xs dark:bg-zinc-800">
+    <div className="mt-1 max-w-[min(36rem,calc(100vw-3rem))] space-y-2 break-words rounded-lg bg-gray-50 p-2.5 text-xs leading-relaxed dark:bg-night-800">
       <p>
         <span>{`${d.created ?? 0} new item(s)`}</span>
         {" · "}<span>{`${d.updated ?? 0} already on the list`}</span>

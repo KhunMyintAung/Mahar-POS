@@ -48,7 +48,7 @@ function PurchasePaid({ money }: { money: AppMoney }) {
   const list = money.purchases ?? [];
   if (list.length === 0) return null;
   return (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
       <p className="font-medium">{"Purchases paid this day:"}</p>
       <ul className="mt-1 space-y-0.5 tabular-nums">
         {list.map((p) => (
@@ -69,7 +69,7 @@ function AlreadyCounted({ money, kind }: { money: AppMoney; kind: "DAILY_SERVICE
   const entered = BigInt(part.entered);
   if (fromApp === 0n && entered === 0n) return null;
   return (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
       <p className="font-medium">{"This day already has:"}</p>
       <ul className="mt-1 space-y-0.5 tabular-nums">
         {fromApp !== 0n && (
@@ -331,15 +331,15 @@ export default function IncomeExpensePage() {
         {hasPerm("income_expense.create") && canSuppliers && <Button variant="secondary" onClick={() => setShowBySupplier(true)}>By supplier</Button>}
       </PageHeader>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className={typeFilter === "INCOME" ? "rounded-lg ring-2 ring-green-500" : ""}>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className={typeFilter === "INCOME" ? "rounded-xl ring-2 ring-brand-500" : ""}>
           <StatCard label={otherIncomeLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.income, cur)} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing other income only" : "Not from till sales"} />
         </div>
-        <div className={typeFilter === "EXPENSE" ? "rounded-lg ring-2 ring-red-500" : ""}>
+        <div className={typeFilter === "EXPENSE" ? "rounded-xl ring-2 ring-red-500" : ""}>
           <StatCard label={otherExpenseLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.expense, cur)} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing other expense only" : "Not the cost of goods sold"} />
         </div>
         <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), cur)} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => { setTypeFilter(""); setSearchPage(1); }} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
-        <div className={typeFilter === "WITHDRAW" ? "rounded-lg ring-2 ring-amber-500" : ""}>
+        <div className={typeFilter === "WITHDRAW" ? "rounded-xl ring-2 ring-amber-500" : ""}>
           <StatCard label="Withdrawals" value={fmtMoney(totals.withdraw ?? "0", cur)} tone="amber" onClick={() => pickType("WITHDRAW")} />
         </div>
       </div>
@@ -350,7 +350,7 @@ export default function IncomeExpensePage() {
           <Input type="search" aria-label="Search entries" maxLength={160} placeholder="Search number, category, description or supplier"
             className="min-h-9! ps-8 text-sm" value={query} onChange={(event) => { setQuery(event.target.value); setSearchPage(1); }} />
         </div>
-        <Button size="sm" variant={showCancelled ? "primary" : "secondary"} onClick={() => { setShowCancelled(!showCancelled); setSearchPage(1); }}>
+        <Button size="sm" variant={showCancelled ? "primary" : "secondary"} className="min-h-9 shrink-0 whitespace-nowrap" onClick={() => { setShowCancelled(!showCancelled); setSearchPage(1); }}>
           {showCancelled ? "Back to entries" : "Cancelled history"}
         </Button>
       </div>
@@ -364,16 +364,16 @@ export default function IncomeExpensePage() {
           <Table headers={["Txn", "Date", "Type", "Category", "Amount", "Cancelled", "Reason"]} rightAlign={[4]}>
             {shownCancelled.map((it) => (
               <tr key={it.id} className="text-gray-500 dark:text-zinc-400">
-                <td className="px-3 py-2 text-xs">{it.txnNo}</td>
-                <td className="px-3 py-2 text-xs">{it.date}</td>
-                <td className="px-3 py-2 text-xs font-bold">{it.type}</td>
-                <td className="px-3 py-2">{it.categoryName ?? "—"}</td>
-                <td className="px-3 py-2 text-right tabular-nums line-through">{fmtMoney(it.amount)} {it.currency}</td>
-                <td className="px-3 py-2 text-xs">
+                <td className="px-2.5 py-1.5 text-xs">{it.txnNo}</td>
+                <td className="px-2.5 py-1.5 text-xs">{it.date}</td>
+                <td className="px-2.5 py-1.5"><span className="inline-flex whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold dark:bg-night-800">{it.type}</span></td>
+                <td className="px-2.5 py-1.5">{it.categoryName ?? "—"}</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums line-through">{fmtMoney(it.amount)} {it.currency}</td>
+                <td className="px-2.5 py-1.5 text-xs">
                   {it.cancelledAt ? new Date(it.cancelledAt).toLocaleString() : "—"}
                   {it.cancelledBy && <div className="font-semibold text-gray-700 dark:text-zinc-200">{it.cancelledBy}</div>}
                 </td>
-                <td className="px-3 py-2 text-xs">{it.cancelReason ?? "—"}</td>
+                <td className="px-2.5 py-1.5 text-xs">{it.cancelReason ?? "—"}</td>
               </tr>
             ))}
           </Table>
@@ -382,7 +382,7 @@ export default function IncomeExpensePage() {
       {typeFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-gray-600 dark:text-zinc-300">Showing {typeFilter === "INCOME" ? "income" : typeFilter === "EXPENSE" ? "expense" : "withdrawals"} only</span>
-          <button type="button" className="text-brand-600 dark:text-brand-300" onClick={() => { setTypeFilter(""); setSearchPage(1); }}>Show all</button>
+          <button type="button" className="inline-flex min-h-9 items-center font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => { setTypeFilter(""); setSearchPage(1); }}>Show all</button>
         </div>
       )}
 
@@ -392,23 +392,23 @@ export default function IncomeExpensePage() {
         <Table headers={["Txn", "Date", "Type", "Category", "Description", "Amount", ""]} rightAlign={[5]}>
           {shownItems.map((it) => (
             <tr key={it.id}>
-              <td className="px-3 py-2 text-xs">{it.txnNo}</td>
-              <td className="px-3 py-2 text-xs">{it.date}</td>
-              <td className="px-3 py-2">
-                <span className={`text-xs font-bold ${it.type === "INCOME" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>{it.type}</span>
+              <td className="px-2.5 py-1.5 text-xs">{it.txnNo}</td>
+              <td className="px-2.5 py-1.5 text-xs">{it.date}</td>
+              <td className="px-2.5 py-1.5">
+                <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${it.type === "INCOME" ? "bg-brand-100 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300"}`}>{it.type}</span>
               </td>
-              <td className="px-3 py-2">{it.categoryName ?? "—"}</td>
-              <td className="px-3 py-2 text-xs">
+              <td className="px-2.5 py-1.5">{it.categoryName ?? "—"}</td>
+              <td className="px-2.5 py-1.5 text-xs">
                 {it.supplierName && <span className="font-semibold text-gray-700 dark:text-zinc-200">{it.supplierName}</span>}
                 {it.supplierName && it.description && " · "}
                 {(it.purchaseId || it.fromPurchaseId) && hasPerm("purchase.view")
                   ? <button type="button" className="text-left text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setVoucherFor((it.purchaseId || it.fromPurchaseId)!)}>{it.description ?? "Purchase voucher"}</button>
                   : it.description ?? (it.supplierName ? "" : "—")}
               </td>
-              <td className={`px-3 py-2 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+              <td className={`px-2.5 py-1.5 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-brand-600 dark:text-brand-300" : "text-red-600 dark:text-red-400"}`}>
                 {it.type === "INCOME" ? "+" : "-"}{fmtMoney(it.amount)} {it.currency}
               </td>
-              <td className="px-3 py-2">
+              <td className="px-2.5 py-1.5">
                 {it.status === "COMPLETED" && canCancel && (
                   <Button size="sm" variant="ghost" onClick={() => setReverseId(it.id)}>Cancel entry</Button>
                 )}
@@ -420,16 +420,17 @@ export default function IncomeExpensePage() {
       </>)}
       {searchTerm && currentSearch && currentSearch.total > SEARCH_PAGE_SIZE && (
         <div className="flex items-center justify-end gap-2 text-xs tabular-nums">
-          <Button size="sm" variant="secondary" aria-label="Previous page" disabled={searchPage === 1} onClick={() => setSearchPage((page) => page - 1)}><ChevronLeft size={15} /></Button>
+          <Button size="sm" variant="secondary" className="min-h-9 min-w-9 px-0" aria-label="Previous page" disabled={searchPage === 1} onClick={() => setSearchPage((page) => page - 1)}><ChevronLeft size={15} /></Button>
           <span>{searchPage} / {Math.ceil(currentSearch.total / SEARCH_PAGE_SIZE)}</span>
-          <Button size="sm" variant="secondary" aria-label="Next page" disabled={searchPage * SEARCH_PAGE_SIZE >= currentSearch.total} onClick={() => setSearchPage((page) => page + 1)}><ChevronRight size={15} /></Button>
+          <Button size="sm" variant="secondary" className="min-h-9 min-w-9 px-0" aria-label="Next page" disabled={searchPage * SEARCH_PAGE_SIZE >= currentSearch.total} onClick={() => setSearchPage((page) => page + 1)}><ChevronRight size={15} /></Button>
         </div>
       )}
 
       <PurchaseVoucherDialog purchaseId={voucherFor} onClose={() => setVoucherFor(null)} />
 
-      <Modal open={showCategories} onClose={() => setShowCategories(false)} title="Categories">
-        <div className="space-y-4">
+      <Modal open={showCategories} onClose={() => setShowCategories(false)} title="Categories"
+        footer={<Button variant="secondary" onClick={() => setShowCategories(false)}>Close</Button>}>
+        <div className="space-y-3">
           {(["INCOME", "EXPENSE"] as const).map((type) => {
             const list = categories.filter((c) => c.type === type);
             return (
@@ -440,9 +441,9 @@ export default function IncomeExpensePage() {
                 {list.length === 0 ? (
                   <p className="text-sm text-gray-500 dark:text-zinc-400">None yet.</p>
                 ) : (
-                  <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/15">
+                  <div className="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-night-750 dark:border-night-750">
                     {list.map((category) => (
-                      <div key={category.id} className="flex min-h-12 items-center justify-between gap-2 px-3 py-2">
+                      <div key={category.id} className="flex min-h-11 items-center justify-between gap-2 px-2.5 py-1">
                         {renaming?.id === category.id ? (
                           <>
                             <input
@@ -450,7 +451,7 @@ export default function IncomeExpensePage() {
                               value={renaming.name}
                               onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
                               onKeyDown={(e) => { if (e.key === "Enter") renameCategory(); if (e.key === "Escape") setRenaming(null); }}
-                              className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800"
+                              className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400"
                             />
                             <Button size="sm" disabled={busy || !renaming.name.trim()} onClick={renameCategory}>Save</Button>
                             <Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>Cancel</Button>
@@ -462,11 +463,11 @@ export default function IncomeExpensePage() {
                               <span className="truncate">{category.name}</span>
                             </span>
                             <span className="flex shrink-0 gap-1">
-                              <Button variant="ghost" size="sm" disabled={busy} aria-label={`Rename ${category.name}`} onClick={() => setRenaming({ id: category.id, name: category.name })}>
+                              <Button variant="ghost" size="sm" className="min-h-9 min-w-9 px-0" disabled={busy} aria-label={`Rename ${category.name}`} onClick={() => setRenaming({ id: category.id, name: category.name })}>
                                 <Pencil size={15} />
                               </Button>
                               {!category.systemKey && (
-                                <Button variant="secondary" size="sm" disabled={busy} aria-label={`Delete ${category.name}`} onClick={() => setConfirmRemove(category)}>
+                                <Button variant="secondary" size="sm" className="min-h-9 min-w-9 px-0" disabled={busy} aria-label={`Delete ${category.name}`} onClick={() => setConfirmRemove(category)}>
                                   <Trash2 size={15} />
                                 </Button>
                               )}
@@ -477,15 +478,15 @@ export default function IncomeExpensePage() {
                     ))}
                   </div>
                 )}
-                <div className="mt-2 flex gap-2">
+                <div className="mt-2 flex gap-1.5">
                   <input
                     value={adding[type]}
                     onChange={(e) => setAdding((a) => ({ ...a, [type]: e.target.value }))}
                     onKeyDown={(e) => { if (e.key === "Enter") addCategory(type); }}
                     placeholder={type === "INCOME" ? "New income category" : "New expense category"}
-                    className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800"
+                    className="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400"
                   />
-                  <Button size="sm" variant="secondary" disabled={busy || !adding[type].trim()} onClick={() => addCategory(type)}>
+                  <Button size="sm" variant="secondary" className="min-h-9 shrink-0 whitespace-nowrap" disabled={busy || !adding[type].trim()} onClick={() => addCategory(type)}>
                     <Plus size={14} className="mr-1 inline" />Add
                   </Button>
                 </div>
@@ -498,23 +499,25 @@ export default function IncomeExpensePage() {
         </div>
       </Modal>
 
-      <Modal open={Boolean(confirmRemove)} onClose={() => setConfirmRemove(null)} title="Remove category">
+      <Modal open={Boolean(confirmRemove)} onClose={() => setConfirmRemove(null)} title="Remove category"
+        footer={confirmRemove && (<>
+          <Button variant="secondary" onClick={() => setConfirmRemove(null)}>Cancel</Button>
+          <Button variant="danger" disabled={busy} onClick={() => removeCategory(confirmRemove)}>{busy ? "Removing…" : "Remove"}</Button>
+        </>)}>
         {confirmRemove && (
           <div className="space-y-3">
             <p className="text-sm">
               {`Remove ${confirmRemove.name}? It will stop appearing when you record income or expense. Entries already filed under it are not changed.`}
             </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setConfirmRemove(null)}>Cancel</Button>
-              <Button variant="danger" disabled={busy} onClick={() => removeCategory(confirmRemove)}>
-                {busy ? "Removing…" : "Remove"}
-              </Button>
-            </div>
           </div>
         )}
       </Modal>
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title="New income / expense">
+      <Modal open={showNew} onClose={() => setShowNew(false)} title="New income / expense"
+        footer={<>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button onClick={save} disabled={busy || !canSave}>Save</Button>
+        </>}>
         <div className="space-y-3">
           <Select
             label="Type"
@@ -559,7 +562,7 @@ export default function IncomeExpensePage() {
           {newCategory && (
             <button
               type="button"
-              className="text-left text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
+              className="inline-flex min-h-9 items-center text-left text-sm font-medium text-brand-600 hover:underline dark:text-brand-300"
               onClick={() => {
                 setNewCategory(false);
                 setNewCategoryName("");
@@ -582,7 +585,7 @@ export default function IncomeExpensePage() {
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Select>
               {hasPerm("customer.manage") && (
-                <button type="button" onClick={() => setNewSupplier(true)} className="mt-1 text-xs font-semibold text-brand-600 dark:text-brand-300 hover:underline">
+                <button type="button" onClick={() => setNewSupplier(true)} className="mt-0.5 inline-flex min-h-9 items-center text-xs font-semibold text-brand-600 dark:text-brand-300 hover:underline">
                   + New supplier
                 </button>
               )}
@@ -591,10 +594,6 @@ export default function IncomeExpensePage() {
           <Input label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           {warnKind && appMoney && appMoney.date === (form.date || todayDate()) && <AlreadyCounted money={appMoney} kind={warnKind} />}
           {warnPurchase && appMoney && appMoney.date === (form.date || todayDate()) && <PurchasePaid money={appMoney} />}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button onClick={save} disabled={busy || !canSave}>Save</Button>
-          </div>
         </div>
       </Modal>
 
@@ -612,17 +611,17 @@ export default function IncomeExpensePage() {
         }}
       />
 
-      <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Cancel entry">
+      <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Cancel entry"
+        footer={<>
+          <Button variant="secondary" onClick={() => setReverseId(null)}>Keep it</Button>
+          <Button variant="danger" onClick={reverse} disabled={busy || reverseReason.trim().length < 3}>Yes, cancel it</Button>
+        </>}>
         <div className="space-y-3">
-          <div className="rounded-lg border-2 border-red-500 bg-red-50 p-3 dark:bg-red-500/10">
+          <div className="rounded-xl border border-red-300 bg-red-50 p-3 dark:border-red-500/40 dark:bg-red-500/10">
             <div className="text-sm font-bold text-red-700 dark:text-red-300">Danger zone — owner only</div>
             <p className="mt-1 text-sm text-red-700 dark:text-red-300">This cancels the entry and puts its money back in the wallet. It cannot be undone; it stays in the cancelled history with your reason.</p>
           </div>
           <Input label="Reason (required)" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setReverseId(null)}>Keep it</Button>
-            <Button variant="danger" onClick={reverse} disabled={busy || reverseReason.trim().length < 3}>Yes, cancel it</Button>
-          </div>
         </div>
       </Modal>
     </div>

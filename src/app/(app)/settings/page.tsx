@@ -208,15 +208,15 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-3">
       <PageHeader title={<>Settings</>} />
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-zinc-800">
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-night-800" role="tablist" aria-label="Settings">
         {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => selectTab(t.key)}
             className={cn(
-              "flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:min-w-0 sm:flex-1",
-              current === t.key ? "bg-white text-brand-600 dark:text-brand-300 shadow dark:bg-zinc-700" : "text-gray-600 hover:text-gray-900 dark:hover:text-zinc-100 dark:text-zinc-300"
+              "flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition sm:min-w-0 sm:flex-1 sm:px-3 sm:text-sm",
+              current === t.key ? "bg-white text-brand-700 shadow dark:bg-night-700 dark:text-brand-300" : "text-gray-600 hover:text-gray-900 dark:hover:text-zinc-100 dark:text-zinc-300"
             )}
           >
             <t.icon size={16} />{t.label}
@@ -231,12 +231,12 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={() => { setShowUpgrade(true); setTimeout(() => document.getElementById("upgrade")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
-          className="flex w-full items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-left transition hover:bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10 dark:hover:bg-brand-500/10"
+          className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-3 py-2 text-left transition hover:bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10 dark:hover:bg-brand-500/15"
         >
-          <span className="flex items-center gap-2 font-medium text-brand-800 dark:text-brand-300">
+          <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-brand-800 dark:text-brand-300">
             <Sparkles size={16} className="shrink-0" />Mahar POS Pro
           </span>
-          <span className="flex items-center gap-1 text-sm text-brand-700 dark:text-brand-300">
+          <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs tabular-nums text-brand-700 dark:text-brand-300">
             {me.plan.plan === "PRO"
               ? `Pro · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left`
               : "Free — upgrade"}
@@ -247,31 +247,31 @@ export default function SettingsPage() {
       {showUpgrade && <ProUpgradeCard />}
       <Card>
         <CardTitle icon={Store} title="Business profile" className="mb-3" />
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <Input label="Business name" value={biz.name} onChange={(e) => setBiz({ ...biz, name: e.target.value })} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <Input label="Phone" value={biz.phone} onChange={(e) => setBiz({ ...biz, phone: e.target.value })} />
             <Input label="Telegram" value={biz.telegram} onChange={(e) => setBiz({ ...biz, telegram: e.target.value })} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-2.5 sm:grid-cols-3">
             <div className="sm:col-span-2">
               <Input label="Address" value={biz.address} onChange={(e) => setBiz({ ...biz, address: e.target.value })} />
             </div>
             <Input label="City" value={biz.city} onChange={(e) => setBiz({ ...biz, city: e.target.value })} />
           </div>
 
-          <div className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-white/15">
+          <div className="space-y-2 rounded-lg border border-gray-200 p-2.5 dark:border-night-750">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin size={16} className="shrink-0 text-gray-400" />
                 <div>
                   <div className="text-sm font-medium">Shop location</div>
-                  <div className="text-xs text-gray-500 dark:text-zinc-400">
+                  <div className="truncate text-xs tabular-nums text-gray-500 dark:text-zinc-400">
                     {biz.latitude != null && biz.longitude != null ? `${biz.latitude}, ${biz.longitude}` : "Not pinned yet"}
                   </div>
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {biz.latitude != null && (
                   <Button size="sm" variant="ghost" onClick={() => setBiz({ ...biz, latitude: null, longitude: null })}>Remove</Button>
                 )}
@@ -283,7 +283,7 @@ export default function SettingsPage() {
             {biz.latitude != null && biz.longitude != null && (
               <iframe
                 title="Shop location"
-                className="h-48 w-full rounded-lg border-0"
+                className="h-40 w-full rounded-lg border-0 sm:h-48"
                 loading="lazy"
                 src={`https://www.openstreetmap.org/export/embed.html?bbox=${biz.longitude - 0.004},${biz.latitude - 0.003},${biz.longitude + 0.004},${biz.latitude + 0.003}&layer=mapnik&marker=${biz.latitude},${biz.longitude}`}
               />
@@ -291,7 +291,7 @@ export default function SettingsPage() {
             <p className="text-xs text-gray-500 dark:text-zinc-400">{phoneShop ? "Press the button while you are at the shop. The repair QR page's location button opens this spot." : "Press the button while you are at the shop. This is the spot shown for the shop."}</p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <Input label="Website" value={biz.website} placeholder="maharpos.shop" onChange={(e) => setBiz({ ...biz, website: e.target.value })} />
             <Input label="Website button text" value={biz.websiteLabel} placeholder="Online Shop" onChange={(e) => setBiz({ ...biz, websiteLabel: e.target.value })} />
           </div>
@@ -334,14 +334,14 @@ export default function SettingsPage() {
       <Card>
         <CardTitle icon={LayoutList} title="Sidebar functions" />
         {FEATURE_GROUPS.map((group) => (
-          <div key={group} className="mt-4">
+          <div key={group} className="mt-3">
             <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-zinc-400">{group}</h4>
-            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/15">
+            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-night-750 dark:border-night-750">
               {FEATURE_DEFINITIONS
                 .filter((item) => item.group === group)
                 .map((item) => (
-                <div key={item.key} className="flex min-h-12 items-center justify-between gap-4 px-3 py-2">
-                  <span className="text-sm font-medium text-gray-700 dark:text-zinc-200">{item.label}</span>
+                <div key={item.key} className="flex min-h-11 items-center justify-between gap-3 px-3 py-1.5">
+                  <span className="min-w-0 text-sm font-medium leading-snug text-gray-700 dark:text-zinc-200">{item.label}</span>
                   <Switch
                     on={features[item.key]}
                     label={item.label}
@@ -380,9 +380,9 @@ export default function SettingsPage() {
 
       {!deviceShop && <Card>
         <CardTitle icon={ShieldCheck} title="Privacy and account" />
-        <div className="mt-3 flex flex-wrap gap-3 text-sm">
-          <Link className="font-medium text-brand-600 dark:text-brand-300 hover:text-brand-700 dark:hover:text-brand-300" href="/privacy">Privacy policy</Link>
-          <Link className="font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-400" href="/account-deletion">Request account deletion</Link>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <Link className="inline-flex min-h-9 items-center rounded-lg px-1 font-medium text-brand-600 hover:bg-brand-50 hover:text-brand-700 dark:text-brand-300 dark:hover:bg-brand-500/10" href="/privacy">Privacy policy</Link>
+          <Link className="inline-flex min-h-9 items-center rounded-lg px-1 font-medium text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10" href="/account-deletion">Request account deletion</Link>
         </div>
       </Card>}
 
@@ -397,8 +397,8 @@ export default function SettingsPage() {
           <p className="mt-2 text-sm text-gray-600 dark:text-zinc-300">
             {`Type ${data.business.name} to confirm.`}
           </p>
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <div className="min-w-56 flex-1">
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1 basis-52">
               <Input
                 label="Business name"
                 value={deleteConfirm}

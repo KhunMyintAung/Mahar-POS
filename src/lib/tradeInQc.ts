@@ -12,4 +12,3 @@ export const QC_GRADE_TEXT: Record<QcGrade, string> = {
 };
 
 export const BODY_CONDITIONS = ["Like new", "Light scratches", "Scratches and dents", "Cracked or damaged"] as const;
-export type BodyCondition = (typeof BODY_CONDITIONS)[number];

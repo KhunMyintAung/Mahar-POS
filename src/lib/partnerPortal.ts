@@ -31,16 +31,6 @@ export const portalRowSchema = z.object({
   deliveredAt: z.iso.datetime().optional(),
 });
 
-const portalReceiptSchema = z.object({
-  id: shortText,
-  paidAt: z.iso.datetime(),
-  lines: z.array(z.object({
-    no: shortText, model: shortText, amount: minor, receivedAt: z.iso.datetime(), deliveredAt: z.iso.datetime().optional(),
-    owner: z.string().max(160).optional(), repair: z.string().max(1000).optional(),
-  })).min(1).max(2000),
-});
-const portalReceipts = z.array(portalReceiptSchema).max(2000).optional();
-
 const portalIntakeSchema = z.object({
   requestId: portalIdSchema, model: shortText, owner: z.string().trim().max(160), issue: z.string().trim().max(800),
   customerPrice: minor.optional(), comment: note.optional(),
@@ -58,7 +48,10 @@ export const portalPublicOperation = z.discriminatedUnion("action", [
 
 export type PortalRow = z.infer<typeof portalRowSchema>;
 export type PortalFilter = "active" | "repaired" | "collected" | "settled" | "all";
-export type PortalReceipt = z.infer<typeof portalReceiptSchema>;
+export type PortalReceipt = {
+  id: string; paidAt: string;
+  lines: { no: string; model: string; amount: string; receivedAt: string; deliveredAt?: string; owner?: string; repair?: string }[];
+};
 export type PortalIntake = z.infer<typeof portalIntakeSchema> & { at: string };
 export type PortalDecision = { no: string; quoteVersion: string; approved: boolean; at: string };
 export type PortalCustomerPrice = { no: string; amount: string | null };

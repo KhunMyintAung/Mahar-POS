@@ -77,11 +77,11 @@ function qtyTone(qty: number, minStock: number) {
   const low = Math.max(minStock, 2);
   if (qty <= 0) return "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300";
   if (qty <= low) return "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300";
-  if (qty < low * 3) return "bg-gray-100 text-gray-700 dark:bg-zinc-800 dark:text-zinc-200";
-  return "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300";
+  if (qty < low * 3) return "bg-gray-100 text-gray-700 dark:bg-night-800 dark:text-zinc-200";
+  return "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300";
 }
 const QtyPill = ({ qty, minStock }: { qty: number; minStock: number }) => (
-  <span className={cn("inline-block min-w-8 rounded-md px-1.5 py-0.5 text-center", qtyTone(qty, minStock))}>{qty}</span>
+  <span className={cn("inline-block min-w-8 whitespace-nowrap rounded-md px-1.5 py-0.5 text-center tabular-nums leading-snug", qtyTone(qty, minStock))}>{qty}</span>
 );
 
 /** The form's number boxes hold what was typed. A zero shows as an empty box with a grey 0, so
@@ -91,7 +91,7 @@ const minStockBox = (n: number) => (n === 0 ? "" : String(n));
 const minStockValue = (box: string) => Math.max(0, parseInt(box) || 0);
 
 const UnlimitedPill = () => (
-  <span className="inline-block rounded-md bg-brand-50 px-1.5 py-0.5 text-center text-xs text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">Unlimited</span>
+  <span className="inline-block whitespace-nowrap rounded-md bg-brand-50 px-1.5 py-0.5 text-center text-xs leading-snug text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">Unlimited</span>
 );
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: shopZone() }).format(new Date());
@@ -100,7 +100,7 @@ const ExpiryPill = ({ expiresAt }: { expiresAt: string }) => {
   const days = daysLeft(expiresAt, today());
   if (days > EXPIRY_WARN_DAYS) return null;
   return (
-    <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold", days < 0 ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")}>
+    <span className={cn("shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold leading-snug tabular-nums", days < 0 ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")}>
       {days < 0 ? "Expired" : days === 0 ? "Expires today" : `${days}d left`}
     </span>
   );
@@ -384,7 +384,7 @@ export default function ItemsPage() {
         lead={
           <div className="flex w-full flex-nowrap items-center gap-1.5">
             {canStock && (
-              <Select className="min-h-8! w-24 shrink-0 whitespace-nowrap px-1.5 py-1 text-[13px]! sm:min-h-9! sm:w-36" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
+              <Select className="h-9! min-h-9! w-[5.25rem] shrink-0 truncate whitespace-nowrap px-1.5 py-1 text-xs! sm:w-36 sm:text-[13px]!" aria-label="View" value={view} onChange={(event) => setView(event.target.value as typeof view)}>
                 <option value="items">Items</option>
                 <option value="movements">Movements</option>
                 <option value="transfers">Branch transfer</option>
@@ -392,27 +392,27 @@ export default function ItemsPage() {
               </Select>
             )}
             {view === "items" && (
-              <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px]! outline-none focus:border-brand-500 max-md:focus:text-[16px]! sm:h-9 dark:border-white/15 dark:bg-zinc-800" />
+              <input placeholder={phoneShop ? "Search name, SKU, IMEI or barcode…" : "Search name, SKU or barcode…"} aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-sm! outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 max-md:focus:text-[16px]! dark:border-night-700 dark:bg-night-800 dark:focus:ring-brand-500/25" />
             )}
             {view === "items" && (canStock || lowCount > 0 || expiringCount > 0) && (
-              <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-500 dark:text-zinc-400 sm:gap-2.5 sm:text-xs">
+              <div className="flex shrink-0 items-center gap-1 text-[11px] text-gray-500 dark:text-zinc-400 sm:gap-2.5 sm:text-xs">
                 {canStock && showCost && (
-                  <span className="whitespace-nowrap">
+                  <span className="hidden whitespace-nowrap sm:inline">
                     <span className="hidden sm:inline">Value: </span><b className="tabular-nums text-gray-800 dark:text-zinc-200"><span className="sm:hidden">{fmtMoney(stockValue.toString(), "MMK").replace(/\s*MMK$/, "")}</span><span className="hidden sm:inline">{fmtMoney(stockValue.toString(), "MMK")}</span></b>
                   </span>
                 )}
                 {canStock && (
-                  <span className="whitespace-nowrap">
+                  <span className="hidden whitespace-nowrap sm:inline">
                     <span className="hidden sm:inline">Stock Qty: </span><b className="tabular-nums text-gray-800 dark:text-zinc-200">{stockQty.toLocaleString("en-US")}</b>
                   </span>
                 )}
                 {lowCount > 0 && (
-                  <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300")}>
+                  <button type="button" onClick={() => setLowOnly((v) => !v)} className={cn("inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full px-2 text-[11px] font-medium tabular-nums leading-snug sm:text-xs", lowOnly ? "bg-red-600 text-white" : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300")}>
                     {`${lowCount} low stock`}
                   </button>
                 )}
                 {expiringCount > 0 && (
-                  <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium sm:text-xs", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300")}>
+                  <button type="button" onClick={() => setExpiringOnly((v) => !v)} className={cn("inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full px-2 text-[11px] font-medium tabular-nums leading-snug sm:text-xs", expiringOnly ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300")}>
                     {`${expiringCount} expiring`}
                   </button>
                 )}
@@ -452,59 +452,59 @@ export default function ItemsPage() {
       {!miniMart && q.trim() && [...levels.values()].some((l) => l.trackSerial) && <ImeiMatches query={q} />}
 
       {items.length > 0 && (
-        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {["ALL", ...categories].map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setCategory(c)}
               className={cn(
-                "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+                "flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium leading-snug",
                 (c === "ALL" ? category === "ALL" : openMain === c)
                   ? "border-brand-600 bg-brand-600 text-white"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-brand-400 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-brand-400 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200"
               )}
             >
               {c === "ALL" ? "All" : c === NONE ? "No category" : c}
-              <span className={cn("rounded-full px-1 text-[11px]", (c === "ALL" ? category === "ALL" : openMain === c) ? "bg-white/20" : "bg-gray-100 dark:bg-zinc-800")}>
+              <span className={cn("rounded-full px-1 text-[11px] tabular-nums leading-snug", (c === "ALL" ? category === "ALL" : openMain === c) ? "bg-white/20" : "bg-gray-100 dark:bg-night-800")}>
                 {c === "ALL" ? items.length : items.filter((it) => mainOf(it) === c).length}
               </span>
             </button>
           ))}
-          {openMain && subChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-zinc-700" />}
+          {openMain && subChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-night-750" />}
           {openMain && subChips.length > 0 && [openMain, ...subChips].map((c) => (
             <button
               key={`sub-${c}`}
               type="button"
               onClick={() => setCategory(c)}
               className={cn(
-                "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+                "flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium leading-snug",
                 category === c
                   ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-300"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-night-700 dark:bg-night-850 dark:text-zinc-300"
               )}
             >
               {c === openMain ? "All" : c.split(CATEGORY_SEP)[1]}
-              <span className="text-gray-400">
+              <span className="tabular-nums text-gray-400">
                 {c === openMain ? items.filter((it) => mainOf(it) === c).length : items.filter((it) => categoryOf(it) === c).length}
               </span>
             </button>
           ))}
-          {openMid && thirdChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-zinc-700" />}
+          {openMid && thirdChips.length > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-200 dark:bg-night-750" />}
           {openMid && thirdChips.length > 0 && [openMid, ...thirdChips].map((c) => (
             <button
               key={`third-${c}`}
               type="button"
               onClick={() => setCategory(c)}
               className={cn(
-                "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+                "flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium leading-snug",
                 category === c
                   ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-300"
+                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-400 dark:border-night-700 dark:bg-night-850 dark:text-zinc-300"
               )}
             >
               {c === openMid ? "All" : c.split(CATEGORY_SEP)[2]}
-              <span className="text-gray-400">
+              <span className="tabular-nums text-gray-400">
                 {c === openMid
                   ? items.filter((it) => categoryOf(it) === c || categoryOf(it).startsWith(c + CATEGORY_SEP)).length
                   : items.filter((it) => categoryOf(it) === c || categoryOf(it).startsWith(c + CATEGORY_SEP)).length}
@@ -519,9 +519,9 @@ export default function ItemsPage() {
           "sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 sm:text-sm",
           selected.size > 0
             ? "border-brand-300 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10"
-            : "border-gray-200 bg-white dark:border-white/10 dark:bg-zinc-900"
+            : "border-gray-200 bg-white dark:border-night-750 dark:bg-night-850"
         )}>
-          <label className="flex items-center gap-2 font-medium">
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 font-medium leading-snug">
             <input
               type="checkbox"
               className="h-4 w-4"
@@ -536,7 +536,7 @@ export default function ItemsPage() {
               })}
             />
             {category === "ALL" ? "Select all" : `Select all in ${category === NONE ? "No category" : category}`}
-            {selected.size > 0 && <span className="text-brand-600 dark:text-brand-300">· {selected.size} selected</span>}
+            {selected.size > 0 && <span className="whitespace-nowrap tabular-nums text-brand-600 dark:text-brand-300">· {selected.size} selected</span>}
           </label>
           {selected.size > 0 && (
             <div className="ml-auto flex gap-2">
@@ -549,7 +549,7 @@ export default function ItemsPage() {
       )}
 
       {shownItems.length === 0 ? (
-        <Card><Empty message="No items found" /></Card>
+        <Card><Empty message="No items found" actionLabel={q.trim() || category !== "ALL" || lowOnly || expiringOnly ? "Clear filters" : hasPerm("item.manage") ? "New item" : undefined} onAction={() => { if (q.trim() || category !== "ALL" || lowOnly || expiringOnly) { setQ(""); setCategory("ALL"); setLowOnly(false); setExpiringOnly(false); } else { setForm(empty); setEditItem(null); setShowNew(true); } }} /></Card>
       ) : (
         <Paginated rows={groupByModel(shownItems, { groupSecondHand: true })} resetKey={[category, q]}>{(pageGroups) => (
         <Table grid dense headers={["", "Item", "Stock", "Category", "Unit", "Last purchase price", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
@@ -599,7 +599,7 @@ export default function ItemsPage() {
             const inGroup = g.items.length > 1;
             const stockLevel = levels.get(it.id);
             return [(
-              <tr key={it.id} className={cn(!it.active && "opacity-50", inGroup && "bg-gray-50/70 dark:bg-zinc-800/40", isLow(it) && "bg-red-50 dark:bg-red-500/10", selected.has(it.id) && "bg-brand-50 dark:bg-brand-500/10")}>
+              <tr key={it.id} className={cn(!it.active && "opacity-50", inGroup && "bg-gray-50/70 dark:bg-night-800/40", isLow(it) && "bg-red-50 dark:bg-red-500/10", selected.has(it.id) && "bg-brand-50 dark:bg-brand-500/10")}>
                 <td className="w-8 px-2 py-1.5">
                   {hasPerm("item.manage") && (
                     <input type="checkbox" className="h-4 w-4" aria-label={`Select ${it.name}`} checked={selected.has(it.id)} onChange={() => toggle(it.id)} />
@@ -613,9 +613,9 @@ export default function ItemsPage() {
                     onClick={() => setDetailId((id) => (id === it.id ? null : it.id))}
                     className="flex max-w-[18rem] items-center gap-1.5 text-left hover:text-brand-600 dark:hover:text-brand-300"
                   >
-                    <span className="min-w-0 truncate">{inGroup ? <><span className="text-gray-400">└ </span>{variantLabel(it)}</> : it.name}</span>
+                    <span className="min-w-0 truncate">{inGroup ? <><span className="tabular-nums text-gray-400">└ </span>{variantLabel(it)}</> : it.name}</span>
                     {it.expiresAt && <ExpiryPill expiresAt={it.expiresAt} />}
-                    {!miniMart && it.trackSerial && <span className="shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">IMEI</span>}
+                    {!miniMart && it.trackSerial && <span className="shrink-0 whitespace-nowrap rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold leading-snug text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">IMEI</span>}
                   </button>
                   {!miniMart && conditionText(it) && <div className={cn("text-xs font-normal text-gray-500 dark:text-zinc-400", inGroup && "pl-3")}>{conditionText(it)}</div>}
                   {!miniMart && it.fitsModel && <div className={cn("text-xs font-normal text-brand-600 dark:text-brand-300", inGroup && "pl-3")}>{`For ${it.fitsModel}`}</div>}
@@ -695,7 +695,7 @@ export default function ItemsPage() {
             ), ...(detailId === it.id ? [(
               <tr key={`${it.id}-detail`} className="bg-brand-50/40 dark:bg-brand-500/10">
                 <td />
-                <td colSpan={8} className="px-3 pb-3 pt-1 text-sm">
+                <td colSpan={8} className="px-3 pb-2 pt-1 text-sm">
                   <div className="whitespace-normal break-words font-medium">{it.name}</div>
                   <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 dark:text-zinc-400">
                     <span>{`SKU ${it.sku}`}</span>
@@ -707,8 +707,8 @@ export default function ItemsPage() {
                     {it.stockLevels.length > 1 && it.stockLevels.map((l) => (
                       <span key={l.branchId}>{`${branches.find((b) => b.id === l.branchId)?.name ?? "Branch"}: ${l.quantity}`}</span>
                     ))}
-                    <Link href={`/items/${it.id}`} className="font-medium text-brand-600 dark:text-brand-300 hover:underline">Stock Movement History</Link>
-                    <button type="button" className="font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "item", itemId: it.id }); }}>Print label</button>
+                    <Link href={`/items/${it.id}`} className="inline-flex min-h-9 items-center font-medium text-brand-600 dark:text-brand-300 hover:underline">Stock Movement History</Link>
+                    <button type="button" className="inline-flex min-h-9 items-center font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => { setLabelQty("1"); setLabelJob({ mode: "item", itemId: it.id }); }}>Print label</button>
                   </div>
                 </td>
               </tr>
@@ -733,8 +733,11 @@ export default function ItemsPage() {
         />
       )}
 
-      <Modal open={showNew} onClose={() => { setShowNew(false); setEditItem(null); setVariantOf(null); setNewCat(null); }} title={editItem ? `Edit ${editItem.name}` : variantOf ? `New variant of ${form.model}` : "New item"}>
-        <div className="space-y-3">
+      <Modal open={showNew} onClose={() => { setShowNew(false); setEditItem(null); setVariantOf(null); setNewCat(null); }} title={editItem ? `Edit ${editItem.name}` : variantOf ? `New variant of ${form.model}` : "New item"} footer={<>
+          <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); }}>Cancel</Button>
+          <Button onClick={save} disabled={busy || !form.name}>{editItem ? "Save changes" : "Create item"}</Button>
+        </>}>
+        <div className="space-y-2">
           {/* Category, then one of its sub-categories (Spare Parts › LCD) when it has any, and the unit. */}
           {(() => {
             const chainOf = (id: string) => {
@@ -803,7 +806,7 @@ export default function ItemsPage() {
             };
             return (
               <>
-              <div className={cn("grid items-end gap-3", showThird ? "grid-cols-2 sm:grid-cols-4" : showSubs ? "grid-cols-3" : "grid-cols-2")}>
+              <div className={cn("grid items-end gap-2", showThird ? "grid-cols-2 sm:grid-cols-4" : showSubs ? "grid-cols-3" : "grid-cols-2")}>
                 <Select label="Category" value={rootId} onChange={(e) => {
                   if (e.target.value === "__new__") { setNewCat({ parentId: null, name: "" }); return; }
                   setNewCat(null);
@@ -863,7 +866,7 @@ export default function ItemsPage() {
               new or second-hand. The list splits Phone › Second by storage and colour too. */}
           {!miniMart && (form.model || (form.categoryId && (!phoneShop || isPhoneCategory(categoryPath(form.categoryId, editItem))))) && (
             <>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <Input
                 label="Model (groups variants)"
                 value={form.model}
@@ -895,7 +898,7 @@ export default function ItemsPage() {
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onBlur={() => setForm((f) => ({ ...f, name: correctProductName(f.name, phoneShop) }))} />
           {!miniMart && (isSecondHandPhone(catLabel(form.categoryId)) || form.condition || form.batteryHealth) && (
             // A second-hand phone: what a buyer asks first.
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <div>
                 <Input label="Condition" list="phone-conditions" value={form.condition} placeholder="Like new, small scratches…"
                   onChange={(e) => setForm({ ...form, condition: e.target.value })} />
@@ -910,7 +913,7 @@ export default function ItemsPage() {
             // the cost fills in (profit is a share of the selling price). Typing the cost
             // directly is fine too — then the profit % just shows what it works out to.
             <>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-3">
                 <Input label="Selling price" value={form.sellingPrice} placeholder="0" inputMode="decimal"
                   onChange={(e) => { const sellingPrice = e.target.value; setForm((f) => ({ ...f, sellingPrice, ...(f.profitPct !== "" ? { costPrice: costForMargin(sellingPrice, f.profitPct) } : {}) })); }} />
                 <Input label="Profit %" value={form.profitPct} placeholder="0" inputMode="numeric"
@@ -923,7 +926,7 @@ export default function ItemsPage() {
               )}
             </>
           ) : (
-            <div className={cn("grid gap-3", form.trackStock ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+            <div className={cn("grid gap-2", form.trackStock ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
               <Input label="Cost price" value={form.costPrice} placeholder="0" onChange={(e) => setForm({ ...form, costPrice: e.target.value })} inputMode="decimal" />
               <Input label="Selling price" value={form.sellingPrice} placeholder="0" onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} inputMode="decimal" />
               {form.trackStock && <Input label="Min stock" type="number" min={0} inputMode="numeric" value={form.minStock} placeholder="0" onChange={(e) => setForm({ ...form, minStock: e.target.value })} />}
@@ -933,7 +936,7 @@ export default function ItemsPage() {
           {(!phoneShop || form.expiresAt) && (
             <Input label="Expiry date (optional)" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
           )}
-          <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-white/15">
+          <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border border-gray-200 p-2.5 text-sm leading-snug dark:border-night-700">
             <input
               type="checkbox"
               className="mt-0.5 h-4 w-4"
@@ -945,7 +948,7 @@ export default function ItemsPage() {
               <span className="block text-xs text-gray-500 dark:text-zinc-400">Unlimited quantity: it can always be sold, and no stock is counted. For services, fees and the like.</span>
             </span>
           </label>
-          {!miniMart && form.trackStock && (phoneShop || form.trackSerial) && <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-white/15">
+          {!miniMart && form.trackStock && (phoneShop || form.trackSerial) && <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border border-gray-200 p-2.5 text-sm leading-snug dark:border-night-700">
             <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.trackSerial} onChange={(e) => setForm({ ...form, trackSerial: e.target.checked })} />
             <span>
               <span className="font-medium">Track IMEI / serial</span>
@@ -953,9 +956,9 @@ export default function ItemsPage() {
             </span>
           </label>}
           {/* Optional: an SKU is made from the name when left empty. */}
-          <div className="space-y-2 border-t border-gray-200 pt-3 dark:border-white/15">
+          <div className="space-y-2 border-t border-gray-200 pt-3 dark:border-night-700">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">Optional</p>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <Input
                 label="SKU"
                 value={form.sku}
@@ -995,20 +998,21 @@ export default function ItemsPage() {
               </>
             )}
           </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); }}>Cancel</Button>
-            <Button onClick={save} disabled={busy || !form.name}>{editItem ? "Save changes" : "Create item"}</Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={bulk === "delete"} onClose={() => setBulk(null)} title={`Delete ${selected.size} item(s)`}>
-        <div className="space-y-3">
+      <Modal open={bulk === "delete"} onClose={() => setBulk(null)} title={`Delete ${selected.size} item(s)`} footer={<>
+          <Button variant="secondary" onClick={() => setBulk(null)}>Cancel</Button>
+          <Button variant="danger" onClick={runBulk} disabled={busy || selected.size === 0 || chosenWithStock.length > 0}>
+            {busy ? "Deleting…" : `Delete ${selected.size}`}
+          </Button>
+        </>}>
+        <div className="space-y-2">
           <p className="text-sm text-gray-600 dark:text-zinc-300">
             These items will be removed from the item list and the POS. Past sales and purchases keep them. This is logged.
           </p>
           {chosenWithStock.length > 0 && (
-            <div className="space-y-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+            <div className="space-y-2 rounded-lg bg-amber-50 px-3 py-1.5 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
               <p>
                 {`${chosenWithStock.length} item(s) still have stock and cannot be deleted. Sell them or adjust their stock to 0 first.`}
               </p>
@@ -1031,23 +1035,20 @@ export default function ItemsPage() {
               return (
                 <li key={it.id} className="flex justify-between gap-3">
                   <span className={cn(qty > 0 && "text-gray-400 line-through")}>{it.name}</span>
-                  {qty > 0 && <span className="shrink-0 text-xs font-medium text-amber-600 dark:text-amber-400">stock {qty}</span>}
+                  {qty > 0 && <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-amber-600 dark:text-amber-400">stock {qty}</span>}
                 </li>
               );
             })}
           </ul>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setBulk(null)}>Cancel</Button>
-            <Button variant="danger" onClick={runBulk} disabled={busy || selected.size === 0 || chosenWithStock.length > 0}>
-              {busy ? "Deleting…" : `Delete ${selected.size}`}
-            </Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={bulk === "reprice"} onClose={() => setBulk(null)} title={`Reprice ${selected.size} item(s)`} wide>
-        <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-4">
+      <Modal open={bulk === "reprice"} onClose={() => setBulk(null)} title={`Reprice ${selected.size} item(s)`} wide footer={<>
+          <Button variant="secondary" onClick={() => setBulk(null)}>Cancel</Button>
+          <Button onClick={runBulk} disabled={busy || Boolean(ruleProblem)}>{busy ? "Saving…" : `Apply to ${selected.size}`}</Button>
+        </>}>
+        <div className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-4">
             <Select label="Change by" value={rule.mode} onChange={(e) => setRule({ ...rule, mode: e.target.value as RepriceMode })}>
               <option value="percent">By percent (%)</option>
               <option value="amount">By amount (MMK)</option>
@@ -1086,7 +1087,7 @@ export default function ItemsPage() {
               return (
                 <>
                   {below > 0 && (
-                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                    <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                       {`${below} item(s) would sell below cost.`}
                     </p>
                   )}
@@ -1108,10 +1109,6 @@ export default function ItemsPage() {
               );
             })()
           )}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setBulk(null)}>Cancel</Button>
-            <Button onClick={runBulk} disabled={busy || Boolean(ruleProblem)}>{busy ? "Saving…" : `Apply to ${selected.size}`}</Button>
-          </div>
         </div>
       </Modal>
 

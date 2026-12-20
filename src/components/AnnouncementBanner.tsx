@@ -19,14 +19,14 @@ const TONE = {
 /** The banner itself, also used as the admin editor's preview. */
 export function AnnouncementBar({ a, onClose }: { a: AnnouncementView; onClose?: () => void }) {
   return (
-    <div className={cn("flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm", TONE[a.tone] ?? TONE.info)} role="status">
+    <div className={cn("flex items-start gap-2 rounded-xl border px-3 py-2 text-sm leading-snug", TONE[a.tone] ?? TONE.info)} role="status">
       <span className="min-w-0 flex-1 whitespace-pre-line">
         {a.text}
         {a.link && /^https:\/\//.test(a.link) && (
           <> <a href={a.link} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{a.linkLabel || "Open"}</a></>
         )}
       </span>
-      {onClose && <button type="button" aria-label="Close" onClick={onClose} className="shrink-0 opacity-60 hover:opacity-100"><X size={16} /></button>}
+      {onClose && <button type="button" aria-label="Close" onClick={onClose} className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg opacity-60 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"><X size={16} /></button>}
     </div>
   );
 }

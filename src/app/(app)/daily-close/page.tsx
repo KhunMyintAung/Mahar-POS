@@ -85,7 +85,7 @@ export default function DailyClosePage() {
 
       {hasPerm("daily_close.create") && (
         <Card>
-          <h3 className="mb-3 text-sm font-semibold">Close a day</h3>
+          <h3 className="mb-2.5 text-sm font-semibold">Close a day</h3>
           <div className="flex flex-wrap items-end gap-2">
             <Input label="Date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setPreview(null); }} />
             {branches.length > 1 && (
@@ -97,8 +97,8 @@ export default function DailyClosePage() {
           </div>
 
           {s && (
-            <div className="mt-4 space-y-3">
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm lg:grid-cols-3">
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl bg-gray-50 p-3 text-sm dark:bg-night-800/60 lg:grid-cols-3">
                 <div className="font-semibold text-gray-500 dark:text-zinc-400 lg:col-span-3">{preview!.date}</div>
                 <div className="font-semibold text-gray-500 dark:text-zinc-400 lg:col-span-3">Wallets & cash</div>
                 <div>MMK: <b className="tabular-nums">{fmtMoney(s.wallets.totalMmk)}</b></div>
@@ -117,15 +117,15 @@ export default function DailyClosePage() {
       )}
 
       <Card>
-        <h3 className="mb-3 text-sm font-semibold">History</h3>
+        <h3 className="mb-2.5 text-sm font-semibold">History</h3>
         {items.length === 0 ? <Empty message="No daily closes yet" /> : (
           <Table headers={["Date", "Status", "Reopen reason", ""]}>
             {items.map((c) => (
               <tr key={c.id}>
-                <td className="px-3 py-2 font-medium">{c.date}</td>
-                <td className="px-3 py-2"><Badge status={c.status} /></td>
-                <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{c.reopenReason ?? "—"}</td>
-                <td className="px-3 py-2 text-right">
+                <td className="whitespace-nowrap px-2.5 py-1.5 font-medium tabular-nums">{c.date}</td>
+                <td className="px-2.5 py-1.5"><Badge status={c.status} /></td>
+                <td className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{c.reopenReason ?? "—"}</td>
+                <td className="px-2.5 py-1.5 text-right">
                   {(c.status === "CLOSED" || c.status === "APPROVED") && hasPerm("daily_close.reopen") && (
                     <Button size="sm" variant="ghost" onClick={() => setReopenTarget(c)}>Reopen</Button>
                   )}
@@ -136,14 +136,14 @@ export default function DailyClosePage() {
         )}
       </Card>
 
-      <Modal open={!!reopenTarget} onClose={() => setReopenTarget(null)} title={`Reopen ${reopenTarget?.date}`}>
+      <Modal open={!!reopenTarget} onClose={() => setReopenTarget(null)} title={`Reopen ${reopenTarget?.date}`}
+        footer={<>
+          <Button variant="secondary" onClick={() => setReopenTarget(null)}>Cancel</Button>
+          <Button variant="danger" onClick={reopen} disabled={busy || reopenReason.trim().length < 3}>Reopen day</Button>
+        </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">Reopening allows transactions to be edited for this date again. The action is logged.</p>
           <Input label="Reason (required)" value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setReopenTarget(null)}>Cancel</Button>
-            <Button variant="danger" onClick={reopen} disabled={busy || reopenReason.trim().length < 3}>Reopen day</Button>
-          </div>
         </div>
       </Modal>
     </div>

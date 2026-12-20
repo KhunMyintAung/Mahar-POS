@@ -19,9 +19,6 @@ export const JOB_TTL_MS = 24 * 3600 * 1000;
 /** A slip page with its logo inlined is tens of kilobytes; this leaves room for a big logo. */
 export const MAX_JOB_HTML = 2_000_000;
 
-export const JOB_STATUSES = ["QUEUED", "PRINTING", "PRINTED", "FAILED"] as const;
-export type JobStatus = (typeof JOB_STATUSES)[number];
-
 export function cloudPrintBusinessIds(env: string | undefined = process.env.CLOUD_PRINT_BUSINESS_IDS): string[] {
   return (env ?? "")
     .split(",")

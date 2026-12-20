@@ -172,16 +172,16 @@ export default function PawnsPage() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="mx-auto max-w-6xl space-y-2">
       <PageHeader
         title="Pawn items"
         lead={
           <form className="flex min-w-0 flex-1 items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search); }}>
             <div className="min-w-0 flex-1">
-              <Input className="min-h-9! px-2.5 py-1 text-sm" placeholder="Search pawn items" aria-label="Search pawn items" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <Input className="h-9! min-h-9! px-2.5 py-1 text-sm" placeholder="Search pawn items" aria-label="Search pawn items" value={search} onChange={(event) => setSearch(event.target.value)} />
             </div>
             <Button type="submit" variant="secondary" size="sm" aria-label="Search" title="Search"><Search size={16} /></Button>
-            <Select className="min-h-9! w-28 px-2 py-1 text-sm sm:w-36" aria-label="Status" value={filter} onChange={(event) => { setPage(1); setFilter(event.target.value); }}>
+            <Select className="h-9! min-h-9! w-28 px-2 py-1 text-sm sm:w-36" aria-label="Status" value={filter} onChange={(event) => { setPage(1); setFilter(event.target.value); }}>
               <option value="ACTIVE">{STATUS.ACTIVE}</option><option value="REDEEMED">{STATUS.REDEEMED}</option>
               <option value="FORFEITED">{STATUS.FORFEITED}</option><option value="all">All</option>
             </Select>
@@ -190,10 +190,10 @@ export default function PawnsPage() {
       >
         {/* Accept pawn and Export first so they stay visible on a phone; the rest go to the overflow menu. */}
         <Button disabled={!wallets.length} onClick={() => { setSavingError(""); setIntakeOpen(true); }}>Accept pawn</Button>
-        <a href="/api/v1/pawns/export" download className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Export Excel</a>
-        {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Pawn report</Link>}
-        {owner && <Link href="/items/pawns/from-stock" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Move pawn stock</Link>}
-        {owner && <Link href="/items/pawns/import" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Import CSV</Link>}
+        <a href="/api/v1/pawns/export" download className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800">Export Excel</a>
+        {featureEnabled("reports") && (owner || hasPerm("report.view")) && <Link href="/items/pawns/report" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800">Pawn report</Link>}
+        {owner && <Link href="/items/pawns/from-stock" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800">Move pawn stock</Link>}
+        {owner && <Link href="/items/pawns/import" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800">Import CSV</Link>}
       </PageHeader>
       {loadError && <Card><p role="alert" className="mb-2 text-red-600 dark:text-red-400">{loadError}</p><Button variant="secondary" onClick={() => setReload((value) => value + 1)}>Try again</Button></Card>}
       {!list && !loadError && <Spinner />}
@@ -204,7 +204,7 @@ export default function PawnsPage() {
             const deadline = pawn.graceUntil ?? pawn.dueDate;
             const overdue = pawn.status === "ACTIVE" && list.today > deadline;
             const due = pawn.status === "ACTIVE" && list.today === deadline;
-            return <tr key={pawn.id} className="[&_td]:px-2 [&_td]:py-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800/65">
+            return <tr key={pawn.id} className="[&_td]:px-2 [&_td]:py-1.5 hover:bg-gray-50 dark:hover:bg-night-800/70">
               <td title={pawn.txnNo} className="font-medium">{pawn.txnNo}</td>
               <td title={pawn.customerName}><span className="block max-w-[9rem] truncate">{pawn.customerName}</span></td>
               <td title={pawn.itemName}><span className="block max-w-[13rem] truncate">{pawn.itemName}</span></td>
@@ -213,7 +213,7 @@ export default function PawnsPage() {
               <td className="text-right tabular-nums">{pawn.status === "ACTIVE" ? fmtMoneyPlain(pawnInterestDue(pawn), pawn.currency) : "—"}</td><td>{deadline}</td>
               <td>{overdue ? "Overdue" : due ? "Due today" : STATUS[pawn.status]}</td>
               <td>
-                <Select className="min-h-7! w-28 px-1.5 py-0 text-[11px] sm:text-[11px]" aria-label="Actions" value="" onChange={(event) => {
+                <Select className="h-9! min-h-9! w-28 px-1.5 py-0 text-xs! sm:text-xs!" aria-label="Actions" value="" onChange={(event) => {
                   const kind = event.target.value;
                   if (kind === "VOUCHER") setVoucher(pawn);
                   else if (kind === "TRANSACTIONS") router.push(`/items/pawns/${encodeURIComponent(pawn.id)}/transactions`);
@@ -231,15 +231,15 @@ export default function PawnsPage() {
             </tr>;
           })}
         </Table>
-      ) : <Empty message="No pawns found." />)}
+      ) : <Card><Empty message="No pawns found." actionLabel={wallets.length ? "Accept pawn" : undefined} onAction={() => { setSavingError(""); setIntakeOpen(true); }} /></Card>)}
       {list && (page > 1 || list.total > list.pageSize) && <div className="flex justify-end gap-2">
         <Button variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
         <Button variant="secondary" disabled={page * list.pageSize >= list.total} onClick={() => setPage(page + 1)}>Next</Button>
       </div>}
 
       <Modal open={intakeOpen} onClose={() => { if (!busy) setIntakeOpen(false); }} title="Accept pawn" wide>
-        <form className="space-y-3" onSubmit={recordIntake}>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <form className="space-y-2" onSubmit={recordIntake}>
+          <div className="grid gap-2 sm:grid-cols-2">
             <Input label="Customer name" required maxLength={120} value={form.customerName} onChange={(e) => edit("customerName", e.target.value)} />
             <Input label="Customer phone" type="tel" maxLength={40} value={form.customerPhone} onChange={(e) => edit("customerPhone", e.target.value)} />
             <Input label="Item description" required maxLength={140} value={form.itemName} onChange={(e) => edit("itemName", e.target.value)} />
@@ -254,24 +254,24 @@ export default function PawnsPage() {
             <dt>Early redemption</dt><dd>{list.terms.earlyRateBps / 100}% · <span>Through day</span> {list.terms.earlyDays}</dd>
             <dt>Monthly interest</dt><dd>{list.terms.monthlyRateBps / 100}%</dd>
           </dl>}
-          <label className="block text-sm font-medium">
+          <label className="block text-xs font-medium text-gray-700 dark:text-zinc-300">
             <span>Condition and faults found</span>
-            <textarea required maxLength={1500} rows={3} value={form.condition} onChange={(e) => edit("condition", e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-white/15 dark:bg-zinc-900" />
+            <textarea required maxLength={1500} rows={3} value={form.condition} onChange={(e) => edit("condition", e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm leading-snug outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:focus:ring-brand-500/25" />
           </label>
           <Select label="Payout wallet" required value={form.walletId} onChange={(e) => edit("walletId", e.target.value)}>
             <option value="">Choose wallet</option>
             {wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {wallet.currency} · {me?.branches.find((branch) => branch.id === wallet.branchId)?.name}</option>)}
           </Select>
           {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
-          <div className="flex justify-end"><Button type="submit" disabled={busy || tooHigh}>Accept pawn</Button></div>
+          <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy || tooHigh}>Accept pawn</Button></div>
         </form>
       </Modal>
 
       <Modal open={Boolean(action)} onClose={() => { if (!busy) setAction(null); }} title={action ? ACTION_TITLE[action.kind] : ""}>
-        {action && <form className="space-y-3" onSubmit={submitAction}>
+        {action && <form className="space-y-2" onSubmit={submitAction}>
           <p className="font-medium">{action.pawn.txnNo} · {action.pawn.itemName}</p>
           {collectingInterest && <>
-            <dl className="grid grid-cols-2 gap-2 text-sm">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Redemption deadline</dt><dd>{deadline}</dd>
               <dt>Interest due</dt><dd>{fmtMoneyPlain(interestDue, collectingInterest.currency)}</dd>
               {advanceCredit > 0n && <><dt>Prepaid interest</dt><dd>{fmtMoneyPlain(advanceCredit, collectingInterest.currency)}</dd></>}
@@ -283,14 +283,14 @@ export default function PawnsPage() {
               <Button variant="secondary" disabled={busy || interestDue === 0n} onClick={() => setPaymentAmount(minorToDecimalString(interestDue))}>Full interest</Button>
               <Button variant="secondary" disabled={busy || interestDue === 0n} onClick={() => setPaymentAmount(minorToDecimalString((interestDue + 1n) / 2n))}>Half interest</Button>
             </div>
-            {payment && <dl className="grid grid-cols-2 gap-2 text-sm">
+            {payment && <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Applied to interest</dt><dd>{fmtMoneyPlain(payment.applied, collectingInterest.currency)}</dd>
               <dt>Remaining interest</dt><dd>{fmtMoneyPlain(interestDue - payment.applied, collectingInterest.currency)}</dd>
               {payment.credit > 0n && <><dt>Prepaid interest after payment</dt><dd>{fmtMoneyPlain(advanceCredit + payment.credit, collectingInterest.currency)}</dd></>}
             </dl>}
           </>}
           {action.kind === "REDEEM" && redemption && (
-            <dl className="grid grid-cols-2 gap-2 text-sm">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Remaining principal</dt><dd>{fmtMoneyPlain(redemption.balance, action.pawn.currency)}</dd>
               <dt>Interest</dt><dd>{fmtMoneyPlain(redemption.currentInterest, action.pawn.currency)}</dd>
               <dt>Total to collect</dt><dd className="font-semibold">{fmtMoneyPlain(redemption.balance + redemption.currentInterest, action.pawn.currency)}</dd>
@@ -298,23 +298,23 @@ export default function PawnsPage() {
             </dl>
           )}
           {renewal && <>
-            <dl className="grid grid-cols-2 gap-2 text-sm">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Redemption deadline</dt><dd>{deadline}</dd>
               <dt>New redemption deadline</dt><dd className="font-semibold">{renewal.deadline}</dd>
               <dt>Interest due</dt><dd>{fmtMoneyPlain(renewal.interest, action.pawn.currency)}</dd>
             </dl>
-            {renewal.interest > 0n && <fieldset className="space-y-2 rounded-lg border border-gray-300 p-3 text-sm dark:border-white/15">
+            {renewal.interest > 0n && <fieldset className="space-y-1 rounded-lg border border-gray-300 p-2.5 text-sm dark:border-night-700">
               <legend className="px-1 font-medium">Interest payment</legend>
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 leading-snug">
                 <input type="radio" name="renewal-payment" checked={payInterest} onChange={() => setPayInterest(true)} />
                 <span>Collect interest now</span>
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 leading-snug">
                 <input type="radio" name="renewal-payment" checked={!payInterest} onChange={() => setPayInterest(false)} />
                 <span>Add unpaid interest to the balance</span>
               </label>
             </fieldset>}
-            <dl className="grid grid-cols-2 gap-2 text-sm">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Collect today</dt><dd>{fmtMoneyPlain(payInterest ? renewal.interest : 0n, action.pawn.currency)}</dd>
               <dt>Balance after renewal</dt><dd>{fmtMoneyPlain(renewedBalance, action.pawn.currency)}</dd>
               <dt>Interest for next month</dt><dd>{fmtMoneyPlain(nextInterest, action.pawn.currency)}</dd>
@@ -336,7 +336,7 @@ export default function PawnsPage() {
             <Input label="Reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </>}
           {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
-          <div className="flex justify-end"><Button type="submit" disabled={busy || Boolean(collectingInterest && !payment)} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
+          <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy || Boolean(collectingInterest && !payment)} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
         </form>}
       </Modal>
 

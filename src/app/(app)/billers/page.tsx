@@ -482,18 +482,18 @@ export default function BillersPage() {
         lead={
           <>
             <div className="flex items-center gap-1">
-              <Button size="sm" variant="ghost" onClick={() => setDate(shiftDate(date, -1))} aria-label="Previous day"><ChevronLeft size={16} /></Button>
+              <Button size="sm" variant="ghost" className="min-h-9 min-w-9 shrink-0 px-0" onClick={() => setDate(shiftDate(date, -1))} aria-label="Previous day"><ChevronLeft size={16} /></Button>
               <input
                 type="date"
                 value={date}
                 max={today()}
                 onChange={(e) => e.target.value && setDate(e.target.value)}
-                className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800"
+                className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:focus:border-brand-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100"
               />
-              <Button size="sm" variant="ghost" disabled={date >= today()} onClick={() => setDate(shiftDate(date, 1))} aria-label="Next day"><ChevronRight size={16} /></Button>
-              {date !== today() && <Button size="sm" variant="secondary" onClick={() => setDate(today())}>Today</Button>}
+              <Button size="sm" variant="ghost" className="min-h-9 min-w-9 shrink-0 px-0" disabled={date >= today()} onClick={() => setDate(shiftDate(date, 1))} aria-label="Next day"><ChevronRight size={16} /></Button>
+              {date !== today() && <Button size="sm" variant="secondary" className="min-h-9 shrink-0 whitespace-nowrap" onClick={() => setDate(today())}>Today</Button>}
             </div>
-            <select value={filter} onChange={(e) => setFilter(e.target.value)} className="min-h-9 w-44 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800">
+            <select value={filter} onChange={(e) => setFilter(e.target.value)} className="min-h-9 w-36 min-w-0 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:focus:border-brand-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 sm:w-44">
               <option value="">All billers</option>
               {billers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
@@ -513,40 +513,40 @@ export default function BillersPage() {
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
         <Card className="space-y-0.5 !p-2.5 border-brand-200 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10">
           <div className="text-xs font-medium text-brand-700 dark:text-brand-300">{date === today() ? "Today's sales total" : "Sales total"}</div>
-          <div className="text-lg font-bold tabular-nums">{fmtMoney(summary?.soldFace ?? "0")}</div>
+          <div className="truncate text-base font-bold tabular-nums">{fmtMoney(summary?.soldFace ?? "0")}</div>
           <div className="text-xs text-gray-500 dark:text-zinc-400"><span className="tabular-nums">{summary?.soldCount ?? 0}</span> sales</div>
         </Card>
-        <Card className="space-y-0.5 !p-2.5 border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10">
-          <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Stock value total</div>
-          <div className={`text-lg font-bold tabular-nums ${Number(totalFloat) < 0 ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(totalFloat)}</div>
+        <Card className="space-y-0.5 !p-2.5 border-brand-200 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10">
+          <div className="text-xs font-medium text-brand-700 dark:text-brand-300">Stock value total</div>
+          <div className={`truncate text-base font-bold tabular-nums ${Number(totalFloat) < 0 ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(totalFloat)}</div>
           <div className="text-xs text-gray-500 dark:text-zinc-400">Held with all billers now</div>
         </Card>
         <Card className="space-y-0.5 !p-2.5">
           <div className="text-xs text-gray-500 dark:text-zinc-400">Cash received</div>
-          <div className="text-base font-bold tabular-nums text-green-600 dark:text-green-400">{fmtMoney(summary?.soldCash ?? "0")}</div>
+          <div className="truncate text-base font-bold tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(summary?.soldCash ?? "0")}</div>
         </Card>
         <Card className="space-y-0.5 !p-2.5">
           <div className="text-xs text-gray-500 dark:text-zinc-400">Refilled</div>
-          <div className="text-base font-bold tabular-nums">{fmtMoney(summary?.refillFace ?? "0")}</div>
+          <div className="truncate text-base font-bold tabular-nums">{fmtMoney(summary?.refillFace ?? "0")}</div>
           <div className="text-xs text-gray-500 dark:text-zinc-400">Cash paid <span className="tabular-nums">{fmtMoney(summary?.refillCash ?? "0")}</span></div>
         </Card>
         <Card className="col-span-2 space-y-0.5 !p-2.5 lg:col-span-1">
           <div className="text-xs text-gray-500 dark:text-zinc-400">Margin</div>
-          <div className={`text-base font-bold tabular-nums ${Number(summary?.profit ?? 0) < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}>{fmtMoney(summary?.profit ?? "0")}</div>
+          <div className={`text-base font-bold tabular-nums ${Number(summary?.profit ?? 0) < 0 ? "text-red-600 dark:text-red-400" : "text-brand-600 dark:text-brand-300"}`}>{fmtMoney(summary?.profit ?? "0")}</div>
         </Card>
       </div>
 
       {billers.length > 0 && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           {billers.some((b) => b.type === "TOPUP_CARD") && (
-            <button type="button" onClick={openReport} className="mr-auto rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:border-white/15 dark:hover:bg-brand-500/10">
+            <button type="button" onClick={openReport} className="mr-auto inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:border-night-700 dark:bg-night-800 dark:text-brand-300 dark:hover:bg-brand-500/10">
               Card report
             </button>
           )}
-          <div className="inline-flex rounded-lg border border-gray-200 p-0.5 text-xs font-medium dark:border-white/15">
+          <div className="inline-flex rounded-lg bg-gray-100 p-0.5 text-xs font-medium dark:bg-night-800">
             {([["cards", "Cards view"], ["table", "Table view"]] as const).map(([v, label]) => (
               <button key={v} type="button" onClick={() => chooseView(v)}
-                className={cn("rounded-md px-2.5 py-1", billerView === v ? "bg-navy-800 text-white dark:bg-brand-600 dark:text-white" : "text-gray-600 dark:text-zinc-300")}>
+                className={cn("min-h-9 whitespace-nowrap rounded-md px-2.5 py-1 transition", billerView === v ? "bg-brand-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900 dark:text-zinc-300 dark:hover:text-zinc-50")}>
                 {label}
               </button>
             ))}
@@ -559,12 +559,12 @@ export default function BillersPage() {
         <Table headers={["Biller", "Type", "Deal", "Balance", "Cards left", ""]} rightAlign={[3]} csv="billers" grid>
           {billers.map((b) => (
             <tr key={b.id} className={cn(!b.active && "opacity-60")}>
-              <td className="px-3 py-2 font-medium"><span className="flex items-center gap-2"><BrandChip name={b.name} logo={b.logoUrl} color={b.color} size="sm" />{b.name}{!b.active && <span className="ml-1 text-xs text-gray-500 dark:text-zinc-400">off</span>}</span></td>
-              <td className="px-3 py-2 text-sm"><BillerKindTag type={b.type} /></td>
-              <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{dealLabel(b).join(" · ") || "—"}</td>
-              <td className={cn("px-3 py-2 text-right font-semibold tabular-nums", Number(b.currentBalance) < 0 && "text-red-600 dark:text-red-400")}>{fmtMoney(b.currentBalance)}</td>
-              <td className="px-3 py-2 text-xs tabular-nums">{b.type === "TOPUP_CARD" && onHand[b.id] && Object.keys(onHand[b.id]).length > 0 ? cardsLabel(onHand[b.id]) : "—"}</td>
-              <td className="px-3 py-2">
+              <td className="px-2.5 py-1.5 font-medium"><span className="flex items-center gap-2"><BrandChip name={b.name} logo={b.logoUrl} color={b.color} size="sm" />{b.name}{!b.active && <span className="ml-1 text-xs text-gray-500 dark:text-zinc-400">off</span>}</span></td>
+              <td className="px-2.5 py-1.5 text-sm"><BillerKindTag type={b.type} /></td>
+              <td className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{dealLabel(b).join(" · ") || "—"}</td>
+              <td className={cn("px-2.5 py-1.5 text-right font-semibold tabular-nums", Number(b.currentBalance) < 0 && "text-red-600 dark:text-red-400")}>{fmtMoney(b.currentBalance)}</td>
+              <td className="px-2.5 py-1.5 text-xs tabular-nums">{b.type === "TOPUP_CARD" && onHand[b.id] && Object.keys(onHand[b.id]).length > 0 ? cardsLabel(onHand[b.id]) : "—"}</td>
+              <td className="px-2.5 py-1.5">
                 {hasPerm("biller.trade") && b.active && (
                   <div className="flex justify-end gap-1">
                     <Button size="sm" onClick={() => startTrade(b, "SALE")}>Sell</Button>
@@ -578,7 +578,7 @@ export default function BillersPage() {
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {billers.map((b) => (
-            <Card key={b.id} className={cn("space-y-1.5 !p-2.5", soldFrom.has(b.id) && "!border-emerald-200/80 !bg-emerald-50/50 dark:!border-emerald-900/50 dark:!bg-emerald-950/20")}>
+            <Card key={b.id} className={cn("space-y-1.5 !p-2.5", soldFrom.has(b.id) && "!border-brand-200/80 !bg-brand-50/50 dark:!border-brand-500/30 dark:!bg-brand-500/10")}>
               <div className="flex items-center gap-1.5">
                 <BrandChip name={b.name} logo={b.logoUrl} color={b.color} />
                 <div className="min-w-0 flex-1">
@@ -593,7 +593,7 @@ export default function BillersPage() {
                     type="button"
                     aria-label={`Edit ${b.name}`}
                     title="Edit"
-                    className="shrink-0 rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-800 dark:hover:text-zinc-100 dark:hover:bg-zinc-800"
+                    className="grid min-h-9 min-w-9 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-800 dark:hover:text-zinc-100 dark:hover:bg-night-800"
                     onClick={() => { setRating(b); setRates({ name: b.name, sellPercent: b.sellPercent ? String(b.sellPercent) : "", refillPercent: b.refillPercent ? String(b.refillPercent) : "", refillMode: b.refillMode === "BONUS" ? "BONUS" : "DISCOUNT", logoUrl: b.logoUrl ?? null, color: b.color ?? null }); }}
                   >
                     <Pencil size={13} />
@@ -604,7 +604,7 @@ export default function BillersPage() {
                 {fmtMoney(b.currentBalance)}
               </div>
               {b.type === "TOPUP_CARD" && (onHand[b.id] || hasPerm("biller.manage")) && cardsOpen !== b.id && (
-                <button type="button" onClick={() => setCardsOpen(b.id)} className="text-[11px] text-gray-500 dark:text-zinc-400 hover:text-brand-600 dark:hover:text-brand-300">
+                <button type="button" onClick={() => setCardsOpen(b.id)} className="inline-flex min-h-9 items-center text-[11px] font-medium text-gray-500 dark:text-zinc-400 hover:text-brand-600 dark:hover:text-brand-300">
                   {`Cards${onHand[b.id] ? ` · ${Object.values(onHand[b.id]).reduce((a, n) => a + n, 0)}` : ""} ▾`}
                 </button>
               )}
@@ -617,16 +617,16 @@ export default function BillersPage() {
                       : <span className="text-gray-400">No cards counted</span>}
                   </div>
                   {hasPerm("biller.manage") && (
-                    <button type="button" className="shrink-0 text-brand-600 dark:text-brand-300 hover:underline"
+                    <button type="button" className="inline-flex min-h-9 shrink-0 items-center px-1 font-medium text-brand-600 dark:text-brand-300 hover:underline"
                       onClick={(e) => { e.stopPropagation(); setCounting(b); setCountForm(Object.fromEntries(cardAmounts.map((a) => [String(a), String(Math.max(0, onHand[b.id]?.[a] ?? 0) || "")]))); }}>Count</button>
                   )}
                 </div>
               )}
               {hasPerm("biller.trade") && b.active && (
                 <div className="flex flex-wrap gap-1 text-xs font-medium">
-                  <button type="button" onClick={() => startTrade(b, "SALE")} className="h-7 flex-1 whitespace-nowrap rounded-md bg-brand-600 px-2 text-white hover:bg-brand-700">Sell</button>
-                  <button type="button" onClick={() => startTrade(b, "TOPUP")} className="h-7 flex-1 whitespace-nowrap rounded-md border border-gray-300 px-2 text-gray-700 hover:bg-gray-50 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-zinc-800">Buy float</button>
-                  {editMode && <button type="button" onClick={() => startTrade(b, "ADJUST")} className="h-7 flex-1 whitespace-nowrap rounded-md border border-gray-300 px-2 text-gray-700 hover:bg-gray-50 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-zinc-800">Adjust</button>}
+                  <button type="button" onClick={() => startTrade(b, "SALE")} className="h-9 flex-1 whitespace-nowrap rounded-lg bg-brand-600 px-2 font-medium text-white transition hover:bg-brand-700 active:scale-[0.98]">Sell</button>
+                  <button type="button" onClick={() => startTrade(b, "TOPUP")} className="h-9 flex-1 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2 font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] dark:border-night-700 dark:bg-night-800 dark:text-zinc-200 dark:hover:bg-night-750">Buy float</button>
+                  {editMode && <button type="button" onClick={() => startTrade(b, "ADJUST")} className="h-9 flex-1 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2 font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] dark:border-night-700 dark:bg-night-800 dark:text-zinc-200 dark:hover:bg-night-750">Adjust</button>}
                 </div>
               )}
             </Card>
@@ -647,27 +647,27 @@ export default function BillersPage() {
               key={k}
               type="button"
               onClick={() => setHistoryKind(k)}
-              className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium", historyKind === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200")}
+              className={cn("flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition active:scale-[0.98]", historyKind === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:border-night-700")}
             >
               <span>{label}</span>
-              <span className={cn("rounded-full px-1.5 text-xs tabular-nums", historyKind === k ? "bg-white/25" : "bg-gray-100 dark:bg-zinc-800")}>{rows.length}</span>
+              <span className={cn("rounded-full px-1.5 text-xs tabular-nums", historyKind === k ? "bg-white/25" : "bg-gray-100 dark:bg-night-800")}>{rows.length}</span>
               {k !== "ALL" && live.length > 0 && <span className="text-xs tabular-nums opacity-80">{fmtMoney(face.toString())}</span>}
             </button>
           );
         })}
       </div>
       {historyKind === "SALE" && summary?.cards && summary.cards.length > 0 && !soldCardsOpen && (
-        <button type="button" onClick={() => setSoldCardsOpen(true)} className="text-sm text-brand-600 dark:text-brand-300 hover:underline">
+        <button type="button" onClick={() => setSoldCardsOpen(true)} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-600 dark:text-brand-300 hover:underline">
           {`Cards sold on this day · ${summary.cards.reduce((a, b) => a + b.cards.reduce((x, c) => x + c.count, 0), 0)} ▾`}
         </button>
       )}
       {historyKind === "SALE" && summary?.cards && summary.cards.length > 0 && soldCardsOpen && (
-        <Card className="p-3">
-          <button type="button" onClick={() => setSoldCardsOpen(false)} className="mb-1.5 text-sm font-semibold">Cards sold on this day ▴</button>
+        <Card className="!p-3">
+          <button type="button" onClick={() => setSoldCardsOpen(false)} className="mb-1 inline-flex min-h-9 items-center text-sm font-semibold">Cards sold on this day ▴</button>
           <div className="space-y-1 text-sm">
             {summary.cards.map((b) => (
               <div key={b.billerId} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <span className="min-w-24 font-medium">{b.billerName}</span>
+                <span className="min-w-20 font-medium">{b.billerName}</span>
                 {b.cards.map((c) => (
                   <span key={c.amount} className="tabular-nums">{`${c.amount.toLocaleString("en-US")} × ${c.count}`}</span>
                 ))}
@@ -697,32 +697,32 @@ export default function BillersPage() {
         >
           {rows.map((t) => (
             <tr key={t.id} className={t.voidedAt ? "text-gray-400 line-through decoration-gray-400" : ""}>
-              <td className="px-3 py-2.5">
+              <td className="px-2.5 py-1.5">
                 <div className="font-mono text-xs">{t.txnNo}</div>
                 <div className="text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(t.createdAt)}</div>
               </td>
-              <td className="px-3 py-2.5">
+              <td className="px-2.5 py-1.5">
                 <div>{t.biller.name}</div>
                 {t.kind === "SALE" && channelOfSale(t.channel, t.biller.type) && <div className="text-xs text-gray-500 dark:text-zinc-400">{channelOfSale(t.channel, t.biller.type) === "ELOAD" ? "Eload" : "TOPUP"}</div>}
                 {t.customerPhone && <div className="text-xs text-gray-500 dark:text-zinc-400">{t.customerPhone}</div>}
                 {!all && t.voidedAt && <div className="text-xs font-semibold text-red-600 dark:text-red-400 no-underline" title={t.voidReason ?? ""}>Voided</div>}
               </td>
               {all ? (
-                <td className="px-3 py-2.5 text-sm">
+                <td className="px-2.5 py-1.5 text-sm">
                   {KIND_LABEL[t.kind] ?? t.kind}
                   {t.voidedAt && <div className="inline-block text-xs font-semibold text-red-600 dark:text-red-400" title={t.voidReason ?? ""}>&nbsp;Voided</div>}
                 </td>
               ) : null}
-              <td className="px-3 py-2.5 text-right tabular-nums">
+              <td className="px-2.5 py-1.5 text-right tabular-nums">
                 {fmtMoney(t.faceAmount)}
                 {readCards(t.cards) && <div className="text-xs text-gray-500 dark:text-zinc-400">{cardsLabel(readCards(t.cards)!)}</div>}
               </td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(t.cashAmount)}</td>
-              <td className={`px-3 py-2.5 text-right tabular-nums ${Number(t.profit) < 0 ? "text-red-600 dark:text-red-400" : Number(t.profit) > 0 ? "text-green-600 dark:text-green-400" : "text-gray-400"}`}>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(t.cashAmount)}</td>
+              <td className={`px-2.5 py-1.5 text-right tabular-nums ${Number(t.profit) < 0 ? "text-red-600 dark:text-red-400" : Number(t.profit) > 0 ? "text-brand-600 dark:text-brand-300" : "text-gray-400"}`}>
                 {fmtMoney(t.profit)}
               </td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(t.balanceAfter)}</td>
-              <td className="px-3 py-2.5 text-right">
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(t.balanceAfter)}</td>
+              <td className="px-2.5 py-1.5 text-right">
                 {!t.voidedAt && !t.biller.deletedAt && hasPerm("biller.trade") && (
                   <Button size="sm" variant="ghost" onClick={() => { setVoiding(t); setVoidReason(""); }}>Void</Button>
                 )}
@@ -738,26 +738,26 @@ export default function BillersPage() {
       <div className="space-y-2 pt-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <h2 className="mr-auto text-sm font-semibold">လက်ကျန် Audit နှင့် အစီရင်ခံစာ</h2>
-          <a className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:border-white/15 dark:hover:bg-brand-500/10"
+          <a className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:border-night-700 dark:bg-night-800 dark:text-brand-300 dark:hover:bg-brand-500/10"
             href={`/api/v1/billers/audit/export?format=csv&from=${auditFrom}&to=${auditTo}${filter ? `&billerId=${filter}` : ""}`}>CSV ဒေါင်းလုဒ်</a>
-          <a className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:border-white/15 dark:hover:bg-brand-500/10"
+          <a className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:border-night-700 dark:bg-night-800 dark:text-brand-300 dark:hover:bg-brand-500/10"
             href={`/api/v1/billers/audit/export?format=xlsx&from=${auditFrom}&to=${auditTo}${filter ? `&billerId=${filter}` : ""}`}>Excel ဒေါင်းလုဒ်</a>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
           <input type="date" aria-label="မှ" value={auditFrom} max={auditTo} onChange={(e) => e.target.value && setAuditFrom(e.target.value)}
-            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 dark:border-white/15 dark:bg-zinc-800" />
+            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:focus:border-brand-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100" />
           <span className="text-gray-400">–</span>
           <input type="date" aria-label="ထိ" value={auditTo} max={today()} onChange={(e) => e.target.value && setAuditTo(e.target.value)}
-            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 dark:border-white/15 dark:bg-zinc-800" />
+            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:focus:border-brand-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100" />
           <select aria-label="အမျိုးအစား" value={auditKind} onChange={(e) => setAuditKind(e.target.value)}
-            className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 dark:border-white/15 dark:bg-zinc-800">
+            className="min-h-9 min-w-0 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:focus:border-brand-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100">
             <option value="">အမျိုးအစား အားလုံး</option>
             <option value="TOPUP">လက်ကျန် ဖြည့်ခြင်း</option>
             <option value="SALE">ရောင်းချခြင်း</option>
             <option value="ADJUST">ပြင်ဆင်ခြင်း</option>
           </select>
           <input type="search" aria-label="ရှာရန်" placeholder="နံပါတ်၊ မှတ်ချက်၊ ဖုန်း ရှာရန်" value={auditQ} onChange={(e) => setAuditQ(e.target.value)}
-            className="min-h-9 min-w-40 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 dark:border-white/15 dark:bg-zinc-800 sm:max-w-64" />
+            className="min-h-9 min-w-40 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:focus:border-brand-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 sm:max-w-64" />
         </div>
         {reportRows.length > 0 && (
           <Table grid dense csv={false} rightAlign={[1, 2, 3, 4, 5, 6, 7]}
@@ -766,7 +766,7 @@ export default function BillersPage() {
               <tr key={r.billerId}>
                 <td className="px-2 py-1.5 font-medium">{r.name}<span className="ml-1 text-xs text-gray-400">{r.count} ကြိမ်</span></td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(r.opening)}</td>
-                <td className="px-2 py-1.5 text-right tabular-nums text-green-600 dark:text-green-400">{fmtMoney(r.topups)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(r.topups)}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums text-amber-600 dark:text-amber-400">{fmtMoney(r.sales)}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(r.commission)}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(r.adjustments)}</td>
@@ -797,7 +797,7 @@ export default function BillersPage() {
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-medium">{r.billerName}</span>
                   <span className="text-xs text-gray-500 dark:text-zinc-400">{AUDIT_KIND_MM[r.kind] ?? r.kind}</span>
-                  <span className={cn("ml-auto font-semibold tabular-nums", BigInt(r.delta) < 0n ? "text-amber-600 dark:text-amber-400" : "text-green-600 dark:text-green-400")}>
+                  <span className={cn("ml-auto font-semibold tabular-nums", BigInt(r.delta) < 0n ? "text-amber-600 dark:text-amber-400" : "text-brand-600 dark:text-brand-300")}>
                     {BigInt(r.delta) > 0n ? "+" : ""}{fmtMoney(r.delta)}
                   </span>
                 </div>
@@ -843,29 +843,29 @@ export default function BillersPage() {
                 headers={["Biller", "Card", "Opening", "Bought", "Total", "Sold", "Left", "Cost", "Sales", "Margin"]}>
                 {report.map((r) => (
                   <tr key={`${r.billerId}-${r.amount}`}>
-                    <td className="px-3 py-2 font-medium">{r.billerName}</td>
-                    <td className="px-3 py-2 tabular-nums">{r.amount.toLocaleString("en-US")}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.opening}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.bought || ""}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.opening + r.bought}</td>
-                    <td className="px-3 py-2 text-right font-medium tabular-nums text-amber-600 dark:text-amber-400">{r.sold || ""}</td>
-                    <td className={cn("px-3 py-2 text-right font-bold tabular-nums", r.closing < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400")}>{r.closing}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-zinc-400">{r.cost ? fmtMoney(r.cost) : ""}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{BigInt(r.sales) ? fmtMoney(r.sales) : ""}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{BigInt(r.profit) ? fmtMoney(r.profit) : ""}</td>
+                    <td className="px-2.5 py-1.5 font-medium">{r.billerName}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums">{r.amount.toLocaleString("en-US")}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{r.opening}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{r.bought || ""}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{r.opening + r.bought}</td>
+                    <td className="px-2.5 py-1.5 text-right font-medium tabular-nums text-amber-600 dark:text-amber-400">{r.sold || ""}</td>
+                    <td className={cn("px-2.5 py-1.5 text-right font-bold tabular-nums", r.closing < 0 ? "text-red-600 dark:text-red-400" : "text-brand-600 dark:text-brand-300")}>{r.closing}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-gray-500 dark:text-zinc-400">{r.cost ? fmtMoney(r.cost) : ""}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{BigInt(r.sales) ? fmtMoney(r.sales) : ""}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-brand-600 dark:text-brand-300">{BigInt(r.profit) ? fmtMoney(r.profit) : ""}</td>
                   </tr>
                 ))}
                 <tr className="font-bold">
-                  <td className="px-3 py-2">Total</td>
-                  <td className="px-3 py-2"></td>
-                  <td className="px-3 py-2"></td>
-                  <td className="px-3 py-2 text-right tabular-nums">{sum("bought") || ""}</td>
-                  <td className="px-3 py-2"></td>
-                  <td className="px-3 py-2 text-right tabular-nums text-amber-600 dark:text-amber-400">{sum("sold")}</td>
-                  <td className="px-3 py-2"></td>
-                  <td className="px-3 py-2"></td>
-                  <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(money("sales"))}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{fmtMoney(money("profit"))}</td>
+                  <td className="px-2.5 py-1.5">Total</td>
+                  <td className="px-2.5 py-1.5"></td>
+                  <td className="px-2.5 py-1.5"></td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{sum("bought") || ""}</td>
+                  <td className="px-2.5 py-1.5"></td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums text-amber-600 dark:text-amber-400">{sum("sold")}</td>
+                  <td className="px-2.5 py-1.5"></td>
+                  <td className="px-2.5 py-1.5"></td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(money("sales"))}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(money("profit"))}</td>
                 </tr>
               </Table>
               <p className="text-xs text-gray-500 dark:text-zinc-400">{"Opening is the last count plus cards bought and less cards sold before this day. Only sales and float bought by tapping cards are counted. Cost is by the biller's refill deal."}</p>
@@ -881,20 +881,24 @@ export default function BillersPage() {
         </>}>
         <div className="space-y-3">
           <p className="text-xs text-gray-500 dark:text-zinc-400">Type how many of each card you have now. From here on, cards bought are added and cards sold are taken off. Money and the balance are not changed.</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2">
             {cardAmounts.map((a) => (
               <Input key={a} label={`${a.toLocaleString("en-US")} cards`} inputMode="numeric" value={countForm[String(a)] ?? ""}
                 onChange={(e) => setCountForm({ ...countForm, [String(a)]: e.target.value.replace(/[^0-9]/g, "") })} />
             ))}
           </div>
-          <div className="flex justify-between rounded-lg bg-gray-50 p-2 text-sm font-semibold dark:bg-zinc-800">
+          <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-sm font-semibold dark:bg-night-800">
             <span>Total</span>
             <span className="tabular-nums">{`${Object.entries(countForm).reduce((t, [k, v]) => t + Number(k) * (Number(v) || 0), 0).toLocaleString("en-US")} MMK`}</span>
           </div>
         </div>
       </Modal>
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title="New biller">
+      <Modal open={showNew} onClose={() => setShowNew(false)} title="New biller"
+        footer={<>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button onClick={create} disabled={busy || !form.name.trim()}>{busy ? "Saving…" : "Add"}</Button>
+        </>}>
         <div className="space-y-3">
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Mytel" />
           <Select label="Type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
@@ -909,11 +913,11 @@ export default function BillersPage() {
             onChange={(e) => setForm({ ...form, openingBalance: e.target.value })}
             placeholder="0"
           />
-          <button type="button" onClick={() => setNewMore(!newMore)} className="text-sm text-brand-600 dark:text-brand-300 hover:underline">
+          <button type="button" onClick={() => setNewMore(!newMore)} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-600 dark:text-brand-300 hover:underline">
             {newMore ? "Commission & notes ▴" : "Commission & notes ▾"}
           </button>
           {newMore && (
-            <div className="space-y-3 rounded-lg border border-gray-200 p-3 dark:border-white/10">
+            <div className="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-night-750">
               <p className="text-xs text-gray-500 dark:text-zinc-400">
                 Float held now is what the operator is holding for this shop today. A minus figure is fine if the
                 shop has sold ahead of paying.
@@ -922,10 +926,6 @@ export default function BillersPage() {
               <Input label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </div>
           )}
-          <div className="flex justify-end gap-2 pt-1">
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button onClick={create} disabled={busy || !form.name.trim()}>{busy ? "Saving…" : "Add"}</Button>
-          </div>
         </div>
       </Modal>
 
@@ -933,24 +933,28 @@ export default function BillersPage() {
         open={Boolean(trading)}
         onClose={() => setTrading(null)}
         title={trading ? `${trading.biller.name} — ${KIND_LABEL[trading.kind]}` : ""}
+        footer={trading && (<>
+          <Button variant="secondary" onClick={() => setTrading(null)}>Cancel</Button>
+          <Button onClick={saveTrade} disabled={busy || !amountOk || (trading.kind !== "ADJUST" && cash > 0 && !trade.walletId)}>{busy ? "Saving…" : "Save"}</Button>
+        </>)}
       >
         {trading && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-zinc-800/60">
+            <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-sm dark:bg-night-800/60">
               <span className="text-gray-500 dark:text-zinc-400">Balance now</span>
               <b className="tabular-nums">{fmtMoney(trading.biller.currentBalance)}</b>
             </div>
             {trading.kind === "SALE" && (
               <div role="radiogroup" aria-label="Type" className="flex gap-2">
                 {(["ELOAD", "TOPUP"] as const).map((channel) => (
-                  <label key={channel} className={cn("flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium", trade.channel === channel ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" : "border-gray-300 dark:border-white/15")}>
-                    <input type="radio" name="sale-channel" className="h-4 w-4" checked={trade.channel === channel} onChange={() => setTrade({ ...trade, channel })} />
+                  <label key={channel} className={cn("flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium", trade.channel === channel ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" : "border-gray-300 dark:border-night-700")}>
+                    <input type="radio" name="sale-channel" className="size-4 shrink-0 cursor-pointer accent-brand-600" checked={trade.channel === channel} onChange={() => setTrade({ ...trade, channel })} />
                     {channel === "ELOAD" ? "Eload" : "TOPUP"}
                   </label>
                 ))}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <Input
                 label={trading.kind === "SALE" ? "Sold amount" : trading.kind === "TOPUP" ? "Balance added" : "Correct by"}
                 value={trade.faceAmount}
@@ -972,7 +976,7 @@ export default function BillersPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {cardAmounts.map((a) => (
                     <button key={a} type="button" onClick={() => tapCard(a, 1)}
-                      className="min-h-9 rounded-lg border border-brand-300 bg-brand-50 px-3 text-sm font-semibold tabular-nums text-brand-700 hover:bg-brand-100 dark:border-brand-500/30 dark:hover:bg-brand-500/20 dark:bg-brand-500/10 dark:text-brand-300">
+                      className="min-h-9 whitespace-nowrap rounded-lg border border-brand-300 bg-brand-50 px-2.5 text-sm font-semibold tabular-nums text-brand-700 transition hover:bg-brand-100 active:scale-[0.98] dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300 dark:hover:bg-brand-500/20">
                       {`+${a.toLocaleString("en-US")}`}
                       {onHand[trading.biller.id]?.[a] !== undefined && (
                         <span className={cn("ml-1 text-[11px] font-normal", (onHand[trading.biller.id][a] ?? 0) - (trading.kind === "SALE" ? trade.cards[a] ?? 0 : 0) < 0 ? "text-red-600 dark:text-red-400" : "opacity-70")}>
@@ -985,7 +989,7 @@ export default function BillersPage() {
                     <button type="button" onClick={() => { onAmount(""); setTrade((t) => ({ ...t, cards: {} })); }} className="min-h-9 px-2 text-xs text-gray-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400">Clear</button>
                   )}
                   {hasPerm("biller.manage") && cardsText === null && (
-                    <button type="button" onClick={() => setCardsText(cardAmounts.join(", "))} className="ml-auto text-xs text-brand-600 dark:text-brand-300">Edit cards</button>
+                    <button type="button" onClick={() => setCardsText(cardAmounts.join(", "))} className="ml-auto inline-flex min-h-9 items-center px-1 text-xs font-medium text-brand-600 dark:text-brand-300 hover:underline">Edit cards</button>
                   )}
                 </div>
                 {cardsText !== null && (
@@ -1001,7 +1005,7 @@ export default function BillersPage() {
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {Object.entries(trade.cards).sort((x, y) => Number(x[0]) - Number(y[0])).map(([amount, n]) => (
                       <button key={amount} type="button" onClick={() => tapCard(Number(amount), -1)} title="Take one back"
-                        className="rounded-full bg-gold-400/20 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                        className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-800 transition active:scale-[0.98] dark:bg-amber-500/10 dark:text-amber-300">
                         {`${Number(amount).toLocaleString("en-US")} × ${n}`} <span className="opacity-60">−</span>
                       </button>
                     ))}
@@ -1020,7 +1024,7 @@ export default function BillersPage() {
             )}
             {trading.kind !== "ADJUST" && (
               <>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
                   <Input
                     label={trading.kind === "TOPUP" ? "Cash paid" : "Cash received"}
                     value={trade.cashTouched ? trade.cashAmount : (face > 0 ? String(autoCash) : "")}
@@ -1038,19 +1042,19 @@ export default function BillersPage() {
                 {trading.kind === "SALE" && commission > 0 && (
                   <div className="flex justify-between text-sm">
                     <span>Commission back to balance</span>
-                    <b className="tabular-nums text-green-600 dark:text-green-400">+{commission.toLocaleString()}</b>
+                    <b className="tabular-nums text-brand-600 dark:text-brand-300">+{commission.toLocaleString()}</b>
                   </div>
                 )}
                 {trading.kind === "TOPUP" && refillRate > 0 && face > 0 && (
                   <div className="flex justify-between text-sm">
                     <span>{bonus ? "Bonus added to balance" : "Discount on cash"}</span>
-                    <b className="tabular-nums text-green-600 dark:text-green-400">{(face - cash).toLocaleString()}</b>
+                    <b className="tabular-nums text-brand-600 dark:text-brand-300">{(face - cash).toLocaleString()}</b>
                   </div>
                 )}
                 {margin !== 0 && (
                   <div className="flex justify-between text-sm">
                     <span>{trading.kind === "SALE" && margin > 0 ? "Profit (added to income as Bill Profit)" : "Margin on this trade"}</span>
-                    <b className={`tabular-nums ${margin < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}>
+                    <b className={`tabular-nums ${margin < 0 ? "text-red-600 dark:text-red-400" : "text-brand-600 dark:text-brand-300"}`}>
                       {fmtMoney(String(Math.round(margin * 100)))}
                     </b>
                   </div>
@@ -1064,36 +1068,36 @@ export default function BillersPage() {
             {trading.kind === "TOPUP" && floatAlways && (
               <p className="text-xs text-gray-500 dark:text-zinc-400">The cash paid is added to expense automatically. <button type="button" className="text-brand-600 dark:text-brand-300" onClick={askAgain}>Ask me instead</button></p>
             )}
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="secondary" onClick={() => setTrading(null)}>Cancel</Button>
-              <Button onClick={saveTrade} disabled={busy || !amountOk || (trading.kind !== "ADJUST" && cash > 0 && !trade.walletId)}>{busy ? "Saving…" : "Save"}</Button>
-            </div>
           </div>
         )}
       </Modal>
 
       <OtherDayConfirm date={askDate} busy={busy} onCancel={() => setAskDate(null)} onConfirm={() => void applyTrade()} />
 
-      <Modal open={Boolean(floatAsk)} onClose={() => setFloatAsk(null)} title="Add to expense?">
+      <Modal open={Boolean(floatAsk)} onClose={() => setFloatAsk(null)} title="Add to expense?"
+        footer={floatAsk && (<>
+          <Button variant="secondary" onClick={() => setFloatAsk(null)}>No</Button>
+          <Button onClick={() => addFloatExpense(floatAsk)}>Yes, add to expense</Button>
+        </>)}>
         {floatAsk && (
           <div className="space-y-3">
             <p className="text-sm">
               {`Add ${fmtMoney(floatAsk.cash)} paid for ${floatAsk.biller} float (${floatAsk.txnNo}) to expense as Daily Bill Expense?`}
             </p>
             <p className="text-xs text-gray-500 dark:text-zinc-400">The money already left the wallet with this purchase; this only records it as an expense, so it is not taken out twice. Reports then count top-up cost from your float purchases.</p>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={rememberFloat} onChange={(e) => setRememberFloat(e.target.checked)} />
+            <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5 shrink-0 cursor-pointer accent-brand-600" checked={rememberFloat} onChange={(e) => setRememberFloat(e.target.checked)} />
               Always add, don&apos;t ask again
             </label>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setFloatAsk(null)}>No</Button>
-              <Button onClick={() => addFloatExpense(floatAsk)}>Yes, add to expense</Button>
-            </div>
           </div>
         )}
       </Modal>
 
-      <Modal open={Boolean(voiding)} onClose={() => setVoiding(null)} title={`Void ${voiding?.txnNo ?? ""}`}>
+      <Modal open={Boolean(voiding)} onClose={() => setVoiding(null)} title={`Void ${voiding?.txnNo ?? ""}`}
+        footer={voiding && (<>
+          <Button variant="secondary" onClick={() => setVoiding(null)}>Close</Button>
+          <Button variant="danger" onClick={applyVoid} disabled={busy || voidReason.trim().length < 3}>{busy ? "Saving…" : "Void"}</Button>
+        </>)}>
         {voiding && (
           <div className="space-y-3">
             <p className="text-sm text-gray-600 dark:text-zinc-300">
@@ -1101,15 +1105,17 @@ export default function BillersPage() {
             </p>
             <p className="text-xs text-gray-500 dark:text-zinc-400">The balance and the cash go back as they were. The record stays in the list, crossed out.</p>
             <Input label="Reason (required)" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder="Wrong amount" />
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setVoiding(null)}>Close</Button>
-              <Button variant="danger" onClick={applyVoid} disabled={busy || voidReason.trim().length < 3}>{busy ? "Saving…" : "Void"}</Button>
-            </div>
           </div>
         )}
       </Modal>
 
-      <Modal open={Boolean(removing)} onClose={() => setRemoving(null)} title={`Delete ${removing?.name ?? ""}`}>
+      <Modal open={Boolean(removing)} onClose={() => setRemoving(null)} title={`Delete ${removing?.name ?? ""}`}
+        footer={removing && (<>
+          <Button variant="secondary" onClick={() => setRemoving(null)}>Cancel</Button>
+          <Button variant="danger" onClick={removeBiller} disabled={busy}>
+            {busy ? "Saving…" : Number(removing.currentBalance) !== 0 ? "Set to 0 and delete" : "Delete"}
+          </Button>
+        </>)}>
         {removing && (
           <div className="space-y-3">
             {Number(removing.currentBalance) !== 0 ? (
@@ -1119,33 +1125,24 @@ export default function BillersPage() {
             ) : (
               <p className="text-sm text-gray-600 dark:text-zinc-300">The biller is removed from the list. Its past movements stay in the records.</p>
             )}
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setRemoving(null)}>Cancel</Button>
-              <Button variant="danger" onClick={removeBiller} disabled={busy}>
-                {busy ? "Saving…" : Number(removing.currentBalance) !== 0 ? "Set to 0 and delete" : "Delete"}
-              </Button>
-            </div>
           </div>
         )}
       </Modal>
 
-      <Modal open={Boolean(rating)} onClose={() => setRating(null)} title="Edit biller">
+      <Modal open={Boolean(rating)} onClose={() => setRating(null)} title="Edit biller"
+        footer={rating && (<>
+          <button type="button" onClick={() => { setRemoving(rating); setRating(null); }}
+            className="mr-auto inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10">
+            <Trash2 size={15} />Delete biller
+          </button>
+          <Button variant="secondary" onClick={() => setRating(null)}>Cancel</Button>
+          <Button onClick={saveRates} disabled={busy || !rates.name.trim()}>{busy ? "Saving…" : "Save"}</Button>
+        </>)}>
         <div className="space-y-3">
           <Input label="Name" value={rates.name} onChange={(e) => setRates({ ...rates, name: e.target.value })} />
           <LogoPicker name={rates.name} value={rates.logoUrl} onChange={(logoUrl) => setRates({ ...rates, logoUrl })} />
           {!rates.logoUrl && <ColorPicker value={rates.color} onChange={(color) => setRates({ ...rates, color })} />}
           <DealFields value={rates} onChange={(v) => setRates({ ...rates, ...v })} />
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => { setRemoving(rating); setRating(null); }}
-              className="mr-auto flex items-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
-            >
-              <Trash2 size={15} />Delete biller
-            </button>
-            <Button variant="secondary" onClick={() => setRating(null)}>Cancel</Button>
-            <Button onClick={saveRates} disabled={busy || !rates.name.trim()}>{busy ? "Saving…" : "Save"}</Button>
-          </div>
         </div>
       </Modal>
     </div>
@@ -1178,7 +1175,7 @@ function DealFields({ value, onChange }: { value: Deal; onChange: (v: Partial<De
     }
   }
   return (
-    <div className="space-y-3 rounded-lg border border-gray-200 p-3 dark:border-white/15">
+    <div className="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-night-750">
       <div>
         <Input label="Sell commission %" value={value.sellPercent} inputMode="decimal" placeholder="0" onChange={(e) => onChange({ sellPercent: e.target.value })} />
         <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
@@ -1200,20 +1197,20 @@ function DealFields({ value, onChange }: { value: Deal; onChange: (v: Partial<De
             }} />
           </div>
         ) : (
-          <button type="button" className="mt-1 text-xs font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setSellCalc({ sold: "", back: "" })}>
+          <button type="button" className="mt-0.5 inline-flex min-h-9 items-center text-xs font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setSellCalc({ sold: "", back: "" })}>
             Work out % from amounts
           </button>
         )}
       </div>
       <div className="space-y-2">
-        <span className="text-sm font-medium">Refill</span>
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-xs dark:bg-zinc-800">
+        <span className="block text-xs font-medium text-gray-700 dark:text-zinc-300">Refill</span>
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-xs dark:bg-night-800">
           {(["BONUS", "DISCOUNT"] as const).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => { onChange({ refillMode: m }); if (calc) fromAmounts(calc, m); }}
-              className={`rounded-md px-2 py-2 font-medium ${value.refillMode === m ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400"}`}
+              className={`min-h-9 whitespace-nowrap rounded-md px-2 py-1 font-medium transition ${value.refillMode === m ? "bg-white shadow-sm dark:bg-night-700 dark:text-zinc-50" : "text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200"}`}
             >
               {m === "BONUS" ? "Bonus to balance" : "Discount on cash"}
             </button>
@@ -1233,7 +1230,7 @@ function DealFields({ value, onChange }: { value: Deal; onChange: (v: Partial<De
             <Input label="Cash you pay" value={calc.pay} inputMode="decimal" placeholder="484000" onChange={(e) => fromAmounts({ ...calc, pay: e.target.value })} />
           </div>
         ) : (
-          <button type="button" className="text-xs font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setCalc({ get: "", pay: "" })}>
+          <button type="button" className="inline-flex min-h-9 items-center text-xs font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setCalc({ get: "", pay: "" })}>
             Work out % from amounts
           </button>
         )}

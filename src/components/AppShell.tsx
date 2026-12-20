@@ -372,7 +372,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="font-medium">{"The shop on this device could not open."}</p>
         <p className="max-w-sm text-sm text-gray-500 dark:text-zinc-400">{deviceError}</p>
-        <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white">{"Try again"}</button>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">{"Try again"}</button>
       </div>
     );
   }
@@ -380,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (loading || !me) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gold-500 dark:border-night-700 dark:border-t-brand-500" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-brand-600 dark:border-night-700 dark:border-t-brand-500" />
       </div>
     );
   }
@@ -441,8 +441,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     k.activePaths?.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ||
     (k.href === group.href || k.href === "/repairs" || k.href === "/wallets" ? pathname === k.href : navPathActive(k, pathname));
   const linkClass = (active: boolean, sub: boolean) => cn(
-    "flex items-center gap-2.5 rounded-md transition-colors",
-    sub ? "px-3 py-1.5 text-[13px]" : "px-3 py-2 text-sm font-medium",
+    "flex items-center gap-2.5 rounded-lg leading-snug [&>svg]:shrink-0",
+    sub ? "min-h-8 px-3 py-1 text-[13px]" : "min-h-9 px-3 py-1.5 text-sm font-medium",
     active
       ? "bg-brand-50 text-brand-700 shadow-[inset_3px_0_0_var(--color-brand-500)] [&>svg]:text-brand-600 dark:bg-brand-500/15 dark:text-brand-200 dark:shadow-[inset_3px_0_0_var(--color-brand-400)] dark:[&>svg]:text-brand-300"
       : sub ? "text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50"
@@ -507,9 +507,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <button
         type="button"
         onClick={logout}
-        className="mt-2 flex items-center gap-3 rounded-lg border-t border-gray-200 px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:border-night-750 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50"
+        className="mt-2 flex min-h-9 items-center gap-2.5 rounded-lg border-t border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:border-night-750 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
       >
-        <LogOut size={18} />Sign out
+        <LogOut size={17} />Sign out
       </button>
       )}
     </nav>
@@ -521,7 +521,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} />
       </div>
       <div className="min-w-0">
-        <div className="font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-brand-400">Mini POS</span></div>
+        <div className="truncate font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-brand-400">Mini POS</span></div>
         <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{me.user.name} · {me.user.roleName}</div>
       </div>
     </div>
@@ -546,7 +546,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <aside className="flex h-full w-[min(18rem,88vw)] flex-col overflow-hidden bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-night-900 dark:text-zinc-100" onClick={(e) => e.stopPropagation()}>
                 <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white p-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-night-750 dark:bg-night-900">
                   {sidebarBrand}
-                  <button type="button" aria-label="Close menu" title="Close menu" onClick={() => setDrawer(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-100 dark:hover:bg-night-800"><X size={20} /></button>
+                  <button type="button" aria-label="Close menu" title="Close menu" onClick={() => setDrawer(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-100 dark:hover:bg-night-800"><X size={18} /></button>
                 </div>
                 {/* Someone without the Dashboard (a technician) has no top bar with these on a
                     phone, so they sit at the top of the menu instead. */}
@@ -581,7 +581,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {/* The page's name. A page with a <PageHeader> puts its own here (a
                     customer's name, say), and the menu name steps aside for it. */}
                 <div ref={setTitleSlot} className="flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden">
-                  <span className="menu-title truncate text-base font-bold text-gray-900 dark:text-zinc-100">{pageName}</span>
+                  <span className="menu-title truncate text-base font-bold leading-tight text-gray-900 dark:text-zinc-100">{pageName}</span>
                 </div>
               </div>
               {/* Language, sound, theme and sign out live on the first page only; other pages
@@ -597,7 +597,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <SoundToggle />
                 <ThemeToggle />
                 {!deviceShop && (
-                  <button onClick={logout} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-50" title={`Sign out (${me.user.name} · ${me.user.roleName})`}>
+                  <button onClick={logout} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-50" title={`Sign out (${me.user.name} · ${me.user.roleName})`}>
                     <LogOut size={18} />
                   </button>
                 )}
@@ -609,7 +609,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <main className="min-w-0 flex-1 px-3 pb-24 pt-2 sm:px-4 sm:pt-2.5 lg:pb-6">
               {blockedModulePath ? (
                 <div className="flex min-h-40 items-center justify-center">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gold-500 dark:border-night-700 dark:border-t-brand-500" />
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-brand-600 dark:border-night-700 dark:border-t-brand-500" />
                 </div>
               ) : (
                 <>
@@ -624,8 +624,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                             key={t.href}
                             href={t.href}
                             className={cn(
-                              "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition",
-                              on ? "bg-navy-800 text-white shadow dark:bg-brand-500/15 dark:text-brand-200 dark:shadow-none" : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-50"
+                              "flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium [&>svg]:shrink-0",
+                              on ? "bg-brand-600 text-white shadow-sm shadow-brand-600/20 dark:bg-brand-500/15 dark:text-brand-200 dark:shadow-none" : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-50"
                             )}
                           >
                             <t.icon size={16} />{t.label}
@@ -649,11 +649,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={n.href}
                     href={n.href}
                     className={cn(
-                      "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium",
+                      "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2 text-[11px] font-medium leading-tight",
                       active ? "text-brand-600 dark:text-brand-300" : "text-gray-500 dark:text-zinc-400"
                     )}
                   >
-                    {active && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gold-500 dark:bg-brand-400" />}
+                    {active && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-brand-500 dark:bg-brand-400" />}
                     <n.icon size={20} />
                     <span className="max-w-full truncate">{("short" in n && n.short) || n.label.split(" ")[0]}</span>
                   </Link>
@@ -669,7 +669,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href={`${createAction.section}?new=1`}
                 onClick={() => window.dispatchEvent(new Event(NEW_EVENT))}
-                className="no-print fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] right-4 z-30 rounded-full bg-brand-600 p-3 text-white shadow-lg shadow-brand-600/30 ring-4 ring-white dark:ring-night-950 lg:hidden"
+                className="no-print fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] right-4 z-30 grid h-11 w-11 place-items-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 ring-4 ring-white active:scale-95 dark:ring-night-950 lg:hidden"
                 title={createAction.label}
                 aria-label={createAction.label}
               >

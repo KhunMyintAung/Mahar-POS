@@ -46,8 +46,8 @@ interface OffDayReport {
 }
 const big = (m: Money) => BigInt(m);
 const today = () => todayBusinessDate();
-const tone = (m: Money) => (big(m) < 0n ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400");
-const field = "min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-base dark:border-white/15 dark:bg-zinc-800 sm:text-sm";
+const tone = (m: Money) => (big(m) < 0n ? "text-red-600 dark:text-red-400" : "text-brand-600 dark:text-brand-300");
+const field = "min-h-9 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 sm:text-sm";
 
 function shift(kind: Kind, value: string, by: number): string {
   if (kind === "year") return String(Number(value) + by);
@@ -118,17 +118,17 @@ export default function ReportsPage() {
         title={<>Reports</>}
         lead={
           <>
-          <div className="inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-white/15">
+          <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-gray-200 bg-white p-0.5 dark:border-night-750 dark:bg-night-850" role="tablist" aria-label="Report period">
             {([["day", "Day"], ["month", "Month"], ["year", "Year"], ["range", "Custom"]] as const).map(([k, label]) => (
               <button key={k} onClick={() => pick(k)}
-                className={cn("min-h-9 rounded-md px-3 text-sm font-medium", kind === k ? "bg-brand-600 text-white" : "text-gray-600 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-zinc-800")}>
+                className={cn("min-h-9 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium sm:px-3 sm:text-sm", kind === k ? "bg-brand-600 text-white" : "text-gray-600 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-night-800")}>
                 {label}
               </button>
             ))}
           </div>
           {kind !== "range" ? (
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" aria-label="Previous" onClick={() => setValue(shift(kind, value, -1))}>‹</Button>
+            <div className="flex min-w-0 items-center gap-1">
+              <Button variant="ghost" className="min-h-9 min-w-9 shrink-0 px-2" aria-label="Previous" onClick={() => setValue(shift(kind, value, -1))}>‹</Button>
               {kind === "day" && <input type="date" value={value} onChange={(e) => e.target.value && setValue(e.target.value)} className={field} />}
               {kind === "month" && <input type="month" value={value} onChange={(e) => e.target.value && setValue(e.target.value)} className={field} />}
               {kind === "year" && (
@@ -136,7 +136,7 @@ export default function ReportsPage() {
                   {(years.includes(value) ? years : [value, ...years]).map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               )}
-              <Button variant="ghost" aria-label="Next" onClick={() => setValue(shift(kind, value, 1))}>›</Button>
+              <Button variant="ghost" className="min-h-9 min-w-9 shrink-0 px-2" aria-label="Next" onClick={() => setValue(shift(kind, value, 1))}>›</Button>
             </div>
           ) : (
             <div className="flex flex-wrap items-end gap-2">
@@ -144,11 +144,11 @@ export default function ReportsPage() {
               <Input label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
             </div>
           )}
-          {loading && <span className="text-xs text-gray-400">Loading…</span>}
+          {loading && <span className="whitespace-nowrap text-xs text-gray-400 dark:text-zinc-500">Loading…</span>}
           </>
         }
       >
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {hasPerm("report.export") && (
             <>
               <a href={`/api/v1/reports/xlsx?${query}&format=standard`} className={exportButtonClass}>
@@ -157,7 +157,7 @@ export default function ReportsPage() {
               <a href={`/api/v1/reports/csv?${query}`} className={exportButtonClass}>Custom CSV</a>
             </>
           )}
-          {owner && <Button variant="secondary" aria-label="Report settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} /></Button>}
+          {owner && <Button variant="secondary" className="min-h-9 min-w-9 px-2" aria-label="Report settings" title="Report settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} /></Button>}
         </div>
       </PageHeader>
 
@@ -166,24 +166,24 @@ export default function ReportsPage() {
       ) : !report || !t ? <Spinner /> : (
         <>
           <Card>
-            <h3 className="mb-3 text-sm font-semibold">{report.groupBy === "day" ? "Daily summary" : "Monthly summary"}</h3>
-            <div className="max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-white/10">
+            <h3 className="mb-2 text-sm font-semibold">{report.groupBy === "day" ? "Daily summary" : "Monthly summary"}</h3>
+            <div className="max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-night-750">
               {/* Fits the page on a computer: small type, headings that wrap, tight cells. */}
               <table className="w-full min-w-max text-xs lg:min-w-0">
-                <thead className="bg-gray-50 text-[11px] text-gray-500 dark:bg-zinc-900/60 dark:text-zinc-400">
+                <thead className="bg-gray-50 text-[11px] text-gray-500 dark:bg-night-900 dark:text-zinc-400">
                   <tr>
                     <th />
-                    <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-green-700 dark:border-white/15 dark:text-green-400">Income</th>
-                    <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-red-700 dark:border-white/15 dark:text-red-400">Expense</th>
-                    <th className="border-l border-gray-200 dark:border-white/15" />
+                    <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-brand-700 dark:border-night-750 dark:text-brand-300">Income</th>
+                    <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-red-700 dark:border-night-750 dark:text-red-400">Expense</th>
+                    <th className="border-l border-gray-200 dark:border-night-750" />
                   </tr>
-                  <tr className="border-b border-gray-200 dark:border-white/10">
+                  <tr className="border-b border-gray-200 dark:border-night-750">
                     {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([, , cost]) => cost), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
-                      <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === parts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-white/15")}>{h}</th>
+                      <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === parts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-night-750")}>{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 bg-white dark:divide-white/10 dark:bg-zinc-900">
+                <tbody className="divide-y divide-gray-100 bg-white dark:divide-night-750 dark:bg-night-850">
                   {[...rows, { ...t, period: "Total" }].map((r) => {
                     const total = r.period === "Total";
                     const sums = summaryStatement(r);
@@ -191,7 +191,7 @@ export default function ReportsPage() {
                     const cells = [...parts.map(([k]) => r.inc[k]), sums.otherIncome, r.inc.total, ...parts.map(([k]) => r.exp[k]), sums.otherExpense, sums.expense];
                     const half = parts.length + 2;
                     return (
-                      <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-zinc-800/60", empty && "text-gray-400")}>
+                      <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-night-800/60", empty && "text-gray-400")}>
                         <td className="whitespace-nowrap px-1.5 py-1.5">
                           {report.groupBy === "day" && !total ? fmtBusinessDay(r.period, false) : r.period}
                         </td>
@@ -199,9 +199,9 @@ export default function ReportsPage() {
                           const tappable = i === parts.length && ((report.otherIncomeBy?.[r.period]?.length ?? 0) > 0 || big(r.inc.topup) !== 0n);
                           // The Service income cell opens the repair payments behind it.
                           const serviceCell = parts[i]?.[0] === "service" && (report.serviceBy?.[r.period]?.length ?? 0) > 0;
-                          const link = "text-brand-600 dark:text-brand-300 underline decoration-dotted underline-offset-2";
+                          const link = "whitespace-nowrap tabular-nums text-brand-600 underline decoration-dotted underline-offset-2 dark:text-brand-300";
                           return (
-                            <td key={i} className={cn("px-1.5 py-1.5 text-right tabular-nums", (i === 0 || i === half) && "border-l border-gray-100 dark:border-white/10", (i === half - 1 || i === 2 * half - 1) && "font-semibold")}>
+                            <td key={i} className={cn("px-1.5 py-1.5 text-right tabular-nums", (i === 0 || i === half) && "border-l border-gray-100 dark:border-night-750", (i === half - 1 || i === 2 * half - 1) && "font-semibold")}>
                               {tappable
                                 ? <button type="button" className={link} onClick={() => setOtherFor(r.period)}>{fmtMoney(v)}</button>
                                 : serviceCell
@@ -210,7 +210,7 @@ export default function ReportsPage() {
                             </td>
                           );
                         })}
-                        <td className={cn("border-l border-gray-100 px-1.5 py-1.5 text-right font-semibold tabular-nums dark:border-white/10", !empty && tone(sums.net.toString()))}>{fmtMoney(sums.net)}</td>
+                        <td className={cn("border-l border-gray-100 px-1.5 py-1.5 text-right font-semibold tabular-nums dark:border-night-750", !empty && tone(sums.net.toString()))}>{fmtMoney(sums.net)}</td>
                       </tr>
                     );
                   })}
@@ -224,33 +224,39 @@ export default function ReportsPage() {
           <GrossMargin report={report} visibleRows={rows} parts={marginParts} />
 
           {owner && (
-            <Link href="/settings#sheets" className="no-print flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm hover:border-green-400 dark:border-white/10 dark:bg-zinc-900">
-              <span className="flex items-center gap-2"><FileSpreadsheet size={18} className="text-green-600 dark:text-green-400" />Google Sheet sync</span>
-              <span className="text-brand-600 dark:text-brand-300">Settings →</span>
+            <Link href="/settings#sheets" className="no-print flex min-h-11 items-center justify-between gap-2.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm hover:border-brand-400 dark:border-night-750 dark:bg-night-850 dark:hover:border-brand-500">
+              <span className="flex items-center gap-2"><FileSpreadsheet size={18} className="text-brand-600 dark:text-brand-300" />Google Sheet sync</span>
+              <span className="shrink-0 whitespace-nowrap font-medium text-brand-600 dark:text-brand-300">Settings →</span>
             </Link>
           )}
         </>
       )}
 
-      <Modal open={Boolean(otherFor)} onClose={() => setOtherFor(null)} title={`Other income · ${otherFor === "Total" ? "Total" : otherFor ?? ""}`}>
-        <ul className="divide-y divide-gray-100 text-sm dark:divide-white/10">
+      <Modal open={Boolean(otherFor)} onClose={() => setOtherFor(null)} title={`Other income · ${otherFor === "Total" ? "Total" : otherFor ?? ""}`} footer={<Button variant="secondary" onClick={() => setOtherFor(null)}>Close</Button>}>
+        <ul className="divide-y divide-gray-100 text-sm dark:divide-night-750">
           {otherRow && big(otherRow.inc.topup) !== 0n && (
-            <li className="flex justify-between gap-3 py-2">
-              <span>Top-up</span><b className="tabular-nums">{fmtMoney(otherRow.inc.topup)}</b>
+            <li className="flex items-center justify-between gap-3 py-1.5">
+              <span className="min-w-0">Top-up</span><b className="tabular-nums">{fmtMoney(otherRow.inc.topup)}</b>
             </li>
           )}
+          {!(otherRow && big(otherRow.inc.topup) !== 0n) && otherLines.length === 0 && (
+            <li className="py-3 text-center text-xs text-gray-500 dark:text-zinc-400">No other income in this period</li>
+          )}
           {otherLines.map((l) => (
-            <li key={l.label} className="flex justify-between gap-3 py-2">
-              <span>{l.label}</span><b className="tabular-nums">{fmtMoney(l.amount)}</b>
+            <li key={l.label} className="flex items-center justify-between gap-3 py-1.5">
+              <span className="min-w-0 break-words">{l.label}</span><b className="tabular-nums">{fmtMoney(l.amount)}</b>
             </li>
           ))}
         </ul>
       </Modal>
 
-      <Modal open={Boolean(serviceFor)} onClose={() => setServiceFor(null)} title={`Service · ${serviceFor ?? ""}`}>
-        <ul className="divide-y divide-gray-100 text-sm dark:divide-white/10">
+      <Modal open={Boolean(serviceFor)} onClose={() => setServiceFor(null)} title={`Service · ${serviceFor ?? ""}`} footer={<Button variant="secondary" onClick={() => setServiceFor(null)}>Close</Button>}>
+        <ul className="divide-y divide-gray-100 text-sm dark:divide-night-750">
+          {(serviceFor ? report?.serviceBy?.[serviceFor] ?? [] : []).length === 0 && (
+            <li className="py-3 text-center text-xs text-gray-500 dark:text-zinc-400">No service payments in this period</li>
+          )}
           {(serviceFor ? report?.serviceBy?.[serviceFor] ?? [] : []).map((l, i) => (
-            <li key={i} className="flex justify-between gap-3 py-2">
+            <li key={i} className="flex items-center justify-between gap-3 py-1.5">
               <span className="min-w-0">
                 {serviceFor && serviceFor.length !== 10 && <span className="mr-2 text-xs text-gray-500 dark:text-zinc-400">{fmtBusinessDay(l.date, false)}</span>}
                 {l.label}
@@ -304,33 +310,33 @@ function GrossMargin({ report, visibleRows, parts }: { report: Report; visibleRo
   return (
     <Card>
       <h3 className="mb-1 text-sm font-semibold">{"Gross margin"}</h3>
-      <p className="mb-3 text-xs text-gray-500 dark:text-zinc-400">{"Income less what the goods or work directly cost. Rent, salary and other general expenses are not taken off."}</p>
-      <div className="max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-white/10">
+      <p className="mb-2 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">{"Income less what the goods or work directly cost. Rent, salary and other general expenses are not taken off."}</p>
+      <div className="max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-night-750">
         <table className="w-full min-w-max text-xs lg:min-w-0">
-          <thead className="bg-gray-50 text-[11px] text-gray-500 dark:bg-zinc-900/60 dark:text-zinc-400">
+          <thead className="bg-gray-50 text-[11px] text-gray-500 dark:bg-night-900 dark:text-zinc-400">
             <tr>
               <th />
               {[...parts.map(([, l]) => l), "All"].map((l) => (
-                <th key={l} colSpan={3} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide dark:border-white/15">{l}</th>
+                <th key={l} colSpan={3} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide dark:border-night-750">{l}</th>
               ))}
             </tr>
-            <tr className="border-b border-gray-200 dark:border-white/10">
+            <tr className="border-b border-gray-200 dark:border-night-750">
               <th className="px-1.5 py-1.5 text-left font-medium">{byDay ? "Date" : "Month"}</th>
               {[...parts, ["all", "All"] as const].flatMap(([k]) => [
-                <th key={`${k}c`} className="border-l border-gray-200 px-1.5 py-1.5 text-right font-medium dark:border-white/15">{"Direct cost"}</th>,
+                <th key={`${k}c`} className="border-l border-gray-200 px-1.5 py-1.5 text-right font-medium dark:border-night-750">{"Direct cost"}</th>,
                 <th key={`${k}p`} className="px-1.5 py-1.5 text-right font-medium">{"Gross profit"}</th>,
                 <th key={`${k}m`} className="px-1.5 py-1.5 text-right font-medium">{"Margin %"}</th>,
               ])}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 bg-white dark:divide-white/10 dark:bg-zinc-900">
+          <tbody className="divide-y divide-gray-100 bg-white dark:divide-night-750 dark:bg-night-850">
             {rows.map((r) => {
               const total = r.period === "Total";
               return (
-                <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-zinc-800/60")}>
+                <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-night-800/60")}>
                   <td className="whitespace-nowrap px-1.5 py-1.5">{byDay && !total ? fmtBusinessDay(r.period, false) : r.period}</td>
                   {[...parts.map(([k]) => r.margin[k]), r.margin.all].flatMap((m, i) => [
-                    <td key={`${i}c`} className="border-l border-gray-100 px-1.5 py-1.5 text-right tabular-nums dark:border-white/10">{fmtMoney(m.cost)}</td>,
+                    <td key={`${i}c`} className="border-l border-gray-100 px-1.5 py-1.5 text-right tabular-nums dark:border-night-750">{fmtMoney(m.cost)}</td>,
                     <td key={`${i}p`} className={cn("px-1.5 py-1.5 text-right tabular-nums", big(m.income) > 0n && tone(m.profit))}>{fmtMoney(m.profit)}</td>,
                     <td key={`${i}m`} className={cn("px-1.5 py-1.5 text-right font-semibold tabular-nums", m.percent !== null && m.percent < 0 && "text-red-600 dark:text-red-400")}>{pct(m)}</td>,
                   ])}
@@ -428,9 +434,9 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Report settings">
+    <Modal open={open} onClose={onClose} title="Report settings" footer={cfg ? <><Button variant="ghost" onClick={onClose}>မလုပ်တော့ပါ</Button><Button disabled={busy} onClick={save}>သိမ်းမည်</Button></> : undefined}>
       {!cfg ? <Spinner /> : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <section>
             <div className="mb-1 text-sm font-semibold">1. အထွေထွေ အသုံးစရိတ် ထည့်မည့်အပိုင်း</div>
             <p className="mb-2 text-xs text-gray-500 dark:text-zinc-400">နေ့စဉ် အထွေထွေ ထွက်ငွေ နှင့် ကိုယ်ပိုင် ထွက်ငွေ အမျိုးအစားများ (ဆိုင်ခန်းခ၊ မီးဖိုး…)။ ဆိုင်အလိုက် ကိုယ်တိုင် ပြင်နိုင်ပါတယ်။</p>
@@ -447,7 +453,7 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
                 <div key={i} className="flex items-center gap-1">
                   <input aria-label={`အမျိုးအစား ${i + 1}`} value={r.name}
                     onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-                    className={cn(field, "min-h-9 flex-1")} />
+                    className={cn(field, "min-w-0 flex-1")} />
                   <Button size="sm" variant="ghost" className="min-h-9 px-2" disabled={i === 0} aria-label="အပေါ်ရွှေ့မည်" onClick={() => move(i, -1)}>↑</Button>
                   <Button size="sm" variant="ghost" className="min-h-9 px-2" disabled={i === rows.length - 1} aria-label="အောက်ရွှေ့မည်" onClick={() => move(i, 1)}>↓</Button>
                   <Button size="sm" variant="ghost" className="min-h-9 px-2 text-red-600 dark:text-red-400" aria-label="ဖျက်မည်" onClick={() => setRows(rows.filter((_, j) => j !== i))}>ဖျက်</Button>
@@ -457,7 +463,7 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
                 <input aria-label="အမျိုးအစား အသစ်" value={draft} placeholder="ဥပမာ ဆိုင်ခန်းခ"
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addDraft(); } }}
-                  className={cn(field, "min-h-9 flex-1")} />
+                  className={cn(field, "min-w-0 flex-1")} />
                 <Button size="sm" variant="secondary" className="min-h-9" disabled={!draft.trim()} onClick={addDraft}>ထည့်မည်</Button>
               </div>
             </div>
@@ -469,12 +475,12 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
             <div>
               <div className="mb-1 text-xs font-medium text-gray-600 dark:text-zinc-400">ထည့်မည့်နေရာ</div>
               <div className="flex flex-wrap gap-x-5 gap-y-1">
-                <label className="flex min-h-9 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={cfg.stockIn.download} onChange={(e) => setCfg({ ...cfg, stockIn: { ...cfg.stockIn, download: e.target.checked } })} />
+                <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm leading-snug">
+                  <input type="checkbox" className="size-5 shrink-0 sm:size-4" checked={cfg.stockIn.download} onChange={(e) => setCfg({ ...cfg, stockIn: { ...cfg.stockIn, download: e.target.checked } })} />
                   Download (CSV / Excel)
                 </label>
-                <label className="flex min-h-9 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={cfg.stockIn.sheet} onChange={(e) => setCfg({ ...cfg, stockIn: { ...cfg.stockIn, sheet: e.target.checked } })} />
+                <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm leading-snug">
+                  <input type="checkbox" className="size-5 shrink-0 sm:size-4" checked={cfg.stockIn.sheet} onChange={(e) => setCfg({ ...cfg, stockIn: { ...cfg.stockIn, sheet: e.target.checked } })} />
                   Google Sheet
                 </label>
               </div>
@@ -488,17 +494,17 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
               </select>
             </label>
             <div className="mb-1 text-xs font-medium text-gray-600 dark:text-zinc-400">ပစ္စည်းအမျိုးအစားများ (Sub-category များ ပါဝင်သည်)</div>
-            <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-white/15">
+            <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-night-750">
               {topCats.length === 0 && <p className="text-xs text-gray-400">ပစ္စည်းအမျိုးအစား မရှိသေးပါ</p>}
               {topCats.map((c) => (
                 <div key={c.id}>
-                  <label className="flex min-h-9 items-center gap-2 text-sm">
-                    <input type="checkbox" checked={cfg.stockCategoryIds.includes(c.id)} onChange={(e) => setCfg({ ...cfg, stockCategoryIds: toggle(cfg.stockCategoryIds, c.id, e.target.checked) })} />
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm leading-snug">
+                    <input type="checkbox" className="size-5 shrink-0 sm:size-4" checked={cfg.stockCategoryIds.includes(c.id)} onChange={(e) => setCfg({ ...cfg, stockCategoryIds: toggle(cfg.stockCategoryIds, c.id, e.target.checked) })} />
                     {c.name}
                   </label>
                   {subsOf(c.id).map((sub) => (
-                    <label key={sub.id} className="flex min-h-9 items-center gap-2 pl-6 text-sm text-gray-600 dark:text-zinc-300">
-                      <input type="checkbox" disabled={cfg.stockCategoryIds.includes(c.id)}
+                    <label key={sub.id} className="flex min-h-9 cursor-pointer items-center gap-2 pl-6 text-sm leading-snug text-gray-600 dark:text-zinc-300">
+                      <input type="checkbox" className="size-5 shrink-0 sm:size-4" disabled={cfg.stockCategoryIds.includes(c.id)}
                         checked={cfg.stockCategoryIds.includes(c.id) || cfg.stockCategoryIds.includes(sub.id)}
                         onChange={(e) => setCfg({ ...cfg, stockCategoryIds: toggle(cfg.stockCategoryIds, sub.id, e.target.checked) })} />
                       {sub.name}
@@ -508,11 +514,6 @@ function ReportSettingsModal({ open, onClose, onSaved, shown }: { open: boolean;
               ))}
             </div>
           </section>
-
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>မလုပ်တော့ပါ</Button>
-            <Button disabled={busy} onClick={save}>သိမ်းမည်</Button>
-          </div>
         </div>
       )}
     </Modal>

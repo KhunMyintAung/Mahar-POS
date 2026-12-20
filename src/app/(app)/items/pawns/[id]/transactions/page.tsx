@@ -38,14 +38,14 @@ export default function PawnTransactionsPage({ params }: { params: Promise<{ id:
   const history = current?.history;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3">
+    <div className="mx-auto max-w-6xl space-y-2">
       <PageHeader title="Transaction history" lead={history && (
         <div className="min-w-0">
-          <p className="font-semibold">{history.pawn.txnNo} · {history.pawn.itemName}</p>
+          <p className="font-semibold leading-snug">{history.pawn.txnNo} · {history.pawn.itemName}</p>
           <p className="text-sm text-gray-500 dark:text-zinc-400">{history.pawn.customerName} · {history.pawn.branchName}</p>
         </div>
       )}>
-        <Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Pawn items</Link>
+        <Link href="/items/pawns" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800">Pawn items</Link>
       </PageHeader>
       {!current && <Spinner />}
       {current?.error && <Card>
@@ -66,7 +66,7 @@ export default function PawnTransactionsPage({ params }: { params: Promise<{ id:
             </tr>
           ))}
         </Table>
-      ) : <Empty message="No pawn transactions recorded yet." />)}
+      ) : <Card><Empty message="No pawn transactions recorded yet." /></Card>)}
       {history && (page > 1 || history.total > history.pageSize) && <div className="flex justify-end gap-2">
         <Button size="sm" variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
         <Button size="sm" variant="secondary" disabled={page * history.pageSize >= history.total} onClick={() => setPage(page + 1)}>Next</Button>

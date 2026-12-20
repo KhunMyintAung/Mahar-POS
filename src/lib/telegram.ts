@@ -72,7 +72,6 @@ async function callBestEffort<T = unknown>(method: string, payload: Record<strin
 export type InlineButton =
   | { text: string; callback_data: string }
   | { text: string; url: string };
-export type InlineKeyboard = InlineButton[][];
 
 export function keyboard(rows: InlineButton[][]): { inline_keyboard: InlineButton[][] } {
   return { inline_keyboard: rows };
@@ -165,20 +164,6 @@ export async function sendDocument(
     chat_id: chatId,
     document: fileId,
     caption: opts?.caption,
-    reply_markup: opts?.replyMarkup,
-  });
-}
-
-export async function editMessageText(
-  chatId: string,
-  messageId: number,
-  text: string,
-  opts?: { replyMarkup?: { inline_keyboard: InlineButton[][] } }
-) {
-  return callBestEffort("editMessageText", {
-    chat_id: chatId,
-    message_id: messageId,
-    text,
     reply_markup: opts?.replyMarkup,
   });
 }

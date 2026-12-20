@@ -302,11 +302,6 @@ export async function payRepairBalance(
   return updated;
 }
 
-/** Fully paid: a charge is set and nothing is left to collect. */
-export function isSettled(job: { finalCost: bigint; paidAmount: bigint }): boolean {
-  return job.finalCost > 0n && job.paidAmount >= job.finalCost;
-}
-
 export async function updateRepairStatus(
   tx: Tx,
   opts: {

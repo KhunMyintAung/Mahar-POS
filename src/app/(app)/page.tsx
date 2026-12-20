@@ -46,14 +46,14 @@ function DayLines({ title, total, lines, tone, empty }: {
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2">
-        <span className={tone === "green" ? "inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700/85 dark:text-emerald-300/80" : "inline-flex items-center gap-1.5 text-sm font-medium text-red-700/85 dark:text-red-300/80"}>
-          <span aria-hidden className={tone === "green" ? "h-1.5 w-1.5 rounded-full bg-emerald-500/60" : "h-1.5 w-1.5 rounded-full bg-red-500/60"} />
+        <span className={tone === "green" ? "inline-flex min-w-0 items-center gap-1.5 text-sm font-medium leading-snug text-brand-700 dark:text-brand-300" : "inline-flex items-center gap-1.5 text-sm font-medium text-red-700/85 dark:text-red-300/80"}>
+          <span aria-hidden className={tone === "green" ? "h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500/70" : "h-1.5 w-1.5 rounded-full bg-red-500/60"} />
           {title}
         </span>
-        <span className="text-lg font-bold tabular-nums">{fmtMoney(total, cur)}</span>
+        <span className="shrink-0 text-lg font-bold tabular-nums">{fmtMoney(total, cur)}</span>
       </div>
       {lines.length === 0 ? (
-        <div className="text-xs text-gray-400">{empty}</div>
+        <div className="mt-0.5 text-xs leading-snug text-gray-400 dark:text-zinc-500">{empty}</div>
       ) : (
         <ul className="mt-1 space-y-0.5 text-xs">
           {lines.map((l) => (
@@ -102,7 +102,7 @@ export default function DashboardPage() {
   const todayDate = todayBusinessDate();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-3">
+    <div className="mx-auto max-w-7xl space-y-2">
       <CityPrompt />
       <PageHeader
         title={<>Dashboard</>}
@@ -120,7 +120,7 @@ export default function DashboardPage() {
       {data.income && (
         // Every source the day's money came from, and every kind of expense, each on a line:
         // small enough to sit above the cards, whole enough that nothing entered is missing.
-        <Card className="grid gap-3 sm:grid-cols-2">
+        <Card className="grid gap-2 sm:grid-cols-2 sm:gap-3">
           <DayLines
             title={data.date === todayDate ? "Today's total income" : "Total income"}
             total={data.income.total}
@@ -140,7 +140,7 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
         {featureEnabled("pos") && data.pos && (
           <>
             <StatCard label="Till sales" value={fmtMoney(data.pos.salesTotal, cur)} sub={`${data.pos.salesCount} ${data.pos.salesCount === 1 ? "sale" : "sales"}`} onClick={() => router.push("/sales")} />
@@ -208,11 +208,11 @@ export default function DashboardPage() {
 
       {featureEnabled("stock") && data.pos && data.pos.lowStock.length > 0 && (
         <Card>
-          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-red-500/70" />Low stock alerts</h3>
-          <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold leading-snug text-gray-800 dark:text-zinc-200"><span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500/70" />Low stock alerts</h3>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {data.pos.lowStock.map((it) => (
               <li key={it.id}>
-                {it.name}: <b className="text-red-700/90 dark:text-red-300/90">{it.qty}</b> {`(min ${it.minStock})`}
+                {it.name}: <b className="tabular-nums text-red-700/90 dark:text-red-300/90">{it.qty}</b> <span className="tabular-nums text-gray-500 dark:text-zinc-400">{`(min ${it.minStock})`}</span>
               </li>
             ))}
           </ul>
@@ -222,10 +222,10 @@ export default function DashboardPage() {
       {featureEnabled("items") && data.pos && data.pos.expiring.length > 0 && (
         <Card>
           <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-zinc-200"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold-500/80" />Expiring soon</h3>
-          <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {data.pos.expiring.map((it) => (
               <li key={it.id}>
-                {it.name}: <b className={it.expiresAt < todayDate ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}>{it.expiresAt}</b> {`(${it.qty} left)`}
+                {it.name}: <b className={`tabular-nums ${it.expiresAt < todayDate ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>{it.expiresAt}</b> <span className="tabular-nums text-gray-500 dark:text-zinc-400">{`(${it.qty} left)`}</span>
               </li>
             ))}
           </ul>
@@ -238,7 +238,7 @@ export default function DashboardPage() {
           <ul className="space-y-1 text-sm">
             {s.wallets.lowBalance.map((w) => (
               <li key={w.id}>
-                {w.name}: <span className="font-medium text-red-700/90 dark:text-red-300/90">{fmtMoney(w.currentBalance)}</span> {`(min ${fmtMoney(w.minBalance)})`}
+                {w.name}: <span className="font-medium tabular-nums text-red-700/90 dark:text-red-300/90">{fmtMoney(w.currentBalance)}</span> <span className="tabular-nums text-gray-500 dark:text-zinc-400">{`(min ${fmtMoney(w.minBalance)})`}</span>
               </li>
             ))}
           </ul>

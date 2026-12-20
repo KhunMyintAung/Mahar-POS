@@ -37,21 +37,21 @@ function DebtFor({ it, onReprint }: { it: Item; onReprint?: (saleNo: string) => 
       </div>
       {it.sale && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => setOpen(!open)} className="inline-flex items-center gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-2 py-1 font-medium text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
+          <button type="button" onClick={() => setOpen(!open)} className="inline-flex min-h-9 items-center gap-0.5 whitespace-nowrap rounded-md border border-brand-200 bg-brand-50 px-2 font-medium tabular-nums text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
             {it.sale.saleNo} <ChevronDown size={12} className={cn("transition", open && "rotate-180")} />
           </button>
           {onReprint && (
-            <button type="button" onClick={() => onReprint(it.sale!.saleNo)} className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 font-medium text-gray-700 dark:border-white/15 dark:text-zinc-200">
+            <button type="button" onClick={() => onReprint(it.sale!.saleNo)} className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md border border-gray-300 px-2 font-medium text-gray-700 dark:border-night-700 dark:text-zinc-200">
               <Printer size={12} />Reprint
             </button>
           )}
         </div>
       )}
       {open && it.sale && (
-        <ul className="rounded-md bg-gray-50 px-2 py-1.5 text-gray-700 dark:bg-zinc-800/60 dark:text-zinc-300">
+        <ul className="space-y-0.5 rounded-md bg-gray-50 px-2 py-1.5 text-gray-700 dark:bg-night-800/60 dark:text-zinc-300">
           {it.sale.items.map((l, i) => (
             <li key={i} className="flex justify-between gap-3">
-              <span className="min-w-0">{l.name} ×{l.quantity}</span>
+              <span className="min-w-0"><span>{l.name}</span> <span className="tabular-nums">×{l.quantity}</span></span>
               <span className="shrink-0 tabular-nums">{fmtMoney(l.lineTotal)}</span>
             </li>
           ))}
@@ -183,7 +183,7 @@ function CreditContent() {
     const who = personOf(it);
     const name = (isRec ? it.customer : it.supplier)?.name;
     return who
-      ? <button type="button" onClick={() => setStatementFor(who)} className={cn("text-left text-brand-600 dark:text-brand-300 hover:underline", className)}>{name}</button>
+      ? <button type="button" onClick={() => setStatementFor(who)} className={cn("inline-flex min-h-9 items-center text-left leading-snug text-brand-600 dark:text-brand-300 hover:underline", className)}>{name}</button>
       : <span className={className}>{name}</span>;
   };
   const people = everyRecord ? peopleStillOwing(debtsByPerson(everyRecord, isRec ? "receivable" : "payable")) : null;
@@ -193,17 +193,17 @@ function CreditContent() {
   const paidOnOpen = (openItems ?? []).flatMap((it) => paidDetail([it]).payments.map((p) => ({ ...p, who: (isRec ? it.customer : it.supplier)?.name ?? "" })));
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3">
+    <div className="mx-auto max-w-6xl space-y-2">
       <PageHeader
         title={<>Credit & Payable</>}
         lead={
           <>
-            <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-800">
+            <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-gray-100 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-night-800">
               {(["receivable", "payable"] as const).map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={cn("whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium", tab === t ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}
+                  className={cn("flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-xs font-medium leading-snug sm:px-3 sm:text-sm", tab === t ? "bg-white text-gray-900 shadow-sm dark:bg-night-750 dark:text-zinc-50" : "text-gray-500 dark:text-zinc-400")}
                 >
                   {t === "receivable" ? "Customers owe us" : "We owe suppliers"}
                 </button>
@@ -222,57 +222,57 @@ function CreditContent() {
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-800">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-gray-100 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-night-800">
           {([["records", "Records"], ["people", "By person"]] as const).map(([v, label]) => (
-            <button key={v} type="button" onClick={() => setView(v)} className={cn("whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium", view === v ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>{label}</button>
+            <button key={v} type="button" onClick={() => setView(v)} className={cn("flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-xs font-medium leading-snug sm:px-3 sm:text-sm", view === v ? "bg-white text-gray-900 shadow-sm dark:bg-night-750 dark:text-zinc-50" : "text-gray-500 dark:text-zinc-400")}>{label}</button>
           ))}
         </div>
         {view === "records" && <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />}
       </div>
 
       {view === "people" ? (!people ? <Spinner /> : people.length === 0 ? (
-        <Card><Empty message={settledItems.length > 0 ? "Nothing still owed" : `No ${tab} records`} /></Card>
+        <Card><Empty message={settledItems.length > 0 ? "Nothing still owed" : `No ${tab} records`} actionLabel={canCreate ? (isRec ? "Record debt" : "New payable") : undefined} onAction={() => setShowNew(true)} /></Card>
       ) : (
         <Table headers={[isRec ? "Customer" : "Supplier", "Still owed", "Records", "Took", "Paid"]} rightAlign={[1, 2, 3, 4]}>
           {people.map((p) => (
-            <tr key={p.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50" onClick={() => setStatementFor({ id: p.id, name: p.name })}>
-              <td className="px-3 py-2.5 font-medium text-brand-600 dark:text-brand-300">{p.name}</td>
-              <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtMoney(p.owed.toString())}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{p.count}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtMoney(p.took.toString())}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums text-green-600 dark:text-green-400">{fmtMoney(p.paid.toString())}</td>
+            <tr key={p.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-night-800/50" onClick={() => setStatementFor({ id: p.id, name: p.name })}>
+              <td className="px-3 py-1.5 font-medium text-brand-600 dark:text-brand-300">{p.name}</td>
+              <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{fmtMoney(p.owed.toString())}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums">{p.count}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(p.took.toString())}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums text-green-600 dark:text-green-400">{fmtMoney(p.paid.toString())}</td>
             </tr>
           ))}
         </Table>
       )) : !openItems ? <Spinner /> : openItems.length === 0 ? (
-        <Card><Empty message={settledItems.length > 0 ? "Nothing still owed" : allDates ? `No ${tab} records` : "Nothing recorded on this day"} /></Card>
+        <Card><Empty message={settledItems.length > 0 ? "Nothing still owed" : allDates ? `No ${tab} records` : "Nothing recorded on this day"} actionLabel={canCreate ? (isRec ? "Record debt" : "New payable") : undefined} onAction={() => setShowNew(true)} /></Card>
       ) : (
         <>
             <Table headers={["Txn", isRec ? "Customer" : "Supplier", "Still owed", "Transactions", "Due date", "Aging", ""]} rightAlign={[2]}>
               {openItems.map((it) => (
                 <tr key={it.id}>
-                  <td className="px-3 py-2 text-xs">{it.txnNo}</td>
-                  <td className="px-3 py-2">
+                  <td className="whitespace-nowrap px-3 py-1.5 text-xs tabular-nums">{it.txnNo}</td>
+                  <td className="px-3 py-1.5">
                     <div className="font-medium">
                       {nameCell(it, "")}
                     </div>
                     <DebtFor it={it} onReprint={isRec && hasPerm("sale.view") ? reprint : undefined} />
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtMoney(it.remainingAmount)}</td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtMoney(it.remainingAmount)}</td>
+                  <td className="px-3 py-1.5 text-xs">
                     <ul className="space-y-0.5">
                       {stillOwedLines([it]).map((l) => (
                         <li key={l.id} className="flex justify-between gap-3">
-                          <span className="text-gray-500 dark:text-zinc-400">{l.date}</span>
+                          <span className="shrink-0 tabular-nums text-gray-500 dark:text-zinc-400">{l.date}</span>
                           <span>{l.ref}</span>
                           <span className="tabular-nums">{fmtMoney(l.left.toString())}</span>
                         </li>
                       ))}
                     </ul>
                   </td>
-                  <td className="px-3 py-2 text-xs">{it.dueDate ?? "-"}</td>
-                  <td className="px-3 py-2 text-xs">{it.aging === "CURRENT" ? "Current" : `${it.aging} days`}</td>
-                  <td className="px-3 py-2">
+                  <td className="whitespace-nowrap px-3 py-1.5 text-xs tabular-nums">{it.dueDate ?? "-"}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-xs tabular-nums">{it.aging === "CURRENT" ? "Current" : `${it.aging} days`}</td>
+                  <td className="px-3 py-1.5">
                     {canPay && (
                       <Button size="sm" variant="secondary" onClick={() => { setPay({ amount: "", walletId: "", notes: "" }); setPayItem(it); }}>
                         {isRec ? "Record payment" : "Pay"}
@@ -286,12 +286,15 @@ function CreditContent() {
       )}
 
       {/* New */}
-      <Modal open={showNew} onClose={() => setShowNew(false)} title={isRec ? (form.loan ? "Record a cash loan" : "Record customer debt") : "New business payable"}>
-        <div className="space-y-3">
+      <Modal open={showNew} onClose={() => setShowNew(false)} title={isRec ? (form.loan ? "Record a cash loan" : "Record customer debt") : "New business payable"} footer={<>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button onClick={create} disabled={busy || !form.contactId || !form.amount || (form.contactId === "new" && !form.personName.trim()) || (isRec && form.loan && !form.walletId)}>Save</Button>
+        </>}>
+        <div className="space-y-2">
           {isRec && (
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-zinc-800">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">
               {([[true, "Cash loan"], [false, "Owes for goods"]] as const).map(([loan, label]) => (
-                <button key={label} type="button" onClick={() => setForm({ ...form, loan })} className={cn("rounded-md px-2 py-1.5 font-medium", form.loan === loan ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>{label}</button>
+                <button key={label} type="button" onClick={() => setForm({ ...form, loan })} className={cn("flex min-h-9 items-center justify-center whitespace-nowrap rounded-md px-2 text-xs font-medium leading-snug sm:text-sm", form.loan === loan ? "bg-white text-gray-900 shadow-sm dark:bg-night-750 dark:text-zinc-50" : "text-gray-500 dark:text-zinc-400")}>{label}</button>
               ))}
             </div>
           )}
@@ -301,12 +304,12 @@ function CreditContent() {
             {contactOptions.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
           </Select>
           {isRec && form.contactId === "new" && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <Input label="Name" autoFocus value={form.personName} onChange={(e) => setForm({ ...form, personName: e.target.value })} />
               <Input label="Phone" value={form.personPhone} inputMode="tel" onChange={(e) => setForm({ ...form, personPhone: e.target.value })} />
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Input label={isRec ? (form.loan ? "Amount lent (MMK)" : "Amount customer owes (MMK)") : "Amount (MMK)"} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="decimal" />
             <Input label="Due date" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
           </div>
@@ -326,16 +329,17 @@ function CreditContent() {
           )}
           <Input label="Reference" value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
           <Input label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button onClick={create} disabled={busy || !form.contactId || !form.amount || (form.contactId === "new" && !form.personName.trim()) || (isRec && form.loan && !form.walletId)}>Save</Button>
-          </div>
         </div>
       </Modal>
 
       {/* Collect / Pay */}
-      <Modal open={!!payItem} onClose={() => setPayItem(null)} title={isRec ? "Record customer payment" : `Pay ${payItem?.txnNo}`}>
-        <div className="space-y-3">
+      <Modal open={!!payItem} onClose={() => setPayItem(null)} title={isRec ? "Record customer payment" : `Pay ${payItem?.txnNo}`} footer={<>
+          <Button variant="secondary" onClick={() => setPayItem(null)}>Cancel</Button>
+          <Button onClick={collect} disabled={busy || !pay.amount || !pay.walletId}>
+            {busy ? "Saving…" : isRec ? "Save payment" : "Confirm payment"}
+          </Button>
+        </>}>
+        <div className="space-y-2">
           <p className="text-sm">
             Remaining: <b className="tabular-nums">{payItem && fmtMoney(payItem.remainingAmount)} {payItem?.currency}</b>
           </p>
@@ -343,7 +347,7 @@ function CreditContent() {
             <div className="flex-1">
               <Input label="Amount" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} inputMode="decimal" />
             </div>
-            <Button variant="secondary" size="sm" onClick={() => payItem && setPay({ ...pay, amount: (Number(BigInt(payItem.remainingAmount)) / 100).toString() })}>
+            <Button variant="secondary" className="min-h-11 shrink-0 sm:min-h-10" onClick={() => payItem && setPay({ ...pay, amount: (Number(BigInt(payItem.remainingAmount)) / 100).toString() })}>
               Full
             </Button>
           </div>
@@ -355,12 +359,6 @@ function CreditContent() {
           </Select>
           {isRec && <p className="text-xs text-gray-500 dark:text-zinc-400">The customer&apos;s payment will be added to this wallet. The wallet does not need an existing balance.</p>}
           <Input label="Notes" value={pay.notes} onChange={(e) => setPay({ ...pay, notes: e.target.value })} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPayItem(null)}>Cancel</Button>
-            <Button onClick={collect} disabled={busy || !pay.amount || !pay.walletId}>
-              {busy ? "Saving…" : isRec ? "Save payment" : "Confirm payment"}
-            </Button>
-          </div>
         </div>
       </Modal>
       <Modal open={showPaid} onClose={() => setShowPaid(false)} title="Details" wide>
@@ -368,18 +366,18 @@ function CreditContent() {
           <Table headers={["Date", isRec ? "Customer" : "Supplier", "Bill", "Transactions"]} rightAlign={[]}>
             {paidOnOpen.map((p) => (
               <tr key={p.id}>
-                <td className="whitespace-nowrap px-3 py-2 text-xs">{p.date}</td>
-                <td className="px-3 py-2 text-sm">{p.who}</td>
-                <td className="px-3 py-2 text-xs">{p.bill}</td>
-                <td className="px-3 py-2 text-xs text-green-700 dark:text-green-300">{p.notes} <span className="tabular-nums">{fmtMoney(p.amount)}</span></td>
+                <td className="whitespace-nowrap px-3 py-1.5 text-xs">{p.date}</td>
+                <td className="px-3 py-1.5 text-sm">{p.who}</td>
+                <td className="px-3 py-1.5 text-xs">{p.bill}</td>
+                <td className="px-3 py-1.5 text-xs text-green-700 dark:text-green-300">{p.notes} <span className="tabular-nums">{fmtMoney(p.amount)}</span></td>
               </tr>
             ))}
             {settledItems.map((it) => (
               <tr key={it.id}>
-                <td className="whitespace-nowrap px-3 py-2 text-xs">{it.creditDate ?? it.payableDate}</td>
-                <td className="px-3 py-2 text-sm">{nameCell(it, "")}</td>
-                <td className="px-3 py-2 text-xs">{it.sale?.saleNo ?? it.txnNo}</td>
-                <td className="px-3 py-2 text-xs">
+                <td className="whitespace-nowrap px-3 py-1.5 text-xs">{it.creditDate ?? it.payableDate}</td>
+                <td className="px-3 py-1.5 text-sm">{nameCell(it, "")}</td>
+                <td className="px-3 py-1.5 text-xs">{it.sale?.saleNo ?? it.txnNo}</td>
+                <td className="px-3 py-1.5 text-xs">
                   <ul className="space-y-0.5">
                     {debtTransactions(it).map((t, i) => (
                       <li key={`${t.kind}-${t.date}-${i}`} className="flex justify-between gap-3">

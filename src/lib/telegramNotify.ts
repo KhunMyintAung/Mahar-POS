@@ -6,6 +6,7 @@ import { REPAIR_STATUS_MM } from "./repairStatus";
 import { currencyLanguage } from "./currency";
 import { inShopUnits, translateNotice } from "./telegramNoticeText";
 import { noticeToPush, sendPush } from "./pushSend";
+import { fmtMoneyPlain } from "./format";
 
 // Live audit feed over Telegram: after a Sale / 3D / Transfer / Withdraw /
 // Income & Expense / Exchange transaction is committed, push a short summary
@@ -84,15 +85,8 @@ async function run(businessId: string, text: string, excludeChatId?: string, act
   );
 }
 
-function money(minor: bigint | string, currency = MAIN_CURRENCY) {
-  const v = typeof minor === "string" ? BigInt(minor) : minor;
-  const neg = v < 0n;
-  const abs = neg ? -v : v;
-  const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const frac = abs % 100n;
-  const s = frac === 0n ? whole : `${whole}.${frac.toString().padStart(2, "0")}`;
-  return `${neg ? "-" : ""}${s} ${currency}`;
-}
+/** Plain money with the shop-currency placeholder unless a currency is named. */
+const money = (minor: bigint | string, currency = MAIN_CURRENCY) => fmtMoneyPlain(minor, currency);
 
 function noteLine(note?: string | null) {
   return note?.trim() ? `\nမှတ်ချက်: ${note.trim()}` : "";

@@ -12,7 +12,7 @@ import { fmtMoneyPlain } from "@/lib/format";
 import { PAWN_IMPORT_LIMIT } from "@/lib/pawnImport";
 import type { PawnImportPreview } from "@/services/pawnImportService";
 
-const linkStyle = "inline-flex min-h-9 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800";
+const linkStyle = "inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800";
 
 export default function PawnImportPage() {
   const { me, hasPerm, branches, defaultBranchId, featureEnabled } = useAuth();
@@ -79,13 +79,13 @@ export default function PawnImportPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-2">
       <PageHeader title="Import pawn balances">
         <Link href="/items/pawns" className={linkStyle}>Pawn items</Link>
         {featureEnabled("reports") && <Link href="/items/pawns/report" className={linkStyle}>Pawn report</Link>}
       </PageHeader>
       <Card>
-        <div className="mb-3 space-y-2 text-sm text-slate-600 dark:text-zinc-300">
+        <div className="mb-2 space-y-1.5 text-sm leading-snug text-gray-600 dark:text-zinc-300">
           <p>Import active pawns as opening balances. The entries appear in current pawn balances and receivables.</p>
           <p>Use the template columns, a distinct reference for each pawn, and dates in YYYY-MM-DD. Blank rate fields use your pawn settings.</p>
           <p>Replace the example row with your records and save the file as CSV UTF-8 in Excel.</p>
@@ -108,15 +108,15 @@ export default function PawnImportPage() {
 
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {saved && <Card>
-        <p role="status" className="text-sm"><span>Imported</span> {saved.imported} · <span>Already imported</span> {saved.skipped}</p>
+        <p role="status" className="text-sm tabular-nums"><span>Imported</span> {saved.imported} · <span>Already imported</span> {saved.skipped}</p>
       </Card>}
-      {review && <Card className="space-y-3">
+      {review && <Card className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm"><span>Ready to import</span> {review.data.ready} · <span>Already imported</span> {review.data.skipped} · <span>Issues</span> {review.data.errors.length}</p>
+          <p className="text-sm tabular-nums"><span>Ready to import</span> {review.data.ready} · <span>Already imported</span> {review.data.skipped} · <span>Issues</span> {review.data.errors.length}</p>
           <Button disabled={busy || review.data.ready === 0 || review.data.errors.length > 0} onClick={() => void save()}>Import pawn balances</Button>
         </div>
         {review.data.errors.length > 0 && (
-          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-red-50 p-3 text-xs text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-red-50 p-2.5 text-xs leading-snug text-red-800 dark:bg-red-500/10 dark:text-red-300">
             {review.data.errors.map((issue, index) => (
               <li key={index}><span>Row</span> {issue.row}{issue.field ? ` · ${issue.field}` : ""} · <span>{issue.reason}</span></li>
             ))}
@@ -130,7 +130,7 @@ export default function PawnImportPage() {
                   <td>{row.row}</td><td>{row.txnNo}</td><td>{row.customerName}</td><td>{row.itemName}</td><td>{row.dueDate}</td>
                   <td className="text-right tabular-nums">{fmtMoneyPlain(row.marketValue, currency)}</td>
                   <td className="text-right tabular-nums">{fmtMoneyPlain(row.principal, currency)}</td>
-                  <td className="text-right">{row.monthlyRateBps / 100}%</td>
+                  <td className="text-right tabular-nums">{row.monthlyRateBps / 100}%</td>
                   <td>{row.duplicate ? "Already imported" : "Ready to import"}</td>
                 </tr>
               ))}

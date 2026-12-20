@@ -37,7 +37,7 @@ export function ActionsMenu({ options, onPick, compact = false, label = "Actions
         popoverTarget={id}
         className={cn(
           "inline-flex shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-zinc-300 dark:hover:bg-night-800",
-          compact ? "h-8 w-8" : "h-8 w-8 border border-gray-300 bg-white sm:h-9 sm:w-9 dark:border-night-700 dark:bg-night-800 dark:hover:bg-night-750",
+          compact ? "h-8 w-8" : "h-9 w-9 border border-gray-300 bg-white dark:border-night-700 dark:bg-night-800 dark:hover:bg-night-750",
         )}
         onClick={(event) => {
           const panel = menu.current;
@@ -61,14 +61,14 @@ export function ActionsMenu({ options, onPick, compact = false, label = "Actions
         id={id}
         popover="auto"
         onToggle={(event) => setOpen(event.newState === "open")}
-        className="animate-menu-in fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-lg border border-gray-200 bg-white p-1 text-sm text-gray-700 shadow-lg dark:border-night-700 dark:bg-night-850 dark:text-zinc-200"
+        className="animate-menu-in fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 text-sm text-gray-700 shadow-lg dark:border-night-750 dark:bg-night-850 dark:text-zinc-200"
       >
         {visibleOptions.map(({ value, label, disabled, danger }) => (
           <button
             key={value}
             type="button"
             disabled={disabled}
-            className={cn("block min-h-9 w-full rounded-md px-2.5 py-1.5 text-left leading-snug whitespace-normal hover:bg-gray-100 focus-visible:bg-gray-100 disabled:opacity-50 dark:hover:bg-night-800 dark:focus-visible:bg-night-800", danger && "text-red-700 dark:text-red-300")}
+            className={cn("block min-h-9 w-full rounded-lg px-2.5 py-1.5 text-left leading-snug whitespace-normal hover:bg-gray-100 focus-visible:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-night-800 dark:focus-visible:bg-night-800", danger && "text-red-700 dark:text-red-300")}
             onClick={() => { menu.current?.hidePopover(); onPick(value); }}
           >
             {label}

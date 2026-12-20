@@ -22,7 +22,7 @@ export function PlanBanner({ plan }: { plan?: { plan: "FREE" | "PRO"; proUntil: 
     <Link
       href="/settings?upgrade=1"
       className={cn(
-        "no-print mb-3 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm",
+        "no-print mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border px-3 py-2 text-sm leading-snug",
         free
           ? "border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100 dark:hover:bg-brand-500/15 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-200"
           : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:hover:bg-amber-500/15 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200",

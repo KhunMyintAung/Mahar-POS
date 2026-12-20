@@ -76,13 +76,13 @@ export default function CustomersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-3">
+    <div className="mx-auto max-w-5xl space-y-2">
       <PageHeader
         title={<>Customers & Contacts</>}
         lead={
           <>
-            <input placeholder="Search name or phone…" value={q} onChange={(e) => setQ(e.target.value)} className="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-white/15 dark:bg-zinc-800 sm:text-sm min-w-0 flex-1 sm:max-w-xs" />
-            <select value={type} onChange={(e) => setType(e.target.value)} className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800">
+            <input placeholder="Search name or phone…" value={q} onChange={(e) => setQ(e.target.value)} className="h-9 min-w-0 w-full flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:border-brand-500 dark:border-night-700 dark:bg-night-800 sm:max-w-xs sm:text-sm" />
+            <select value={type} onChange={(e) => setType(e.target.value)} className="h-9 min-w-0 shrink-0 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-night-700 dark:bg-night-800">
               <option value="">All types</option>
               {CONTACT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
@@ -96,7 +96,7 @@ export default function CustomersPage() {
       </PageHeader>
 
       {(showRec || showPay) && (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className={`grid gap-2 ${showRec && showPay ? "grid-cols-2" : ""}`}>
           {showRec && <StatCard label="Customers owe us" value={fmtMoney(sumOf("theyOwe").toString(), cur)} tone="amber" />}
           {showPay && <StatCard label="We owe suppliers" value={fmtMoney(sumOf("weOwe").toString(), cur)} tone="red" />}
         </div>
@@ -108,26 +108,29 @@ export default function CustomersPage() {
         <Table headers={["Name", "Phone", "Type", "Sold / bought", ...(showRec ? ["They owe us"] : []), ...(showPay ? ["We owe them"] : []), "Notes"]}
           rightAlign={[3, 4, ...(showRec && showPay ? [5] : [])]}>
           {shown.map((c) => (
-            <tr key={c.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50" onClick={() => router.push(`/customers/${c.id}`)}>
-              <td className="px-3 py-2.5 font-medium text-brand-600 dark:text-brand-300">{c.name}</td>
-              <td className="px-3 py-2.5">{c.phone ?? "—"}</td>
-              <td className="px-3 py-2.5 text-xs">{c.type}</td>
-              <td className="px-3 py-2.5 text-right text-xs tabular-nums">
+            <tr key={c.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-night-800/50" onClick={() => router.push(`/customers/${c.id}`)}>
+              <td className="px-3 py-1.5 font-medium text-brand-600 dark:text-brand-300">{c.name}</td>
+              <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{c.phone ?? "—"}</td>
+              <td className="whitespace-nowrap px-3 py-1.5 text-xs">{c.type}</td>
+              <td className="px-3 py-1.5 text-right text-xs tabular-nums">
                 {BigInt(c.sold) > 0n && <div>{fmtMoney(c.sold)}</div>}
                 {BigInt(c.bought) > 0n && <div className="text-gray-500 dark:text-zinc-400">{fmtMoney(c.bought)}</div>}
               </td>
-              {showRec && <td className="px-3 py-2.5 text-right tabular-nums">{c.theyOwe && BigInt(c.theyOwe) > 0n ? <b className="text-amber-700 dark:text-amber-400">{fmtMoney(c.theyOwe)}</b> : "—"}</td>}
-              {showPay && <td className="px-3 py-2.5 text-right tabular-nums">{c.weOwe && BigInt(c.weOwe) > 0n ? <b className="text-red-600 dark:text-red-400">{fmtMoney(c.weOwe)}</b> : "—"}</td>}
-              <td className="px-3 py-2.5 text-xs text-gray-500 dark:text-zinc-400">{c.notes ?? ""}</td>
+              {showRec && <td className="px-3 py-1.5 text-right tabular-nums">{c.theyOwe && BigInt(c.theyOwe) > 0n ? <b className="text-amber-700 dark:text-amber-400">{fmtMoney(c.theyOwe)}</b> : "—"}</td>}
+              {showPay && <td className="px-3 py-1.5 text-right tabular-nums">{c.weOwe && BigInt(c.weOwe) > 0n ? <b className="text-red-600 dark:text-red-400">{fmtMoney(c.weOwe)}</b> : "—"}</td>}
+              <td className="px-3 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{c.notes ?? ""}</td>
             </tr>
           ))}
         </Table>
       )}
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title="New contact">
-        <div className="space-y-3">
+      <Modal open={showNew} onClose={() => setShowNew(false)} title="New contact" footer={<>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button onClick={create} disabled={busy || !form.name || !isValidPhone(form.phone)}>Create</Button>
+        </>}>
+        <div className="space-y-2">
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Input label="Phone" inputMode="tel" error={isValidPhone(form.phone) ? undefined : PHONE_ERROR} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <Select label="Type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
               {CONTACT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -136,10 +139,6 @@ export default function CustomersPage() {
           <Input label="Telegram" value={form.telegram} onChange={(e) => setForm({ ...form, telegram: e.target.value })} />
           <Input label="Shop address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           <Input label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button onClick={create} disabled={busy || !form.name || !isValidPhone(form.phone)}>Create</Button>
-          </div>
         </div>
       </Modal>
     </div>

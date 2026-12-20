@@ -11,7 +11,7 @@ export function cn(...parts: (string | false | null | undefined)[]) {
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("rounded-xl border border-gray-200/80 bg-white p-3 transition-shadow duration-200 hover:shadow-md shadow-[0_1px_2px_rgba(16,24,40,0.04),0_2px_6px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none dark:hover:border-night-700 dark:hover:shadow-none sm:p-4", className)}>
+    <div className={cn("rounded-xl border border-gray-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none sm:p-4", className)}>
       {children}
     </div>
   );
@@ -44,12 +44,13 @@ export function StatCard({ label, value, sub, onClick, tone }: {
       type="button"
       onClick={onClick}
       className={cn(
-        "relative w-full overflow-hidden rounded-xl border border-gray-200/80 p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition duration-150 hover:border-gray-300 hover:shadow-md active:scale-[0.99] dark:border-night-750 dark:shadow-none dark:hover:border-night-700 dark:hover:shadow-none sm:p-3.5",
+        "relative w-full overflow-hidden rounded-xl border border-gray-200/80 p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:shadow-none sm:p-3.5",
+        onClick ? "hover:border-gray-300 dark:hover:border-night-700" : "cursor-default active:scale-100",
         wash[tone ?? "default"],
       )}
     >
       <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", bars[tone ?? "default"])} />
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">{label}</div>
+      <div className="text-[11px] font-semibold leading-snug text-gray-500 dark:text-zinc-400">{label}</div>
       <div className={cn("mt-1 text-lg font-bold tabular-nums leading-tight sm:text-xl", tones[tone ?? "default"])}>{value}</div>
       {sub && <div className="mt-1 text-xs leading-snug text-gray-500 dark:text-zinc-400">{sub}</div>}
     </button>
@@ -71,7 +72,7 @@ export function CardTitle({ icon: Icon, title, hint, tone = "blue", className, c
       <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", TITLE_TONES[tone])}><Icon size={18} /></span>
       <div className="min-w-0 flex-1">
         <h3 className={cn("text-[15px] font-semibold leading-snug", tone === "red" && "text-red-700 dark:text-red-400")}>{title}</h3>
-        {hint && <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">{hint}</p>}
+        {hint && <p className="mt-0.5 text-xs leading-snug text-gray-500 dark:text-zinc-400">{hint}</p>}
       </div>
       {children}
     </div>
@@ -82,7 +83,7 @@ export function CardTitle({ icon: Icon, title, hint, tone = "blue", className, c
 export function ProgressBar({ value, label }: { value: number; label?: ReactNode }) {
   return (
     <div>
-      <div className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-night-700">
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-night-700">
         <div className="h-full bg-brand-600 transition-[width] dark:bg-brand-500 duration-300 ease-out" style={{ width: `${Math.round(value * 100)}%` }} />
       </div>
       {label && <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{label}</p>}
@@ -94,8 +95,8 @@ export function ProgressBar({ value, label }: { value: number; label?: ReactNode
 export function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label?: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", on ? "bg-brand-600 dark:bg-brand-500" : "bg-gray-300 dark:bg-night-700")}>
-      <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] duration-200 ease-out", on ? "left-5" : "left-0.5")} />
+      className={cn("relative h-6 w-11 shrink-0 rounded-full disabled:cursor-not-allowed disabled:opacity-50", on ? "bg-brand-600 dark:bg-brand-500" : "bg-gray-300 dark:bg-night-700")}>
+      <span className={cn("absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ease-out", on && "translate-x-[1.125rem]")} />
     </button>
   );
 }
@@ -121,8 +122,8 @@ export function Button({ children, onClick, type = "button", variant = "primary"
       title={title}
       aria-label={ariaLabel}
       className={cn(
-        "whitespace-nowrap rounded-lg font-medium transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100",
-        size === "sm" ? "min-h-9 px-2.5 py-1.5 text-xs" : "min-h-10 px-4 py-2 text-sm",
+        "inline-flex items-center justify-center whitespace-nowrap rounded-lg font-medium leading-tight [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:active:scale-100",
+        size === "sm" ? "h-9 px-3 text-xs" : "h-10 px-4 text-sm",
         variants[variant],
         className
       )}
@@ -137,15 +138,15 @@ export function Input({ label, error, ...props }: {
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block min-w-0 max-w-full">
-      {label && <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">{label}</span>}
+      {label && <span className="mb-1 block text-sm font-medium leading-snug text-gray-700 dark:text-zinc-300">{label}</span>}
       <input
         {...props}
         className={cn(
-          "min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/25 sm:min-h-10 sm:text-sm",
+          "h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base leading-tight text-gray-900 outline-none placeholder:text-gray-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/25 dark:disabled:bg-night-900 dark:disabled:text-zinc-500 sm:text-sm",
           props.className
         )}
       />
-      {error && <span className="mt-1 block text-xs text-red-600 dark:text-red-400">{error}</span>}
+      {error && <span className="mt-1 block text-xs leading-snug text-red-600 dark:text-red-400">{error}</span>}
     </label>
   );
 }
@@ -155,11 +156,11 @@ export function Select({ label, children, ...props }: {
 } & React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <label className="block min-w-0 max-w-full">
-      {label && <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">{label}</span>}
+      {label && <span className="mb-1 block text-sm font-medium leading-snug text-gray-700 dark:text-zinc-300">{label}</span>}
       <select
         {...props}
         className={cn(
-          "min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/25 sm:min-h-10 sm:text-sm",
+          "h-10 w-full min-w-0 max-w-full truncate rounded-lg border border-gray-300 bg-white px-3 text-base leading-tight text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400 dark:focus:ring-brand-500/25 dark:disabled:bg-night-900 dark:disabled:text-zinc-500 sm:text-sm",
           props.className
         )}
       >
@@ -171,7 +172,7 @@ export function Select({ label, children, ...props }: {
 
 export function Badge({ status }: { status: string }) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]", STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>
+    <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-[1.4] [word-break:keep-all]", STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>
       {status.replace(/_/g, " ")}
     </span>
   );
@@ -197,17 +198,17 @@ export function Modal({ open, onClose, title, children, wide, footer, compact }:
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className={cn("min-h-0 flex-1 overflow-y-auto", compact ? "p-3 sm:p-4 [scrollbar-width:thin]" : "p-4 sm:p-5", footer ? "pb-3 sm:pb-3" : "pb-[max(1rem,env(safe-area-inset-bottom))]")}>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", compact ? "p-3 sm:p-4" : "p-4 sm:p-5", footer ? "pb-3 sm:pb-3" : "pb-[max(1rem,env(safe-area-inset-bottom))]")}>
           <div className={cn("flex items-center justify-between", compact ? "mb-2" : "mb-4")}>
-            <h2 className={cn("min-w-0 pr-2 font-semibold text-gray-900 dark:text-zinc-100", compact ? "text-sm" : "text-base sm:text-lg")}>{title}</h2>
-            <button onClick={onClose} aria-label="Close" className={cn("rounded-lg text-gray-400 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-100", compact ? "min-h-8 min-w-8 p-1.5" : "min-h-10 min-w-10 p-2")}>
-              <X size={compact ? 16 : 20} />
+            <h2 className={cn("min-w-0 pr-2 font-semibold leading-snug text-gray-900 dark:text-zinc-100", compact ? "text-sm" : "text-base sm:text-lg")}>{title}</h2>
+            <button onClick={onClose} aria-label="Close" className={cn("flex shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-100", compact ? "h-8 w-8" : "h-9 w-9")}>
+              <X size={compact ? 16 : 18} />
             </button>
           </div>
           {children}
         </div>
         {footer && (
-          <div className="flex shrink-0 justify-end gap-2 border-t border-gray-100 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-night-750 sm:px-5">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-gray-100 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-night-750 sm:px-5">
             {footer}
           </div>
         )}
@@ -288,12 +289,12 @@ export function Table({ headers, children, rightAlign, csv, grid, dense }: {
   }
   return (
     <div className="min-w-0">
-    <div className={cn(!grid && "rtable-wrap", "max-w-full overscroll-x-contain overflow-x-auto rounded-xl border border-gray-200/80 dark:border-night-750")}>
+    <div className={cn(!grid && "rtable-wrap", "max-w-full overscroll-x-contain overflow-x-auto rounded-xl border border-gray-200/80 bg-white dark:border-night-750 dark:bg-night-850")}>
       <table ref={ref} className={cn(grid ? "grid-table whitespace-nowrap" : "rtable", dense ? "text-xs" : "text-sm", "w-full", actions && "has-actions")}>
         <thead>
-          <tr className="border-b border-gray-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-night-750 dark:bg-night-900 dark:text-zinc-400">
+          <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-750 dark:bg-night-900 dark:text-zinc-400">
             {headers.map((h, i) => (
-              <th key={h + i} className={cn(dense ? "px-1.5 py-1 text-[10px] normal-case tracking-normal" : "px-3 py-2.5", "font-semibold leading-tight", rightAlign?.includes(i) && "text-right")}>{h}</th>
+              <th key={h + i} className={cn(dense ? "px-1.5 py-1 text-[10px]" : "px-3 py-2", "font-semibold leading-tight", rightAlign?.includes(i) && "text-right")}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -306,12 +307,12 @@ export function Table({ headers, children, rightAlign, csv, grid, dense }: {
       <div className="no-print mt-2 flex justify-start sm:justify-end">
         <button type="button" onClick={exportCsv}
           className={cn(
-            "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold shadow-sm transition-all duration-200 active:scale-95",
+            "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-medium shadow-sm",
             csvSaved
               ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-              : "border-gray-200 bg-white text-navy-800 hover:-translate-y-0.5 hover:border-gold-400 hover:shadow-md dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:shadow-none dark:hover:border-brand-500 dark:hover:text-brand-300"
+              : "border-gray-300 bg-white text-gray-700 hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:shadow-none dark:hover:border-brand-500 dark:hover:bg-night-800 dark:hover:text-brand-300"
           )}>
-          {csvSaved ? <Check size={16} /> : <Download size={16} />}
+          {csvSaved ? <Check size={14} /> : <Download size={14} />}
           {csvSaved ? "Saved" : "Export CSV"}
         </button>
       </div>
@@ -322,12 +323,12 @@ export function Table({ headers, children, rightAlign, csv, grid, dense }: {
 
 /** The outline used for every "Export CSV" control, so lists don't mix a green button with a white one. */
 export const exportButtonClass =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 shadow-sm hover:border-gold-400 hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:shadow-none dark:hover:border-brand-500 dark:hover:bg-night-800 dark:hover:text-brand-300";
+  "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 shadow-sm hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:shadow-none dark:hover:border-brand-500 dark:hover:bg-night-800 dark:hover:text-brand-300";
 
 export function Empty({ message, actionLabel, onAction }: { message: string; actionLabel?: string; onAction?: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-      <p className="max-w-sm text-sm text-gray-500 dark:text-zinc-400">{message}</p>
+    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+      <p className="max-w-sm text-sm leading-relaxed text-gray-500 dark:text-zinc-400">{message}</p>
       {actionLabel && onAction && <Button onClick={onAction}>{actionLabel}</Button>}
     </div>
   );
@@ -336,9 +337,51 @@ export function Empty({ message, actionLabel, onAction }: { message: string; act
 export function Spinner() {
   return (
     <div className="flex justify-center py-10">
-      <div className="h-7 w-7 animate-spin rounded-full border-2 border-gray-200 border-t-gold-500 dark:border-night-700 dark:border-t-brand-500" />
+      <div role="status" aria-label="Loading" className="h-7 w-7 animate-spin rounded-full border-2 border-gray-200 border-t-brand-600 dark:border-night-700 dark:border-t-brand-400" />
     </div>
   );
+}
+
+/** Multi-line field, same border/focus as Input and Select. */
+export function Textarea({ label, error, ...props }: {
+  label?: string; error?: string;
+} & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <label className="block min-w-0 max-w-full">
+      {label && <span className="mb-1 block text-sm font-medium leading-snug text-gray-700 dark:text-zinc-300">{label}</span>}
+      <textarea
+        {...props}
+        className={cn(
+          "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base leading-relaxed text-gray-900 outline-none placeholder:text-gray-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/25 dark:disabled:bg-night-900 dark:disabled:text-zinc-500 sm:text-sm",
+          props.className
+        )}
+      />
+      {error && <span className="mt-1 block text-xs leading-snug text-red-600 dark:text-red-400">{error}</span>}
+    </label>
+  );
+}
+
+/** A one-line status pill for ad-hoc labels (Badge is for record statuses). */
+export function Pill({ children, tone = "gray", className }: {
+  children: ReactNode; tone?: "gray" | "green" | "red" | "amber" | "blue"; className?: string;
+}) {
+  const tones = {
+    gray: "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300",
+    green: "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300",
+    red: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300",
+    amber: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
+    blue: "bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300",
+  };
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-[1.4] [word-break:keep-all]", tones[tone], className)}>
+      {children}
+    </span>
+  );
+}
+
+/** Loading placeholder block; size it with className (h-4 w-24, …). */
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("animate-pulse rounded-md bg-gray-200/80 dark:bg-night-800", className)} />;
 }
 
 // ---- toast ----
@@ -367,11 +410,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={cn(
-              "animate-toast-in pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ring-1 ring-black/5 dark:ring-white/10",
-              t.kind === "success" ? "bg-green-600 dark:bg-brand-600" : "bg-red-600"
+              "animate-toast-in pointer-events-auto flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium leading-snug text-white shadow-lg ring-1 ring-black/5 dark:ring-white/10",
+              t.kind === "success" ? "bg-brand-600" : "bg-red-600"
             )}
           >
-            {t.message}
+            {t.kind === "success" ? <Check size={16} className="mt-0.5 shrink-0" /> : <X size={16} className="mt-0.5 shrink-0" />}
+            <span className="min-w-0 break-words">{t.message}</span>
           </div>
         ))}
       </div>
@@ -388,14 +432,13 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, confir
   title: string; message: ReactNode; confirmLabel?: string; danger?: boolean;
 }) {
   return (
-    <Modal open={open} onClose={onClose} title={title}>
-      <div className="text-sm text-gray-600 dark:text-zinc-300">{message}</div>
-      <div className="mt-5 flex justify-end gap-2">
+    <Modal open={open} onClose={onClose} title={title} footer={<>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button variant={danger ? "danger" : "primary"} onClick={() => { onConfirm(); onClose(); }}>
           {confirmLabel ?? "Confirm"}
         </Button>
-      </div>
+      </>}>
+      <div className="text-sm leading-relaxed text-gray-600 dark:text-zinc-300">{message}</div>
     </Modal>
   );
 }

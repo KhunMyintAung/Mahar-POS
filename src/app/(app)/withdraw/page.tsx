@@ -133,14 +133,14 @@ export default function WithdrawPage() {
         <Table headers={["Txn", "Date", "Wallet", "Reason", "Amount", ""]} rightAlign={[4]}>
           {items.map((item) => (
             <tr key={item.id}>
-              <td className="px-3 py-2 text-xs">{item.txnNo}</td>
-              <td className="px-3 py-2 text-xs">{item.date}</td>
-              <td className="px-3 py-2 text-xs">{walletName(item.walletId)}</td>
-              <td className="px-3 py-2 text-xs">{item.description ?? "-"}</td>
-              <td className="px-3 py-2 text-right font-medium tabular-nums text-red-600 dark:text-red-400">
+              <td className="px-2.5 py-1.5 text-xs">{item.txnNo}</td>
+              <td className="px-2.5 py-1.5 text-xs">{item.date}</td>
+              <td className="px-2.5 py-1.5 text-xs">{walletName(item.walletId)}</td>
+              <td className="px-2.5 py-1.5 text-xs">{item.description ?? "-"}</td>
+              <td className="px-2.5 py-1.5 text-right font-medium tabular-nums text-red-600 dark:text-red-400">
                 -{fmtMoney(item.amount)} {item.currency}
               </td>
-              <td className="px-3 py-2">
+              <td className="px-2.5 py-1.5">
                 {item.status === "COMPLETED" && hasPerm("wallet.reverse") && (
                   <Button size="sm" variant="ghost" onClick={() => setReverseId(item.id)}>Void</Button>
                 )}
@@ -150,7 +150,13 @@ export default function WithdrawPage() {
         </Table>
       )}
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title="New withdrawal">
+      <Modal open={showNew} onClose={() => setShowNew(false)} title="New withdrawal"
+        footer={<>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button variant="danger" onClick={create} disabled={busy || !form.amount || !form.walletId || !defaultBranchId}>
+            {busy ? "Saving..." : "Confirm withdrawal"}
+          </Button>
+        </>}>
         <div className="space-y-3">
           <Select
             label={cashWallets.length > 0 ? "Cash wallet" : "Wallet"}
@@ -183,27 +189,17 @@ export default function WithdrawPage() {
             value={form.description}
             onChange={(event) => setForm({ ...form, description: event.target.value })}
           />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button
-              variant="danger"
-              onClick={create}
-              disabled={busy || !form.amount || !form.walletId || !defaultBranchId}
-            >
-              {busy ? "Saving..." : "Confirm withdrawal"}
-            </Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Void withdrawal">
+      <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Void withdrawal"
+        footer={<>
+          <Button variant="secondary" onClick={() => setReverseId(null)}>Cancel</Button>
+          <Button variant="danger" onClick={reverse} disabled={busy || reverseReason.trim().length < 3}>Void</Button>
+        </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">The withdrawn amount will be returned to the wallet. This action is logged.</p>
           <Input label="Reason (required)" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setReverseId(null)}>Cancel</Button>
-            <Button variant="danger" onClick={reverse} disabled={busy || reverseReason.trim().length < 3}>Void</Button>
-          </div>
         </div>
       </Modal>
     </div>

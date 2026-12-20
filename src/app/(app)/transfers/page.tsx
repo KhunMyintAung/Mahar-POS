@@ -125,17 +125,17 @@ export default function TransfersPage() {
         <Table headers={["Txn", "Date", "From", "To", "Amount", "Fee", "Notes", "Status", ""]} rightAlign={[4, 5]}>
           {transfers.map((transfer) => (
             <tr key={transfer.id}>
-              <td className="px-3 py-2 text-xs">{transfer.txnNo}</td>
-              <td className="px-3 py-2 text-xs">{fmtDateTime(transfer.createdAt)}</td>
-              <td className="px-3 py-2">{walletName(transfer.sourceWalletId)}</td>
-              <td className="px-3 py-2">{walletName(transfer.destWalletId)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-2.5 py-1.5 text-xs">{transfer.txnNo}</td>
+              <td className="px-2.5 py-1.5 text-xs">{fmtDateTime(transfer.createdAt)}</td>
+              <td className="px-2.5 py-1.5">{walletName(transfer.sourceWalletId)}</td>
+              <td className="px-2.5 py-1.5">{walletName(transfer.destWalletId)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">
                 {fmtMoney(transfer.sourceAmount)} to {fmtMoney(transfer.destAmount)}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-zinc-400">{fmtMoney(transfer.fee)}</td>
-              <td className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{transfer.notes ?? "-"}</td>
-              <td className="px-3 py-2"><Badge status={transfer.status} /></td>
-              <td className="px-3 py-2">
+              <td className="px-2.5 py-1.5 text-right tabular-nums text-gray-500 dark:text-zinc-400">{fmtMoney(transfer.fee)}</td>
+              <td className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{transfer.notes ?? "-"}</td>
+              <td className="px-2.5 py-1.5"><Badge status={transfer.status} /></td>
+              <td className="px-2.5 py-1.5">
                 {transfer.status === "COMPLETED" && hasPerm("wallet.reverse") && (
                   <Button size="sm" variant="ghost" onClick={() => setReverseId(transfer.id)}>Reverse</Button>
                 )}
@@ -145,7 +145,13 @@ export default function TransfersPage() {
         </Table>
       )}
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title="New transfer">
+      <Modal open={showNew} onClose={() => setShowNew(false)} title="New transfer"
+        footer={<>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button disabled={busy || !form.sourceWalletId || !form.destWalletId || !form.amount || (crossCurrency && !form.rate)} onClick={create}>
+            {busy ? "Transferring..." : "Confirm transfer"}
+          </Button>
+        </>}>
         <div className="space-y-3">
           <Select
             label="From wallet"
@@ -200,32 +206,17 @@ export default function TransfersPage() {
             value={form.notes}
             onChange={(event) => setForm({ ...form, notes: event.target.value })}
           />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button
-              disabled={
-                busy ||
-                !form.sourceWalletId ||
-                !form.destWalletId ||
-                !form.amount ||
-                (crossCurrency && !form.rate)
-              }
-              onClick={create}
-            >
-              {busy ? "Transferring..." : "Confirm transfer"}
-            </Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Reverse transfer">
+      <Modal open={!!reverseId} onClose={() => setReverseId(null)} title="Reverse transfer"
+        footer={<>
+          <Button variant="secondary" onClick={() => setReverseId(null)}>Cancel</Button>
+          <Button variant="danger" onClick={reverse} disabled={busy || reverseReason.trim().length < 3}>Reverse</Button>
+        </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">Both wallet movements will be reversed. This action is logged.</p>
           <Input label="Reason (required)" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setReverseId(null)}>Cancel</Button>
-            <Button variant="danger" onClick={reverse} disabled={busy || reverseReason.trim().length < 3}>Reverse</Button>
-          </div>
         </div>
       </Modal>
     </div>

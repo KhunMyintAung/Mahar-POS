@@ -63,10 +63,10 @@ interface UserRow { id: string; name: string; role?: { name: string } }
 
 type Tab = "staff" | "attendance" | "advances" | "payroll" | "bonus" | "earnings" | "boss";
 const STATUSES = [
-  { v: "PRESENT", label: "Present", cls: "bg-emerald-600 text-white" },
+  { v: "PRESENT", label: "Present", cls: "bg-brand-600 text-white" },
   { v: "ABSENT", label: "Absent", cls: "bg-red-600 text-white" },
   { v: "HALF", label: "Half day", cls: "bg-amber-500 text-white" },
-  { v: "LEAVE", label: "Leave", cls: "bg-brand-600 text-white" },
+  { v: "LEAVE", label: "Leave", cls: "bg-gold-500 text-white" },
 ] as const;
 
 const today = () => todayBusinessDate();
@@ -83,7 +83,7 @@ function payAmount(minor: string | bigint, show: boolean, currency: string, with
 
 function PayEye({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-label={on ? "Hide salary" : "Show salary"} onClick={(event) => { event.stopPropagation(); onClick(); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 sm:h-7 sm:w-7">
+    <button type="button" aria-label={on ? "Hide salary" : "Show salary"} onClick={(event) => { event.stopPropagation(); onClick(); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-night-800">
       {on ? <EyeOff size={14} /> : <Eye size={14} />}
     </button>
   );
@@ -104,9 +104,9 @@ function usePageSize() {
 /** A status at a glance: green done/active, amber waiting, gray left/cancelled. */
 function Pill({ tone, children }: { tone: "green" | "amber" | "gray" | "red"; children: ReactNode }) {
   const cls = {
-    green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300",
+    green: "bg-brand-100 text-brand-800 dark:bg-brand-500/10 dark:text-brand-300",
     amber: "bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300",
-    gray: "bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-300",
+    gray: "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300",
     red: "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300",
   }[tone];
   return <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]", cls)}>{children}</span>;
@@ -122,7 +122,7 @@ function Chips<T extends string>({ value, options, onChange }: { value: T; optio
   return (
     <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
       {options.map(([v, label]) => (
-        <Button key={v} size="sm" variant={value === v ? "primary" : "secondary"} className="min-h-9 shrink-0 px-2.5 sm:min-h-8" onClick={() => onChange(v)}>{label}</Button>
+        <Button key={v} size="sm" variant={value === v ? "primary" : "secondary"} className="min-h-9 shrink-0 px-2.5" onClick={() => onChange(v)}>{label}</Button>
       ))}
     </div>
   );
@@ -160,12 +160,12 @@ export default function StaffPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-2">
       <PageHeader title="Staff Management" lead={<span className="text-xs leading-snug text-gray-600 dark:text-zinc-300">Staff, attendance, advances and salaries. Each advance and each salary is a Staff Salary expense on its own date. The eye beside a name shows that person only.</span>} />
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-zinc-800">
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-night-800" role="tablist" aria-label="Staff">
         {([["staff", "Staff"], ["attendance", "Attendance"], ["advances", "Advances"], ["payroll", "Salary"], ["bonus", "Bonus & Deposit"], ["earnings", "Earnings"],
           // Boss Share shows the shop's profit: only for someone who can see Reports (the owner, not HR).
           ...(hasPerm("report.view") ? [["boss", "Boss Share"]] : [])] as [Tab, string][]).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
-            className={cn("min-h-9 flex-1 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-medium sm:px-3 sm:text-sm", tab === k ? "bg-white text-navy-900 shadow dark:bg-zinc-700 dark:text-brand-300" : "text-gray-600 dark:text-zinc-300")}>
+            className={cn("min-h-9 flex-1 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-medium sm:px-3 sm:text-sm", tab === k ? "bg-white text-brand-700 shadow dark:bg-night-700 dark:text-brand-300" : "text-gray-600 dark:text-zinc-300")}>
             {label}
           </button>
         ))}
@@ -272,7 +272,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
         <Button className="min-h-9 px-3" onClick={() => open("new")}><Plus size={16} className="mr-1 inline" />New staff</Button>
       </PageActions>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="min-w-0 flex-1 text-sm text-gray-600 dark:text-zinc-300">
+        <span className="min-w-0 flex-1 text-xs leading-relaxed text-gray-600 dark:text-zinc-300 sm:text-sm">
           {`ဝန်ထမ်း ${staff.length} ဦး · လက်ရှိ ${staff.filter((s) => s.active).length} ဦး`}
           <span className="mx-1.5 text-gray-300 dark:text-zinc-600">|</span>
           Monthly salaries: <b className="tabular-nums">{payAmount(total, false, cur, true)}</b>
@@ -289,7 +289,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
       {staff.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="min-w-0 flex-1 basis-full sm:w-56 sm:flex-none sm:basis-auto">
-            <Input type="search" aria-label="Search" placeholder="နာမည်၊ ဖုန်း၊ ရာထူး ရှာရန်" value={query} onChange={(e) => setQuery(e.target.value)} className="min-h-9! px-2.5 py-1 text-[13px] sm:min-h-8! [&::-webkit-search-cancel-button]:hidden" />
+            <Input type="search" aria-label="Search" placeholder="နာမည်၊ ဖုန်း၊ ရာထူး ရှာရန်" value={query} onChange={(e) => setQuery(e.target.value)} className="min-h-9! px-2.5 py-1 text-[13px] [&::-webkit-search-cancel-button]:hidden" />
           </div>
           <Chips value={filter} onChange={setFilter} options={[["all", "အားလုံး"], ["active", "လက်ရှိ"], ["left", "ထွက်ပြီး"]]} />
         </div>
@@ -302,7 +302,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
         <>
           <div className="space-y-2 sm:hidden">
             {paged.rows.map((s) => (
-              <div key={s.id} className={cn("rounded-lg border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900", !s.active && "opacity-60")}>
+              <div key={s.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-850", !s.active && "opacity-60")}>
                 <div className="flex items-start justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-1 font-medium">
                     <span className="truncate">{s.name}</span>
@@ -333,16 +333,16 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
             <Table headers={["Name", "Position", "Phone", "Hiring date", "Worked", "Salary", "Status", ""]} rightAlign={[5]}>
               {paged.rows.map((s) => (
                 <tr key={s.id} className={cn(!s.active && "opacity-60")}>
-                  <td className="px-3 py-2 font-medium"><span className="inline-flex items-center gap-1">{s.name}<PayEye on={showPay(s.id)} onClick={() => togglePay(s.id)} /></span>
+                  <td className="px-2.5 py-1.5 font-medium"><span className="inline-flex items-center gap-1">{s.name}<PayEye on={showPay(s.id)} onClick={() => togglePay(s.id)} /></span>
                     {loginName(s) && <span className="ml-1 text-xs text-gray-500 dark:text-zinc-400">{`· ${loginName(s)}`}</span>}
                   </td>
-                  <td className="px-3 py-2 text-sm">{s.position ?? "—"}</td>
-                  <td className="px-3 py-2 text-sm">{s.phone ?? "—"}</td>
-                  <td className="px-3 py-2 text-sm tabular-nums">{s.startDate ?? "—"}</td>
-                  <td className="px-3 py-2 text-sm tabular-nums">{servedFor(s.startDate, s.active ? null : s.endDate) || "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{payAmount(s.salary, showPay(s.id), cur)}</td>
-                  <td className="min-w-28 whitespace-nowrap px-3 py-2 text-sm">{s.active ? <Pill tone="green">Active</Pill> : <span className="inline-flex items-center gap-1"><Pill tone="gray">Has left</Pill>{s.endDate ? <span className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">{s.endDate}</span> : null}</span>}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-2.5 py-1.5 text-sm">{s.position ?? "—"}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{s.phone ?? "—"}</td>
+                  <td className="px-2.5 py-1.5 text-sm tabular-nums">{s.startDate ?? "—"}</td>
+                  <td className="px-2.5 py-1.5 text-sm tabular-nums">{servedFor(s.startDate, s.active ? null : s.endDate) || "—"}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(s.salary, showPay(s.id), cur)}</td>
+                  <td className="min-w-28 whitespace-nowrap px-2.5 py-1.5 text-sm">{s.active ? <Pill tone="green">Active</Pill> : <span className="inline-flex items-center gap-1"><Pill tone="gray">Has left</Pill>{s.endDate ? <span className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">{s.endDate}</span> : null}</span>}</td>
+                  <td className="px-2.5 py-1.5">
                     <span className="flex items-center gap-1">
                       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void toggleActive(s)}>{s.active ? "Switch off" : "Switch on"}</Button>
                       <Button size="sm" variant="secondary" onClick={() => open(s)}>Edit</Button>
@@ -363,7 +363,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
           <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
           <Button disabled={busy || !form.name.trim()} onClick={() => void save()}>Save</Button>
         </>}>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2.5 sm:grid-cols-2">
           <SectionHead>အခြေခံအချက်အလက်</SectionHead>
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <Input label="Position" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} placeholder="Cashier, Technician…" />
@@ -432,7 +432,7 @@ function AttendanceTab({ staff }: { staff: Staff[] }) {
         <Button className="min-h-9" disabled={busy || changed.length === 0} onClick={() => void save()}>Save{changed.length ? ` (${changed.length})` : ""}</Button>
       </PageActions>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="w-44"><Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="w-40 max-w-full"><Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       </div>
       {staff.length > 0 && (
         <p className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">
@@ -441,13 +441,13 @@ function AttendanceTab({ staff }: { staff: Staff[] }) {
         </p>
       )}
       {staff.length === 0 ? <Empty message="No staff yet" /> : (
-        <div className="divide-y divide-gray-100 dark:divide-white/10">
+        <div className="divide-y divide-gray-100 dark:divide-night-750">
           {staff.map((s) => (
-            <div key={s.id} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="min-w-32 flex-1 font-medium">{s.name}</span>
+            <div key={s.id} className="flex flex-wrap items-center gap-1.5 py-1.5">
+              <span className="min-w-28 flex-1 break-words text-sm font-medium leading-snug">{s.name}</span>
               {STATUSES.map((st) => (
                 <button key={st.v} type="button" onClick={() => setMarks({ ...marks, [s.id]: marks[s.id] === st.v ? "" : st.v })}
-                  className={cn("min-h-9 flex-1 rounded-lg border px-2 text-sm sm:flex-none sm:px-3", marks[s.id] === st.v ? cn(st.cls, "border-transparent") : "border-gray-300 text-gray-700 dark:border-white/15 dark:text-zinc-300")}>
+                  className={cn("min-h-9 flex-1 whitespace-nowrap rounded-lg border px-1.5 text-[13px] font-medium sm:flex-none sm:px-3 sm:text-sm", marks[s.id] === st.v ? cn(st.cls, "border-transparent") : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-night-700 dark:bg-night-800 dark:text-zinc-300 dark:hover:bg-night-750")}>
                   {st.label}
                 </button>
               ))}
@@ -503,7 +503,7 @@ function AdvancesTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; w
         </Button>
       </PageActions>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-gray-600 dark:text-zinc-300">Not yet taken off a salary: <b className="tabular-nums">{payAmount(open, false, cur, true)}</b></span>
+        <span className="text-xs leading-relaxed text-gray-600 dark:text-zinc-300 sm:text-sm">Not yet taken off a salary: <b className="tabular-nums">{payAmount(open, false, cur, true)}</b></span>
       </div>
       {rows.length > 0 && (
         <Chips value={filter} onChange={setFilter} options={[["all", "အားလုံး"], ["open", "Open"], ["taken", "Taken off salary"], ["cancelled", "Cancelled"]]} />
@@ -516,7 +516,7 @@ function AdvancesTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; w
         <>
           <div className="space-y-2 sm:hidden">
             {paged.rows.map((a) => (
-              <div key={a.id} className={cn("rounded-lg border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900", a.voidedAt && "opacity-50")}>
+              <div key={a.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-850", a.voidedAt && "opacity-50")}>
                 <div className="flex items-start justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-1 font-medium">
                     <span className="truncate">{name(a.staffId)}</span>
@@ -538,13 +538,13 @@ function AdvancesTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; w
             <Table headers={["Date", "Staff", "Amount", "Wallet", "Note", "Status", ""]} rightAlign={[2]}>
               {paged.rows.map((a) => (
                 <tr key={a.id} className={cn(a.voidedAt && "opacity-50 line-through")}>
-                  <td className="px-3 py-2 text-sm">{a.date}</td>
-                  <td className="px-3 py-2 font-medium"><span className="inline-flex items-center gap-1">{name(a.staffId)}<PayEye on={showPay(a.staffId)} onClick={() => togglePay(a.staffId)} /></span></td>
-                  <td className="px-3 py-2 text-right tabular-nums">{payAmount(a.amount, showPay(a.staffId), cur)}</td>
-                  <td className="px-3 py-2 text-sm">{wallets.find((w) => w.id === a.walletId)?.name ?? "—"}</td>
-                  <td className="px-3 py-2 text-sm">{a.note ?? ""}</td>
-                  <td className="px-3 py-2 text-sm">{statusPill(a)}</td>
-                  <td className="px-3 py-2">{!a.voidedAt && !a.salaryPaymentId && <Button size="sm" variant="ghost" onClick={() => setVoiding(a)}>Cancel</Button>}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{a.date}</td>
+                  <td className="px-2.5 py-1.5 font-medium"><span className="inline-flex items-center gap-1">{name(a.staffId)}<PayEye on={showPay(a.staffId)} onClick={() => togglePay(a.staffId)} /></span></td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(a.amount, showPay(a.staffId), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{wallets.find((w) => w.id === a.walletId)?.name ?? "—"}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{a.note ?? ""}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{statusPill(a)}</td>
+                  <td className="px-2.5 py-1.5">{!a.voidedAt && !a.salaryPaymentId && <Button size="sm" variant="ghost" onClick={() => setVoiding(a)}>Cancel</Button>}</td>
                 </tr>
               ))}
             </Table>
@@ -559,7 +559,7 @@ function AdvancesTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; w
           <Button disabled={busy || !form.staffId || !form.walletId || num(form.amount) <= 0}
             onClick={() => void run(() => api("/api/v1/staff/advances", { method: "POST", body: form }), "Advance recorded")}>Save</Button>
         </>}>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2.5 sm:grid-cols-2">
           <Select label="Staff" value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })}>
             {staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
@@ -674,7 +674,7 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
   return (
     <>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="w-44"><Input label="Month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+        <div className="w-40 max-w-full"><Input label="Month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <StatCard label="Still to pay" value={payAmount(totals.due, false, cur, true)} tone="amber" />
@@ -684,7 +684,7 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
         <>
           <div className="space-y-2 sm:hidden">
             {rows.map((r) => (
-              <div key={r.staff.id} className={cn("rounded-lg border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900", !r.staff.active && "opacity-60")}>
+              <div key={r.staff.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-850", !r.staff.active && "opacity-60")}>
                 <div className="flex items-start justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-1 font-medium">
                     <span className="truncate">{r.staff.name}</span>
@@ -713,16 +713,16 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
             <Table headers={["Staff", "Gross base", "Days off", "Advance", "Commission", "Net salary", "Status", ""]} rightAlign={[1, 2, 3, 4, 5]}>
               {rows.map((r) => (
                 <tr key={r.staff.id}>
-                  <td className="px-3 py-2 font-medium"><span className="inline-flex items-center gap-1">{r.staff.name}<PayEye on={showPay(r.staff.id)} onClick={() => togglePay(r.staff.id)} /></span>
+                  <td className="px-2.5 py-1.5 font-medium"><span className="inline-flex items-center gap-1">{r.staff.name}<PayEye on={showPay(r.staff.id)} onClick={() => togglePay(r.staff.id)} /></span>
                     <div className="text-xs font-normal text-gray-500 dark:text-zinc-400">{`P ${r.present} · A ${r.absent} · H ${r.half} · L ${r.leave}`}</div>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.grossBase ?? r.staff.salary, showPay(r.staff.id), cur)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{r.payment ? r.payment.absentDays : r.absentDays}{BigInt(r.payment?.absentDeduction ?? r.absentDeduction) > 0n && <div className="text-xs text-red-600 dark:text-red-400">-{payAmount(r.payment?.absentDeduction ?? r.absentDeduction, showPay(r.staff.id), cur)}</div>}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.payment?.advanceDeduction ?? r.advance, showPay(r.staff.id), cur)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.payment?.commission ?? r.commission, showPay(r.staff.id), cur)}</td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{payAmount(r.payment?.net ?? r.net, showPay(r.staff.id), cur)}</td>
-                  <td className="px-3 py-2 text-sm">{r.payment ? <Pill tone="green">Paid</Pill> : <Pill tone="amber">Not paid</Pill>}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.grossBase ?? r.staff.salary, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{r.payment ? r.payment.absentDays : r.absentDays}{BigInt(r.payment?.absentDeduction ?? r.absentDeduction) > 0n && <div className="text-xs text-red-600 dark:text-red-400">-{payAmount(r.payment?.absentDeduction ?? r.absentDeduction, showPay(r.staff.id), cur)}</div>}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.payment?.advanceDeduction ?? r.advance, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.payment?.commission ?? r.commission, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{payAmount(r.payment?.net ?? r.net, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{r.payment ? <Pill tone="green">Paid</Pill> : <Pill tone="amber">Not paid</Pill>}</td>
+                  <td className="px-2.5 py-1.5">
                     <span className="flex items-center gap-1">
                       <Button size="sm" variant="ghost" onClick={() => printSlip(r)}>Print slip</Button>
                       {r.payment
@@ -750,13 +750,13 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
         </>}>
         {paying && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-y-1 text-sm">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
               <span>Basic salary</span><span className="text-right tabular-nums">{payAmount(paying.staff.salary, true, cur)}</span>
               <span>Attendance bonus</span><span className="text-right tabular-nums">{payAmount(BigInt(Math.round(num(form.attendanceBonus) * 100)), true, cur)}</span>
               <span className="font-medium">Gross base pay</span><span className="text-right font-medium tabular-nums">{payAmount(BigInt(paying.staff.salary) + BigInt(Math.round(num(form.attendanceBonus) * 100)), true, cur)}</span>
               <span>Advances to take off</span><span className="text-right tabular-nums">-{payAmount(paying.advance, true, cur)}</span>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <SectionHead>ပေါင်းထည့်ငွေ</SectionHead>
               <Input label="Commission" inputMode="decimal" value={form.commission} onChange={(e) => setForm({ ...form, commission: e.target.value })} />
               <Input label="Other bonus" inputMode="decimal" value={form.bonus} onChange={(e) => setForm({ ...form, bonus: e.target.value })} />
@@ -772,8 +772,8 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
               <Input label="Pay date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
               <div className="sm:col-span-2"><Input label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
             </div>
-            <div className="flex justify-between rounded-lg bg-gray-50 p-2 text-sm font-semibold dark:bg-zinc-800">
-              <span>Net salary</span><span className={cn("text-lg tabular-nums", preview < 0n && "text-red-600 dark:text-red-400")}>{payAmount(preview, true, cur, true)}</span>
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-2.5 py-2 text-sm font-semibold dark:bg-night-800">
+              <span>Net salary</span><span className={cn("whitespace-nowrap text-base tabular-nums", preview < 0n && "text-red-600 dark:text-red-400")}>{payAmount(preview, true, cur, true)}</span>
             </div>
             {num(form.deposit) > 0 && (
               <p className="text-xs text-gray-500 dark:text-zinc-400">{`Into ${paying.staff.name}'s held balance: ${num(form.deposit).toLocaleString("en-US")} MMK (deposit), until withdrawn.`}</p>
@@ -845,7 +845,7 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
         <>
           <div className="space-y-2 sm:hidden">
             {pagedBonuses.rows.map((b) => (
-              <div key={b.id} className={cn("rounded-lg border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900", b.voidedAt && "opacity-50")}>
+              <div key={b.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-850", b.voidedAt && "opacity-50")}>
                 <div className="flex items-start justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-1 font-medium">
                     <span className="truncate">{name(b.staffId)}</span>
@@ -868,12 +868,12 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
             <Table headers={["Date", "Staff", "Amount", "Wallet", "Note", ""]} rightAlign={[2]}>
               {pagedBonuses.rows.map((b) => (
                 <tr key={b.id} className={cn(b.voidedAt && "opacity-50 line-through")}>
-                  <td className="px-3 py-2 text-sm">{b.date}</td>
-                  <td className="px-3 py-2 font-medium"><span className="inline-flex items-center gap-1">{name(b.staffId)}<PayEye on={showPay(b.staffId)} onClick={() => togglePay(b.staffId)} /></span></td>
-                  <td className="px-3 py-2 text-right tabular-nums">{payAmount(b.amount, showPay(b.staffId), cur)}</td>
-                  <td className="px-3 py-2 text-sm">{b.held ? `Held · ${b.month ?? ""}` : wallet(b.walletId ?? "")}</td>
-                  <td className="px-3 py-2 text-sm">{b.note ?? ""}</td>
-                  <td className="px-3 py-2">{!b.voidedAt && <Button size="sm" variant="ghost" onClick={() => setVoiding({ kind: "bonus", id: b.id, label: `${name(b.staffId)} · ${payAmount(b.amount, showPay(b.staffId), cur, true)}` })}>Cancel</Button>}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{b.date}</td>
+                  <td className="px-2.5 py-1.5 font-medium"><span className="inline-flex items-center gap-1">{name(b.staffId)}<PayEye on={showPay(b.staffId)} onClick={() => togglePay(b.staffId)} /></span></td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(b.amount, showPay(b.staffId), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{b.held ? `Held · ${b.month ?? ""}` : wallet(b.walletId ?? "")}</td>
+                  <td className="px-2.5 py-1.5 text-sm">{b.note ?? ""}</td>
+                  <td className="px-2.5 py-1.5">{!b.voidedAt && <Button size="sm" variant="ghost" onClick={() => setVoiding({ kind: "bonus", id: b.id, label: `${name(b.staffId)} · ${payAmount(b.amount, showPay(b.staffId), cur, true)}` })}>Cancel</Button>}</td>
                 </tr>
               ))}
             </Table>
@@ -882,11 +882,11 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
         </>
       )}
 
-      <h3 className="pt-2 text-sm font-semibold">Held balance</h3>
+      <h3 className="pt-1 text-sm font-semibold">Held balance</h3>
       {dep.balances.length > 0 && (
         <div className="space-y-2 sm:hidden">
           {dep.balances.map((b) => (
-            <div key={b.staffId} className="rounded-lg border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900">
+            <div key={b.staffId} className="rounded-xl border border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-850">
               <div className="flex items-start justify-between gap-2">
                 <span className="inline-flex min-w-0 items-center gap-1 font-medium">
                   <span className="truncate">{name(b.staffId)}</span>
@@ -916,12 +916,12 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
           <Table headers={["Staff", "Deposit", "Bonus", "Withdrawn", "Held", ""]} rightAlign={[1, 2, 3, 4]}>
             {dep.balances.map((b) => (
               <tr key={b.staffId}>
-                <td className="px-3 py-2 font-medium"><span className="inline-flex items-center gap-1">{name(b.staffId)}<PayEye on={showPay(b.staffId)} onClick={() => togglePay(b.staffId)} /></span></td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(b.kept, showPay(b.staffId), cur)}<div className="text-xs text-gray-500 dark:text-zinc-400">{b.months < dep.months ? `${b.months} of ${dep.months} months` : `${b.months} months`}</div></td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(BigInt(b.bonus) + BigInt(b.profit), showPay(b.staffId), cur)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(b.returned, showPay(b.staffId), cur)}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{payAmount(b.held, showPay(b.staffId), cur)}</td>
-                <td className="px-3 py-2">{BigInt(b.held) > 0n && (
+                <td className="px-2.5 py-1.5 font-medium"><span className="inline-flex items-center gap-1">{name(b.staffId)}<PayEye on={showPay(b.staffId)} onClick={() => togglePay(b.staffId)} /></span></td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(b.kept, showPay(b.staffId), cur)}<div className="text-xs text-gray-500 dark:text-zinc-400">{b.months < dep.months ? `${b.months} of ${dep.months} months` : `${b.months} months`}</div></td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(BigInt(b.bonus) + BigInt(b.profit), showPay(b.staffId), cur)}</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(b.returned, showPay(b.staffId), cur)}</td>
+                <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{payAmount(b.held, showPay(b.staffId), cur)}</td>
+                <td className="px-2.5 py-1.5">{BigInt(b.held) > 0n && (
                   <Button size="sm" variant="primary"
                     onClick={() => setForm({ kind: "deposit", staffId: b.staffId, amount: minorToInput(b.months >= dep.months ? b.held : b.free), walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })}>Withdraw</Button>
                 )}</td>
@@ -931,13 +931,13 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
           </div>
         )}
         {dep.returns.length > 0 && (
-          <div className="border-t border-gray-100 p-3 text-sm dark:border-white/10">
+          <div className="border-t border-gray-100 px-2.5 py-2 text-sm dark:border-night-750">
             <div className="mb-1 text-xs font-semibold text-gray-500 dark:text-zinc-400">Withdrawn</div>
             {dep.returns.map((r) => (
-              <div key={r.id} className={cn("flex items-center justify-between gap-2 py-0.5", r.voidedAt && "opacity-50 line-through")}>
-                <span>{`${r.date} · ${name(r.staffId)} · ${wallet(r.walletId)}`}</span>
+              <div key={r.id} className={cn("flex items-center justify-between gap-2 py-1", r.voidedAt && "opacity-50 line-through")}>
+                <span className="min-w-0 truncate text-xs tabular-nums sm:text-sm">{`${r.date} · ${name(r.staffId)} · ${wallet(r.walletId)}`}</span>
                 <span className="flex items-center gap-2 tabular-nums">{payAmount(r.amount, showPay(r.staffId), cur)}
-                  {!r.voidedAt && <Button size="sm" variant="ghost" className="min-h-9 sm:min-h-0" onClick={() => setVoiding({ kind: "deposit", id: r.id, label: `${name(r.staffId)} · ${payAmount(r.amount, true, cur, true)}` })}>Cancel</Button>}
+                  {!r.voidedAt && <Button size="sm" variant="ghost" className="min-h-9 shrink-0" onClick={() => setVoiding({ kind: "deposit", id: r.id, label: `${name(r.staffId)} · ${payAmount(r.amount, true, cur, true)}` })}>Cancel</Button>}
                 </span>
               </div>
             ))}
@@ -957,7 +957,7 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
             }), "Saved")}>Save</Button>
         </>}>
         {form && (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <Select label="Staff" value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })} disabled={form.kind === "deposit"}>
               {staff.filter((s) => s.active || s.id === form.staffId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
@@ -968,11 +968,11 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
             <Input label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             <div className="sm:col-span-2"><Input label="Note" placeholder={form.kind === "bonus" ? "Year end, Thingyan…" : ""} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
             {form.kind === "deposit" && picked && (
-              <p className="text-sm sm:col-span-2">{`Held ${payAmount(picked.held, true, cur, true)} · free to withdraw ${payAmount(picked.months >= dep.months ? picked.held : picked.free, true, cur, true)} · deposit ${picked.months} of ${dep.months} months`}</p>
+              <p className="text-sm leading-relaxed tabular-nums sm:col-span-2">{`Held ${payAmount(picked.held, true, cur, true)} · free to withdraw ${payAmount(picked.months >= dep.months ? picked.held : picked.free, true, cur, true)} · deposit ${picked.months} of ${dep.months} months`}</p>
             )}
             {tooEarly && (
-              <label className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300 sm:col-span-2">
-                <input type="checkbox" checked={form.early} onChange={(e) => setForm({ ...form, early: e.target.checked })} />
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm leading-snug text-amber-700 dark:text-amber-300 sm:col-span-2">
+                <input type="checkbox" className="size-5 shrink-0 sm:size-4" checked={form.early} onChange={(e) => setForm({ ...form, early: e.target.checked })} />
                 {`Take the deposit out before ${dep.months} months (leaving the job…)`}
               </label>
             )}
@@ -1010,7 +1010,7 @@ function EarningsTab({ showPay, togglePay }: { showPay: (id: string | null) => b
   return (
     <>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="w-32"><Select label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+        <div className="w-28 max-w-full"><Select label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
           {yearOptions().map((y) => <option key={y} value={y}>{y}</option>)}
         </Select></div>
       </div>
@@ -1023,7 +1023,7 @@ function EarningsTab({ showPay, togglePay }: { showPay: (id: string | null) => b
         <div className="space-y-2 sm:hidden">
           {data.rows.map((r) => (
             <button key={r.staff.id} type="button" onClick={() => setOpen(open === r.staff.id ? null : r.staff.id)}
-              className={cn("block w-full rounded-lg border border-gray-200 bg-white p-2.5 text-left dark:border-white/10 dark:bg-zinc-900", !r.staff.active && "opacity-60")}>
+              className={cn("block w-full rounded-lg border border-gray-200 bg-white p-2.5 text-left dark:border-night-750 dark:bg-night-850", !r.staff.active && "opacity-60")}>
               <span className="flex items-start justify-between gap-2">
                 <span className="inline-flex min-w-0 items-center gap-1 font-medium">
                   <span className="truncate">{r.staff.name}</span>
@@ -1050,23 +1050,23 @@ function EarningsTab({ showPay, togglePay }: { showPay: (id: string | null) => b
           <Table grid headers={["Staff", "Salary", "Commission", "Bonus", `Total ${year}`, "All time", "Held balance"]} rightAlign={[1, 2, 3, 4, 5, 6]} csv={`staff-earnings-${year}`}>
             {data.rows.map((r) => (
               <tr key={r.staff.id} className={cn("cursor-pointer", !r.staff.active && "opacity-60")} onClick={() => setOpen(open === r.staff.id ? null : r.staff.id)}>
-                <td className="px-3 py-2 font-medium"><span className="inline-flex items-center gap-1">{r.staff.name}<PayEye on={showPay(r.staff.id)} onClick={() => togglePay(r.staff.id)} /></span> <span className="text-xs text-gray-400">{open === r.staff.id ? "▴" : "▾"}</span></td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.year.salary, showPay(r.staff.id), cur)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.year.commission, showPay(r.staff.id), cur)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.year.bonus, showPay(r.staff.id), cur)}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{payAmount(r.year.total, showPay(r.staff.id), cur)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.allTime.total, showPay(r.staff.id), cur)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{payAmount(r.depositHeld, showPay(r.staff.id), cur)}</td>
+                <td className="px-2.5 py-1.5 font-medium"><span className="inline-flex items-center gap-1">{r.staff.name}<PayEye on={showPay(r.staff.id)} onClick={() => togglePay(r.staff.id)} /></span> <span className="text-xs text-gray-400">{open === r.staff.id ? "▴" : "▾"}</span></td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.year.salary, showPay(r.staff.id), cur)}</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.year.commission, showPay(r.staff.id), cur)}</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.year.bonus, showPay(r.staff.id), cur)}</td>
+                <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{payAmount(r.year.total, showPay(r.staff.id), cur)}</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.allTime.total, showPay(r.staff.id), cur)}</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.depositHeld, showPay(r.staff.id), cur)}</td>
               </tr>
             ))}
-            <tr className="bg-gray-50 font-semibold dark:bg-zinc-800/60">
-              <td className="px-3 py-2">Total</td>
-              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.salary), false, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.commission), false, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.bonus), false, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.year.total), false, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.allTime.total), false, cur)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{payAmount(sum((r) => r.depositHeld), false, cur)}</td>
+            <tr className="bg-gray-50 font-semibold dark:bg-night-800/60">
+              <td className="px-2.5 py-1.5">Total</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(sum((r) => r.year.salary), false, cur)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(sum((r) => r.year.commission), false, cur)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(sum((r) => r.year.bonus), false, cur)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(sum((r) => r.year.total), false, cur)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(sum((r) => r.allTime.total), false, cur)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(sum((r) => r.depositHeld), false, cur)}</td>
             </tr>
           </Table>
         )}
@@ -1076,15 +1076,15 @@ function EarningsTab({ showPay, togglePay }: { showPay: (id: string | null) => b
         if (!r) return null;
         return (
           <Card>
-            <div className="px-3 pt-3 text-sm font-semibold">{`${r.staff.name} · ${year} by month`}</div>
+            <div className="mb-2 text-sm font-semibold">{`${r.staff.name} · ${year} by month`}</div>
             <Table grid headers={["Month", "Salary", "Commission", "Bonus", "Total"]} rightAlign={[1, 2, 3, 4]} csv={`earnings-${r.staff.name}-${year}`}>
               {data.months.map((m) => (
                 <tr key={m} className={cn(BigInt(r.months[m].total) === 0n && "text-gray-400")}>
-                  <td className="px-3 py-1.5">{monthName(m)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{payAmount(r.months[m].salary, showPay(r.staff.id), cur)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{payAmount(r.months[m].commission, showPay(r.staff.id), cur)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{payAmount(r.months[m].bonus, showPay(r.staff.id), cur)}</td>
-                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{payAmount(r.months[m].total, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5">{monthName(m)}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.months[m].salary, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.months[m].commission, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(r.months[m].bonus, showPay(r.staff.id), cur)}</td>
+                  <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{payAmount(r.months[m].total, showPay(r.staff.id), cur)}</td>
                 </tr>
               ))}
             </Table>
@@ -1155,18 +1155,18 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
         {hasPerm("settings.manage") && <Button variant="secondary" onClick={() => setEditing(data.partners.length ? data.partners.map((p) => ({ name: p.name, percent: String(p.percent) })) : [{ name: "Boss", percent: "100" }])}>Boss &amp; partners</Button>}
       </PageActions>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="w-32"><Select label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+        <div className="w-28 max-w-full"><Select label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
           {yearOptions().map((y) => <option key={y} value={y}>{y}</option>)}
         </Select></div>
       </div>
       {data.partners.length === 0 ? (
-        <Card className="p-4 text-sm">No boss or partners set yet. Tap Boss &amp; partners to add them with their %, then each one&apos;s share shows here.</Card>
+        <Card className="text-sm leading-relaxed">No boss or partners set yet. Tap Boss &amp; partners to add them with their %, then each one&apos;s share shows here.</Card>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <StatCard label={`Net profit ${year}`} value={fmtMoney(profit, cur)} tone={BigInt(profit) < 0n ? "red" : "green"} />
             {data.partners.map((p) => (
-              <StatCard key={p.name} label={`${p.name} · ${p.percent}%`} value={fmtMoney(p.total, cur)} tone="blue" />
+              <StatCard key={p.name} label={`${p.name} · ${p.percent}%`} value={fmtMoney(p.total, cur)} />
             ))}
           </div>
           <div className="space-y-2 sm:hidden">
@@ -1174,7 +1174,7 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
               const shareTotal = m.shares.reduce((n, v) => n + BigInt(v), 0n);
               const rest = BigInt(m.left) - BigInt(m.bonusGiven);
               return (
-                <div key={m.month} className="rounded-lg border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900">
+                <div key={m.month} className="rounded-xl border border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-850">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-medium">{monthName(m.month)}</span>
                     <span className={cn("font-semibold tabular-nums", BigInt(m.netProfit) < 0n && "text-red-700/85 dark:text-red-300/80")}>{fmtMoney(m.netProfit)}</span>
@@ -1190,7 +1190,7 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
                     </span>
                     <span className="flex items-center gap-1">
                       {m.taken ? (
-                        <button type="button" className="min-h-9 rounded-md border border-emerald-300 px-2 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300"
+                        <button type="button" className="min-h-9 whitespace-nowrap rounded-lg border border-brand-300 bg-brand-50 px-2.5 text-xs font-medium text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300"
                           title="Taken out of the wallet. Tap to cancel it." onClick={() => setUndoing(m)}>Taken</button>
                       ) : m.done && shareTotal > 0n ? (
                         <Button size="sm" className="min-h-9" onClick={() => setTaking({ m, walletId: wallets[0]?.id ?? "" })}>Take share</Button>
@@ -1209,17 +1209,17 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
                 const rest = BigInt(m.left) - BigInt(m.bonusGiven);
                 return (
                   <tr key={m.month}>
-                    <td className="px-3 py-1.5">{monthName(m.month)}</td>
-                    <td className={cn("px-3 py-1.5 text-right tabular-nums", BigInt(m.netProfit) < 0n && "text-red-700/85 dark:text-red-300/80")}>{fmtMoney(m.netProfit)}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(m.reserve)}</td>
-                    {m.shares.map((v, i) => <td key={i} className="px-3 py-1.5 text-right font-semibold tabular-nums">{fmtMoney(v)}</td>)}
-                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(m.left)}
+                    <td className="px-2.5 py-1.5">{monthName(m.month)}</td>
+                    <td className={cn("px-2.5 py-1.5 text-right tabular-nums", BigInt(m.netProfit) < 0n && "text-red-700/85 dark:text-red-300/80")}>{fmtMoney(m.netProfit)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(m.reserve)}</td>
+                    {m.shares.map((v, i) => <td key={i} className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{fmtMoney(v)}</td>)}
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(m.left)}
                       {BigInt(m.bonusGiven) > 0n && <div className="text-xs text-gray-500 dark:text-zinc-400">{`Given ${fmtMoney(m.bonusGiven)}`}</div>}
                     </td>
-                    <td className="px-3 py-1.5">
+                    <td className="px-2.5 py-1.5">
                       <div className="flex flex-wrap justify-end gap-1">
                         {m.taken ? (
-                          <button type="button" className="rounded-md border border-emerald-300 px-2 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300"
+                          <button type="button" className="min-h-9 whitespace-nowrap rounded-lg border border-brand-300 bg-brand-50 px-2.5 text-xs font-medium text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300"
                             title="Taken out of the wallet. Tap to cancel it." onClick={() => setUndoing(m)}>Taken</button>
                         ) : m.done && shareTotal > 0n ? (
                           <Button size="sm" onClick={() => setTaking({ m, walletId: wallets[0]?.id ?? "" })}>Take share</Button>
@@ -1230,12 +1230,12 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
                   </tr>
                 );
               })}
-              <tr className="bg-gray-50 font-semibold dark:bg-zinc-800/60">
-                <td className="px-3 py-1.5">Total</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(profit)}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(data.months.reduce((n, m) => n + BigInt(m.reserve), 0n).toString())}</td>
-                {data.partners.map((p) => <td key={p.name} className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(p.total)}</td>)}
-                <td className="px-3 py-1.5 text-right tabular-nums">{fmtMoney(data.months.reduce((n, m) => n + BigInt(m.left), 0n).toString())}</td>
+              <tr className="bg-gray-50 font-semibold dark:bg-night-800/60">
+                <td className="px-2.5 py-1.5">Total</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(profit)}</td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(data.months.reduce((n, m) => n + BigInt(m.reserve), 0n).toString())}</td>
+                {data.partners.map((p) => <td key={p.name} className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(p.total)}</td>)}
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(data.months.reduce((n, m) => n + BigInt(m.left), 0n).toString())}</td>
                 <td />
               </tr>
             </Table>
@@ -1252,13 +1252,13 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
           <div className="space-y-2">
             {editing.map((p, i) => (
               <div key={i} className="flex items-end gap-2">
-                <div className="flex-1"><Input label={i === 0 ? "Name" : ""} value={p.name} onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></div>
-                <div className="w-24"><Input label={i === 0 ? "%" : ""} inputMode="decimal" value={p.percent} onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, percent: e.target.value } : x)))} /></div>
-                <Button variant="ghost" aria-label="Remove" title="Remove" onClick={() => setEditing(editing.filter((_, j) => j !== i))}>✕</Button>
+                <div className="min-w-0 flex-1"><Input label={i === 0 ? "Name" : ""} value={p.name} onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></div>
+                <div className="w-20 shrink-0"><Input label={i === 0 ? "%" : ""} inputMode="decimal" value={p.percent} onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, percent: e.target.value } : x)))} /></div>
+                <Button variant="ghost" className="min-h-9 min-w-9 shrink-0 px-2" aria-label="Remove" title="Remove" onClick={() => setEditing(editing.filter((_, j) => j !== i))}>✕</Button>
               </div>
             ))}
             {editing.length < 10 && <Button variant="ghost" onClick={() => setEditing([...editing, { name: "", percent: "" }])}>+ Add partner</Button>}
-            <p className={cn("text-sm", editTotal > 100.01 ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-zinc-400")}>
+            <p className={cn("text-sm leading-relaxed tabular-nums", editTotal > 100.01 ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-zinc-400")}>
               {`Total ${editTotal}% — at most 100% (all 0 for equal shares). What the partners do not take is left for staff bonus.`}
             </p>
             <p className="text-xs text-gray-500 dark:text-zinc-400">The same setting as profit sharing in Reports. Capital kept for next month is set there.</p>
@@ -1272,7 +1272,7 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
         </>}>
         {taking && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-y-1 text-sm">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
               {data.partners.map((p, i) => (
                 <Fragment key={p.name}><span>{`${p.name} · ${p.percent}%`}</span><span className="text-right font-semibold tabular-nums">{fmtMoney(taking.m.shares[i] ?? "0")}</span></Fragment>
               ))}
@@ -1293,14 +1293,14 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
         </>}>
         {giving && (
           <div className="space-y-2">
-            <p className="text-sm">{`Left after Boss Share: ${giveRoom.toLocaleString("en-US")} MMK`}</p>
+            <p className="text-sm tabular-nums">{`Left after Boss Share: ${giveRoom.toLocaleString("en-US")} MMK`}</p>
             {staff.map((st) => (
               <div key={st.id} className="flex items-center gap-2">
-                <span className="flex-1 text-sm">{st.name}</span>
-                <div className="w-32"><Input inputMode="decimal" value={giving.amounts[st.id] ?? ""} onChange={(e) => setGiving({ ...giving, amounts: { ...giving.amounts, [st.id]: e.target.value } })} /></div>
+                <span className="min-w-0 flex-1 truncate text-sm">{st.name}</span>
+                <div className="w-28 shrink-0"><Input inputMode="decimal" value={giving.amounts[st.id] ?? ""} onChange={(e) => setGiving({ ...giving, amounts: { ...giving.amounts, [st.id]: e.target.value } })} /></div>
               </div>
             ))}
-            <p className={cn("text-sm", giveTotal > giveRoom ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-zinc-400")}>{`Total ${giveTotal.toLocaleString("en-US")} MMK`}</p>
+            <p className={cn("text-sm tabular-nums", giveTotal > giveRoom ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-zinc-400")}>{`Total ${giveTotal.toLocaleString("en-US")} MMK`}</p>
             <p className="text-xs text-gray-500 dark:text-zinc-400">Goes into each one&apos;s held balance, until withdrawn.</p>
           </div>
         )}

@@ -874,14 +874,14 @@ export default function PosPage() {
             const active = entry.id === activeCart.id;
             const count = cartCount(entry);
             return (
-              <div key={entry.id} className={cn("flex min-h-9 shrink-0 items-center rounded-lg border text-[13px] sm:text-sm", active ? "border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" : "border-gray-200 bg-white text-gray-600 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-300")}>
+              <div key={entry.id} className={cn("flex min-h-9 shrink-0 items-center rounded-lg border text-[13px] sm:text-sm", active ? "border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" : "border-gray-200 bg-white text-gray-600 dark:border-night-700 dark:bg-night-850 dark:text-zinc-300")}>
                 <button type="button" role="tab" aria-selected={active} aria-label={`ခြင်းတောင်း ${entry.id}`} title={`ခြင်းတောင်း ${entry.id}`} onClick={() => setActiveCartId(entry.id)} className="flex min-h-9 items-center gap-1 py-1 pl-2 pr-0.5 sm:pl-2.5">
                   <ShoppingCart size={14} className="shrink-0" />
                   <span className="tabular-nums">{entry.id}</span>
                   {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{count}<span className="hidden sm:inline"> · {fmtMoney(Math.round(cartTotal(entry) * 100).toString(), cur)}</span></span>}
                 </button>
                 {active && (carts.length > 1 || entry.lines.length > 0) && (
-                  <button type="button" aria-label={`ခြင်းတောင်း ${entry.id} ပိတ်မည်`} title="ပိတ်မည်" onClick={() => closeCart(entry)} className="flex min-h-9 min-w-7 items-center justify-center rounded-r-lg text-gray-400 hover:text-red-600 dark:hover:text-red-400">
+                  <button type="button" aria-label={`ခြင်းတောင်း ${entry.id} ပိတ်မည်`} title="ပိတ်မည်" onClick={() => closeCart(entry)} className="flex min-h-9 min-w-9 items-center justify-center rounded-r-lg text-gray-400 hover:text-red-600 dark:hover:text-red-400">
                     <X size={14} />
                   </button>
                 )}
@@ -889,26 +889,26 @@ export default function PosPage() {
             );
           })}
           {carts.length < MAX_CARTS && (
-            <button type="button" onClick={addCart} aria-label="ခြင်းတောင်း အသစ်" title="ခြင်းတောင်း အသစ်" className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed border-gray-300 px-2 py-1 text-[13px] font-medium text-brand-600 dark:text-brand-300 dark:border-white/15 sm:px-2.5 sm:text-sm">
+            <button type="button" onClick={addCart} aria-label="ခြင်းတောင်း အသစ်" title="ခြင်းတောင်း အသစ်" className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed border-gray-300 px-2 py-1 text-[13px] font-medium text-brand-600 dark:text-brand-300 dark:border-night-700 sm:px-2.5 sm:text-sm">
               <Plus size={15} /><span className="hidden md:inline">ခြင်းတောင်း အသစ်</span>
             </button>
           )}
         </div>
       </PageActions>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-5 lg:gap-3">
         {/* On a wide screen the items stay in view beside the cart, as tall as it, and the
             grid scrolls inside: down to the bottom of the screen, never stopping short. */}
-        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:col-span-3 lg:self-start">
+        <div className="min-w-0 space-y-2 lg:sticky lg:top-3 lg:col-span-3 lg:self-start">
           <div className="grid shrink-0 gap-2 sm:grid-cols-[1fr_12rem]">
             <div className="relative">
-              <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 ref={searchRef}
                 value={q}
                 onChange={(event) => setQ(event.target.value)}
                 onKeyDown={scan}
                 placeholder="Search or scan barcode..."
-                className="min-h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm dark:border-white/15 dark:bg-zinc-800"
+                className="h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 dark:border-night-700 dark:bg-night-800"
               />
               {canScan && (
                 <button
@@ -916,13 +916,13 @@ export default function PosPage() {
                   onClick={() => setScanning(true)}
                   aria-label="Scan with the camera"
                   title="Scan with the camera"
-                  className="absolute right-1.5 top-1.5 rounded-md p-1.5 text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
+                  className="absolute right-0.5 top-0.5 flex h-9 w-9 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-750"
                 >
                   <Camera size={17} />
                 </button>
               )}
             </div>
-            <Select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <Select className="h-10! min-h-10! py-1.5! sm:min-h-10!" value={category} onChange={(event) => setCategory(event.target.value)}>
               <option value="ALL">All categories</option>
               {categories.map((name) => <option key={name} value={name}>{name}</option>)}
               {topupCards.length > 0 && <option value={POS_TOPUP_CATEGORY}>{POS_TOPUP_CATEGORY}</option>}
@@ -945,12 +945,12 @@ export default function PosPage() {
                   disabled={left === 0}
                   title={name}
                   className={cn(
-                    "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-amber-200 bg-amber-50/50 p-2.5 text-left shadow-sm transition hover:border-amber-400 dark:border-amber-500/30 dark:bg-amber-500/10",
+                    "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-2.5 text-left shadow-sm transition hover:border-amber-400 dark:border-amber-500/30 dark:bg-amber-500/10",
                     left === 0 && "opacity-40"
                   )}
                 >
                   <div className="min-w-0">
-                    <div className="line-clamp-2 text-xs font-medium leading-[1.35]">{name}</div>
+                    <div className="line-clamp-2 text-xs font-medium leading-[1.45]">{name}</div>
                     <div className="text-[11px] text-amber-800 dark:text-amber-300">{POS_TOPUP_CATEGORY}</div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
@@ -972,14 +972,14 @@ export default function PosPage() {
                     disabled={left <= 0}
                     title={g.items.map((it) => it.name).join("\n")}
                     className={cn(
-                      "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-brand-200 bg-brand-50/40 p-2.5 text-left shadow-sm transition hover:border-brand-400 dark:border-brand-500/30 dark:bg-brand-500/10",
+                      "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-xl border border-brand-200 bg-brand-50/40 p-2.5 text-left shadow-sm transition hover:border-brand-400 dark:border-brand-500/30 dark:bg-brand-500/10",
                       left <= 0 && "opacity-40"
                     )}
                   >
                     <div className="flex items-start gap-2">
                       <ProductKindIcon item={g.items[0]} size={15} className="mt-0.5 h-7 w-7 rounded-md" />
                       <div className="min-w-0 flex-1">
-                        <div className="line-clamp-2 text-xs font-medium leading-[1.35] [overflow-wrap:anywhere]">{g.model}</div>
+                        <div className="line-clamp-2 text-xs font-medium leading-[1.45] [overflow-wrap:anywhere]">{g.model}</div>
                         <div className="text-[11px] text-brand-700 dark:text-brand-300">{`${g.items.length} variants`}</div>
                       </div>
                     </div>
@@ -1004,7 +1004,7 @@ export default function PosPage() {
                   // of parts with long compatibility lists stays the height of a short one.
                   title={`${item.name}\n${item.sku}`}
                   className={cn(
-                    "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-lg border border-gray-200 bg-white p-2.5 text-left shadow-sm transition hover:border-brand-400 dark:border-white/10 dark:bg-zinc-900",
+                    "relative flex min-h-[5.5rem] flex-col justify-between gap-1.5 rounded-xl border border-gray-200 bg-white p-2.5 text-left shadow-sm transition hover:border-brand-400 dark:border-night-750 dark:bg-night-850",
                     available <= 0 && "opacity-40",
                     flashing && "animate-tile-pop border-green-500 ring-2 ring-green-400/60"
                   )}
@@ -1016,7 +1016,7 @@ export default function PosPage() {
                   <div className="flex items-start gap-2">
                     <ProductKindIcon item={item} size={15} className="mt-0.5 h-7 w-7 rounded-md" />
                     <div className="min-w-0 flex-1">
-                      <div className="line-clamp-2 text-xs font-medium leading-[1.35] [overflow-wrap:anywhere]">{item.name}</div>
+                      <div className="line-clamp-2 text-xs font-medium leading-[1.45] [overflow-wrap:anywhere]">{item.name}</div>
                       {conditionText(item) && <div className="truncate text-[10px] text-gray-500 dark:text-zinc-400">{conditionText(item)}</div>}
                     </div>
                   </div>
@@ -1032,24 +1032,24 @@ export default function PosPage() {
           </div>
         </div>
 
-        <div className="min-w-0 space-y-3 lg:col-span-2">
+        <div className="min-w-0 space-y-2 lg:col-span-2">
         <div id="pos-cart" className="scroll-mt-4" />
         {/* Desktop: the cart is a panel the height of the screen. Lines and payment scroll
             inside it, and the total with the Review button stays pinned at its foot, so the
             cashier never scrolls the page to see what the sale comes to. Its height leaves
             room for the top bar above it, or the button would start below the screen. */}
-        <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-zinc-900 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-4.5rem)]">
-          <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-3 py-2 dark:border-white/10">
+        <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-night-750 dark:bg-night-850 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-4.5rem)]">
+          <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-3 py-1.5 dark:border-night-750">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <ShoppingCart size={16} className="text-brand-600 dark:text-brand-300" />Cart
-              {cart.length > 0 && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{cart.reduce((sum, line) => sum + line.quantity, 0)}</span>}
+              {cart.length > 0 && <span className="whitespace-nowrap rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{cart.reduce((sum, line) => sum + line.quantity, 0)}</span>}
             </h3>
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setOutsideForm({ name: "", quantity: "1", price: "", cost: "", kind: "" })} className="text-xs font-medium text-brand-600 dark:text-brand-300" title="Sell something fetched from another shop">
+            <div className="flex shrink-0 items-center gap-1">
+              <button type="button" onClick={() => setOutsideForm({ name: "", quantity: "1", price: "", cost: "", kind: "" })} className="inline-flex min-h-9 items-center whitespace-nowrap rounded-md px-1.5 text-xs font-medium text-brand-600 dark:text-brand-300" title="Sell something fetched from another shop">
                 + Outside item
               </button>
               {cart.length > 0 && (
-                <button type="button" onClick={clearSale} className="text-xs font-medium text-red-600 dark:text-red-400">Clear</button>
+                <button type="button" onClick={clearSale} className="inline-flex min-h-9 items-center whitespace-nowrap rounded-md px-1.5 text-xs font-medium text-red-600 dark:text-red-400">Clear</button>
               )}
             </div>
           </div>
@@ -1059,15 +1059,15 @@ export default function PosPage() {
               <button type="button" className="shrink-0 font-medium hover:underline" onClick={() => setOnlineOrder(null)}>Unlink</button>
             </div>
           )}
-          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 sm:p-3">
           {cart.length === 0 ? (
             <p className="py-3 text-center text-xs text-gray-400">Add items from the list</p>
           ) : (
-            <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto dark:divide-white/10 lg:max-h-none lg:overflow-visible">
+            <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto dark:divide-night-750 lg:max-h-none lg:overflow-visible">
               {/* Phone-model suggestions for the "which phone" box on a cover line. */}
               <datalist id="pos-phone-models">{phoneModels.map((m) => <option key={m} value={m} />)}</datalist>
               {cart.map((line) => (
-                <div key={line.item.id} className="space-y-1.5 py-2 text-sm first:pt-0">
+                <div key={line.item.id} className="space-y-1.5 py-1.5 text-sm first:pt-0">
                   <div className="flex items-center gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium leading-tight" title={line.item.name}>{line.item.name}</div>
@@ -1076,24 +1076,24 @@ export default function PosPage() {
                       {line.outside && <div className="text-[11px] text-amber-700 dark:text-amber-300"><span>Other shop</span> · <span>best price</span> {line.outside.cost.toLocaleString()}</div>}
                     </div>
                     {line.item.trackSerial ? (
-                      <span className="flex h-8 shrink-0 items-center rounded-md bg-brand-50 px-2 text-xs font-semibold tabular-nums text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                      <span className="flex h-9 shrink-0 items-center whitespace-nowrap rounded-md bg-brand-50 px-2 text-xs font-semibold tabular-nums text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
                         {line.quantity} pc{line.quantity === 1 ? "" : "s"}
                       </span>
                     ) : (
-                      <div className="flex h-8 shrink-0 items-center overflow-hidden rounded-md border border-gray-300 dark:border-white/15">
-                        <button type="button" onClick={() => changeQuantity(line.item.id, line.quantity - 1)} className="flex h-full w-8 items-center justify-center hover:bg-gray-50 dark:hover:bg-zinc-800" aria-label="Decrease quantity"><Minus size={14} /></button>
+                      <div className="flex h-9 shrink-0 items-center overflow-hidden rounded-md border border-gray-300 dark:border-night-700">
+                        <button type="button" onClick={() => changeQuantity(line.item.id, line.quantity - 1)} className="flex h-full w-9 items-center justify-center hover:bg-gray-50 dark:hover:bg-night-800" aria-label="Decrease quantity"><Minus size={14} /></button>
                         <span className="w-7 text-center text-sm font-semibold tabular-nums">{line.quantity}</span>
-                        <button type="button" onClick={() => changeQuantity(line.item.id, line.quantity + 1)} disabled={line.topup ? line.topup.onHand != null && line.quantity >= line.topup.onHand : !line.outside && line.quantity >= stockOf(line.item)} className="flex h-full w-8 items-center justify-center hover:bg-gray-50 disabled:opacity-30 dark:hover:bg-zinc-800" aria-label="Increase quantity"><Plus size={14} /></button>
+                        <button type="button" onClick={() => changeQuantity(line.item.id, line.quantity + 1)} disabled={line.topup ? line.topup.onHand != null && line.quantity >= line.topup.onHand : !line.outside && line.quantity >= stockOf(line.item)} className="flex h-full w-9 items-center justify-center hover:bg-gray-50 disabled:opacity-30 dark:hover:bg-night-800" aria-label="Increase quantity"><Plus size={14} /></button>
                       </div>
                     )}
-                    <b className="w-24 shrink-0 text-right tabular-nums">{(line.unitPrice * line.quantity).toLocaleString()}</b>
-                    <button onClick={() => changeQuantity(line.item.id, 0)} className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:text-red-400 dark:hover:bg-red-500/10" aria-label={`Remove ${line.item.name}`}>
+                    <b className="w-20 shrink-0 text-right tabular-nums sm:w-24">{(line.unitPrice * line.quantity).toLocaleString()}</b>
+                    <button onClick={() => changeQuantity(line.item.id, 0)} className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 dark:hover:text-red-400" aria-label={`Remove ${line.item.name}`}>
                       <Trash2 size={15} />
                     </button>
                   </div>
                   {!line.topup && <div className="flex items-center gap-2 text-xs">
                     {line.foc ? (
-                      <span className="flex h-7 items-center font-medium text-pink-700 dark:text-pink-300">Free gift · 0 MMK</span>
+                      <span className="flex min-h-9 items-center whitespace-nowrap font-medium text-pink-700 dark:text-pink-300">Free gift · 0 MMK</span>
                     ) : (
                       <label className="flex items-center gap-1.5 text-gray-500 dark:text-zinc-400">
                         Price
@@ -1105,12 +1105,12 @@ export default function PosPage() {
                             setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, unitPrice: value } : entry));
                           }}
                           inputMode="decimal"
-                          className="h-7 w-28 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-100"
+                          className="h-9 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 outline-none focus:border-brand-500 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100"
                         />
                       </label>
                     )}
                     {/* Gifts are accessories (charger, case, glass); a line already marked keeps the box to undo it. */}
-                    {(line.foc || isAccessory(line.item)) && <label className={cn("ml-auto flex cursor-pointer items-center gap-1 text-[11px] font-medium", line.foc ? "text-pink-700 dark:text-pink-300" : "text-gray-400")} title="Free gift with the sale">
+                    {(line.foc || isAccessory(line.item)) && <label className={cn("ml-auto flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-1 text-[11px] font-medium", line.foc ? "text-pink-700 dark:text-pink-300" : "text-gray-400")} title="Free gift with the sale">
                       <input
                         type="checkbox"
                         className="h-3 w-3"
@@ -1128,10 +1128,10 @@ export default function PosPage() {
                     const options = warrantyOptionsFor(offered, condition);
                     if (options.length === 0) return null;
                     return (
-                      <div className="space-y-1 rounded-md bg-green-50 px-2 py-1 text-xs dark:bg-green-500/10">
+                      <div className="space-y-1 rounded-md bg-brand-50 px-2 py-1.5 text-xs dark:bg-brand-500/10">
                         <label className="flex items-center gap-2">
-                          <ShieldCheck size={15} className="shrink-0 text-green-600 dark:text-green-400" />
-                          <span className="shrink-0 font-medium text-green-700 dark:text-green-300">
+                          <ShieldCheck size={15} className="shrink-0 text-brand-600 dark:text-brand-300" />
+                          <span className="shrink-0 whitespace-nowrap font-medium text-brand-700 dark:text-brand-300">
                             {condition === "NEW" ? "New phone" : "Second-hand"}
                           </span>
                           <select
@@ -1141,7 +1141,7 @@ export default function PosPage() {
                               const picked = options.find((o) => o.label === e.target.value) ?? null;
                               setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, warranty: picked } : entry));
                             }}
-                            className="min-h-8 min-w-0 flex-1 rounded-md border border-green-200 bg-white px-2 text-xs dark:border-green-500/30 dark:bg-zinc-800"
+                            className="h-9 min-w-0 flex-1 rounded-md border border-brand-200 bg-white px-2 text-xs outline-none focus:border-brand-500 dark:border-brand-500/30 dark:bg-night-800"
                           >
                             {options.map((o) => <option key={o.label} value={o.label}>{o.label}</option>)}
                           </select>
@@ -1153,7 +1153,7 @@ export default function PosPage() {
                           maxLength={200}
                           placeholder="Note: IMEI, traded in with iPhone 8…"
                           onChange={(e) => setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, note: e.target.value } : entry))}
-                          className="min-h-8 w-full rounded-md border border-green-200 bg-white px-2 text-xs dark:border-green-500/30 dark:bg-zinc-800"
+                          className="h-9 w-full rounded-md border border-brand-200 bg-white px-2 text-xs outline-none focus:border-brand-500 dark:border-brand-500/30 dark:bg-night-800"
                         />
                       </div>
                     );
@@ -1168,7 +1168,7 @@ export default function PosPage() {
                       maxLength={200}
                       placeholder="For which phone? (optional) — iPhone 15"
                       onChange={(e) => setCart((current) => current.map((entry) => entry.item.id === line.item.id ? { ...entry, note: e.target.value } : entry))}
-                      className="min-h-8 w-full rounded-md border border-brand-200 bg-white px-2 text-xs dark:border-brand-500/30 dark:bg-zinc-800"
+                      className="h-9 w-full rounded-md border border-brand-200 bg-white px-2 text-xs outline-none focus:border-brand-500 dark:border-brand-500/30 dark:bg-night-800"
                     />
                   )}
                   {line.item.trackSerial && (() => {
@@ -1185,9 +1185,9 @@ export default function PosPage() {
                       <div className="space-y-1 rounded-md border border-brand-200 bg-brand-50/60 p-1.5 dark:border-brand-500/30 dark:bg-brand-500/10">
                         <div className="flex flex-wrap gap-1.5">
                           {(line.imeis ?? []).map((imei) => (
-                            <span key={imei} className="flex items-center gap-1 rounded-md bg-white px-2 py-1 font-mono text-xs shadow-sm dark:bg-zinc-800">
+                            <span key={imei} className="flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md bg-white py-1 pl-2 pr-1 font-mono text-xs tabular-nums shadow-sm dark:bg-night-800">
                               {imei}
-                              <button type="button" aria-label={`Remove ${imei}`} onClick={() => removeImei(line.item.id, imei)} className="text-gray-400 hover:text-red-600 dark:hover:text-red-400">×</button>
+                              <button type="button" aria-label={`Remove ${imei}`} onClick={() => removeImei(line.item.id, imei)} className="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:text-red-600 dark:hover:text-red-400">×</button>
                             </span>
                           ))}
                           {(line.imeis ?? []).length === 0 && <span className="text-xs font-medium text-red-600 dark:text-red-400">Pick the IMEI of the phone being sold</span>}
@@ -1204,7 +1204,7 @@ export default function PosPage() {
                             }}
                             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(typed); } }}
                             placeholder={free.length ? `Pick or scan IMEI (${free.length} in stock)` : "Scan or type IMEI"}
-                            className="min-h-9 min-w-0 flex-1 rounded-md border border-brand-200 bg-white px-2 font-mono text-xs dark:border-brand-500/30 dark:bg-zinc-800"
+                            className="min-h-9 min-w-0 flex-1 rounded-md border border-brand-200 bg-white px-2 font-mono text-xs dark:border-brand-500/30 dark:bg-night-800"
                           />
                           <datalist id={`imeis-${line.item.id}`}>
                             {free.map((i) => <option key={i} value={i} />)}
@@ -1225,9 +1225,9 @@ export default function PosPage() {
                 <span className="font-medium">{"Other shop's money"}</span>
                 <b className="tabular-nums">{outsideCost.toLocaleString()} MMK</b>
               </div>
-              <div className="flex gap-1 rounded-lg bg-white/70 p-1 text-xs dark:bg-zinc-800">
+              <div className="flex gap-1 rounded-lg bg-white/70 p-1 text-xs dark:bg-night-800">
                 {(["PAID", "OWE"] as const).map((mode) => (
-                  <button key={mode} type="button" onClick={() => { setOutsideMode(mode); if (mode === "PAID" && !outsideWalletId) setOutsideWalletId(walletId); }} className={cn("min-h-8 flex-1 rounded-md px-2 font-medium", outsideMode === mode ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>
+                  <button key={mode} type="button" onClick={() => { setOutsideMode(mode); if (mode === "PAID" && !outsideWalletId) setOutsideWalletId(walletId); }} className={cn("flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2 font-medium leading-snug", outsideMode === mode ? "bg-white text-gray-900 shadow-sm dark:bg-night-750 dark:text-zinc-50" : "text-gray-500 dark:text-zinc-400")}>
                     {mode === "PAID" ? "Paid now" : "Owe them"}
                   </button>
                 ))}
@@ -1245,7 +1245,7 @@ export default function PosPage() {
             </div>
           )}
 
-          <div className="space-y-2 border-t border-gray-100 pt-2 dark:border-white/10">
+          <div className="space-y-2 border-t border-gray-100 pt-2 dark:border-night-750">
             <div className="flex items-end gap-1.5">
               <div className="min-w-0 flex-1">
                 <span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Customer</span>
@@ -1260,7 +1260,7 @@ export default function PosPage() {
                 </Button>
               )}
             </div>
-            <div data-no-i18n className="flex gap-1 rounded-lg bg-gray-100 p-0.5 text-xs dark:bg-zinc-800">
+            <div data-no-i18n className="flex gap-1 rounded-lg bg-gray-100 p-0.5 text-xs dark:bg-night-800">
               {([
                 ["full", { en: "Full", mm: "အပြည့်", th: "เต็ม" }, { en: "Full payment", mm: "အပြည့်ပေးချေမည်", th: "ชำระเต็มจำนวน" }, "bg-emerald-600 text-white"],
                 ["partial", { en: "Partial", mm: "တစ်စိတ်တစ်ပိုင်း", th: "บางส่วน" }, { en: "Partial payment", mm: "တစ်စိတ်တစ်ပိုင်း ပေးချေမည်", th: "ชำระบางส่วน" }, "bg-brand-600 text-white"],
@@ -1278,7 +1278,7 @@ export default function PosPage() {
                 <div><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Cash received (optional)</span><Input aria-label="Cash received (optional)" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} inputMode="decimal" /></div>
                 <div className="flex flex-wrap gap-1">
                   {cashSuggestions(total).map((amount) => (
-                    <button key={amount} type="button" onClick={() => setCashReceived(amount.toString())} className="flex min-h-9 items-center rounded-lg border border-gray-300 px-2 text-xs tabular-nums dark:border-white/15">
+                    <button key={amount} type="button" onClick={() => setCashReceived(amount.toString())} className="flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 px-2 text-xs tabular-nums dark:border-night-700">
                       {amount.toLocaleString()}
                     </button>
                   ))}
@@ -1302,7 +1302,7 @@ export default function PosPage() {
               </div>
             )}
             {paidAmount > 0 && !splitOn && (
-              <button type="button" className="text-xs font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => {
+              <button type="button" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-md px-1 text-xs font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => {
                 setSplitOn(true);
                 setWallet2Id(wallets.find((w) => w.currency === cur && w.id !== walletId)?.id ?? "");
                 setSplitAmount(String(Math.round(paidAmount / 2)));
@@ -1311,7 +1311,7 @@ export default function PosPage() {
               </button>
             )}
             {split && (
-              <div className="space-y-1.5 rounded-lg border border-gray-200 p-2 dark:border-white/15">
+              <div className="space-y-1.5 rounded-lg border border-gray-200 p-2 dark:border-night-700">
                 <div className="grid grid-cols-2 gap-1.5">
                   <div className="min-w-0"><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Second wallet</span>
                   <Select aria-label="Second wallet" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={wallet2Id} onChange={(event) => setWallet2Id(event.target.value)}>
@@ -1325,7 +1325,7 @@ export default function PosPage() {
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-gray-500 dark:text-zinc-400">First wallet gets <b className="tabular-nums text-gray-800 dark:text-zinc-200">{part1.toLocaleString()}</b> MMK</span>
-                  <button type="button" className="font-medium text-gray-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400" onClick={() => setSplitOn(false)}>Remove split</button>
+                  <button type="button" className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-md px-1 font-medium text-gray-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400" onClick={() => setSplitOn(false)}>Remove split</button>
                 </div>
                 {!splitOk && <p className="text-xs text-red-600 dark:text-red-400">Choose a second wallet and an amount less than {paidAmount.toLocaleString()}.</p>}
               </div>
@@ -1342,12 +1342,12 @@ export default function PosPage() {
           </div>
 
           {/* Pinned foot: subtotal, discount, total and the button, always on screen. */}
-          <div className="shrink-0 space-y-1.5 border-t border-gray-200 bg-gray-50/80 p-3 dark:border-white/10 dark:bg-zinc-950/40">
+          <div className="shrink-0 space-y-1.5 border-t border-gray-200 bg-gray-50/80 p-2.5 dark:border-night-750 dark:bg-night-900/60 sm:p-3">
             <div className="flex items-center justify-between gap-2 text-xs text-gray-600 dark:text-zinc-400">
               <span>Subtotal <b className="tabular-nums text-gray-900 dark:text-zinc-100">{subtotal.toLocaleString()}</b></span>
               <label className="flex items-center gap-1.5">
                 Discount
-                <input value={discount} onChange={(event) => setDiscount(event.target.value)} className="h-9 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-100" inputMode="decimal" />
+                <input value={discount} onChange={(event) => setDiscount(event.target.value)} className="h-9 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100" inputMode="decimal" />
               </label>
             </div>
             {disc > goodsSubtotal && <p className="text-xs text-red-600 dark:text-red-400">Discount cannot exceed subtotal.</p>}
@@ -1372,14 +1372,17 @@ export default function PosPage() {
         </div>
       </div>
 
-      <Modal open={Boolean(outsideForm)} onClose={() => setOutsideForm(null)} title="Outside item">
+      <Modal open={Boolean(outsideForm)} onClose={() => setOutsideForm(null)} title="Outside item" footer={outsideForm && <>
+          <Button variant="secondary" onClick={() => setOutsideForm(null)}>Cancel</Button>
+          <Button onClick={addOutside} disabled={!outsideForm.name.trim() || readAmount(outsideForm.price) <= 0 || readAmount(outsideForm.cost) < 0}>Add to cart</Button>
+        </>}>
         {outsideForm && (() => {
           const price = readAmount(outsideForm.price);
           const cost = readAmount(outsideForm.cost);
           const qty = Math.max(1, Math.round(readAmount(outsideForm.quantity)) || 1);
           return (
-            <div className="space-y-3">
-              <p className="text-xs text-gray-500 dark:text-zinc-400">{"Not in stock here: fetched from another shop for this sale. Nothing comes off the shelf; the profit is the selling price less the other shop's best price."}</p>
+            <div className="space-y-2">
+              <p className="text-xs leading-snug text-gray-500 dark:text-zinc-400">{"Not in stock here: fetched from another shop for this sale. Nothing comes off the shelf; the profit is the selling price less the other shop's best price."}</p>
               <Input label="Item name" value={outsideForm.name} autoFocus onChange={(e) => setOutsideForm({ ...outsideForm, name: e.target.value })} />
               {/* A phone gets the warranty picker in the cart, and its warranty card (phone shops only). */}
               {phoneShop && <Select label="What is it?" value={outsideForm.kind} onChange={(e) => setOutsideForm({ ...outsideForm, kind: e.target.value as OutsideKind })}>
@@ -1387,41 +1390,36 @@ export default function PosPage() {
                 <option value="NEW">Phone — new (warranty card)</option>
                 <option value="SECOND">Phone — second-hand (warranty card)</option>
               </Select>}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-2">
                 <Input label="Qty" value={outsideForm.quantity} inputMode="numeric" onChange={(e) => setOutsideForm({ ...outsideForm, quantity: e.target.value })} />
                 <Input label="Selling price" value={outsideForm.price} inputMode="decimal" onChange={(e) => setOutsideForm({ ...outsideForm, price: e.target.value })} />
                 <Input label="Best price (other shop)" value={outsideForm.cost} inputMode="decimal" onChange={(e) => setOutsideForm({ ...outsideForm, cost: e.target.value })} />
               </div>
               {price > 0 && (
-                <div className={cn("flex justify-between text-sm", price - cost < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400")}>
+                <div className={cn("flex justify-between text-sm", price - cost < 0 ? "text-red-600 dark:text-red-400" : "text-brand-600 dark:text-brand-300")}>
                   <span>Profit</span><b className="tabular-nums">{((price - cost) * qty).toLocaleString()} MMK</b>
                 </div>
               )}
-              <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={() => setOutsideForm(null)}>Cancel</Button>
-                <Button onClick={addOutside} disabled={!outsideForm.name.trim() || price <= 0 || cost < 0}>Add to cart</Button>
-              </div>
             </div>
           );
         })()}
       </Modal>
 
-      <Modal open={Boolean(newCustomer)} onClose={() => setNewCustomer(null)} title="New customer">
+      <Modal open={Boolean(newCustomer)} onClose={() => setNewCustomer(null)} title="New customer" footer={newCustomer && <>
+          <Button variant="secondary" onClick={() => setNewCustomer(null)}>Cancel</Button>
+          <Button onClick={addCustomer} disabled={busy || !newCustomer.name.trim()}>Add</Button>
+        </>}>
         {newCustomer && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             <Input label="Name" value={newCustomer.name} autoFocus onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} />
             <Input label="Phone" value={newCustomer.phone} inputMode="tel" onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setNewCustomer(null)}>Cancel</Button>
-              <Button onClick={addCustomer} disabled={busy || !newCustomer.name.trim()}>Add</Button>
-            </div>
           </div>
         )}
       </Modal>
 
       <Modal open={Boolean(picking)} onClose={() => setPicking(null)} title={picking?.model ?? ""}>
         {picking && (
-          <div className="divide-y divide-gray-100 dark:divide-white/10">
+          <div className="divide-y divide-gray-100 dark:divide-night-750">
             {picking.items.map((it) => {
               const left = stockOf(it) - inCart(it.id);
               return (
@@ -1430,13 +1428,13 @@ export default function PosPage() {
                   type="button"
                   disabled={left <= 0}
                   onClick={() => { addToCart(it); setPicking(null); }}
-                  className="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-gray-50 disabled:opacity-40 dark:hover:bg-zinc-800"
+                  className="flex min-h-11 w-full items-center gap-2 px-1.5 py-1.5 text-left hover:bg-gray-50 disabled:opacity-40 dark:hover:bg-night-800"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{variantLabel(it)}</span>
                     <span className="block truncate text-[11px] text-gray-500 dark:text-zinc-400">{it.sku}</span>
                   </span>
-                  <span className={cn("shrink-0 text-xs", left <= 2 ? "font-medium text-amber-600 dark:text-amber-400" : "text-gray-500 dark:text-zinc-400")}>{stockLabel(left)}</span>
+                  <span className={cn("shrink-0 whitespace-nowrap text-xs tabular-nums", left <= 2 ? "font-medium text-amber-600 dark:text-amber-400" : "text-gray-500 dark:text-zinc-400")}>{stockLabel(left)}</span>
                   <b className="w-24 shrink-0 text-right text-sm tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(it.sellingPrice)}</b>
                 </button>
               );
@@ -1445,9 +1443,12 @@ export default function PosPage() {
         )}
       </Modal>
 
-      <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review sale">
-        <div className="space-y-4">
-          <div className="max-h-52 space-y-2 overflow-y-auto text-sm">
+      <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review sale" footer={<>
+          <Button variant="secondary" className="flex-1 sm:flex-none sm:min-w-28" disabled={busy} onClick={() => setReviewOpen(false)}>Back</Button>
+          <Button className="flex-1 sm:flex-none sm:min-w-36" disabled={busy} onClick={checkout}>{busy ? "Processing..." : "Complete sale"}</Button>
+        </>}>
+        <div className="space-y-3">
+          <div className="max-h-52 space-y-1.5 overflow-y-auto text-sm tabular-nums">
             {cart.map((line) => (
               <div key={line.item.id} className="flex justify-between gap-3">
                 <span className="min-w-0 truncate">{line.item.name} × {line.quantity}</span>
@@ -1455,7 +1456,7 @@ export default function PosPage() {
               </div>
             ))}
           </div>
-          <div className="space-y-1 border-t border-gray-200 pt-3 text-sm dark:border-white/15">
+          <div className="space-y-1 border-t border-gray-200 pt-2 text-sm tabular-nums dark:border-night-700">
             <div className="flex justify-between"><span>Total</span><b>{total.toLocaleString()} MMK</b></div>
             <div className="flex justify-between"><span>Received</span><b>{paidAmount.toLocaleString()} MMK</b></div>
             {split && (
@@ -1475,10 +1476,6 @@ export default function PosPage() {
             {change > 0 && <div className="flex justify-between text-green-600 dark:text-green-400"><span>Change</span><b>{change.toLocaleString()} MMK</b></div>}
           </div>
           {zeroPriced.length > 0 && <p className="rounded-md bg-amber-50 p-2 text-sm font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Some items are priced at 0 and will be given free. Check the prices before completing the sale.</p>}
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" disabled={busy} onClick={() => setReviewOpen(false)}>Back</Button>
-            <Button disabled={busy} onClick={checkout}>{busy ? "Processing..." : "Complete sale"}</Button>
-          </div>
         </div>
       </Modal>
 
@@ -1487,11 +1484,11 @@ export default function PosPage() {
           page quietly produced the last customer's receipt. */}
       <Modal open={Boolean(lastSale) && !cardFor} onClose={closeSaleComplete} title="Sale complete">
         {lastSale && (
-          <div className="space-y-4 text-center">
-            <CheckCircle2 className="mx-auto text-green-600 dark:text-green-400" size={48} />
+          <div className="space-y-3 text-center">
+            <CheckCircle2 className="mx-auto text-brand-600 dark:text-brand-300" size={40} />
             <div>
               <p className="font-mono text-lg font-bold">{lastSale.txnNo}</p>
-              <p className="mt-1 text-2xl font-bold text-brand-600 dark:text-brand-300">{fmtMoney(lastSale.total)} MMK</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(lastSale.total)} MMK</p>
             </div>
             {lastSale.offline && (
               <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
@@ -1506,40 +1503,39 @@ export default function PosPage() {
             </div>
             {receipt && warrantyLines(receipt).length > 0 && (
               <Button variant="secondary" className="w-full" onClick={() => setCardFor(receipt)}>
-                <ShieldCheck size={16} className="mr-1 inline text-green-600 dark:text-green-400" />Warranty card
+                <ShieldCheck size={16} className="mr-1 inline text-brand-600 dark:text-brand-300" />Warranty card
               </Button>
             )}
           </div>
         )}
       </Modal>
       <WarrantyCardDialog receipt={cardFor} onClose={() => setCardFor(null)} settings={warrantySettings} />
-      <Modal open={Boolean(newBarcode)} onClose={() => setNewBarcode(null)} title="New barcode">
+      <Modal open={Boolean(newBarcode)} onClose={() => setNewBarcode(null)} title="New barcode" footer={
+          <Button variant="secondary" onClick={() => setNewBarcode(null)}>Cancel</Button>
+        }>
         {newBarcode && (() => {
           const needle = barcodeSearch.trim().toLowerCase();
           const matches = (items ?? [])
             .filter((it) => !needle || itemMatchesQuery(needle, it))
             .slice(0, 30);
           return (
-            <div className="space-y-3">
-              <p className="text-sm text-gray-600 dark:text-zinc-300">
+            <div className="space-y-2">
+              <p className="text-sm leading-snug text-gray-600 dark:text-zinc-300">
                 <span>{"No item has this barcode yet:"}</span> <b className="font-mono">{newBarcode}</b>
               </p>
               <p className="text-xs text-gray-500 dark:text-zinc-400">{"Pick the product it belongs to. It is saved on that item, so the next scan finds it."}</p>
               <Input label="Find the item" value={barcodeSearch} autoFocus onChange={(e) => setBarcodeSearch(e.target.value)} />
-              <ul className="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200 dark:divide-white/10 dark:border-white/10">
+              <ul className="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200 dark:divide-night-750 dark:border-night-750">
                 {matches.map((it) => (
                   <li key={it.id}>
-                    <button type="button" onClick={() => void saveBarcode(it)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-brand-50 dark:hover:bg-zinc-800">
+                    <button type="button" onClick={() => void saveBarcode(it)} className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-brand-50 dark:hover:bg-night-800">
                       <span className="min-w-0 truncate">{it.name}</span>
                       {it.barcode && <span className="shrink-0 text-[11px] text-gray-500 dark:text-zinc-400">Adds another barcode</span>}
                     </button>
                   </li>
                 ))}
-                {matches.length === 0 && <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-zinc-400">{"No item found"}</li>}
+                {matches.length === 0 && <li className="px-3 py-3 text-center text-sm text-gray-500 dark:text-zinc-400">{"No item found"}</li>}
               </ul>
-              <div className="flex justify-end">
-                <Button variant="secondary" onClick={() => setNewBarcode(null)}>Cancel</Button>
-              </div>
             </div>
           );
         })()}
@@ -1569,7 +1565,7 @@ export default function PosPage() {
         <button
           type="button"
           onClick={() => document.getElementById("pos-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          className="no-print fixed inset-x-3 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-xl bg-brand-600 px-4 py-3 text-white shadow-lg lg:hidden"
+          className="no-print fixed inset-x-3 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-3 py-2 text-white shadow-lg lg:hidden"
         >
           <span key={bump} className="animate-cart-bump relative">
             <ShoppingCart size={22} />
@@ -1581,7 +1577,7 @@ export default function PosPage() {
             <span className="block text-[11px] opacity-80">Cart</span>
             <span className="block truncate text-base font-bold tabular-nums">{total.toLocaleString()} MMK</span>
           </span>
-          <span className="rounded-lg bg-white/20 px-3 py-1.5 text-sm font-semibold">View cart ↓</span>
+          <span className="shrink-0 whitespace-nowrap rounded-lg bg-white/20 px-2.5 py-1.5 text-sm font-semibold">View cart ↓</span>
         </button>
       )}
     </div>

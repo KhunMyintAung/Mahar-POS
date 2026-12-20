@@ -338,7 +338,6 @@ export type AutoIncomeKey = keyof typeof AUTO_INCOME_CATEGORIES;
 /** Expense the app files by itself: the fee a bank or wallet charges on a transfer between
  *  the shop's own wallets. Not a standard daily category, so it counts as a general expense. */
 export const AUTO_EXPENSE_CATEGORIES = { TRANSFER_FEE: "Transfer Fee" } as const;
-export type AutoExpenseKey = keyof typeof AUTO_EXPENSE_CATEGORIES;
 
 async function autoCategory(tx: Tx, businessId: string, type: "INCOME" | "EXPENSE", key: string, name: string) {
   const keyed = await tx.category.findFirst({ where: { businessId, type, systemKey: key } });

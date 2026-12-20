@@ -48,19 +48,19 @@ export default function WelcomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg">
+    <div className="mx-auto max-w-lg pb-2">
       <Card>
-        <div className="mb-6 flex flex-col items-center gap-2 pt-2 text-center">
-          <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-zinc-800">
+        <div className="mb-4 flex flex-col items-center gap-1.5 pt-1 text-center">
+          <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-night-750">
             <MaharLogo size={44} />
           </div>
-          <h1 className="text-xl font-bold">Welcome{me?.user.name ? `, ${me.user.name}` : ""}</h1>
+          <h1 className="max-w-full break-words text-lg font-bold leading-snug">Welcome{me?.user.name ? `, ${me.user.name}` : ""}</h1>
           <p className="text-sm text-gray-500 dark:text-zinc-400">
             One question, so the app only shows what you use.
           </p>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <Input
             label="Business name"
             value={businessName}
@@ -96,7 +96,7 @@ export default function WelcomePage() {
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="w-full text-center text-sm text-gray-500 hover:text-brand-600 dark:hover:text-brand-300 dark:text-zinc-400"
+            className="min-h-9 w-full rounded-lg text-center text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-brand-600 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-brand-300"
           >
             Skip for now
           </button>

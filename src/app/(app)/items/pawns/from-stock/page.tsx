@@ -94,16 +94,16 @@ export default function PawnStockPage() {
     }
   }
 
-  return <div className="mx-auto max-w-3xl space-y-3">
-    <PageHeader title="Move pawn stock"><Link href="/items/pawns" className="inline-flex items-center rounded-lg border border-gray-300 px-3 font-medium hover:bg-gray-50 dark:border-white/15 dark:hover:bg-zinc-800">Pawn items</Link></PageHeader>
+  return <div className="mx-auto max-w-3xl space-y-2">
+    <PageHeader title="Move pawn stock"><Link href="/items/pawns" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium hover:bg-gray-50 dark:border-night-700 dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800">Pawn items</Link></PageHeader>
     {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-    {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
+    {message && <p role="status" className="text-sm text-brand-700 dark:text-brand-300">{message}</p>}
     {saved && <Card className="flex flex-wrap items-center justify-between gap-2">
       <p role="status" className="text-sm"><span>Moved to pawn items</span> <strong>{saved.txnNo}</strong></p>
       <Button variant="secondary" size="sm" disabled={busy} onClick={() => void undo()}>Undo pawn transfer</Button>
     </Card>}
     <Card>
-      <form onSubmit={save} className="space-y-3">
+      <form onSubmit={save} className="space-y-2">
         <div className="grid gap-2 sm:grid-cols-2">
           <Select label="Branch" value={branch} disabled={busy} onChange={(event) => { setBranchId(event.target.value); selectItem(""); setForm(initial); setError(""); }}>
             <option value="">Choose branch</option>
@@ -124,7 +124,7 @@ export default function PawnStockPage() {
         {data?.items.length === 0 && <Empty message="No pawn stock in this branch" />}
         {item && <>
           <p className="text-sm text-gray-500 dark:text-zinc-400"><span>Enter the original voucher figures. The pawn number is assigned automatically.</span> <strong>{item.currency}</strong></p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Input label="Customer name" required maxLength={120} value={form.customerName} onChange={(e) => change("customerName", e.target.value)} />
             <Input label="Customer phone" value={form.customerPhone} onChange={(e) => change("customerPhone", e.target.value)} />
             <Input label="Intake date" type="date" required max={data?.today} value={form.date} onChange={(e) => change("date", e.target.value)} />
@@ -139,9 +139,9 @@ export default function PawnStockPage() {
               : <Input label="IMEI / Serial" value={form.serial} onChange={(e) => change("serial", e.target.value)} />}
             <Input label="Condition" value={form.condition} onChange={(e) => change("condition", e.target.value)} />
           </div>
-          <details className="rounded-lg border border-gray-200 p-2 dark:border-white/15">
-            <summary className="cursor-pointer text-sm font-medium">Existing interest and renewal</summary>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <details className="rounded-lg border border-gray-200 px-2.5 py-1.5 dark:border-night-700">
+            <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium leading-snug">Existing interest and renewal</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {more.map(([field, label, type]) => <Input key={field} label={label} type={type} min={type === "number" ? "0" : undefined}
                 step={field === "earlyDays" ? "1" : "0.01"} value={form[field]} onChange={(e) => change(field, e.target.value)} />)}
             </div>

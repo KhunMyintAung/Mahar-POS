@@ -53,7 +53,7 @@ export function BillerKindTag({ type, className }: { type: string; className?: s
   return (
     <span
       className={cn(
-        "inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-[1.4]",
         eload
           ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
           : "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",

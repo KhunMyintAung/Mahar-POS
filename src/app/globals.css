@@ -404,3 +404,29 @@ span.rounded-full {
   overflow: visible;
   text-overflow: clip;
 }
+
+/* Shared polish: one brand focus ring for every control that is not a text
+   field (fields carry their own ring), no tap flash or double-tap delay. */
+:where(button, a, [role="button"], summary):focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 1px;
+}
+.dark :where(button, a, [role="button"], summary):focus-visible {
+  outline-color: var(--color-brand-400);
+}
+:where(button, a, [role="button"], summary, input, select, textarea, label) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, a, [role="button"], summary) { touch-action: manipulation; }
+::selection { background: var(--color-brand-100); color: var(--color-brand-900); }
+
+/* Amounts and dates line up digit for digit in every list; .num is the same
+   for a figure outside a table. */
+:where(.rtable, .grid-table) :where(th, td), .num { font-variant-numeric: tabular-nums; }
+
+/* Burmese: letter-spacing and all-caps styling break stacked marks apart, and
+   headings need room above/below the line for those marks. */
+html[lang="my"] :where(.uppercase, .tracking-wide, .tracking-wider, .tracking-widest) {
+  letter-spacing: normal;
+}
+html[lang="my"] :where(h1, h2, h3) { line-height: 1.4; }

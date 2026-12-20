@@ -11,7 +11,6 @@ import { grossBasePay, guaranteeFund, netSalary, separatePayDates } from "@/lib/
 /** Salaries and advances are filed under this expense category, so Reports count them. */
 export const STAFF_SALARY_CATEGORY = "Staff Salary";
 export const ATTENDANCE_STATUSES = ["PRESENT", "ABSENT", "HALF", "LEAVE"] as const;
-export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 
 /** A deposit can be paid back once this many months of it were kept. */
 export const DEPOSIT_MONTHS = 6;

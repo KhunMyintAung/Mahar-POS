@@ -6,7 +6,6 @@ import { BENCH_STATUSES } from "@/lib/repairStatus";
 const REPAIRED = ["DONE", "DELIVERED"];
 
 export const COMMISSION_MODES = ["NONE", "PERCENT", "AMOUNT"] as const;
-export type CommissionMode = (typeof COMMISSION_MODES)[number];
 
 export interface CommissionRule { mode: string; percent: string; amount: bigint }
 

@@ -2960,19 +2960,19 @@ export function LanguageSwitch({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "inline-flex h-10 items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-night-700 dark:bg-night-800",
+        "inline-flex h-9 shrink-0 items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-night-700 dark:bg-night-800",
         className
       )}
       aria-label="Language"
     >
-      <Languages size={16} className="mx-1.5 text-gray-500 dark:text-zinc-400" />
+      <Languages size={15} className="mx-1 shrink-0 text-gray-500 dark:text-zinc-400" />
       {LANGUAGES.map((item) => (
         <button
           key={item}
           type="button"
           onClick={() => setLanguage(item)}
           className={cn(
-            "h-8 min-w-9 rounded-md px-2 text-xs font-semibold transition",
+            "h-[1.875rem] min-w-9 whitespace-nowrap rounded-md px-2 text-xs font-semibold leading-none",
             language === item
               ? "bg-white text-brand-600 shadow-sm dark:bg-night-750 dark:text-brand-300"
               : "text-gray-500 dark:text-zinc-400"

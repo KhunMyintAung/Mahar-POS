@@ -71,11 +71,11 @@ function RowMenu({ items }: { items: { label: string; icon: ReactNode; danger?: 
           <div
             role="menu"
             style={{ left: at.left, top: at.top, bottom: at.bottom, width: MENU_WIDTH }}
-            className={`fixed z-50 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-left shadow-lg animate-menu-in dark:border-white/15 dark:bg-zinc-900 ${at.bottom !== undefined ? "origin-bottom-right" : "origin-top-right"}`}
+            className={`fixed z-50 overflow-hidden rounded-xl border border-gray-200 bg-white p-1 text-left shadow-lg animate-menu-in dark:border-night-750 dark:bg-night-850 ${at.bottom !== undefined ? "origin-bottom-right" : "origin-top-right"}`}
           >
             {items.map((it) => (
               <button key={it.label} type="button" role="menuitem" onClick={() => { setAt(null); it.onClick(); }}
-                className={`flex min-h-10 w-full items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-zinc-800 ${it.danger ? "text-red-600 dark:text-red-400" : ""}`}>
+                className={`flex min-h-9 w-full items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-night-800 ${it.danger ? "text-red-600 dark:text-red-400" : ""}`}>
                 {it.icon}{it.label}
               </button>
             ))}
@@ -256,7 +256,7 @@ export default function WalletsPage() {
             {visible.map((w) => {
               const warn = balanceWarning(w);
               return (
-                <div key={w.id} className={`rounded-xl border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900 ${w.active ? "" : "opacity-60"}`}>
+                <div key={w.id} className={`rounded-xl border border-gray-200/80 bg-white p-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none ${w.active ? "" : "opacity-60"}`}>
                   <div className="flex items-start gap-2">
                     <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left" onClick={() => router.push(`/wallets/${w.id}`)}>
                       <BrandChip name={w.name} logo={w.logoUrl} color={w.color} />
@@ -269,7 +269,7 @@ export default function WalletsPage() {
                       </span>
                     </button>
                     <div className="shrink-0 text-right">
-                      <div className={`text-base font-bold tabular-nums ${warn ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(w.currentBalance)}</div>
+                      <div className={`whitespace-nowrap text-base font-bold tabular-nums ${warn ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(w.currentBalance)}</div>
                       <div className="text-[11px] text-gray-500 dark:text-zinc-400">{warn ?? w.currency}</div>
                     </div>
                     <RowMenu items={menuItems(w)} />
@@ -300,8 +300,8 @@ export default function WalletsPage() {
               {visible.map((w) => {
                 const warn = balanceWarning(w);
                 return (
-                  <tr key={w.id} className={`cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50 ${w.active ? "" : "opacity-60"}`} onClick={() => router.push(`/wallets/${w.id}`)}>
-                    <td className="px-3 py-2">
+                  <tr key={w.id} className={`cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-night-800/50 ${w.active ? "" : "opacity-60"}`} onClick={() => router.push(`/wallets/${w.id}`)}>
+                    <td className="px-2.5 py-1.5">
                       <div className="flex items-center gap-2">
                         <BrandChip name={w.name} logo={w.logoUrl} color={w.color} />
                         <div className="min-w-0">
@@ -313,11 +313,11 @@ export default function WalletsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-2.5 py-1.5 text-right">
                       <div className={`font-semibold tabular-nums ${warn ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(w.currentBalance)} <span className="text-xs font-normal text-gray-500 dark:text-zinc-400">{w.currency}</span></div>
                       {warn && <div className="text-[11px] font-medium text-red-600 dark:text-red-400">{warn}</div>}
                     </td>
-                    <td className="w-px whitespace-nowrap px-1 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="w-px whitespace-nowrap px-1 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
                       {hasPerm("wallet.transfer") && wallets.length > 1 && (
                         <Button size="sm" variant="ghost" className="min-h-9 px-2 py-1 text-xs" onClick={() => openTransferFrom(w)}>
                           <ArrowLeftRight size={14} className="mr-1 inline" />Transfer
@@ -344,8 +344,8 @@ export default function WalletsPage() {
 
       {/* New wallet */}
       <Modal open={showNew} onClose={() => setShowNew(false)} title="New wallet" footer={<>
-          <Button variant="secondary" className="min-h-9" onClick={() => setShowNew(false)}>Cancel</Button>
-          <Button className="min-h-9"
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button
             disabled={busy || !form.name || !form.code}
             onClick={() => run(
               () => api("/api/v1/wallets", { method: "POST", body: form }),
@@ -397,8 +397,8 @@ export default function WalletsPage() {
 
       {/* Transfer */}
       <Modal open={showTransfer} onClose={() => setShowTransfer(false)} title="Wallet transfer" footer={<>
-          <Button variant="secondary" className="min-h-9" onClick={() => setShowTransfer(false)}>Cancel</Button>
-          <Button className="min-h-9"
+          <Button variant="secondary" onClick={() => setShowTransfer(false)}>Cancel</Button>
+          <Button
             disabled={busy || !transfer.sourceWalletId || !transfer.destWalletId || !transfer.amount || (!!crossCurrency && !transfer.rate)}
             onClick={() => run(
               () => api("/api/v1/wallet-transfers", { method: "POST", body: { ...transfer, rate: crossCurrency ? transfer.rate : undefined } }),
@@ -440,8 +440,8 @@ export default function WalletsPage() {
 
       {/* Adjust */}
       <Modal open={!!showAdjust} onClose={() => setShowAdjust(null)} title={`Adjust ${showAdjust?.name}`} footer={<>
-          <Button variant="secondary" className="min-h-9" onClick={() => setShowAdjust(null)}>Cancel</Button>
-          <Button className="min-h-9"
+          <Button variant="secondary" onClick={() => setShowAdjust(null)}>Cancel</Button>
+          <Button
             variant="danger"
             disabled={busy || !adjust.amount || adjust.reason.trim().length < 3}
             onClick={() => run(
@@ -471,8 +471,8 @@ export default function WalletsPage() {
 
       {/* Reconcile */}
       <Modal open={!!showReconcile} onClose={() => setShowReconcile(null)} title={`Reconcile ${showReconcile?.name}`} footer={<>
-          <Button variant="secondary" className="min-h-9" onClick={() => setShowReconcile(null)}>Cancel</Button>
-          <Button className="min-h-9"
+          <Button variant="secondary" onClick={() => setShowReconcile(null)}>Cancel</Button>
+          <Button
             disabled={busy || !reconcile.countedBalance}
             onClick={() => run(
               () => api("/api/v1/reconciliations", { method: "POST", body: { walletId: showReconcile!.id, ...reconcile, correct: reconcile.correct || undefined } }),
@@ -488,13 +488,13 @@ export default function WalletsPage() {
             let diff: bigint;
             try { diff = toMinor(reconcile.countedBalance) - BigInt(showReconcile.currentBalance); } catch { return null; }
             return (
-              <div className={`rounded-lg px-3 py-2 text-sm ${diff === 0n ? "bg-green-50 text-green-800 dark:bg-green-500/10 dark:text-green-300" : "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-300"}`}>
+              <div className={`rounded-lg px-2.5 py-1.5 text-sm ${diff === 0n ? "bg-brand-50 text-brand-800 dark:bg-brand-500/10 dark:text-brand-300" : "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-300"}`}>
                 {diff === 0n ? "Matches: the counted amount equals the system balance." : (
                   <>Difference: <b className="tabular-nums">{diff > 0n ? "+" : ""}{fmtMoney(diff.toString())} {showReconcile.currency}</b> {diff > 0n ? "(more than the system shows)" : "(less than the system shows)"}</>
                 )}
                 {diff !== 0n && hasPerm("wallet.adjust") && (
-                  <label className="mt-2 flex items-start gap-2 text-xs">
-                    <input type="checkbox" className="mt-0.5" checked={reconcile.correct} onChange={(e) => setReconcile({ ...reconcile, correct: e.target.checked })} />
+                  <label className="mt-2 flex min-h-9 cursor-pointer items-center gap-2 text-xs">
+                    <input type="checkbox" className="size-5 shrink-0 cursor-pointer accent-brand-600" checked={reconcile.correct} onChange={(e) => setReconcile({ ...reconcile, correct: e.target.checked })} />
                     <span>Also correct the system balance to the counted amount (adds an adjustment entry)</span>
                   </label>
                 )}
@@ -503,14 +503,14 @@ export default function WalletsPage() {
           })()}
           <Input label="Notes" value={reconcile.notes} onChange={(e) => setReconcile({ ...reconcile, notes: e.target.value })} />
           {recHistory && recHistory.length > 0 && (
-            <div className="border-t border-gray-100 pt-2 dark:border-white/10">
+            <div className="border-t border-gray-100 pt-2 dark:border-night-750">
               <div className="mb-1 text-xs font-semibold text-gray-500 dark:text-zinc-400">Earlier counts</div>
               <ul className="space-y-1 text-xs">
                 {recHistory.map((r) => (
                   <li key={r.id} className="flex justify-between gap-2 tabular-nums">
                     <span>{r.date}</span>
                     <span>{fmtMoney(r.countedBalance)}</span>
-                    <span className={BigInt(r.difference) === 0n ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}>{BigInt(r.difference) > 0n ? "+" : ""}{fmtMoney(r.difference)}</span>
+                    <span className={BigInt(r.difference) === 0n ? "text-brand-600 dark:text-brand-300" : "text-amber-600 dark:text-amber-400"}>{BigInt(r.difference) > 0n ? "+" : ""}{fmtMoney(r.difference)}</span>
                   </li>
                 ))}
               </ul>
@@ -521,8 +521,8 @@ export default function WalletsPage() {
 
       {/* Edit */}
       <Modal open={!!showEdit} onClose={() => setShowEdit(null)} title={`Edit ${showEdit?.name}`} footer={<>
-          <Button variant="secondary" className="min-h-9" onClick={() => setShowEdit(null)}>Cancel</Button>
-          <Button className="min-h-9"
+          <Button variant="secondary" onClick={() => setShowEdit(null)}>Cancel</Button>
+          <Button
             disabled={busy || !edit.name.trim() || !edit.code.trim()}
             onClick={() => run(
               () => api(`/api/v1/wallets/${showEdit!.id}`, { method: "PATCH", body: edit }),
@@ -547,8 +547,8 @@ export default function WalletsPage() {
           <FormSection title="လက်ကျန်နှင့် အခြေအနေ" />
           <Input label="Minimum balance" value={edit.minBalance} onChange={(e) => setEdit({ ...edit, minBalance: e.target.value })} inputMode="decimal" />
           <Input label="Description" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} />
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" className="size-5 shrink-0 cursor-pointer accent-brand-600" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} />
             Active
           </label>
           <p className="text-xs text-gray-500 dark:text-zinc-400">
@@ -560,8 +560,8 @@ export default function WalletsPage() {
 
       {/* Delete */}
       <Modal open={!!showDelete} onClose={() => setShowDelete(null)} title={`Delete ${showDelete?.name}`} footer={<>
-          <Button variant="secondary" className="min-h-9" onClick={() => setShowDelete(null)}>Cancel</Button>
-          <Button className="min-h-9"
+          <Button variant="secondary" onClick={() => setShowDelete(null)}>Cancel</Button>
+          <Button
             variant="danger"
             disabled={busy || !showDelete || BigInt(showDelete.currentBalance) !== 0n}
             onClick={() => run(

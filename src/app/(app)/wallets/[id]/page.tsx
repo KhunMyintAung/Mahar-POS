@@ -117,13 +117,13 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
         <Link href="/wallets" className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300 sm:min-h-8">
           <ArrowLeft size={14} />ငွေစာရင်းများ
         </Link>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <PageHeader title={<>{data.wallet.name}</>} />
-          <p className="text-xs text-gray-500 dark:text-zinc-400">ငွေဝင်ထွက်မှတ်တမ်း · {data.wallet.code} · စုစုပေါင်း {data.total} ခု</p>
+          <p className="truncate text-xs text-gray-500 dark:text-zinc-400">ငွေဝင်ထွက်မှတ်တမ်း · {data.wallet.code} · စုစုပေါင်း {data.total} ခု</p>
         </div>
-        <div className="ml-auto text-right">
+        <div className="ml-auto shrink-0 text-right">
           <div className="text-[11px] text-gray-500 dark:text-zinc-400">Current balance</div>
-          <div className={`text-xl font-bold tabular-nums sm:text-2xl ${BigInt(data.wallet.currentBalance) < 0n ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(data.wallet.currentBalance)} <span className="text-sm font-medium text-gray-500 dark:text-zinc-400">{data.wallet.currency}</span></div>
+          <div className={`whitespace-nowrap text-lg font-bold tabular-nums sm:text-xl ${BigInt(data.wallet.currentBalance) < 0n ? "text-red-600 dark:text-red-400" : ""}`}>{fmtMoney(data.wallet.currentBalance)} <span className="text-sm font-medium text-gray-500 dark:text-zinc-400">{data.wallet.currency}</span></div>
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
           {/* Phone: one card per entry, newest first (the API already orders so). */}
           <div className="space-y-2 sm:hidden">
             {data.entries.map((e) => (
-              <div key={e.id} className={`rounded-xl border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900 ${e.reversed ? "opacity-60" : ""}`}>
+              <div key={e.id} className={`rounded-xl border border-gray-200/80 bg-white p-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none ${e.reversed ? "opacity-60" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{refLabel(e.refType)}{e.reversed && <span className="ml-1 text-xs font-normal text-gray-400">(voided)</span>}</div>
@@ -142,7 +142,7 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
                     <div className="text-[11px] text-gray-400">{fmtDateTime(e.createdAt)}</div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className={`text-base font-bold tabular-nums ${e.direction === "DEBIT" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                    <div className={`text-base font-bold tabular-nums ${e.direction === "DEBIT" ? "text-brand-600 dark:text-brand-300" : "text-red-600 dark:text-red-400"}`}>
                       {e.direction === "DEBIT" ? "+" : "−"}{fmtMoney(e.amount)}
                     </div>
                     <div className="text-[11px] tabular-nums text-gray-500 dark:text-zinc-400">လက်ကျန် {fmtMoney(e.balanceAfter)}</div>
@@ -159,16 +159,16 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
             <Table headers={["Date", "Type", "Description", "In", "Out", "Balance", ""]} rightAlign={[3, 4, 5]}>
               {data.entries.map((e) => (
                 <tr key={e.id} className={e.reversed ? "opacity-60" : ""}>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(e.createdAt)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">
+                  <td className="whitespace-nowrap px-2.5 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(e.createdAt)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-1.5 text-xs">
                     {refLabel(e.refType)}
                     {e.reversed && <span className="ml-1 text-gray-400">(voided)</span>}
                   </td>
-                  <td className="px-3 py-2 text-xs">{description(e)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-green-600 dark:text-green-400">{e.direction === "DEBIT" ? fmtMoney(e.amount) : ""}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{e.direction === "CREDIT" ? fmtMoney(e.amount) : ""}</td>
-                  <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(e.balanceAfter)}</td>
-                  <td className="px-1 py-2 text-right">
+                  <td className="px-2.5 py-1.5 text-xs">{description(e)}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums text-brand-600 dark:text-brand-300">{e.direction === "DEBIT" ? fmtMoney(e.amount) : ""}</td>
+                  <td className="px-2.5 py-1.5 text-right tabular-nums text-red-600 dark:text-red-400">{e.direction === "CREDIT" ? fmtMoney(e.amount) : ""}</td>
+                  <td className="px-2.5 py-1.5 text-right font-medium tabular-nums">{fmtMoney(e.balanceAfter)}</td>
+                  <td className="px-1 py-1.5 text-right">
                     {canVoidEntry(e) && (
                       <Button size="sm" variant="ghost" className="min-h-9 px-2 py-1 text-xs" onClick={() => setVoidEntry(e)}>Void</Button>
                     )}
@@ -192,8 +192,8 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
       )}
 
       <Modal open={!!voidEntry} onClose={() => setVoidEntry(null)} title="Void this record" footer={<>
-          <Button variant="secondary" className="min-h-9" onClick={() => setVoidEntry(null)}>Cancel</Button>
-          <Button variant="danger" className="min-h-9" onClick={confirmVoid} disabled={busy || voidReason.trim().length < 3}>Void</Button>
+          <Button variant="secondary" onClick={() => setVoidEntry(null)}>Cancel</Button>
+          <Button variant="danger" onClick={confirmVoid} disabled={busy || voidReason.trim().length < 3}>Void</Button>
         </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">

@@ -372,9 +372,9 @@ export default function PurchasesPage() {
       <PageHeader
         title={<>Purchases</>}
         lead={(canSuppliers || phoneShop) && (
-          <div className="flex shrink-0 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-800">
+          <div className="flex shrink-0 gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-night-800">
             {pageTabs.map(([k, label]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={cn("min-h-9 rounded-md px-2.5 py-1 text-sm font-medium sm:px-3", tab === k ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>
+              <button key={k} type="button" onClick={() => setTab(k)} className={cn("min-h-9 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium transition sm:px-3", tab === k ? "bg-white shadow-sm dark:bg-night-700 dark:text-zinc-50" : "text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200")}>
                 {label}
                 {k === "suppliers" && <span className="ml-1.5 text-xs tabular-nums text-gray-400">{suppliers.length}</span>}
               </button>
@@ -402,19 +402,19 @@ export default function PurchasesPage() {
             <input
               type="search" value={listQuery} onChange={(e) => setListQuery(e.target.value)}
               placeholder="ဘောင်ချာ၊ ကုန်သွင်းသူ၊ ပစ္စည်း ရှာရန်" aria-label="အဝယ် ရှာရန်"
-              className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-2 text-sm dark:border-white/15 dark:bg-zinc-800 [&::-webkit-search-cancel-button]:hidden"
+              className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400 [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
           {suppliers.length > 0 && (
             <select
               value={supplierFilterId} onChange={(e) => setSupplierFilterId(e.target.value)} aria-label="ကုန်သွင်းသူ ရွေးရန်"
-              className="min-h-9 max-w-40 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-white/15 dark:bg-zinc-800"
+              className="min-h-9 min-w-0 max-w-40 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400"
             >
               <option value="">ကုန်သွင်းသူ အားလုံး</option>
               {suppliers.map((sup) => <option key={sup.id} value={sup.id}>{sup.name}</option>)}
             </select>
           )}
-          <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+          <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
             {([["all", "အားလုံး"], ["PAID", "ရှင်းပြီး"], ["due", "ကျန်ငွေရှိ"]] as const).map(([v, label]) => (
               <Button key={v} size="sm" variant={payFilter === v ? "primary" : "secondary"}
                 className="min-h-9 shrink-0 whitespace-nowrap px-2.5 sm:min-h-8" onClick={() => setPayFilter(v)}>
@@ -448,14 +448,14 @@ export default function PurchasesPage() {
       ) : (<>
       {supplierFilter && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 py-1 pl-3 pr-1 font-medium text-white">
-            {supplierFilter.name}
+          <span className="inline-flex min-h-9 max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-brand-600 py-1 pl-3 pr-1 font-medium text-white">
+            <span className="min-w-0 truncate">{supplierFilter.name}</span>
             <button type="button" aria-label="Show all suppliers" onClick={() => setSupplierFilterId("")} className="-my-1 grid min-h-9 min-w-9 place-items-center rounded-full hover:bg-white/20 sm:min-h-0 sm:min-w-0 sm:p-0.5"><X size={14} /></button>
           </span>
           {(() => {
             const t = supplierTotals.get(supplierFilter.id);
             return t && (
-              <span className="text-gray-500 dark:text-zinc-400">
+              <span className="tabular-nums text-gray-500 dark:text-zinc-400">
                 {`Bought ${fmtMoney(t.total.toString())}`}
                 {t.expense > 0n && ` · ${`Expense ${fmtMoney(t.expense.toString())}`}`}
                 {t.unpaid > 0n && <> · <b className="text-amber-600 dark:text-amber-400">{`Unpaid ${fmtMoney(t.unpaid.toString())}`}</b></>}
@@ -476,7 +476,7 @@ export default function PurchasesPage() {
         {/* Phone: one card per purchase — supplier and total first, what is still owed in amber. */}
         <div className="space-y-2 sm:hidden">
           {pageRows.map((p) => (
-            <div key={p.id} className={cn("rounded-xl border border-gray-200 bg-white p-2.5 dark:border-white/10 dark:bg-zinc-900", p.status === "CANCELLED" && "opacity-50")}>
+            <div key={p.id} className={cn("rounded-xl border border-gray-200/80 bg-white p-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none", p.status === "CANCELLED" && "opacity-50")}>
               <div className="flex items-start justify-between gap-2">
                 <button type="button" className="min-h-9 min-w-0 text-left" onClick={() => setVoucherFor(p.id)}>
                   <span className="block truncate text-sm font-semibold">{p.supplierName ?? "ကုန်သွင်းသူ မရှိ"}</span>
@@ -502,17 +502,17 @@ export default function PurchasesPage() {
         <Table headers={["Txn", "Date", "Supplier", "Items", "Total", "Paid", "Status", ""]} rightAlign={[4, 5]}>
           {pageRows.map((p) => (
             <tr key={p.id} className={p.status === "CANCELLED" ? "opacity-50" : ""}>
-              <td className="px-3 py-2 text-xs">
+              <td className="px-2.5 py-1.5 text-xs">
                 <button type="button" className="whitespace-nowrap font-medium text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setVoucherFor(p.id)}>{p.txnNo}</button>
                 {p.tradeIn && <div className="mt-0.5"><span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Trade-in</span></div>}
               </td>
-              <td className="whitespace-nowrap px-3 py-2 text-xs">{fmtDateTime(p.createdAt)}</td>
-              <td className="px-3 py-2">
+              <td className="whitespace-nowrap px-2.5 py-1.5 text-xs">{fmtDateTime(p.createdAt)}</td>
+              <td className="px-2.5 py-1.5">
                 {p.supplierId && p.supplierName ? (
                   <button type="button" className="text-left text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setSupplierFilterId(p.supplierId!)}>{p.supplierName}</button>
                 ) : (p.supplierName ?? "—")}
               </td>
-              <td className="max-w-md px-3 py-2 text-xs">
+              <td className="max-w-md px-2.5 py-1.5 text-xs">
                 {(() => {
                   const names = itemNames(p);
                   const open = openLines.has(p.id);
@@ -530,10 +530,10 @@ export default function PurchasesPage() {
                   );
                 })()}
               </td>
-              <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtMoney(p.total)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(p.paidAmount)}</td>
-              <td className="px-3 py-2">{statusCell(p)}</td>
-              <td className="px-3 py-2">{rowActions(p)}</td>
+              <td className="px-2.5 py-1.5 text-right font-medium tabular-nums">{fmtMoney(p.total)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(p.paidAmount)}</td>
+              <td className="px-2.5 py-1.5">{statusCell(p)}</td>
+              <td className="px-2.5 py-1.5">{rowActions(p)}</td>
             </tr>
           ))}
         </Table>
@@ -572,12 +572,12 @@ export default function PurchasesPage() {
             <span className="block text-base font-bold leading-tight tabular-nums">{total.toLocaleString()} MMK</span>
             {problem && <span className="block text-[11px] leading-tight text-amber-700 dark:text-amber-400">{problem}</span>}
           </span>
-          <Button variant="secondary" className="min-h-9" onClick={() => setShowNew(false)}>Cancel</Button>
-          <Button className="min-h-9" onClick={confirmPurchase} disabled={busy || Boolean(problem)}>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button onClick={confirmPurchase} disabled={busy || Boolean(problem)}>
             {busy ? "Saving…" : "Confirm purchase"}
           </Button>
         </>}>
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div>
             <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-zinc-400">၁။ ကုန်သွင်းသူ</p>
             <Select label="Supplier" value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })}>
@@ -595,23 +595,23 @@ export default function PurchasesPage() {
           <div>
           <p className="mb-1.5 text-xs font-semibold text-gray-500 dark:text-zinc-400">၂။ ပစ္စည်းများ{lines.length > 0 && <span className="ml-1.5 tabular-nums">({lines.length} မျိုး)</span>}</p>
           <div className="relative">
-            <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-gray-400" />
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); addItem(matches[0]); } }}
               placeholder="Search or scan an item to add"
-              className="min-h-11 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm dark:border-white/15 dark:bg-zinc-800"
+              className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400"
             />
             {query.trim() && (
-              <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-white/15 dark:bg-zinc-900">
-                {matches.length === 0 && <div className="px-3 py-2.5 text-sm text-gray-500 dark:text-zinc-400">No items found</div>}
+              <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-night-750 dark:bg-night-850">
+                {matches.length === 0 && <div className="px-2.5 py-1.5 text-sm text-gray-500 dark:text-zinc-400">No items found</div>}
                 {canMakeItems && (
                   <button
                     type="button"
                     onClick={() => setQuickItem(query.trim())}
-                    className="flex w-full items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-left text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-zinc-800"
+                    className="flex min-h-9 w-full items-center gap-2 rounded-md border-b border-gray-100 px-2.5 py-1.5 text-left text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:border-night-750 dark:hover:bg-night-800"
                   >
                     <Plus size={14} /><span>{"New item"}</span><span className="min-w-0 truncate font-normal text-gray-500 dark:text-zinc-400">“{query.trim()}”</span>
                   </button>
@@ -621,7 +621,7 @@ export default function PurchasesPage() {
                     key={it.id}
                     type="button"
                     onClick={() => addItem(it)}
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-brand-50 dark:hover:bg-zinc-800"
+                    className="flex min-h-9 w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-brand-50 dark:hover:bg-night-800"
                   >
                     <span className="min-w-0 truncate">
                       <span className="font-medium">{it.name}</span>
@@ -636,15 +636,15 @@ export default function PurchasesPage() {
           </div>
 
           {lines.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-gray-300 px-3 py-6 text-center text-sm text-gray-400 dark:border-white/15">
+            <div className="rounded-xl border border-dashed border-gray-300 px-3 py-4 text-center text-sm text-gray-400 dark:border-night-700 dark:text-zinc-500">
               Items you add appear here
             </div>
           ) : (
-            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/10">
+            <div className="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-night-750 dark:border-night-750">
               {lines.map((l, i) => {
                 const it = itemById.get(l.itemId);
                 return (
-                  <div key={l.itemId} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <div key={l.itemId} className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5">
                     <div className="min-w-0 flex-1 basis-40">
                       <div className="truncate text-sm font-medium">{it?.name ?? "—"}</div>
                       <div className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{(l.quantity * num(l.unitPrice)).toLocaleString()} MMK</div>
@@ -652,7 +652,7 @@ export default function PurchasesPage() {
                     {l.imeiText !== undefined ? (
                       <span className="rounded-lg bg-brand-50 px-2.5 py-2 text-sm font-medium tabular-nums text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{l.quantity} phone{l.quantity === 1 ? "" : "s"}</span>
                     ) : (
-                    <div className="flex items-center rounded-lg border border-gray-300 dark:border-white/15">
+                    <div className="flex items-center rounded-lg border border-gray-300 dark:border-night-700">
                       <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-zinc-100 disabled:opacity-30" disabled={l.quantity <= 1} onClick={() => setLine(i, { quantity: l.quantity - 1 })} aria-label="Less">
                         <Minus size={14} />
                       </button>
@@ -660,7 +660,7 @@ export default function PurchasesPage() {
                         value={l.quantity}
                         inputMode="numeric"
                         onChange={(e) => setLine(i, { quantity: Math.max(1, parseInt(e.target.value) || 1) })}
-                        className="w-12 bg-transparent text-center text-sm tabular-nums outline-none"
+                        className="min-h-9 w-12 bg-transparent text-center text-sm tabular-nums outline-none"
                         aria-label="Qty"
                       />
                       <button type="button" className="grid min-h-9 min-w-9 place-items-center text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-zinc-100" onClick={() => setLine(i, { quantity: l.quantity + 1 })} aria-label="More">
@@ -676,13 +676,13 @@ export default function PurchasesPage() {
                       onChange={(e) => setLine(i, { unitPrice: e.target.value })}
                       placeholder="Unit cost"
                       title="Unit cost"
-                      className="min-h-9 w-24 rounded-lg border border-gray-300 bg-white px-2 py-2 text-right text-sm tabular-nums disabled:bg-gray-100 sm:w-28 disabled:text-gray-400 dark:border-white/15 dark:bg-zinc-800 dark:disabled:bg-gray-900"
+                      className="min-h-9 w-24 rounded-lg border border-gray-300 bg-white px-2 py-1 text-right text-sm tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:bg-gray-100 sm:w-28 disabled:text-gray-400 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400 dark:disabled:bg-night-900 dark:disabled:text-zinc-500"
                     />
                     {/* Free with the order: the stock comes in, nothing is paid for it. */}
-                    <label className={cn("flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold", l.foc ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300" : "border-gray-300 text-gray-500 dark:text-zinc-400 dark:border-white/15")}>
+                    <label className={cn("flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-semibold", l.foc ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300" : "border-gray-300 text-gray-500 dark:text-zinc-400 dark:border-night-700")}>
                       <input
                         type="checkbox"
-                        className="h-3.5 w-3.5"
+                        className="size-4 shrink-0 cursor-pointer accent-brand-600"
                         checked={Boolean(l.foc)}
                         onChange={(e) => setLine(i, e.target.checked ? { foc: true, paidPrice: l.unitPrice, unitPrice: "0" } : { foc: false, unitPrice: l.paidPrice || l.unitPrice })}
                       />
@@ -695,7 +695,7 @@ export default function PurchasesPage() {
                         onChange={(e) => setLine(i, { expiresAt: e.target.value })}
                         title="Expiry date (optional)"
                         aria-label="Expiry date"
-                        className="min-h-9 min-w-36 flex-1 rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm dark:border-white/15 dark:bg-zinc-800 sm:w-36 sm:flex-none"
+                        className="min-h-9 min-w-36 flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400 sm:w-36 sm:flex-none"
                       />
                     )}
                     <button type="button" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="grid min-h-9 min-w-9 place-items-center text-gray-400 hover:text-red-500 dark:hover:text-red-400" aria-label="Remove">
@@ -707,7 +707,7 @@ export default function PurchasesPage() {
                         onChange={(e) => setImeis(i, e.target.value)}
                         rows={Math.min(6, Math.max(2, l.quantity + 1))}
                         placeholder="Scan or type IMEIs, one per line"
-                        className="w-full basis-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-white/15 dark:bg-zinc-800"
+                        className="w-full basis-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400"
                       />
                     )}
                   </div>
@@ -716,7 +716,7 @@ export default function PurchasesPage() {
             </div>
           )}
 
-          <div className="space-y-3 rounded-lg bg-gray-50 p-3 dark:bg-zinc-800/60">
+          <div className="space-y-2.5 rounded-xl bg-gray-50 p-3 dark:bg-night-800/60">
             <p className="text-xs font-semibold text-gray-500 dark:text-zinc-400">၃။ ငွေပေးချေမှု</p>
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-gray-500 dark:text-zinc-400">Subtotal</span>
@@ -729,12 +729,12 @@ export default function PurchasesPage() {
                 inputMode="decimal"
                 placeholder="0"
                 onChange={(e) => setForm({ ...form, discount: e.target.value })}
-                className="min-h-9 w-28 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums dark:border-white/15 dark:bg-zinc-800"
+                className="min-h-9 w-28 rounded-lg border border-gray-300 bg-white px-2 py-1 text-right text-sm tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400"
               />
             </div>
-            <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-2 dark:border-white/15">
+            <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-2 dark:border-night-700">
               <span className="font-semibold">Total</span>
-              <span className="text-lg font-bold tabular-nums">{total.toLocaleString()} MMK</span>
+              <span className="text-base font-bold tabular-nums">{total.toLocaleString()} MMK</span>
             </div>
 
             {/* A mini mart is not asked. A phone shop is asked on the next step. Other shops
@@ -742,13 +742,13 @@ export default function PurchasesPage() {
             {purposeAsk === "inline" && (
             <div className="space-y-1">
               <p className="text-xs font-medium text-gray-600 dark:text-zinc-300">Bought for</p>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-zinc-900">
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">
                 {([["SALE", "Sale"], ["SERVICE", "Service"]] as const).map(([v, label]) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => setForLine(v)}
-                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", forLine === v ? "bg-brand-600 text-white shadow" : "text-gray-600 dark:text-zinc-400")}
+                    className={cn("min-h-9 whitespace-nowrap rounded-md px-2 py-1 font-semibold transition", forLine === v ? "bg-brand-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100")}
                   >
                     {label}
                   </button>
@@ -760,13 +760,13 @@ export default function PurchasesPage() {
             {/* Paid or on credit: the first thing asked about the money. */}
             <div className="space-y-1">
               <p className="text-xs font-medium text-gray-600 dark:text-zinc-300">Payment</p>
-              <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-200 p-1 text-sm dark:bg-zinc-900">
-                {([["full", "Paid", "bg-emerald-600 text-white"], ["part", "Part paid", "bg-brand-600 text-white"], ["none", "Credit", "bg-amber-600 text-white"]] as const).map(([mode, label, on]) => (
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">
+                {([["full", "Paid", "bg-brand-600 text-white"], ["part", "Part paid", "bg-brand-600 text-white"], ["none", "Credit", "bg-amber-600 text-white"]] as const).map(([mode, label, on]) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setPayMode(mode)}
-                    className={cn("min-h-9 rounded-md px-2 py-2 font-semibold", payMode === mode ? `${on} shadow` : "text-gray-600 dark:text-zinc-400")}
+                    className={cn("min-h-9 whitespace-nowrap rounded-md px-2 py-1 font-semibold transition", payMode === mode ? `${on} shadow-sm` : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100")}
                   >
                     {label}
                   </button>
@@ -801,45 +801,43 @@ export default function PurchasesPage() {
         </div>
       </Modal>
 
-      <Modal open={askPurpose} onClose={() => { void create("SALE"); }} title="Bought for">
+      <Modal open={askPurpose} onClose={() => { void create("SALE"); }} title="Bought for"
+        footer={<Button variant="secondary" onClick={() => setAskPurpose(false)}>Back</Button>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">Closing this records it as Daily Sale Expense.</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            <button type="button" onClick={() => void create("SALE")} className="rounded-lg bg-brand-600 px-3 py-3 text-left text-white">
+            <button type="button" onClick={() => void create("SALE")} className="min-h-11 rounded-xl bg-brand-600 px-3 py-2.5 text-left text-white transition hover:bg-brand-700 active:scale-[0.99]">
               <span className="block text-sm font-semibold">Sale</span>
               <span className="block text-xs text-brand-100">Daily Sale Expense</span>
             </button>
-            <button type="button" onClick={() => void create("SERVICE")} className="rounded-lg border border-gray-300 px-3 py-3 text-left dark:border-white/20">
+            <button type="button" onClick={() => void create("SERVICE")} className="min-h-11 rounded-xl border border-gray-300 px-3 py-2.5 text-left transition hover:bg-gray-50 active:scale-[0.99] dark:border-night-700 dark:hover:bg-night-800">
               <span className="block text-sm font-semibold">Service</span>
               <span className="block text-xs text-gray-500 dark:text-zinc-400">Daily Service Expense</span>
             </button>
           </div>
-          <div className="flex justify-end">
-            <Button variant="secondary" onClick={() => setAskPurpose(false)}>Back</Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title={`Cancel ${cancelTarget?.txnNo}`}>
+      <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title={`Cancel ${cancelTarget?.txnNo}`}
+        footer={<>
+          <Button variant="secondary" onClick={() => setCancelTarget(null)}>Close</Button>
+          <Button variant="danger" onClick={cancel} disabled={busy || reason.trim().length < 3}>Cancel purchase</Button>
+        </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">Stock and wallet payment are reversed. Logged in the audit trail.</p>
           <Input label="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setCancelTarget(null)}>Close</Button>
-            <Button variant="danger" onClick={cancel} disabled={busy || reason.trim().length < 3}>Cancel purchase</Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={!!voidExpense} onClose={() => setVoidExpense(null)} title="Void expense">
+      <Modal open={!!voidExpense} onClose={() => setVoidExpense(null)} title="Void expense"
+        footer={<>
+          <Button variant="secondary" onClick={() => setVoidExpense(null)}>Close</Button>
+          <Button variant="danger" onClick={confirmVoidExpense} disabled={busy || voidReason.trim().length < 3}>Void expense</Button>
+        </>}>
         <div className="space-y-3">
           <p className="text-sm font-medium">{voidExpense?.txnNo}</p>
           <p className="text-sm text-gray-600 dark:text-zinc-300">Only the expense record is taken out. The purchase, its stock and the wallet stay as they are. Logged in the audit trail.</p>
           <Input label="Reason (required)" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setVoidExpense(null)}>Close</Button>
-            <Button variant="danger" onClick={confirmVoidExpense} disabled={busy || voidReason.trim().length < 3}>Void expense</Button>
-          </div>
         </div>
       </Modal>
 

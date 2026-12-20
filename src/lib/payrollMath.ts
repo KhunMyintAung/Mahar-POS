@@ -1,6 +1,7 @@
 import type { AppLanguage } from "@/lib/currency";
 import { paySlipWords, slipMonthLabel } from "@/lib/slipCopy";
 import { readAppLanguage } from "@/lib/slipLanguage";
+import { fmtMoneyPlain as money } from "@/lib/format";
 
 /** Payroll figures shared by the salary screen, the payment, and the pay slip.
  *
@@ -136,15 +137,6 @@ export interface PaySlip {
   deposit: bigint;
   net: bigint;
   guarantee: GuaranteeSummary;
-}
-
-function money(minor: bigint): string {
-  const neg = minor < 0n;
-  const abs = neg ? -minor : minor;
-  const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const frac = abs % 100n;
-  const text = frac === 0n ? whole : `${whole}.${frac.toString().padStart(2, "0")}`;
-  return `${neg ? "-" : ""}${text}`;
 }
 
 function esc(value: string): string {

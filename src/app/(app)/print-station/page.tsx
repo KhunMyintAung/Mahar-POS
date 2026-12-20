@@ -143,7 +143,7 @@ export default function PrintStationPage() {
 
   if (!allowed) {
     return (
-      <div className="space-y-4">
+      <div className="mx-auto max-w-3xl space-y-3">
         <PageHeader title="Print station" />
         <Card><Empty message="Cloud print is not switched on for this shop." /></Card>
       </div>
@@ -153,7 +153,7 @@ export default function PrintStationPage() {
   const healthy = lastPoll?.ok ?? true;
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-3xl space-y-3">
       <PageHeader title="Print station">
         <Button variant={running ? "secondary" : "primary"} onClick={() => setRunning((r) => !r)}>
           {running ? "Pause" : "Resume"}
@@ -161,14 +161,14 @@ export default function PrintStationPage() {
       </PageHeader>
 
       <Card className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-3">
-            <span className={cn("h-3 w-3 rounded-full", !running ? "bg-gray-400" : healthy ? "animate-pulse bg-green-500" : "bg-red-500")} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className={cn("h-3 w-3 shrink-0 rounded-full", !running ? "bg-gray-400" : healthy ? "animate-pulse bg-brand-500" : "bg-red-500")} />
             <div>
-              <div className="font-semibold">
+              <div className="text-sm font-semibold leading-snug">
                 {!running ? "Paused · ရပ်ထားသည်" : printing ? `Printing ${printing}…` : healthy ? "Waiting for slips · Slip စောင့်နေသည်" : "No connection · ချိတ်ဆက်မှု မရှိ"}
               </div>
-              <div className="text-xs text-gray-500 dark:text-zinc-400">
+              <div className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">
                 {lastPoll ? `Last checked ${time(lastPoll.at.toISOString())}` : "Starting…"}
                 {lastPoll && !lastPoll.ok && lastPoll.error ? ` · ${lastPoll.error}` : ""}
               </div>
@@ -183,20 +183,20 @@ export default function PrintStationPage() {
 
       <Card className="space-y-2">
         <h3 className="text-sm font-semibold">Recent slips</h3>
-        {jobs === null ? null : jobs.length === 0 ? <Empty message="No slips yet" /> : (
-          <ul className="divide-y divide-gray-100 dark:divide-white/10">
+        {jobs === null ? <p className="py-3 text-center text-xs text-gray-500 dark:text-zinc-400">Loading…</p> : jobs.length === 0 ? <Empty message="No slips yet" /> : (
+          <ul className="divide-y divide-gray-100 dark:divide-night-750">
             {jobs.map((job) => (
-              <li key={job.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <li key={job.id} className="flex items-center justify-between gap-2.5 py-1.5 text-sm">
                 <div className="min-w-0">
                   <div className="truncate font-medium"><Printer size={14} className="mr-1 inline" />{job.title}</div>
-                  <div className="text-xs text-gray-500 dark:text-zinc-400">
+                  <div className="break-words text-xs tabular-nums text-gray-500 dark:text-zinc-400">
                     {time(job.createdAt)}{job.sentBy ? ` · ${job.sentBy}` : ""}{job.error ? ` · ${job.error}` : ""}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className={cn(
-                    "rounded px-2 py-0.5 text-xs font-medium",
-                    job.status === "PRINTED" ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300"
+                    "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]",
+                    job.status === "PRINTED" ? "bg-brand-100 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
                       : job.status === "FAILED" ? "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300"
                       : "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
                   )}>{job.status}</span>
@@ -218,7 +218,7 @@ export default function PrintStationPage() {
           <li>Set XP-80C as this PC&apos;s default printer (Settings → Printers &amp; scanners → XP-80C → Set as default).</li>
           <li>Make a desktop shortcut with this target, open it, and sign in once:</li>
         </ol>
-        <code className="block select-all break-all rounded bg-gray-100 p-2 text-xs dark:bg-zinc-800">{SHORTCUT}</code>
+        <code className="block select-all break-all rounded-lg bg-gray-100 p-2.5 font-mono text-[11px] leading-relaxed dark:bg-night-800">{SHORTCUT}</code>
         <p className="text-xs text-gray-500 dark:text-zinc-400">The shortcut opens a separate Chrome window just for the station, so the flag works even while your other Chrome windows are open.</p>
       </Card>
     </div>

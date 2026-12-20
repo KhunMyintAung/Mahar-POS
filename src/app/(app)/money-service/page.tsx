@@ -120,20 +120,20 @@ function CustomerMoneyService() {
         <Button variant="secondary" onClick={() => open("CASHOUT")}>Cash-out</Button>
       </PageHeader>
 
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {(["TRANSFER", "CASHOUT"] as Kind[]).map((k) => {
           const t = today.find((x) => x.kind === k);
           return (
             <Card key={k} className="p-3">
               <div className="text-xs text-gray-500 dark:text-zinc-400">{`Today's ${k === "TRANSFER" ? "transfers" : "cash-outs"}`}</div>
-              <div className="text-base font-bold tabular-nums">{fmtMoney(t?.amount ?? "0")}</div>
+              <div className="truncate text-base font-bold tabular-nums">{fmtMoney(t?.amount ?? "0")}</div>
               <div className="text-xs text-gray-500 dark:text-zinc-400">{t?.count ?? 0} × · <span>Fee</span> {fmtMoney(t?.fee ?? "0")}</div>
             </Card>
           );
         })}
-        <Card className="p-3">
+        <Card className="col-span-2 p-3 sm:col-span-1">
           <div className="text-xs text-gray-500 dark:text-zinc-400">{"Today's fees (income)"}</div>
-          <div className="text-base font-bold tabular-nums text-green-600 dark:text-green-400">{fmtMoney(feeTotal.toString())}</div>
+          <div className="truncate text-base font-bold tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(feeTotal.toString())}</div>
         </Card>
       </div>
 
@@ -143,15 +143,15 @@ function CustomerMoneyService() {
         <Table headers={["Txn", "Date", "Kind", "Customer", "KBZPay / Wave", "Cash", "Amount", "Fee", ""]} rightAlign={[6, 7]}>
           {records.map((r) => (
             <tr key={r.id} className={cn(r.voidedAt && "text-gray-400 line-through")}>
-              <td className="px-3 py-2 text-xs">{r.txnNo}</td>
-              <td className="px-3 py-2 text-xs">{fmtDateTime(r.createdAt)}</td>
-              <td className="px-3 py-2 text-xs font-medium">{KIND_LABEL[r.kind]}</td>
-              <td className="px-3 py-2 text-xs">{[r.customerName, r.customerPhone].filter(Boolean).join(" · ") || "-"}</td>
-              <td className="px-3 py-2 text-xs">{walletName(r.accountWalletId)} {r.kind === "TRANSFER" ? "−" : "+"}</td>
-              <td className="px-3 py-2 text-xs">{walletName(r.cashWalletId)} {r.kind === "TRANSFER" ? "+" : "−"}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(r.amount)}</td>
-              <td className="px-3 py-2 text-right tabular-nums text-green-600 dark:text-green-400">{fmtMoney(r.fee)}</td>
-              <td className="px-3 py-2">
+              <td className="px-2.5 py-1.5 text-xs">{r.txnNo}</td>
+              <td className="px-2.5 py-1.5 text-xs">{fmtDateTime(r.createdAt)}</td>
+              <td className="px-2.5 py-1.5 text-xs font-medium">{KIND_LABEL[r.kind]}</td>
+              <td className="px-2.5 py-1.5 text-xs">{[r.customerName, r.customerPhone].filter(Boolean).join(" · ") || "-"}</td>
+              <td className="px-2.5 py-1.5 text-xs">{walletName(r.accountWalletId)} {r.kind === "TRANSFER" ? "−" : "+"}</td>
+              <td className="px-2.5 py-1.5 text-xs">{walletName(r.cashWalletId)} {r.kind === "TRANSFER" ? "+" : "−"}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(r.amount)}</td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(r.fee)}</td>
+              <td className="px-2.5 py-1.5">
                 {!r.voidedAt && hasPerm("wallet.reverse") && (
                   <Button size="sm" variant="ghost" onClick={() => { setVoiding(r); setReason(""); }}>Void</Button>
                 )}
@@ -161,11 +161,17 @@ function CustomerMoneyService() {
         </Table>
       )}
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title={KIND_LABEL[form.kind]}>
+      <Modal open={showNew} onClose={() => setShowNew(false)} title={KIND_LABEL[form.kind]}
+        footer={<>
+          <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button disabled={busy || amount <= 0 || fee < 0 || (!transfer && fee >= amount) || !form.accountWalletId || !form.cashWalletId} onClick={save}>
+            {busy ? "Saving..." : "Save"}
+          </Button>
+        </>}>
         <div className="space-y-3">
-          <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-zinc-800">
+          <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">
             {(["TRANSFER", "CASHOUT"] as Kind[]).map((k) => (
-              <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={cn("min-h-9 flex-1 rounded-md px-2 font-medium", form.kind === k ? "bg-white shadow dark:bg-zinc-700" : "text-gray-500 dark:text-zinc-400")}>
+              <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={cn("min-h-9 flex-1 whitespace-nowrap rounded-md px-2 font-medium transition", form.kind === k ? "bg-white shadow-sm dark:bg-night-700 dark:text-zinc-50" : "text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200")}>
                 {KIND_LABEL[k]}
               </button>
             ))}
@@ -190,7 +196,7 @@ function CustomerMoneyService() {
           </div>
           <Input label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           {amount > 0 && account && cash && (
-            <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-sm dark:bg-zinc-800/60">
+            <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm dark:bg-night-800/60">
               {transfer ? (
                 <>
                   <div className="flex justify-between"><span>Customer pays in cash</span><b className="tabular-nums">{(amount + fee).toLocaleString()}</b></div>
@@ -205,33 +211,27 @@ function CustomerMoneyService() {
                 </>
               )}
               {fee > 0 && (
-                <div className="flex justify-between text-green-600 dark:text-green-400">
+                <div className="flex justify-between text-brand-600 dark:text-brand-300">
                   <span>Fee into income · {walletName(form.feeWalletId || form.cashWalletId)}</span>
                   <b className="tabular-nums">{fee.toLocaleString()}</b>
                 </div>
               )}
             </div>
           )}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button disabled={busy || amount <= 0 || fee < 0 || (!transfer && fee >= amount) || !form.accountWalletId || !form.cashWalletId} onClick={save}>
-              {busy ? "Saving..." : "Save"}
-            </Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={Boolean(voiding)} onClose={() => setVoiding(null)} title="Void">
+      <Modal open={Boolean(voiding)} onClose={() => setVoiding(null)} title="Void"
+        footer={voiding && (<>
+          <Button variant="secondary" onClick={() => setVoiding(null)}>Cancel</Button>
+          <Button variant="danger" onClick={doVoid} disabled={busy || reason.trim().length < 3}>Void</Button>
+        </>)}>
         {voiding && (
           <div className="space-y-3">
             <p className="text-sm text-gray-600 dark:text-zinc-300">
               {voiding.txnNo} · {KIND_LABEL[voiding.kind]} · {fmtMoney(voiding.amount)}. <span>Both wallet movements and the fee will be put back.</span>
             </p>
             <Input label="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setVoiding(null)}>Cancel</Button>
-              <Button variant="danger" onClick={doVoid} disabled={busy || reason.trim().length < 3}>Void</Button>
-            </div>
           </div>
         )}
       </Modal>

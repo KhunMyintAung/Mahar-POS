@@ -8,8 +8,6 @@ import { summarySections, summaryStatement } from "./reportSummary";
  *  the daily (or monthly) summary, and the stock of the chosen categories. Nothing else,
  *  so the sheets stay easy to read. */
 
-export type PeriodKind = "day" | "month" | "year" | "range";
-
 /** The dates a report covers. day: YYYY-MM-DD, month: YYYY-MM, year: YYYY, range: from/to. */
 export function resolvePeriod(kind: string | null, value: string | null, from?: string | null, to?: string | null) {
   const today = todayBusinessDate();
@@ -34,7 +32,6 @@ export function resolvePeriod(kind: string | null, value: string | null, from?: 
   end.setUTCMonth(end.getUTCMonth() + 1, 0);
   return { kind: "month" as const, from: `${m}-01`, to: end.toISOString().slice(0, 10), label: m };
 }
-
 
 const n = (minor: bigint) => Number(minor) / 100;
 

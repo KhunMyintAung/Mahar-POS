@@ -43,7 +43,7 @@ export function Pager<T>({ paged }: { paged: Paged<T> }) {
     setPage(p);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const btn = "flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium tabular-nums";
+  const btn = "flex h-9 min-w-9 items-center justify-center rounded-lg border bg-white px-2 text-sm font-medium tabular-nums text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:hover:bg-white dark:bg-night-850 dark:text-zinc-200 dark:hover:bg-night-800 dark:disabled:hover:bg-night-850";
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
       <span className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">
@@ -59,7 +59,7 @@ export function Pager<T>({ paged }: { paged: Paged<T> }) {
             <button
               type="button"
               onClick={() => go(p)}
-              className={cn(btn, p === page ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 hover:bg-gray-50 dark:border-night-700 dark:hover:bg-night-800")}
+              className={cn(btn, p === page ? "border-brand-600 bg-brand-600 text-white hover:bg-brand-600 dark:bg-brand-600 dark:text-white dark:hover:bg-brand-600" : "border-gray-200 dark:border-night-700")}
             >
               {p}
             </button>

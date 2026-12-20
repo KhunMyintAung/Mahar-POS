@@ -10,8 +10,9 @@ export const TopBarTitle = createContext<HTMLElement | null>(null);
 /** The top bar's slot for the page's action buttons, set by AppShell. */
 export const TopBarActions = createContext<HTMLElement | null>(null);
 
+/* Header actions are the small size everywhere (h-9), text-xs on a phone. */
 const actionBtn =
-  "[&_:is(button,a)]:h-9 [&_:is(button,a)]:min-h-9 [&_:is(button,a)]:max-w-[36vw] [&_:is(button,a)]:overflow-hidden [&_:is(button,a)]:text-ellipsis [&_:is(button,a)]:whitespace-nowrap [&_:is(button,a)]:px-2 [&_:is(button,a)]:py-0 [&_:is(button,a)]:text-xs sm:[&_:is(button,a)]:max-w-none sm:[&_:is(button,a)]:px-3 sm:[&_:is(button,a)]:text-sm";
+  "[&_:is(button,a)]:h-9 [&_:is(button,a)]:min-h-9 [&_:is(button,a)]:max-w-[36vw] [&_:is(button,a)]:overflow-hidden [&_:is(button,a)]:text-ellipsis [&_:is(button,a)]:whitespace-nowrap [&_:is(button,a)]:px-2.5 [&_:is(button,a)]:py-0 [&_:is(button,a)]:text-xs [&_svg]:shrink-0 sm:[&_:is(button,a)]:max-w-none sm:[&_:is(button,a)]:px-3 sm:[&_:is(button,a)]:text-sm";
 
 /** Buttons in the app header: all inline on wide screens; on a phone the first two
  *  show and the rest sit behind a "more" menu, so the bar never overflows. */
@@ -58,15 +59,15 @@ function HeaderActions({ children, compact }: { children: ReactNode; compact?: b
             aria-expanded={open}
             title="နောက်ထပ် လုပ်ဆောင်ချက်များ"
             onClick={() => setOpen((v) => !v)}
-            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-100 dark:border-night-700 dark:bg-night-800 dark:text-zinc-300 dark:hover:bg-night-750 dark:hover:text-zinc-50"
           >
             <MoreHorizontal size={18} />
           </button>
           {open && (
             <div
               className={cn(
-                "absolute right-0 top-full z-40 mt-1.5 flex min-w-44 flex-col items-stretch gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-night-750 dark:bg-night-850 dark:shadow-black/40",
-                "[&_:is(button,a)]:min-h-9 [&_:is(button,a)]:w-full [&_:is(button,a)]:justify-start [&_:is(button,a)]:px-3 [&_:is(button,a)]:text-sm"
+                "animate-menu-in absolute right-0 top-full z-40 mt-1.5 flex min-w-44 flex-col items-stretch gap-0.5 rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-night-750 dark:bg-night-850 dark:shadow-black/40",
+                "[&_:is(button,a)]:h-9 [&_:is(button,a)]:min-h-9 [&_:is(button,a)]:w-full [&_:is(button,a)]:max-w-none [&_:is(button,a)]:justify-start [&_:is(button,a)]:px-3 [&_:is(button,a)]:text-sm"
               )}
               onClick={() => setOpen(false)}
             >
@@ -92,11 +93,11 @@ export function PageHeader({ title, lead, children, className }: { title: ReactN
   const slot = useContext(TopBarTitle);
   return (
     <>
-      {slot && createPortal(<h1 className="page-title truncate text-base font-bold text-gray-900 dark:text-zinc-100">{title}</h1>, slot)}
+      {slot && createPortal(<h1 className="page-title truncate text-base font-bold leading-tight text-gray-900 dark:text-zinc-100">{title}</h1>, slot)}
       {children && <HeaderActions>{children}</HeaderActions>}
       {lead && (
         <div className={cn("no-print flex flex-wrap items-center gap-2", className)}>
-          <div className="flex min-w-[12rem] flex-1 flex-wrap items-center gap-2">{lead}</div>
+          <div className="flex min-w-[12rem] flex-1 flex-wrap items-center gap-2 [&_:is(input,select)]:h-9 [&_:is(input,select)]:min-h-9">{lead}</div>
         </div>
       )}
     </>
