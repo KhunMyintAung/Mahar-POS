@@ -345,7 +345,7 @@ const itemSelect = {
   active: true, trackStock: true, trackSerial: true, condition: true,
   fitsModel: true, batteryHealth: true, expiresAt: true, description: true,
   category: { select: { id: true, name: true } },
-  unit: { select: { name: true } },
+  unit: { select: { id: true, name: true } },
 } as const;
 
 type ItemRow = {
@@ -356,7 +356,7 @@ type ItemRow = {
   fitsModel: string | null; batteryHealth: number | null; expiresAt: Date | null;
   description: string | null;
   category: { id: string; name: string } | null;
-  unit: { name: string } | null;
+  unit: { id: string; name: string } | null;
   stockLevels: { branchId: string; quantity: number }[];
 };
 
@@ -372,6 +372,7 @@ function itemOut(it: ItemRow, names: Map<string, string>) {
     category: it.category?.name ?? null,
     categoryId: it.category?.id ?? null,
     unit: it.unit?.name ?? null,
+    unitId: it.unit?.id ?? null,
     costPrice: m(it.costPrice),
     price: m(it.sellingPrice),
     currency: it.currency,

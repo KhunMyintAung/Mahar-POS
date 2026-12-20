@@ -376,6 +376,35 @@ async function resolveCategory(
   return undefined;
 }
 
+/** Resolve a unit name (free text per shop, e.g. pcs/box/kg/ခု) or unitId to a Unit row,
+ *  creating/reactivating by name like the app CSV import. Null clears (update only). */
+async function resolveUnit(
+  tx: Tx, businessId: string, unit?: string | null, unitId?: string | null,
+): Promise<{ id: string; name: string } | null | undefined> {
+  if (unitId !== undefined) {
+    if (unitId === null) return null;
+    const found = await tx.unit.findFirst({ where: { id: unitId, businessId }, select: { id: true, name: true, active: true } });
+    if (!found) throw new McpToolError("Unit not found in this business");
+    if (unit?.trim() && unit.trim().toLowerCase() !== found.name.toLowerCase()) {
+      throw new McpToolError("unit and unitId name different units; pass only one");
+    }
+    if (!found.active) await tx.unit.update({ where: { id: found.id }, data: { active: true } });
+    return { id: found.id, name: found.name };
+  }
+  if (unit === undefined) return undefined;
+  if (unit === null || !unit.trim()) return null;
+  const name = unit.trim().slice(0, 60);
+  const found = await tx.unit.findFirst({
+    where: { businessId, name: { equals: name, mode: "insensitive" } },
+    select: { id: true, name: true, active: true },
+  });
+  if (found) {
+    if (!found.active) await tx.unit.update({ where: { id: found.id }, data: { active: true } });
+    return { id: found.id, name: found.name };
+  }
+  return tx.unit.create({ data: { businessId, name }, select: { id: true, name: true } });
+}
+
 // ---------------------------------------------------------------------------
 // Argument schemas (zod) + advertised JSON Schema
 // ---------------------------------------------------------------------------
@@ -426,11 +455,12 @@ function define<S extends z.ZodType>(def: {
 function itemOut(item: {
   id: string; name: string; sku: string; barcode: string | null; categoryId: string | null;
   costPrice: bigint; sellingPrice: bigint; active: boolean; trackStock: boolean; trackSerial: boolean;
-  minStock: number; description: string | null;
-}, categoryName?: string | null) {
+  minStock: number; description: string | null; unitId?: string | null;
+}, categoryName?: string | null, unitName?: string | null) {
   return {
     id: item.id, name: item.name, sku: item.sku, barcode: item.barcode,
     categoryId: item.categoryId, category: categoryName ?? undefined,
+    unitId: item.unitId ?? null, unit: unitName ?? null,
     costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice),
     active: item.active, trackStock: item.trackStock, trackSerial: item.trackSerial,
     minStock: item.minStock, description: item.description,
@@ -470,10 +500,11 @@ function saleOut(s: {
 const createItem = define({
   name: "create_item",
   title: "Create item",
-  description: "Create a stock item. Prices are in currency units. Category is a name (created if new; 'Phone › Second' makes a path) or pass categoryId. SKU is generated from the name when omitted. openingStock is put on the shelf in branchId (required only when the branch is ambiguous).",
+  description: "Create a stock item. Prices are in currency units. Category is a name (created if new; 'Phone › Second' makes a path) or pass categoryId. Unit is a name such as pcs, box, kg or ခု (created if new, matched case-insensitively) or pass unitId. SKU is generated from the name when omitted. openingStock is put on the shelf in branchId (required only when the branch is ambiguous).",
   scope: "write",
   inputSchema: jObj({
     name: jStr("Item name"), category: jStr("Category name, created if new"), categoryId: jStr(),
+    unit: jStr("Unit name e.g. pcs, box, kg, ခု; created if new"), unitId: jStr("Existing unit id (alternative to unit)"),
     costPrice: jMoney("Cost per unit"), sellingPrice: jMoney("Selling price per unit"),
     barcode: jStr(), sku: jStr("Generated from the name when omitted"),
     openingStock: jInt("Units put on the shelf at creation"), branchId: jStr("Branch for openingStock"),
@@ -481,6 +512,7 @@ const createItem = define({
   }, ["name"]),
   schema: z.strictObject({
     name: text(200).min(1), category: text(200).optional(), categoryId: idArg.optional(),
+    unit: text(60).min(1).optional(), unitId: idArg.optional(),
     costPrice: money.optional(), sellingPrice: money.optional(),
     barcode: text(64).optional(), sku: text(64).optional(),
     openingStock: z.number().int().min(0).max(1_000_000).optional(), branchId: idArg.optional(),
@@ -493,6 +525,7 @@ const createItem = define({
       ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
     return prisma.$transaction(async (tx) => {
       const categoryId = await resolveCategory(tx, ctx.businessId, args.category, args.categoryId);
+      const unit = await resolveUnit(tx, ctx.businessId, args.unit, args.unitId);
       const givenSku = args.sku?.trim();
       const sku = givenSku || await generateSku(args.name, async (candidate) =>
         Boolean(await tx.item.findUnique({
@@ -505,7 +538,7 @@ const createItem = define({
       const item = await tx.item.create({
         data: {
           businessId: ctx.businessId, name: args.name.trim(), sku,
-          barcode: args.barcode?.trim() || null, categoryId,
+          barcode: args.barcode?.trim() || null, categoryId, unitId: unit?.id ?? null,
           costPrice: minor(args.costPrice ?? 0), sellingPrice: minor(args.sellingPrice ?? 0),
           description: args.description, minStock: args.minStock ?? 0,
           trackStock: args.trackStock ?? true,
@@ -523,11 +556,11 @@ const createItem = define({
       }
       await auditMcp(tx, ctx, "create_item", {
         branchId, resourceType: "Item", resourceId: item.id,
-        after: { name: item.name, sku: item.sku, costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice), openingStock: args.openingStock ?? 0 },
+        after: { name: item.name, sku: item.sku, unit: unit?.name ?? null, costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice), openingStock: args.openingStock ?? 0 },
       });
       const category = categoryId
         ? await tx.itemCategory.findUnique({ where: { id: categoryId }, select: { name: true } }) : null;
-      return { ...itemOut(item, category?.name), ...(stock !== undefined ? { stock, branchId } : {}) };
+      return { ...itemOut(item, category?.name, unit?.name), ...(stock !== undefined ? { stock, branchId } : {}) };
     });
   },
 });
@@ -535,11 +568,13 @@ const createItem = define({
 const updateItem = define({
   name: "update_item",
   title: "Update item",
-  description: "Update an item's name, prices (sellingPrice/price, costPrice/cost), barcode (null clears), SKU, category, active flag, description, minStock or trackStock. Only the fields passed change.",
+  description: "Update an item's name, prices (sellingPrice/price, costPrice/cost), barcode (null clears), SKU, category, unit (name such as pcs/box/kg/ခု, created if new; null clears) or unitId, active flag, description, minStock or trackStock. Only the fields passed change.",
   scope: "write",
   inputSchema: jObj({
     id: jStr("Item id"), name: jStr(), category: jStr("Category name, created if new"),
     categoryId: { type: ["string", "null"], description: "Null clears the category" },
+    unit: { type: ["string", "null"], description: "Unit name e.g. pcs, box, kg, ခု; created if new. Null clears" },
+    unitId: { type: ["string", "null"], description: "Existing unit id (alternative to unit). Null clears" },
     costPrice: jMoney(), cost: jMoney("Alias of costPrice"),
     sellingPrice: jMoney(), price: jMoney("Alias of sellingPrice"),
     barcode: { type: ["string", "null"], description: "Null clears the barcode" },
@@ -549,6 +584,7 @@ const updateItem = define({
   schema: z.strictObject({
     id: idArg, name: text(200).min(1).optional(), category: text(200).optional(),
     categoryId: idArg.nullable().optional(),
+    unit: text(60).nullable().optional(), unitId: idArg.nullable().optional(),
     costPrice: money.optional(), cost: money.optional(),
     sellingPrice: money.optional(), price: money.optional(),
     barcode: text(64).nullable().optional(), sku: text(64).min(1).optional(),
@@ -581,6 +617,12 @@ const updateItem = define({
       } else if (args.category !== undefined) {
         data.categoryId = await resolveCategory(tx, ctx.businessId, args.category) ?? null;
       }
+      let unitName: string | null | undefined;
+      if (args.unit !== undefined || args.unitId !== undefined) {
+        const unit = await resolveUnit(tx, ctx.businessId, args.unit, args.unitId);
+        data.unitId = unit?.id ?? null;
+        unitName = unit?.name ?? null;
+      }
       if (args.active !== undefined) data.active = args.active;
       if (args.description !== undefined) data.description = args.description;
       if (args.minStock !== undefined) data.minStock = args.minStock;
@@ -596,7 +638,9 @@ const updateItem = define({
       });
       const category = item.categoryId
         ? await tx.itemCategory.findUnique({ where: { id: item.categoryId }, select: { name: true } }) : null;
-      return itemOut(item, category?.name);
+      const unit = unitName !== undefined ? unitName
+        : item.unitId ? (await tx.unit.findUnique({ where: { id: item.unitId }, select: { name: true } }))?.name : null;
+      return itemOut(item, category?.name, unit);
     });
   },
 });
@@ -1839,6 +1883,7 @@ const importItemsCsv = define({
           row: p.row, name: p.name, action,
           ...(found ? { itemId: found.id, sku: found.sku } : { sku: p.sku || "(generated)" }),
           ...(p.quantity !== null ? { stockSetTo: p.quantity } : {}),
+          ...(p.unit ? { unit: p.unit } : {}),
         });
         if (!found) remember({
           id: `dry:${p.row}`, name: p.name, sku: p.sku || `dry-${p.row}`,
@@ -1851,6 +1896,9 @@ const importItemsCsv = define({
           const categoryPath = [p.category, p.subCategory].filter((s) => s.trim()).join(" › ");
           const categoryId = categoryPath
             ? await resolveCategory(tx, ctx.businessId, categoryPath) : undefined;
+          // Unit column (unit/uom/ယူနစ်): saved like the app import — matched
+          // case-insensitively, created if new; empty keeps an existing item's unit.
+          const unit = p.unit ? await resolveUnit(tx, ctx.businessId, p.unit) : undefined;
           if (found && !found.id.startsWith("dry:")) {
             if (p.barcode && p.barcode.toLowerCase() !== (found.barcode ?? "").toLowerCase()) {
               await assertBarcodeFree(tx, { businessId: ctx.businessId, code: p.barcode, itemId: found.id });
@@ -1863,6 +1911,7 @@ const importItemsCsv = define({
                 ...(p.given.minStock ? { minStock: p.minStock } : {}),
                 ...(p.barcode ? { barcode: p.barcode } : {}),
                 ...(categoryId ? { categoryId } : {}),
+                ...(unit ? { unitId: unit.id } : {}),
                 ...(p.expiresAt ? { expiresAt: new Date(`${p.expiresAt}T00:00:00Z`) } : {}),
               },
             });
@@ -1885,9 +1934,9 @@ const importItemsCsv = define({
             }
             await auditMcp(tx, ctx, "import_items_csv", {
               branchId, resourceType: "Item", resourceId: item.id,
-              after: { row: p.row, action: "update", name: item.name, sku: item.sku, stockSetTo: p.quantity },
+              after: { row: p.row, action: "update", name: item.name, sku: item.sku, unit: unit?.name ?? null, stockSetTo: p.quantity },
             });
-            return { action: "updated", item, stock };
+            return { action: "updated", item, stock, unit: unit?.name };
           }
           const sku = p.sku || await generateSku(p.name, async (candidate) =>
             Boolean(await tx.item.findUnique({
@@ -1897,10 +1946,15 @@ const importItemsCsv = define({
             where: { businessId_sku: { businessId: ctx.businessId, sku } }, select: { id: true },
           })) throw new McpToolError(`SKU ${sku} already exists`);
           if (p.barcode) await assertBarcodeFree(tx, { businessId: ctx.businessId, code: p.barcode });
+          // New item with no unit in the file gets the shop's "pcs", like the app import.
+          const newUnit = unit ?? await tx.unit.findFirst({
+            where: { businessId: ctx.businessId, active: true, name: { equals: "pcs", mode: "insensitive" } },
+            select: { id: true, name: true },
+          }) ?? undefined;
           const item = await tx.item.create({
             data: {
               businessId: ctx.businessId, name: p.name, sku,
-              barcode: p.barcode || null, categoryId,
+              barcode: p.barcode || null, categoryId, unitId: newUnit?.id ?? null,
               costPrice: toMinor(p.costPrice), sellingPrice: toMinor(p.sellingPrice),
               minStock: p.minStock,
               ...(p.expiresAt ? { expiresAt: new Date(`${p.expiresAt}T00:00:00Z`) } : {}),
@@ -1918,9 +1972,9 @@ const importItemsCsv = define({
           }
           await auditMcp(tx, ctx, "import_items_csv", {
             branchId, resourceType: "Item", resourceId: item.id,
-            after: { row: p.row, action: "create", name: item.name, sku: item.sku, stock },
+            after: { row: p.row, action: "create", name: item.name, sku: item.sku, unit: newUnit?.name ?? null, stock },
           });
-          return { action: "created", item, stock };
+          return { action: "created", item, stock, unit: newUnit?.name };
         });
         if (result.action === "created") created++; else updated++;
         remember({
@@ -1931,6 +1985,7 @@ const importItemsCsv = define({
           row: p.row, name: p.name, action: result.action,
           itemId: result.item.id, sku: result.item.sku,
           ...(result.stock !== undefined ? { stock: result.stock } : {}),
+          ...(result.unit ? { unit: result.unit } : {}),
         });
       } catch (e) {
         failed++;
@@ -2102,7 +2157,7 @@ function dateRange(args: { from?: string; to?: string }): { from: string; to: st
 const exportItemsCsv = define({
   name: "export_items_csv",
   title: "Export items CSV",
-  description: `Export items as CSV (id, name, category, sku, barcode, cost, price, stock, active). Stock is the total across the token's branches, or branchId when given. Money in currency units. include_inactive defaults to false, like the other tools (the old includeInactive spelling is still accepted and honoured when passed explicitly). Capped at ${MAX_EXPORT_ROWS} rows; truncated says whether more exist.`,
+  description: `Export items as CSV (id, name, category, unit, sku, barcode, cost, price, stock, active) — the unit column round-trips through import_items_csv. Stock is the total across the token's branches, or branchId when given. Money in currency units. include_inactive defaults to false, like the other tools (the old includeInactive spelling is still accepted and honoured when passed explicitly). Capped at ${MAX_EXPORT_ROWS} rows; truncated says whether more exist.`,
   scope: "export",
   inputSchema: jObj({
     branchId: jStr("Branch whose stock to report"),
@@ -2123,6 +2178,7 @@ const exportItemsCsv = define({
       },
       include: {
         category: { select: { name: true } },
+        unit: { select: { name: true } },
         stockLevels: { where: filter, select: { quantity: true } },
       },
       orderBy: [{ name: "asc" }, { sku: "asc" }],
@@ -2130,13 +2186,13 @@ const exportItemsCsv = define({
     });
     const truncated = items.length > MAX_EXPORT_ROWS;
     const rows = items.slice(0, MAX_EXPORT_ROWS).map((i) => [
-      i.id, i.name, i.category?.name ?? "", i.sku, i.barcode ?? "",
+      i.id, i.name, i.category?.name ?? "", i.unit?.name ?? "", i.sku, i.barcode ?? "",
       out(i.costPrice), out(i.sellingPrice),
       i.trackStock ? i.stockLevels.reduce((sum, l) => sum + l.quantity, 0) : "",
       i.active ? "yes" : "no",
     ]);
     return finishExport(ctx, "export_items_csv", "items.csv",
-      ["id", "name", "category", "sku", "barcode", "cost", "price", "stock", "active"],
+      ["id", "name", "category", "unit", "sku", "barcode", "cost", "price", "stock", "active"],
       rows, truncated, args.branchId);
   },
 });

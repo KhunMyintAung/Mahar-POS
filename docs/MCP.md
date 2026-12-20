@@ -211,6 +211,12 @@ object schema. In categories, the server offers:
   1,000-row cap). `dry_run` **defaults to true**: a call with no `dry_run`
   only reports what would happen; pass `dry_run: false` explicitly to write.
   Note item import **sets** stock to the file's count rather than adding to it.
+  The item `unit` column (`unit`/`uom`/`ယူနစ်`) is saved — matched
+  case-insensitively and created if new; an empty cell keeps an existing
+  item's unit, and a new item with no unit gets the shop's `pcs`.
+  `create_item`/`update_item` take the same `unit` name (or `unitId`;
+  `update_item` accepts `unit: null` to clear), and `export_items_csv`
+  includes the `unit` column so exports round-trip through the import.
 - **Export (5)** — `export_items_csv`, `export_sales_csv`,
   `export_customers_csv`, `export_stock_csv`, `export_report_csv`
   (5,000-row cap, truncation flagged).
