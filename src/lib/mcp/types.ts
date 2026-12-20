@@ -32,6 +32,9 @@ export interface McpToolDef {
   schema: ZodType;
   /** Destructive tools require scope admin OR args.confirm === true. */
   destructive?: boolean;
+  /** Advertised as idempotentHint in tools/list. Defaults to true for
+   *  read-scope tools and false for every other scope. */
+  idempotent?: boolean;
   run: (ctx: McpContext, args: never) => Promise<unknown>;
 }
 

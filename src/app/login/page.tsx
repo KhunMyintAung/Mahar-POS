@@ -69,7 +69,10 @@ export default function LoginPage() {
         if (remember) window.localStorage.setItem(REMEMBER_KEY, username.trim());
         else window.localStorage.removeItem(REMEMBER_KEY);
       } catch {}
-      router.push("/");
+      // Only an OAuth consent return is honoured as a post-login destination;
+      // anything else in `next` (an open-redirect attempt) lands on home.
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/oauth/") ? next : "/");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");

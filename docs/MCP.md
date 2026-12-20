@@ -6,9 +6,14 @@ within the limits you set, change — your shop's data: items, stock, sales, cus
 reports, imports and exports.
 
 - **Endpoint:** `https://app.maharpos.shop/api/mcp`
-- **Transport:** stateless JSON-RPC 2.0 over `POST` (no server-sent stream; `GET` answers 405)
-- **Auth:** a per-shop bearer token created in **Settings → Account → AI ချိတ်ဆက်ရန်
-  (MCP Token)**. There is no session-cookie auth on this endpoint.
+- **Transport:** Streamable HTTP JSON-RPC 2.0 (`POST`; `GET` with
+  `Accept: text/event-stream` opens an SSE heartbeat stream; `DELETE` ends a session).
+  Protocol versions: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`.
+- **Auth, two ways:** (1) OAuth 2.1 — claude.ai / ChatGPT custom connectors discover
+  it automatically from the endpoint URL and you approve access in the browser;
+  (2) a per-shop bearer token (`mcp_...`) created in **Settings → Account →
+  AI ချိတ်ဆက်ရန် (MCP Token)** for clients that take a header (Claude Code, Cursor,
+  Windsurf, Gemini CLI, VS Code).
 
 ## Create a token
 
@@ -41,14 +46,26 @@ enforces the same check. Destructive tools additionally require the caller to pa
 
 ## Connect
 
-### Claude Code
+### claude.ai / Claude Desktop (custom connector, OAuth)
+
+Settings → Connectors → Add custom connector → paste
+`https://app.maharpos.shop/api/mcp`. Claude discovers the OAuth server, opens
+Mahar POS in your browser, you sign in and approve the scopes. No token to copy.
+
+### ChatGPT (custom connector, OAuth)
+
+Settings → Connectors → Create → MCP server URL
+`https://app.maharpos.shop/api/mcp`, authentication: OAuth. Approve in the
+browser as above. (Availability depends on plan/workspace settings.)
+
+### Claude Code (bearer token)
 
 ```sh
 claude mcp add --transport http mahar-pos https://app.maharpos.shop/api/mcp \
   --header "Authorization: Bearer mcp_..."
 ```
 
-### Cursor and other `mcpServers` clients
+### Cursor / Windsurf (`mcpServers` JSON)
 
 ```json
 {
@@ -62,11 +79,35 @@ claude mcp add --transport http mahar-pos https://app.maharpos.shop/api/mcp \
 }
 ```
 
-### ChatGPT (developer mode / custom connector)
+Windsurf: same JSON in `~/.codeium/windsurf/mcp_config.json` (use `serverUrl`
+instead of `url` on older versions).
 
-Add a custom MCP connector with the endpoint URL above and bearer-token
-authentication, pasting the token as the credential. (Availability depends on the
-ChatGPT plan and workspace settings.)
+### Gemini CLI (`~/.gemini/settings.json`)
+
+```json
+{
+  "mcpServers": {
+    "mahar-pos": {
+      "httpUrl": "https://app.maharpos.shop/api/mcp",
+      "headers": { "Authorization": "Bearer mcp_..." }
+    }
+  }
+}
+```
+
+### VS Code Copilot (`.vscode/mcp.json`)
+
+```json
+{
+  "servers": {
+    "mahar-pos": {
+      "type": "http",
+      "url": "https://app.maharpos.shop/api/mcp",
+      "headers": { "Authorization": "Bearer mcp_..." }
+    }
+  }
+}
+```
 
 Then ask things like "what sold best this week?", "which items are low on stock?",
 or — with the right scopes — "add this item", "record this sale", "export last
@@ -121,7 +162,16 @@ says otherwise — e.g. `1500` is 1,500 kyat.
 - Route: `src/app/api/mcp/route.ts`; token management:
   `src/app/api/v1/mcp-tokens/` (`settings.manage`); model `McpToken` in
   `prisma/schema.prisma`.
-- Protocol versions negotiated: `2025-03-26`, `2024-11-05`. Methods: `initialize`,
-  `ping`, `tools/list`, `tools/call`, `prompts/list` (empty), `resources/list`
-  (empty); notifications get `202` with no body; batches are accepted.
-- Tests: `tests/mcpServer.test.ts`.
+- Protocol versions negotiated: `2025-11-25`, `2025-06-18`, `2025-03-26`,
+  `2024-11-05`. Methods: `initialize`, `ping`, `tools/list` (cursor pagination),
+  `tools/call`, `prompts/list` (empty), `resources/list` (empty); notifications get
+  `202` with no body; batches are accepted; `Mcp-Session-Id` is issued on
+  `initialize` and accepted statelessly thereafter.
+- OAuth: discovery at `/.well-known/oauth-protected-resource[/api/mcp]` and
+  `/.well-known/oauth-authorization-server`; dynamic client registration
+  `/oauth/register`; authorization code + PKCE (S256) at `/oauth/authorize`
+  (consent needs `settings.manage`); `/oauth/token` issues a 1-hour `mcp_...`
+  access token plus a rotating 30-day refresh token; `/oauth/revoke` revokes
+  either. Codes are single-use (5 min); only SHA-256 hashes are stored; grants
+  are audit-logged. Models: `McpOAuthClient`, `McpOAuthCode`, `McpOAuthRefresh`.
+- Tests: `tests/mcpServer.test.ts`, `tests/mcpOauth.test.ts`.

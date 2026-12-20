@@ -77,7 +77,7 @@ describe("mcp server dispatch", () => {
     const newer = await call(ctx(["read"]), {
       jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2099-01-01" },
     });
-    expect(newer?.result?.protocolVersion).toBe("2025-03-26");
+    expect(newer?.result?.protocolVersion).toBe("2025-11-25");
   });
 
   it("answers ping, empty prompts/resources, and stays silent on notifications", async () => {

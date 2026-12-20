@@ -6,7 +6,9 @@ import { hasScope, McpToolError, type McpContext, type McpToolDef } from "./type
  *  The real registry (readTools + writeTools) is loaded lazily so importing this file
  *  never pulls in the whole service layer. */
 
-export const MCP_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"] as const;
+/** Supported protocol revisions, newest first. initialize echoes the client's
+ *  version when it is one of these and otherwise answers with the latest. */
+export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 export const MCP_SERVER_INFO = { name: "mahar-pos", title: "Mahar POS", version: "1.0.0" };
 
 let registry: Promise<McpToolDef[]> | null = null;
@@ -56,6 +58,24 @@ function toolResult(value: unknown) {
     out.structuredContent = JSON.parse(stringify(value)) as Record<string, unknown>;
   }
   return out;
+}
+
+const TOOLS_PAGE_SIZE = 50;
+
+/** tools/list cursors are opaque to clients: a base64url-encoded list offset. */
+function encodeCursor(offset: number): string {
+  return Buffer.from(`offset:${offset}`, "utf8").toString("base64url");
+}
+
+/** The offset a cursor points at, 0 for no cursor, or null when it is not one
+ *  this server issued (the caller answers with an Invalid params error). */
+function decodeCursor(cursor: unknown): number | null {
+  if (cursor === undefined || cursor === null || cursor === "") return 0;
+  if (typeof cursor !== "string") return null;
+  const match = /^offset:(\d+)$/.exec(Buffer.from(cursor, "base64url").toString("utf8"));
+  if (!match) return null;
+  const offset = Number(match[1]);
+  return Number.isSafeInteger(offset) ? offset : null;
 }
 
 async function callTool(ctx: McpContext, tools: McpToolDef[], params: Record<string, unknown>) {
@@ -118,7 +138,11 @@ async function handleOne(
         : MCP_PROTOCOL_VERSIONS[0];
       return result(id, {
         protocolVersion,
-        capabilities: { tools: { listChanged: false } },
+        capabilities: {
+          tools: { listChanged: false },
+          prompts: { listChanged: false },
+          resources: { listChanged: false },
+        },
         serverInfo: MCP_SERVER_INFO,
         instructions:
           "Mahar POS shop data. Money amounts in tool arguments and results are in currency units (e.g. MMK kyat), not minor units. " +
@@ -127,22 +151,34 @@ async function handleOne(
     }
     case "ping":
       return result(id, {});
-    case "tools/list":
-      return result(id, {
-        tools: tools
-          .filter((t) => hasScope(ctx.scopes, t.scope))
-          .map((t) => ({
-            name: t.name,
+    case "tools/list": {
+      const visible = tools.filter((t) => hasScope(ctx.scopes, t.scope));
+      const offset = decodeCursor(params.cursor);
+      if (offset === null) return rpcError(id, -32602, "Invalid params: unrecognized cursor");
+      const page = visible.slice(offset, offset + TOOLS_PAGE_SIZE);
+      const out: Record<string, unknown> = {
+        tools: page.map((t) => ({
+          name: t.name,
+          title: t.title,
+          description: t.description,
+          inputSchema: t.inputSchema,
+          // Tools return shop records of varying shape; structuredContent is
+          // always a plain object when present.
+          outputSchema: { type: "object", additionalProperties: true },
+          annotations: {
             title: t.title,
-            description: t.description,
-            inputSchema: t.inputSchema,
-            annotations: {
-              title: t.title,
-              readOnlyHint: t.scope === "read",
-              destructiveHint: Boolean(t.destructive),
-            },
-          })),
-      });
+            readOnlyHint: t.scope === "read",
+            destructiveHint: Boolean(t.destructive),
+            idempotentHint: t.idempotent ?? t.scope === "read",
+            openWorldHint: false,
+          },
+        })),
+      };
+      if (offset + TOOLS_PAGE_SIZE < visible.length) {
+        out.nextCursor = encodeCursor(offset + TOOLS_PAGE_SIZE);
+      }
+      return result(id, out);
+    }
     case "tools/call": {
       const out = await callTool(ctx, tools, params);
       if (out === null) {

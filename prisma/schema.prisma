@@ -1701,3 +1701,71 @@ model McpToken {
 
   @@index([businessId])
 }
+
+/// An OAuth 2.1 client for the MCP endpoint, created by dynamic client registration
+/// (POST /oauth/register). Clients are not tied to a business: which shop a grant
+/// belongs to is decided by the user who approves it on the consent page, and is
+/// recorded on the code / refresh rows below. Only the SHA-256 hash of a
+/// confidential client's secret is stored; public clients (auth method "none",
+/// PKCE instead) have no secret.
+model McpOAuthClient {
+  id                      String   @id @default(uuid())
+  /// The public client_id handed to the client ("mcp_client_…").
+  clientId                String   @unique
+  clientSecretHash        String?
+  name                    String
+  /// JSON array of registered redirect URIs; authorize requires an exact match.
+  redirectUris            Json     @default("[]")
+  /// JSON array of grant types: authorization_code, refresh_token.
+  grantTypes              Json     @default("[]")
+  /// none | client_secret_basic | client_secret_post
+  tokenEndpointAuthMethod String   @default("none")
+  createdAt               DateTime @default(now())
+}
+
+/// A one-time OAuth authorization code (5 minutes). Only its SHA-256 hash is
+/// stored; usedAt is stamped atomically on redemption so it can never be
+/// exchanged twice. businessId / userId / clientId are plain ids (the clientId
+/// is the public "mcp_client_…" id), like McpToken.createdById.
+model McpOAuthCode {
+  id            String    @id @default(uuid())
+  codeHash      String    @unique
+  clientId      String
+  businessId    String
+  userId        String
+  /// JSON array of approved scopes: read, write, sale, import, export, admin.
+  scopes        Json      @default("[]")
+  /// JSON array of branch ids the grant may act on; empty = every branch.
+  branchIds     Json      @default("[]")
+  redirectUri   String
+  /// PKCE S256 code challenge from the authorize request.
+  codeChallenge String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([clientId])
+  @@index([businessId])
+  @@index([expiresAt])
+}
+
+/// An OAuth refresh token (30 days, rotated on every use: the old row is revoked
+/// as the new one is issued). Only its SHA-256 hash is stored. Plain ids, as above.
+model McpOAuthRefresh {
+  id         String    @id @default(uuid())
+  tokenHash  String    @unique
+  clientId   String
+  businessId String
+  userId     String
+  /// JSON array of scopes; a refresh may narrow them, never widen.
+  scopes     Json      @default("[]")
+  /// JSON array of branch ids the grant may act on; empty = every branch.
+  branchIds  Json      @default("[]")
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([clientId])
+  @@index([businessId])
+  @@index([expiresAt])
+}
