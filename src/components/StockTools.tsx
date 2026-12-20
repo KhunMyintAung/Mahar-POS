@@ -155,36 +155,66 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
   const repairs = featureEnabled("repair");
   const [adjustBranchId, setAdjustBranchId] = useState(() => defaultBranchId || branches[0]?.id || "");
   const current = adjustTarget?.byBranch.find((level) => level.branchId === adjustBranchId)?.quantity ?? 0;
+  const [newQty, setNewQty] = useState(() => String(current));
+  const [adjustImeis, setAdjustImeis] = useState<string[]>([]);
+  const parsed = /^\d+$/.test(newQty.trim()) ? parseInt(newQty.trim(), 10) : NaN;
+  const diff = Number.isNaN(parsed) ? 0 : parsed - current;
+  // Only reasons that fit the way stock is moving: raising it never offers damage /
+  // repair use, lowering it never offers opening stock / returned-in. No change yet
+  // (or a serial-tracked phone, which moves by IMEI) shows them all.
+  const moveWay: "in" | "out" | null =
+    adjustTarget?.trackSerial || diff === 0 ? null : diff > 0 ? "in" : "out";
   // Reason choices in plain Burmese, each mapped to the existing reasonType. The label is
   // sent as the reason text when no note is typed (the API requires words for corrections).
   const reasonOptions = useMemo(() => {
-    const all: { value: string; label: string; reasonType: StockReason }[] = [
-      { value: "count", label: "အရေအတွက်မှား ပြင်ဆင်ခြင်း", reasonType: "CORRECTION" },
-      { value: "opening", label: "အစလက်ကျန်", reasonType: "CORRECTION" },
-      { value: "damage", label: "ပျက်စီး", reasonType: "DAMAGE" },
-      { value: "lost", label: "ပျောက်ဆုံး", reasonType: "CORRECTION" },
-      { value: "repair", label: "ပြင်ဆင်မှုတွင် သုံးခြင်း", reasonType: "REPAIR_USE" },
-      { value: "returnOut", label: "ပစ္စည်းပေးသူ ပြန်ပို့ခြင်း", reasonType: "RETURN_OUT" },
-      { value: "returnIn", label: "လက်ကျန် ပြန်ဝင်ခြင်း", reasonType: "RETURN_IN" },
-      { value: "other", label: "အခြား", reasonType: "ADJUSTMENT" },
+    const all: { value: string; label: string; reasonType: StockReason; way: "in" | "out" | "either" }[] = [
+      { value: "count", label: "အရေအတွက်မှား ပြင်ဆင်ခြင်း", reasonType: "CORRECTION", way: "either" },
+      { value: "opening", label: "အစလက်ကျန်", reasonType: "CORRECTION", way: "in" },
+      { value: "damage", label: "ပျက်စီး", reasonType: "DAMAGE", way: "out" },
+      { value: "lost", label: "ပျောက်ဆုံး", reasonType: "CORRECTION", way: "out" },
+      { value: "repair", label: "ပြင်ဆင်မှုတွင် သုံးခြင်း", reasonType: "REPAIR_USE", way: "out" },
+      { value: "returnOut", label: "ပစ္စည်းပေးသူ ပြန်ပို့ခြင်း", reasonType: "RETURN_OUT", way: "out" },
+      { value: "returnIn", label: "လက်ကျန် ပြန်ဝင်ခြင်း", reasonType: "RETURN_IN", way: "in" },
+      { value: "other", label: "အခြား", reasonType: "ADJUSTMENT", way: "either" },
     ];
     // Repair USED is always offered: a part can leave for a repair even when the
     // repairs module is off, with or without a Repair ID.
-    if (repairOnly) return all.filter((o) => o.reasonType === "REPAIR_USE" || o.reasonType === "RETURN_IN");
-    return all;
-  }, [repairOnly]);
+    const allowed = repairOnly
+      ? all.filter((o) => o.reasonType === "REPAIR_USE" || o.reasonType === "RETURN_IN")
+      : all;
+    return moveWay ? allowed.filter((o) => o.way === "either" || o.way === moveWay) : allowed;
+  }, [repairOnly, moveWay]);
   const [reasonValue, setReasonValue] = useState(() =>
     repairOnly || /spare|part|lcd|battery|အပို/i.test(adjustTarget?.category ?? "") ? "repair" : "count");
-  const reasonOption = reasonOptions.find((o) => o.value === reasonValue) ?? reasonOptions[0];
+  // If the quantity flips direction past the chosen reason, fall back to the count
+  // correction (or the first reason this user may pick, for repair-only staff).
+  const reasonOption = reasonOptions.find((o) => o.value === reasonValue)
+    ?? reasonOptions.find((o) => o.value === "count")
+    ?? reasonOptions[0];
   const reasonType = reasonOption.reasonType;
+  // Typing/stepping past the chosen reason's direction switches it to the count
+  // correction at once (repair-only staff: the first reason they may pick that way).
+  const REASON_WAY: Record<string, "in" | "out" | "either"> = {
+    count: "either", opening: "in", damage: "out", lost: "out",
+    repair: "out", returnOut: "out", returnIn: "in", other: "either",
+  };
+  function onNewQty(value: string) {
+    setNewQty(value);
+    if (adjustTarget?.trackSerial || !/^\d+$/.test(value.trim())) return;
+    const nextDiff = parseInt(value.trim(), 10) - current;
+    if (nextDiff === 0) return;
+    const way = nextDiff > 0 ? "in" : "out";
+    if (REASON_WAY[reasonValue] !== "either" && REASON_WAY[reasonValue] !== way) {
+      setReasonValue(repairOnly ? (way === "in" ? "returnIn" : "repair") : "count");
+      setAdjustImeis([]);
+    }
+  }
   const direction = STOCK_REASONS.find((r) => r.key === reasonType)?.direction ?? "either";
-  const [newQty, setNewQty] = useState(() => String(current));
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [repairJobId, setRepairJobId] = useState("");
   const [walkIn, setWalkIn] = useState<WalkIn | null>(null);
   // A tracked phone moves by IMEI: the units picked or typed, and for a +/− correction which way.
-  const [adjustImeis, setAdjustImeis] = useState<string[]>([]);
   const [adjustWay, setAdjustWay] = useState<"in" | "out">("out");
   const [jobs, setJobs] = useState<RepairJobOption[]>([]);
   const openJobs = useMemo(() => jobs.filter((j) => STILL_REPAIRING.has(j.status)), [jobs]);
@@ -202,8 +232,6 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
       .catch(() => {});
   }, [adjustTarget, canLinkRepairs]);
 
-  const parsed = /^\d+$/.test(newQty.trim()) ? parseInt(newQty.trim(), 10) : NaN;
-  const diff = Number.isNaN(parsed) ? 0 : parsed - current;
   /** The signed quantity sent to the API: new − current, or one per IMEI for a tracked phone. */
   function signedQty(): number {
     if (!adjustTarget?.trackSerial) return diff;
@@ -248,7 +276,7 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
     }
   }
 
-  const step = (by: number) => setNewQty(String(Math.max(0, (Number.isNaN(parsed) ? current : parsed) + by)));
+  const step = (by: number) => onNewQty(String(Math.max(0, (Number.isNaN(parsed) ? current : parsed) + by)));
   const diffLabel = qty === 0 ? "မပြောင်းပါ" : qty > 0 ? `+${qty} ခု တိုးမည်` : `${qty} ခု လျော့မည်`;
 
   return (
@@ -317,7 +345,7 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
                 value={newQty}
                 inputMode="numeric"
                 pattern="[0-9]*"
-                onChange={(e) => setNewQty(e.target.value.replace(/[^\d]/g, ""))}
+                onChange={(e) => onNewQty(e.target.value.replace(/[^\d]/g, ""))}
                 onFocus={(e) => e.target.select()}
                 className="min-h-12 w-full min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-center text-2xl font-bold tabular-nums text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800/80 dark:text-zinc-100"
               />
@@ -332,7 +360,7 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
           </div>
         )}
 
-        <Select label="အကြောင်းရင်း" value={reasonValue} onChange={(e) => { setReasonValue(e.target.value); setAdjustImeis([]); }}>
+        <Select label="အကြောင်းရင်း" value={reasonOption.value} onChange={(e) => { setReasonValue(e.target.value); setAdjustImeis([]); }}>
           {reasonOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </Select>
 
