@@ -1,7 +1,14 @@
 import { ZodError } from "zod";
 import { todayBusinessDate } from "../dates";
 import { getMcpTools } from "./server";
-import { hasScope, McpToolError, type McpContext, type McpScope, type McpToolDef } from "./types";
+import {
+  hasScope,
+  McpToolError,
+  safeErrorDetail,
+  type McpContext,
+  type McpScope,
+  type McpToolDef,
+} from "./types";
 
 /** Bot API: a plain REST layer over the MCP tools for bot builders and webhook
  *  platforms (Telegram/Discord/WhatsApp bots, n8n, Make, Zapier) that cannot
@@ -171,7 +178,8 @@ export async function handleBotRequest(
       const issues = e.issues.map((i) => `${i.path.join(".") || "(arguments)"}: ${i.message}`).join("; ");
       return botError(400, "invalid_arguments", `Invalid arguments: ${issues}`);
     }
-    throw e;
+    console.error(`[bot] ${endpoint} (${tool.name}) argument validation failed`, e);
+    return botError(500, "internal", `${endpoint} failed: ${safeErrorDetail(e)}`);
   }
   try {
     const value = await tool.run(ctx, parsed as never);
@@ -179,6 +187,6 @@ export async function handleBotRequest(
   } catch (e) {
     if (e instanceof McpToolError) return botError(400, "tool_error", e.message);
     console.error(`[bot] ${endpoint} (${tool.name}) failed`, e);
-    return botError(500, "internal", `${endpoint} failed unexpectedly. Try again, or check the arguments.`);
+    return botError(500, "internal", `${endpoint} failed: ${safeErrorDetail(e)}`);
   }
 }

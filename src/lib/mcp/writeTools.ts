@@ -7,16 +7,17 @@ import { rowsToCsv } from "@/lib/csv";
 import { parseProductCsv } from "@/lib/productCsv";
 import { parseContactCsv } from "@/lib/contactCsv";
 import { generateSku } from "@/lib/sku";
-import { todayBusinessDate, isValidBusinessDate } from "@/lib/dates";
+import { todayBusinessDate, isValidBusinessDate, shopZone, zoneOffsetMinutes } from "@/lib/dates";
 import { REPAIR_STATUSES, PRIORITIES, type RepairStatus } from "@/lib/repairStatus";
 import { assertBarcodeFree } from "@/services/itemAliasService";
 import { moveStock } from "@/services/stockService";
 import { createSale, createPurchase, cancelSaleOrPurchase } from "@/services/posService";
-import { collectReceivable } from "@/services/creditService";
+import { collectReceivable, payPayable } from "@/services/creditService";
 import { createTransfer, postLedger } from "@/services/walletService";
 import { recordBillerTxn } from "@/services/billerService";
 import { createIncomeExpenseEntry } from "@/services/incomeExpenseService";
-import { createRepairJob, updateRepairStatus } from "@/services/repairService";
+import { createRepairJob, updateRepairStatus, updateRepairDetails, payRepairBalance, repairRecordOnly } from "@/services/repairService";
+import { cleanImeis, receiveSerials, removeSerials } from "@/services/serialService";
 import { readPartnerWorkspace, savePartnerWorkspace } from "@/services/partnerWorkspaceService";
 import { buildReport } from "@/services/reportService";
 import { businessCurrency } from "@/services/currencyService";
@@ -41,6 +42,24 @@ import {
  *   can never commit unaudited. Tools whose service owns its transaction
  *   (partner workspace) and exports audit afterwards, best-effort, so an
  *   audit failure never hides a result that already happened.
+ * - Idempotency: create_sale has its own required clientRef (unique on Sale).
+ *   purchase_create, record_expense, record_income, collect_credit,
+ *   wallet_transfer, biller_topup, pay_supplier and pay_repair accept an
+ *   optional clientRef. It is recorded in the existing ClientOp table
+ *   (kind "mcp.<tool>", key namespaced by tool+business) inside the same
+ *   transaction as the write and its audit row, and the result summary is
+ *   stored in that audit row's `after`. A repeat with the same clientRef
+ *   returns the original result with idempotent:true and writes nothing.
+ *   Race safety: two concurrent calls with the same clientRef both run, but
+ *   only one can insert the ClientOp row; the loser's whole transaction
+ *   (money, stock, audit) rolls back on that unique key and it then returns
+ *   the winner's result. Limits: without clientRef there is no dedupe, the
+ *   same clientRef must only ever name the same operation (a repeat returns
+ *   the first result even if other arguments differ), and a clientRef whose
+ *   audit summary was redacted/lost replays as a bare idempotent marker.
+ * - wallet_transfer and adjust_stock are destructive (confirm:true required
+ *   unless the token has admin scope, enforced by the server). CSV imports
+ *   default to dry_run:true; a real import needs dry_run:false explicitly.
  * - Services require a real user id as author (their own audit rows have a
  *   foreign key to User). The token's createdById is used when set; when the
  *   token has no linked user, the business Owner is the author and the audit
@@ -126,6 +145,89 @@ async function auditBestEffort(
     return undefined;
   } catch (e) {
     return `Audit log write failed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Idempotency via ClientOp (see header). The audit row of the first call
+// carries { clientRef, result } in `after`, which is what a replay returns.
+// ---------------------------------------------------------------------------
+
+const idemKey = (ctx: McpContext, tool: string, clientRef: string) =>
+  `mcp:${tool}:${ctx.businessId}:${clientRef}`;
+
+/** The stored result of an earlier call with this clientRef, or null. */
+async function idemReplay(
+  db: Db, ctx: McpContext, tool: string, clientRef?: string,
+): Promise<Record<string, unknown> | null> {
+  if (!clientRef) return null;
+  const row = await db.clientOp.findUnique({ where: { clientRef: idemKey(ctx, tool, clientRef) } });
+  if (!row) return null;
+  if (row.businessId !== ctx.businessId || row.kind !== `mcp.${tool}`) {
+    throw new McpToolError("This clientRef was already used for a different operation; use a fresh clientRef");
+  }
+  const auditRow = await db.auditLog.findFirst({
+    where: {
+      businessId: ctx.businessId, action: `mcp.${tool}`,
+      after: { contains: `"clientRef":${JSON.stringify(clientRef)}` },
+    },
+    orderBy: { createdAt: "desc" }, select: { after: true },
+  }) ?? (row.refId ? await db.auditLog.findFirst({
+    where: { businessId: ctx.businessId, action: `mcp.${tool}`, resourceId: row.refId },
+    orderBy: { createdAt: "desc" }, select: { after: true },
+  }) : null);
+  let result: Record<string, unknown> | undefined;
+  try {
+    const after = auditRow?.after ? JSON.parse(auditRow.after) as Record<string, unknown> : undefined;
+    if (after && typeof after.result === "object" && after.result !== null) {
+      result = after.result as Record<string, unknown>;
+    }
+  } catch { /* summary unreadable: replay as a bare marker below */ }
+  return result
+    ? { ...result, idempotent: true, clientRef }
+    : {
+        idempotent: true, clientRef, resourceId: row.refId,
+        note: "This clientRef was already recorded; the original result summary is unavailable, so nothing was written again",
+      };
+}
+
+/** Claim the clientRef inside the write transaction (unique key = race guard). */
+async function idemRecord(tx: Tx, ctx: McpContext, tool: string, clientRef: string | undefined, refId: string) {
+  if (!clientRef) return;
+  await tx.clientOp.create({
+    data: { clientRef: idemKey(ctx, tool, clientRef), businessId: ctx.businessId, kind: `mcp.${tool}`, refId },
+  });
+}
+
+/** Audit `after` fragment storing the replayable result summary. */
+const idemAfter = (clientRef: string | undefined, result: Record<string, unknown>) =>
+  clientRef ? { clientRef, result } : {};
+
+/** First-call return shape: flag that this call (not a replay) did the write. */
+const idemReturn = (clientRef: string | undefined, result: Record<string, unknown>) =>
+  clientRef ? { ...result, idempotent: false, clientRef } : result;
+
+/**
+ * Run a write in one transaction with clientRef dedupe: replay short-circuits
+ * before any write; a concurrent duplicate loses on the ClientOp unique key,
+ * its transaction rolls back, and it returns the winner's stored result.
+ */
+async function idempotentTx(
+  ctx: McpContext, tool: string, clientRef: string | undefined,
+  run: (tx: Tx) => Promise<unknown>,
+): Promise<unknown> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const replay = await idemReplay(tx, ctx, tool, clientRef);
+      if (replay) return replay;
+      return run(tx);
+    });
+  } catch (e) {
+    if (clientRef && e && typeof e === "object" && (e as { code?: string }).code === "P2002") {
+      const replay = await idemReplay(prisma, ctx, tool, clientRef);
+      if (replay) return replay;
+    }
+    throw e;
   }
 }
 
@@ -284,6 +386,7 @@ const money = z.number().finite().min(0).max(1e12);
 const posMoney = z.number().finite().positive().max(1e12);
 const dateArg = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidBusinessDate, "Invalid date (YYYY-MM-DD)");
 const confirmArg = z.boolean().optional();
+const clientRefArg = text(200).min(1).optional();
 
 const jStr = (description?: string) => ({ type: "string", ...(description ? { description } : {}) });
 const jMoney = (description?: string) => ({ type: "number", minimum: 0, ...(description ? { description } : {}) });
@@ -295,6 +398,7 @@ const jObj = (properties: Record<string, unknown>, required: string[] = []) => (
   type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false,
 });
 const jConfirm = jBool("Required true for destructive tools unless the token has admin scope");
+const jClientRef = jStr("Optional idempotency key (e.g. a UUID): repeating the same clientRef returns the original result with idempotent:true instead of writing twice. Use a fresh clientRef per distinct operation");
 
 function define<S extends z.ZodType>(def: {
   name: string; title: string; description: string; scope: McpScope;
@@ -500,19 +604,23 @@ const updateItem = define({
 const adjustStock = define({
   name: "adjust_stock",
   title: "Adjust stock",
-  description: "Adjust an item's stock in a branch: pass quantity as a signed delta (e.g. -2 damaged, +10 found) OR setTo as the counted quantity on the shelf. A reason is required and is written on the stock movement. IMEI-tracked items cannot be adjusted here (their units move by IMEI in the app).",
+  description: "DESTRUCTIVE (confirm:true required unless the token has admin scope): adjust an item's stock in a branch: pass quantity as a signed delta (e.g. -2 damaged, +10 found) OR setTo as the counted quantity on the shelf. A reason is required and is written on the stock movement. IMEI-tracked items can be adjusted only by naming the units: pass imeis with one IMEI/serial per unit added or removed (the count must match the size of the change); use lookup_imei to find a unit's item, branch and status first.",
   scope: "write",
+  destructive: true,
   inputSchema: jObj({
     itemId: jStr(), branchId: jStr(),
     quantity: jInt("Signed delta; exactly one of quantity / setTo"),
     setTo: jInt("Counted quantity on the shelf; exactly one of quantity / setTo"),
+    imeis: { type: "array", items: { type: "string" }, description: "IMEI-tracked items only: one IMEI/serial per unit added (new units) or removed (units in stock here)" },
     reason: jStr("Why the stock changed"),
+    confirm: jConfirm,
   }, ["itemId", "reason"]),
   schema: z.strictObject({
     itemId: idArg, branchId: idArg.optional(),
     quantity: z.number().int().refine((n) => n !== 0, "quantity cannot be zero").optional(),
     setTo: z.number().int().min(0).max(1_000_000).optional(),
-    reason: text(300).min(1),
+    imeis: z.array(text(40).min(1)).max(1000).optional(),
+    reason: text(300).min(1), confirm: confirmArg,
   }).refine((a) => (a.quantity === undefined) !== (a.setTo === undefined),
     "Pass exactly one of quantity (delta) or setTo (counted quantity)"),
   run: async (ctx, args) => {
@@ -521,12 +629,29 @@ const adjustStock = define({
     return prisma.$transaction(async (tx) => {
       const item = await requireItem(tx, ctx.businessId, args.itemId);
       if (!item.trackStock) throw new McpToolError(`${item.name} has unlimited quantity, so there is no stock to adjust`);
-      if (item.trackSerial) throw new McpToolError(`${item.name} is IMEI-tracked; adjust its units by IMEI in the app so serials stay in step`);
       const level = await tx.stockLevel.findUnique({
         where: { itemId_branchId: { itemId: item.id, branchId } }, select: { quantity: true },
       });
       const before = level?.quantity ?? 0;
       const delta = args.setTo !== undefined ? args.setTo - before : args.quantity!;
+      // A tracked phone moves with its IMEI, exactly as the app's stock
+      // adjustment does: in records the unit, out marks it removed, in the
+      // same transaction as the stock movement.
+      let imeis: string[] = [];
+      if (item.trackSerial) {
+        imeis = cleanImeis(args.imeis);
+        if (delta === 0) {
+          if (imeis.length) throw new McpToolError(`${item.name} is already at ${before}; no units move, so pass no imeis`);
+        } else if (imeis.length !== Math.abs(delta)) {
+          throw new McpToolError(
+            `${item.name} is IMEI-tracked: pass imeis with the IMEI of each unit ${delta > 0 ? "added" : "removed"} (${Math.abs(delta)} needed, ${imeis.length} given). Use lookup_imei to check a unit first`);
+        }
+        const unit = { businessId: ctx.businessId, branchId, itemId: item.id, imeis, notes: args.reason };
+        if (delta > 0) await receiveSerials(tx, unit);
+        else if (delta < 0) await removeSerials(tx, unit);
+      } else if (args.imeis?.length) {
+        throw new McpToolError(`${item.name} is not IMEI-tracked; pass no imeis`);
+      }
       let after = before;
       if (delta !== 0) {
         const moved = await moveStock(tx, {
@@ -537,9 +662,9 @@ const adjustStock = define({
       }
       await auditMcp(tx, ctx, "adjust_stock", {
         branchId, resourceType: "Item", resourceId: item.id, reason: args.reason,
-        after: { item: item.name, sku: item.sku, before, delta, after },
+        after: { item: item.name, sku: item.sku, before, delta, after, ...(imeis.length ? { imeis } : {}) },
       });
-      return { itemId: item.id, name: item.name, branchId, before, delta, after };
+      return { itemId: item.id, name: item.name, branchId, before, delta, after, ...(imeis.length ? { imeis } : {}) };
     });
   },
 });
@@ -636,22 +761,24 @@ function incomeExpenseTool(name: "record_expense" | "record_income", type: "EXPE
   return define({
     name,
     title: isExpense ? "Record expense" : "Record income",
-    description: `Record an ${isExpense ? "expense (money out of a wallet)" : "income (money into a wallet)"}. Amount is in currency units. walletId may be omitted only when the branch has exactly one active wallet; the wallet must belong to the branch. Date defaults to today (shop time).`,
+    description: `Record an ${isExpense ? "expense (money out of a wallet)" : "income (money into a wallet)"}. Amount is in currency units. walletId may be omitted only when the branch has exactly one active wallet; the wallet must belong to the branch. Date defaults to today (shop time).${isExpense ? " supplierId only tags the expense; to pay down what is owed to a supplier use pay_supplier." : ""} Pass clientRef to make a retry safe (same clientRef returns the original entry, idempotent:true).`,
     scope: "write",
     inputSchema: jObj({
       category: jStr("Category name, e.g. Rent, Electricity, Other income"),
       amount: jPosMoney(), walletId: jStr(), branchId: jStr(),
       note: jStr(), date: jDate("YYYY-MM-DD, defaults to today"),
-      ...(isExpense ? { supplierId: jStr("Supplier this expense was paid to") } : {}),
+      ...(isExpense ? { supplierId: jStr("Supplier this expense was paid to (tag only; does not reduce a payable)") } : {}),
+      clientRef: jClientRef,
     }, ["category", "amount"]),
     schema: z.strictObject({
       category: text(120).min(1), amount: posMoney, walletId: idArg.optional(),
       branchId: idArg.optional(), note: text(500).optional(), date: dateArg.optional(),
       ...(isExpense ? { supplierId: idArg.optional() } : {}),
-    }) as z.ZodType<{ category: string; amount: number; walletId?: string; branchId?: string; note?: string; date?: string; supplierId?: string }>,
+      clientRef: clientRefArg,
+    }) as z.ZodType<{ category: string; amount: number; walletId?: string; branchId?: string; note?: string; date?: string; supplierId?: string; clientRef?: string }>,
     run: async (ctx, args) => {
       const userId = await actorId(ctx);
-      return prisma.$transaction(async (tx) => {
+      return idempotentTx(ctx, name, args.clientRef, async (tx) => {
         // Branch: explicit, else the named wallet's branch, else unambiguous.
         let branchId: string;
         if (args.branchId || !args.walletId) {
@@ -677,15 +804,17 @@ function incomeExpenseTool(name: "record_expense" | "record_income", type: "EXPE
           walletId: wallet.id, date: args.date ?? todayBusinessDate(),
           description: args.note?.trim() || undefined, supplierId: args.supplierId,
         });
-        await auditMcp(tx, ctx, name, {
-          branchId, resourceType: "IncomeExpense", resourceId: entry.id,
-          after: { txnNo: entry.txnNo, type, category: entry.categoryName, amount: out(entry.amount), wallet: wallet.name, date: entry.date },
-        });
-        return {
+        const result = {
           id: entry.id, txnNo: entry.txnNo, type, category: entry.categoryName,
           amount: out(entry.amount), walletId: wallet.id, wallet: wallet.name,
           branchId, date: entry.date, note: entry.description,
         };
+        await idemRecord(tx, ctx, name, args.clientRef, entry.id);
+        await auditMcp(tx, ctx, name, {
+          branchId, resourceType: "IncomeExpense", resourceId: entry.id,
+          after: { txnNo: entry.txnNo, type, category: entry.categoryName, amount: out(entry.amount), wallet: wallet.name, date: entry.date, ...idemAfter(args.clientRef, result) },
+        });
+        return idemReturn(args.clientRef, result);
       });
     },
   });
@@ -750,49 +879,210 @@ const createRepair = define({
   },
 });
 
+/** promised_date (YYYY-MM-DD, shop time) -> the promisedAt instant, midday shop time. */
+function promisedAtOf(date: string): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  const noonUtc = Date.UTC(y, m - 1, d, 12);
+  return new Date(noonUtc - zoneOffsetMinutes(shopZone(), new Date(noonUtc)) * 60_000);
+}
+
 const updateRepairStatusTool = define({
   name: "update_repair_status",
   title: "Update repair status",
-  description: `Move a repair job to a new status (${REPAIR_STATUSES.join(", ")}). Delivering collects the outstanding balance: pass finalCost (the charge) and walletId for the balance unless already paid or the shop records repair money separately. partsCost records internal parts cost and moves no money.`,
+  description: `Move a repair job to a new status (${REPAIR_STATUSES.join(", ")}); status may be omitted to only set the technician / promised date. technician_id is a staff user id (their name is recorded too, unless technician_name is also given); technician_name alone names a technician without a login (null clears it). promised_date is YYYY-MM-DD in shop time (null clears it). Delivering collects the outstanding balance: pass finalCost (the charge) and walletId for the balance unless already paid or the shop records repair money separately. partsCost records internal parts cost and moves no money. To collect money without delivering, use pay_repair.`,
   scope: "write",
   inputSchema: jObj({
     id: jStr("Repair job id"),
-    status: { type: "string", enum: [...REPAIR_STATUSES] },
+    status: { type: "string", enum: [...REPAIR_STATUSES], description: "Omit to keep the current status" },
     finalCost: jMoney("The charge to the customer"), partsCost: jMoney("Internal parts cost"),
     walletId: jStr("Wallet the balance is collected into on DELIVERED"), notes: jStr(),
-  }, ["id", "status"]),
+    technician_id: jStr("Staff user id of the technician"), technicianId: jStr("Alias of technician_id"),
+    technician_name: { type: ["string", "null"], description: "Technician name (null clears); defaults to the technician_id user's name" },
+    technicianName: { type: ["string", "null"], description: "Alias of technician_name" },
+    promised_date: { type: ["string", "null"], pattern: "^\d{4}-\d{2}-\d{2}$", description: "Promised ready date YYYY-MM-DD, shop time (null clears)" },
+    promisedDate: { type: ["string", "null"], pattern: "^\d{4}-\d{2}-\d{2}$", description: "Alias of promised_date" },
+  }, ["id"]),
   schema: z.strictObject({
-    id: idArg, status: z.enum(REPAIR_STATUSES),
+    id: idArg, status: z.enum(REPAIR_STATUSES).optional(),
     finalCost: money.optional(), partsCost: money.optional(),
     walletId: idArg.optional(), notes: text(1000).optional(),
+    technician_id: idArg.optional(), technicianId: idArg.optional(),
+    technician_name: text(80).nullable().optional(), technicianName: text(80).nullable().optional(),
+    promised_date: dateArg.nullable().optional(), promisedDate: dateArg.nullable().optional(),
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
+    const technicianId = args.technician_id ?? args.technicianId;
+    const technicianName = args.technician_name !== undefined ? args.technician_name : args.technicianName;
+    const promisedDate = args.promised_date !== undefined ? args.promised_date : args.promisedDate;
     return prisma.$transaction(async (tx) => {
       const before = await tx.repairJob.findFirst({
         where: { id: args.id, businessId: ctx.businessId, deletedAt: null },
-        select: { id: true, jobNo: true, branchId: true, status: true },
+        select: { id: true, jobNo: true, branchId: true, status: true, finalCost: true, paidAmount: true },
       });
       if (!before) throw new McpToolError("Repair job not found in this business");
       assertBranchInScope(ctx, before.branchId, "Repair job");
       if (args.walletId) await pickWallet(ctx, tx, { walletId: args.walletId, branchId: before.branchId });
-      const job = await updateRepairStatus(tx, {
-        businessId: ctx.businessId, userId, jobId: args.id,
-        status: args.status as RepairStatus,
-        finalCost: args.finalCost !== undefined ? minor(args.finalCost) : undefined,
-        partsCost: args.partsCost !== undefined ? minor(args.partsCost) : undefined,
-        walletId: args.walletId, notes: args.notes?.trim() || undefined,
-      });
+      // A named technician must be a real user of this business; their name
+      // is what technician performance is counted by, so record both.
+      let techName = technicianName;
+      if (technicianId) {
+        const tech = await tx.user.findFirst({
+          where: { id: technicianId, businessId: ctx.businessId, deletedAt: null },
+          select: { id: true, name: true },
+        });
+        if (!tech) throw new McpToolError("technician_id is not a user in this business");
+        if (techName === undefined) techName = tech.name;
+      }
+      // The status service also collects the balance on DELIVERED, so a
+      // technician/promised-date-only edit on an already-delivered job with
+      // money still owing must not run through it (it would demand a wallet
+      // for a payment nobody asked to take).
+      const deliveredUnpaid = before.status === "DELIVERED" && before.finalCost > before.paidAmount;
+      const viaStatusService = args.status !== undefined || args.finalCost !== undefined
+        || args.partsCost !== undefined
+        || (technicianId !== undefined && !deliveredUnpaid);
+      let job;
+      if (viaStatusService) {
+        job = await updateRepairStatus(tx, {
+          businessId: ctx.businessId, userId, jobId: args.id,
+          status: (args.status ?? before.status) as RepairStatus,
+          finalCost: args.finalCost !== undefined ? minor(args.finalCost) : undefined,
+          partsCost: args.partsCost !== undefined ? minor(args.partsCost) : undefined,
+          technicianId, walletId: args.walletId, notes: args.notes?.trim() || undefined,
+        });
+      } else if (technicianId !== undefined) {
+        job = await tx.repairJob.update({ where: { id: before.id }, data: { technicianId } });
+      } else {
+        job = await tx.repairJob.findFirstOrThrow({ where: { id: before.id } });
+      }
+      // technicianName / promisedAt live on the details service, not the
+      // status service; same transaction, so the job never half-updates.
+      if (techName !== undefined || promisedDate !== undefined || (!viaStatusService && args.notes !== undefined)) {
+        job = await updateRepairDetails(tx, {
+          businessId: ctx.businessId, userId, jobId: args.id,
+          details: {
+            ...(!viaStatusService && args.notes !== undefined ? { notes: args.notes.trim() || null } : {}),
+            ...(techName !== undefined ? { technicianName: techName?.trim() || null } : {}),
+            ...(promisedDate !== undefined
+              ? { promisedAt: promisedDate ? promisedAtOf(promisedDate) : null } : {}),
+          },
+        });
+      }
       await auditMcp(tx, ctx, "update_repair_status", {
         branchId: job.branchId, resourceType: "RepairJob", resourceId: job.id,
-        after: { jobNo: job.jobNo, from: before.status, to: job.status, finalCost: out(job.finalCost), paidAmount: out(job.paidAmount) },
+        after: {
+          jobNo: job.jobNo, from: before.status, to: job.status,
+          finalCost: out(job.finalCost), paidAmount: out(job.paidAmount),
+          technicianId: job.technicianId, technicianName: job.technicianName,
+          promisedAt: job.promisedAt?.toISOString() ?? null,
+        },
       });
       return {
         id: job.id, jobNo: job.jobNo, branchId: job.branchId, status: job.status,
         estimatedCost: out(job.estimatedCost), finalCost: out(job.finalCost),
         partsCost: out(job.partsCost), paidAmount: out(job.paidAmount),
         balance: out(job.finalCost > job.paidAmount ? job.finalCost - job.paidAmount : 0n),
+        technicianId: job.technicianId, technicianName: job.technicianName,
+        promisedAt: job.promisedAt?.toISOString() ?? null,
       };
+    });
+  },
+});
+
+const payRepair = define({
+  name: "pay_repair",
+  title: "Collect repair payment",
+  description: "Collect money for a repair job without delivering it (the app's repairs/[id]/pay). Identify the job by id or jobNo. Omit amount to collect the whole outstanding balance; pass a smaller amount for a part payment. finalCost sets the charge first when it is not set yet (or corrects it before delivery). Money enters walletId (omitted only when unambiguous), unless the shop records repair money separately, in which case no wallet is touched. Amounts in currency units. Pass clientRef to make a retry safe (same clientRef returns the original result, idempotent:true).",
+  scope: "write",
+  inputSchema: jObj({
+    id: jStr("Repair job id"), jobNo: jStr("Repair job number, e.g. MS0001"),
+    amount: jPosMoney("Amount collected now; omit for the whole outstanding balance"),
+    finalCost: jMoney("The charge to the customer, if not set yet"),
+    walletId: jStr("Wallet the money enters"), note: jStr(),
+    clientRef: jClientRef,
+  }),
+  schema: z.strictObject({
+    id: idArg.optional(), jobNo: text(40).min(1).optional(),
+    amount: posMoney.optional(), finalCost: money.optional(),
+    walletId: idArg.optional(), note: text(500).optional(), clientRef: clientRefArg,
+  }).refine((a) => Boolean(a.id) !== Boolean(a.jobNo), "Pass exactly one of id, jobNo"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    return idempotentTx(ctx, "pay_repair", args.clientRef, async (tx) => {
+      const job = await tx.repairJob.findFirst({
+        where: {
+          businessId: ctx.businessId, deletedAt: null,
+          ...(args.id ? { id: args.id } : { jobNo: args.jobNo }),
+        },
+      });
+      if (!job) throw new McpToolError("Repair job not found in this business");
+      assertBranchInScope(ctx, job.branchId, "Repair job");
+      if (job.serialId) throw new McpToolError(`${job.jobNo} is a shop phone (trade-in): finish it from Purchases → Trade-in`);
+      if (job.status === "CANCELLED") throw new McpToolError("A cancelled job cannot be paid");
+      const finalCost: bigint = args.finalCost !== undefined ? minor(args.finalCost) : job.finalCost;
+      if (finalCost <= 0n) throw new McpToolError("Set finalCost (what the repair costs) first");
+      if (job.status === "DELIVERED" && finalCost !== job.finalCost) {
+        throw new McpToolError("The charge cannot change once the phone has gone home");
+      }
+      if (finalCost < job.paidAmount) {
+        throw new McpToolError("The charge is less than what has already been paid");
+      }
+      const balance: bigint = finalCost - job.paidAmount;
+      const collect: bigint = args.amount !== undefined ? minor(args.amount) : balance;
+      if (collect > balance) {
+        throw new McpToolError(`Amount ${args.amount} exceeds the outstanding balance ${out(balance)} on ${job.jobNo}`);
+      }
+      const recordOnly = await repairRecordOnly(tx, ctx.businessId);
+      const wallet = collect > 0n && !recordOnly
+        ? await pickWallet(ctx, tx, { walletId: args.walletId, branchId: job.branchId })
+        : undefined;
+      let updated: typeof job;
+      if (collect === balance) {
+        // Whole balance: the app's own pay path, unchanged.
+        updated = await payRepairBalance(tx, {
+          businessId: ctx.businessId, userId, jobId: job.id,
+          finalCost: args.finalCost !== undefined ? finalCost : undefined,
+          walletId: wallet?.id,
+        });
+      } else {
+        // Part payment: payRepairBalance only settles in full, so post the
+        // same REPAIR_PAYMENT ledger entry it would and raise paidAmount by
+        // the amount taken. The deposit was banked at drop-off and is
+        // already inside paidAmount, so only this amount moves now.
+        if (wallet) {
+          await postLedger(tx, {
+            businessId: ctx.businessId, walletId: wallet.id, direction: "DEBIT",
+            amount: collect, refType: "REPAIR_PAYMENT", refId: job.id,
+            description: `Repair ${job.jobNo} - ${job.deviceBrand} ${job.deviceModel}${args.note?.trim() ? ` (${args.note.trim()})` : ""}`,
+            createdById: userId,
+          });
+        }
+        updated = await tx.repairJob.update({
+          where: { id: job.id },
+          data: { finalCost, paidAmount: job.paidAmount + collect },
+        });
+        await audit(tx, {
+          businessId: ctx.businessId, userId, branchId: job.branchId,
+          action: "PAY", module: "repair", resourceType: "RepairJob", resourceId: job.id,
+          before: { finalCost: job.finalCost.toString(), paidAmount: job.paidAmount.toString() },
+          after: { finalCost: updated.finalCost.toString(), paidAmount: updated.paidAmount.toString(), collected: recordOnly ? "0" : collect.toString(), recordOnly, partial: true },
+        });
+      }
+      const remaining: bigint = updated.finalCost > updated.paidAmount
+        ? updated.finalCost - updated.paidAmount : 0n;
+      const result = {
+        id: updated.id, jobNo: updated.jobNo, branchId: updated.branchId, status: updated.status,
+        collected: out(collect), finalCost: out(updated.finalCost),
+        paidAmount: out(updated.paidAmount), balance: out(remaining),
+        walletId: wallet?.id ?? null, wallet: wallet?.name ?? null, recordOnly,
+      };
+      await idemRecord(tx, ctx, "pay_repair", args.clientRef, updated.id);
+      await auditMcp(tx, ctx, "pay_repair", {
+        branchId: updated.branchId, resourceType: "RepairJob", resourceId: updated.id,
+        after: { jobNo: updated.jobNo, collected: out(collect), finalCost: out(updated.finalCost), paidAmount: out(updated.paidAmount), wallet: wallet?.name ?? null, note: args.note?.trim() || null, ...idemAfter(args.clientRef, result) },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -891,26 +1181,29 @@ const partnerJobUpdate = define({
 const walletTransfer = define({
   name: "wallet_transfer",
   title: "Transfer between wallets",
-  description: "Move money from one wallet to another. Amount (and fee, charged on top to the source wallet) are in currency units. Cross-currency transfers need rate (dest units per 1 source unit).",
+  description: "DESTRUCTIVE (confirm:true required unless the token has admin scope): move money from one wallet to another. Amount (and fee, charged on top to the source wallet) are in currency units. Cross-currency transfers need rate (dest units per 1 source unit). Pass clientRef to make a retry safe (same clientRef returns the original transfer, idempotent:true).",
   scope: "write",
+  destructive: true,
   inputSchema: jObj({
     fromWalletId: jStr("Source wallet id"), from: jStr("Alias of fromWalletId"),
     toWalletId: jStr("Destination wallet id"), to: jStr("Alias of toWalletId"),
     amount: jPosMoney(), fee: jMoney("Fee taken from the source on top of the amount"),
     rate: jStr("Exchange rate for cross-currency transfers"), reference: jStr(), notes: jStr(),
+    confirm: jConfirm, clientRef: jClientRef,
   }, ["amount"]),
   schema: z.strictObject({
     fromWalletId: idArg.optional(), from: idArg.optional(),
     toWalletId: idArg.optional(), to: idArg.optional(),
     amount: posMoney, fee: money.optional(), rate: text(40).optional(),
     reference: text(200).optional(), notes: text(500).optional(),
+    confirm: confirmArg, clientRef: clientRefArg,
   }).refine((a) => Boolean(a.fromWalletId ?? a.from) && Boolean(a.toWalletId ?? a.to),
     "fromWalletId and toWalletId are required"),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const fromWalletId = (args.fromWalletId ?? args.from)!;
     const toWalletId = (args.toWalletId ?? args.to)!;
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "wallet_transfer", args.clientRef, async (tx) => {
       const source = await pickWallet(ctx, tx, { walletId: fromWalletId });
       const dest = await pickWallet(ctx, tx, { walletId: toWalletId });
       const transfer = await createTransfer(tx, {
@@ -920,24 +1213,27 @@ const walletTransfer = define({
         rate: args.rate?.trim() || undefined,
         reference: args.reference?.trim() || undefined, notes: args.notes?.trim() || undefined,
       });
-      await auditMcp(tx, ctx, "wallet_transfer", {
-        branchId: source.branchId, resourceType: "WalletTransfer", resourceId: transfer.id,
-        after: {
-          txnNo: transfer.txnNo, from: source.name, to: dest.name,
-          amount: args.amount, fee: args.fee ?? 0, destAmount: out(transfer.destAmount),
-        },
-      });
       const [sourceAfter, destAfter] = await Promise.all([
         tx.wallet.findUnique({ where: { id: fromWalletId }, select: { currentBalance: true } }),
         tx.wallet.findUnique({ where: { id: toWalletId }, select: { currentBalance: true } }),
       ]);
-      return {
+      const result = {
         id: transfer.id, txnNo: transfer.txnNo,
         fromWalletId, from: source.name, toWalletId, to: dest.name,
         amount: args.amount, fee: out(transfer.fee), destAmount: out(transfer.destAmount),
         rate: transfer.rate, status: transfer.status,
         fromBalance: out(sourceAfter?.currentBalance), toBalance: out(destAfter?.currentBalance),
       };
+      await idemRecord(tx, ctx, "wallet_transfer", args.clientRef, transfer.id);
+      await auditMcp(tx, ctx, "wallet_transfer", {
+        branchId: source.branchId, resourceType: "WalletTransfer", resourceId: transfer.id,
+        after: {
+          txnNo: transfer.txnNo, from: source.name, to: dest.name,
+          amount: args.amount, fee: args.fee ?? 0, destAmount: out(transfer.destAmount),
+          ...idemAfter(args.clientRef, result),
+        },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -984,20 +1280,22 @@ const walletAdjust = define({
 const billerTopup = define({
   name: "biller_topup",
   title: "Top up biller float",
-  description: "Buy float/credit from a top-up biller: the biller balance rises by amount (face value, currency units) and cashAmount leaves the wallet. cashAmount defaults to the biller's refill deal (discount/bonus percent), or the face value when no deal is set. walletId may be omitted only when unambiguous.",
+  description: "Buy float/credit from a top-up biller: the biller balance rises by amount (face value, currency units) and cashAmount leaves the wallet. cashAmount defaults to the biller's refill deal (discount/bonus percent), or the face value when no deal is set. walletId may be omitted only when unambiguous. Pass clientRef to make a retry safe (same clientRef returns the original top-up, idempotent:true).",
   scope: "write",
   inputSchema: jObj({
     billerId: jStr(), amount: jPosMoney("Face value of float bought"),
     cashAmount: jMoney("Cash paid; defaults to the refill deal / face value"),
     walletId: jStr(), branchId: jStr(), note: jStr(), date: jDate("Earlier business day, YYYY-MM-DD"),
+    clientRef: jClientRef,
   }, ["billerId", "amount"]),
   schema: z.strictObject({
     billerId: idArg, amount: posMoney, cashAmount: money.optional(),
     walletId: idArg.optional(), branchId: idArg.optional(), note: text(300).optional(), date: dateArg.optional(),
+    clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "biller_topup", args.clientRef, async (tx) => {
       const biller = await tx.biller.findFirst({
         where: { id: args.billerId, businessId: ctx.businessId, deletedAt: null },
       });
@@ -1027,15 +1325,17 @@ const billerTopup = define({
         walletId: wallet?.id, note: args.note?.trim() || undefined,
         date: args.date && args.date < todayBusinessDate() ? args.date : undefined,
       });
-      await auditMcp(tx, ctx, "biller_topup", {
-        branchId: record.branchId, resourceType: "BillerTxn", resourceId: record.id,
-        after: { txnNo: record.txnNo, biller: biller.name, face: out(face), cash: out(cash), profit: out(record.profit), balanceAfter: out(record.balanceAfter), wallet: wallet?.name },
-      });
-      return {
+      const result = {
         id: record.id, txnNo: record.txnNo, billerId: biller.id, biller: biller.name,
         faceAmount: out(face), cashAmount: out(cash), profit: out(record.profit),
         balanceAfter: out(record.balanceAfter), walletId: wallet?.id ?? null,
       };
+      await idemRecord(tx, ctx, "biller_topup", args.clientRef, record.id);
+      await auditMcp(tx, ctx, "biller_topup", {
+        branchId: record.branchId, resourceType: "BillerTxn", resourceId: record.id,
+        after: { txnNo: record.txnNo, biller: biller.name, face: out(face), cash: out(cash), profit: out(record.profit), balanceAfter: out(record.balanceAfter), wallet: wallet?.name, ...idemAfter(args.clientRef, result) },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -1058,26 +1358,26 @@ const jLine = (priceField: string, priceDesc: string) => ({
 const purchaseCreate = define({
   name: "purchase_create",
   title: "Create purchase",
-  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). Amounts in currency units.",
+  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). Amounts in currency units. Pass clientRef to make a retry safe (same clientRef returns the original purchase, idempotent:true).",
   scope: "write",
   inputSchema: jObj({
     supplierId: jStr(), branchId: jStr(),
     items: { type: "array", minItems: 1, items: jLine("cost", "Unit cost; defaults to the item's cost price") },
     discount: jMoney(), paidAmount: jMoney(), walletId: jStr(),
     date: jDate("YYYY-MM-DD, defaults to today"), dueDate: jDate("Payable due date"),
-    reference: jStr(), notes: jStr(),
+    reference: jStr(), notes: jStr(), clientRef: jClientRef,
   }, ["items"]),
   schema: z.strictObject({
     supplierId: idArg.optional(), branchId: idArg.optional(),
     items: z.array(lineArg.extend({ cost: money.optional() })).min(1).max(200),
     discount: money.optional(), paidAmount: money.optional(), walletId: idArg.optional(),
     date: dateArg.optional(), dueDate: dateArg.optional(),
-    reference: text(200).optional(), notes: text(1000).optional(),
+    reference: text(200).optional(), notes: text(1000).optional(), clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const branchId = await requireBranchId(ctx, args.branchId);
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "purchase_create", args.clientRef, async (tx) => {
       if (args.supplierId) {
         const supplier = await requireContact(tx, ctx.businessId, args.supplierId, "Supplier");
         if (supplier.type !== "SUPPLIER") throw new McpToolError("supplierId is not a supplier contact");
@@ -1108,17 +1408,121 @@ const purchaseCreate = define({
         lines, discount, paidAmount, walletId: wallet?.id, dueDate: args.dueDate,
         reference: args.reference?.trim() || undefined, notes: args.notes?.trim() || undefined,
       });
-      await auditMcp(tx, ctx, "purchase_create", {
-        branchId, resourceType: "Purchase", resourceId: purchase.id,
-        after: { txnNo: purchase.txnNo, total: out(purchase.total), paidAmount: out(purchase.paidAmount), lines: lines.length, supplierId: args.supplierId ?? null },
-      });
-      return {
+      const result = {
         id: purchase.id, txnNo: purchase.txnNo, branchId, supplierId: purchase.supplierId,
         subtotal: out(purchase.subtotal), discount: out(purchase.discount), total: out(purchase.total),
         paidAmount: out(purchase.paidAmount), unpaidAmount: out(purchase.total - purchase.paidAmount),
         paymentStatus: purchase.paymentStatus, walletId: wallet?.id ?? null,
         payableId: purchase.payableId ?? null, date: purchase.date,
       };
+      await idemRecord(tx, ctx, "purchase_create", args.clientRef, purchase.id);
+      await auditMcp(tx, ctx, "purchase_create", {
+        branchId, resourceType: "Purchase", resourceId: purchase.id,
+        after: { txnNo: purchase.txnNo, total: out(purchase.total), paidAmount: out(purchase.paidAmount), lines: lines.length, supplierId: args.supplierId ?? null, ...idemAfter(args.clientRef, result) },
+      });
+      return idemReturn(args.clientRef, result);
+    });
+  },
+});
+
+const paySupplier = define({
+  name: "pay_supplier",
+  title: "Pay supplier",
+  description: "Pay money owed to a supplier, reducing the payable (unlike record_expense with supplierId, which only tags an expense). Identify the debt by payableId (amount defaults to its full remaining balance), or by supplierId + amount (applied to that supplier's oldest open payables first, splitting across them if needed). Money leaves walletId (omitted only when unambiguous). Amount in currency units; date defaults to today (shop time). Pass clientRef to make a retry safe (same clientRef returns the original payment, idempotent:true).",
+  scope: "write",
+  inputSchema: jObj({
+    payableId: jStr("Payable to pay"), supplierId: jStr("Supplier whose open payables to pay"),
+    amount: jPosMoney("Amount paid; defaults to the payable's remaining balance with payableId, required with supplierId"),
+    walletId: jStr("Wallet the money leaves"), branchId: jStr(),
+    date: jDate("YYYY-MM-DD, defaults to today"), note: jStr(), notes: jStr("Alias of note"),
+    clientRef: jClientRef,
+  }),
+  schema: z.strictObject({
+    payableId: idArg.optional(), supplierId: idArg.optional(),
+    amount: posMoney.optional(), walletId: idArg.optional(), branchId: idArg.optional(),
+    date: dateArg.optional(), note: text(500).optional(), notes: text(500).optional(),
+    clientRef: clientRefArg,
+  }).refine((a) => Boolean(a.payableId || a.supplierId), "Pass payableId, or supplierId with amount")
+    .refine((a) => Boolean(a.payableId) || a.amount !== undefined, "amount is required with supplierId"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const date = args.date ?? todayBusinessDate();
+    const note = (args.note ?? args.notes)?.trim() || undefined;
+    return idempotentTx(ctx, "pay_supplier", args.clientRef, async (tx) => {
+      type Open = { id: string; txnNo: string; branchId: string; supplierId: string; remainingAmount: bigint };
+      let payables: Open[];
+      let supplierName: string | undefined;
+      if (args.payableId) {
+        const pay = await tx.payable.findFirst({
+          where: { id: args.payableId, businessId: ctx.businessId, deletedAt: null },
+          select: { id: true, txnNo: true, branchId: true, supplierId: true, remainingAmount: true },
+        });
+        if (!pay) throw new McpToolError("Payable not found in this business");
+        if (args.supplierId && pay.supplierId !== args.supplierId) {
+          throw new McpToolError(`Payable ${pay.txnNo} belongs to a different supplier`);
+        }
+        payables = [pay];
+      } else {
+        const supplier = await requireContact(tx, ctx.businessId, args.supplierId!, "Supplier");
+        if (supplier.type !== "SUPPLIER") throw new McpToolError("supplierId is not a supplier contact");
+        supplierName = supplier.name;
+        const branchId = args.branchId ? await requireBranchId(ctx, args.branchId, tx) : undefined;
+        payables = await tx.payable.findMany({
+          where: {
+            businessId: ctx.businessId, supplierId: supplier.id, deletedAt: null,
+            status: { in: ["UNPAID", "PARTIAL", "OVERDUE"] }, remainingAmount: { gt: 0n },
+            ...(branchId ? { branchId } : ctx.branchIds.length ? { branchId: { in: ctx.branchIds } } : {}),
+          },
+          orderBy: [{ payableDate: "asc" }, { createdAt: "asc" }],
+          select: { id: true, txnNo: true, branchId: true, supplierId: true, remainingAmount: true },
+        });
+        if (payables.length === 0) throw new McpToolError(`${supplier.name} has no open payable in this token's scope`);
+      }
+      for (const pay of payables) assertBranchInScope(ctx, pay.branchId, "Payable");
+      if (args.branchId && args.payableId) {
+        const branchId = await requireBranchId(ctx, args.branchId, tx);
+        if (payables[0].branchId !== branchId) throw new McpToolError(`Payable ${payables[0].txnNo} is in a different branch`);
+      }
+      const owed = payables.reduce((sum, pay) => sum + pay.remainingAmount, 0n);
+      const amount = args.amount !== undefined ? minor(args.amount) : owed;
+      if (amount <= 0n) throw new McpToolError("This payable is already fully paid");
+      if (amount > owed) {
+        throw new McpToolError(`Payment ${out(amount)} exceeds the open balance ${out(owed)}`);
+      }
+      if (!supplierName) {
+        supplierName = (await requireContact(tx, ctx.businessId, payables[0].supplierId, "Supplier")).name;
+      }
+      const wallet = await pickWallet(ctx, tx, { walletId: args.walletId, branchId: payables[0].branchId });
+      let left = amount;
+      const payments: { payableId: string; txnNo: string; amount: number; remainingAfter: number; paymentId: string }[] = [];
+      for (const pay of payables) {
+        if (left <= 0n) break;
+        const take = left < pay.remainingAmount ? left : pay.remainingAmount;
+        // payPayable reduces the payable, posts the wallet ledger entry,
+        // records the expense for a credit purchase, and audits — the same
+        // path as the app's payables/[id]/payments route.
+        const payment = await payPayable(tx, {
+          payableId: pay.id, amount: take, walletId: wallet.id, date,
+          notes: note, userId, businessId: ctx.businessId,
+        });
+        payments.push({
+          payableId: pay.id, txnNo: pay.txnNo, amount: out(take),
+          remainingAfter: out(pay.remainingAmount - take), paymentId: payment.id,
+        });
+        left -= take;
+      }
+      const result = {
+        amount: out(amount), walletId: wallet.id, wallet: wallet.name, date,
+        supplierId: payables[0].supplierId, supplier: supplierName,
+        branchId: payables[0].branchId, payments,
+        remainingOwed: out(owed - amount),
+      };
+      await idemRecord(tx, ctx, "pay_supplier", args.clientRef, payments[0].paymentId);
+      await auditMcp(tx, ctx, "pay_supplier", {
+        branchId: payables[0].branchId, resourceType: "PayablePayment", resourceId: payments[0].paymentId,
+        after: { amount: out(amount), supplier: supplierName, wallet: wallet.name, date, payments, ...idemAfter(args.clientRef, result) },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -1286,23 +1690,24 @@ const cancelSale = define({
 const collectCredit = define({
   name: "collect_credit",
   title: "Collect credit payment",
-  description: "Collect money a customer owes into a wallet. Identify the debt by receivableId, by saleId (its linked credit), or by customerId (applied to their oldest open credits first, splitting across them if needed). Amount in currency units.",
+  description: "Collect money a customer owes into a wallet. Identify the debt by receivableId, by saleId (its linked credit), or by customerId (applied to their oldest open credits first, splitting across them if needed). Amount in currency units. Pass clientRef to make a retry safe (same clientRef returns the original collection, idempotent:true).",
   scope: "sale",
   inputSchema: jObj({
     receivableId: jStr(), saleId: jStr(), customerId: jStr(),
     amount: jPosMoney(), walletId: jStr(),
-    date: jDate("YYYY-MM-DD, defaults to today"), notes: jStr(),
+    date: jDate("YYYY-MM-DD, defaults to today"), notes: jStr(), clientRef: jClientRef,
   }, ["amount"]),
   schema: z.strictObject({
     receivableId: idArg.optional(), saleId: idArg.optional(), customerId: idArg.optional(),
     amount: posMoney, walletId: idArg.optional(), date: dateArg.optional(), notes: text(500).optional(),
+    clientRef: clientRefArg,
   }).refine((a) => [a.receivableId, a.saleId, a.customerId].filter(Boolean).length === 1,
     "Pass exactly one of receivableId, saleId, customerId"),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const amount = minor(args.amount);
     const date = args.date ?? todayBusinessDate();
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "collect_credit", args.clientRef, async (tx) => {
       let receivables: { id: string; txnNo: string; branchId: string; customerId: string; remainingAmount: bigint }[];
       if (args.receivableId || args.saleId) {
         let receivableId = args.receivableId;
@@ -1357,20 +1762,23 @@ const collectCredit = define({
         left -= take;
       }
       if (left > 0n) throw new McpToolError("Collection amount exceeds the remaining balance");
-      await auditMcp(tx, ctx, "collect_credit", {
-        branchId: receivables[0].branchId, resourceType: "Receivable", resourceId: receivables[0].id,
-        after: { amount: args.amount, wallet: wallet.name, payments },
-      });
-      return {
+      const result = {
         amount: args.amount, walletId: wallet.id, wallet: wallet.name, date,
         customerId: receivables[0].customerId, payments,
       };
+      await idemRecord(tx, ctx, "collect_credit", args.clientRef, receivables[0].id);
+      await auditMcp(tx, ctx, "collect_credit", {
+        branchId: receivables[0].branchId, resourceType: "Receivable", resourceId: receivables[0].id,
+        after: { amount: args.amount, wallet: wallet.name, payments, ...idemAfter(args.clientRef, result) },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
 
 // ---------------------------------------------------------------------------
-// Import tools (CSV text in, per-row report out; dry_run defaults to false)
+// Import tools (CSV text in, per-row report out; dry_run defaults to TRUE —
+// a real import requires dry_run:false explicitly)
 // ---------------------------------------------------------------------------
 
 const MAX_IMPORT_ROWS = 1000;
@@ -1378,11 +1786,11 @@ const MAX_IMPORT_ROWS = 1000;
 const importItemsCsv = define({
   name: "import_items_csv",
   title: "Import items from CSV",
-  description: "Import items from CSV text with a header row. Recognised columns: name (required), category, sub category, cost, price, barcode, sku, stock, min stock, unit, expiry (aliases and Myanmar headers also work). Rows match existing items by SKU, then barcode, then exact name, and update them (only filled-in cost/price change; stock is SET to the file's count in the branch, not added). New rows are created, categories made as needed. dry_run=true reports what would happen and writes nothing; it defaults to false. At most 1000 rows are processed per call. Every row is reported.",
+  description: "Import items from CSV text with a header row. Recognised columns: name (required), category, sub category, cost, price, barcode, sku, stock, min stock, unit, expiry (aliases and Myanmar headers also work). Rows match existing items by SKU, then barcode, then exact name, and update them (only filled-in cost/price change; stock is SET to the file's count in the branch, not added). New rows are created, categories made as needed. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. At most 1000 rows are processed per call. Every row is reported.",
   scope: "import",
   inputSchema: jObj({
     csv: jStr("CSV text including the header row"),
-    dry_run: jBool("True = report only, write nothing (default false)"),
+    dry_run: jBool("Default TRUE = report only, write nothing; pass false explicitly to really import"),
     branchId: jStr("Branch the stock counts belong to"),
   }, ["csv"]),
   schema: z.strictObject({
@@ -1391,7 +1799,7 @@ const importItemsCsv = define({
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
-    const dryRun = args.dry_run ?? false;
+    const dryRun = args.dry_run ?? true;
     const branchId = await requireBranchId(ctx, args.branchId);
     const { products, rejected, unknownColumns } = parseProductCsv(args.csv);
     const totalRows = products.length + rejected.length;
@@ -1547,11 +1955,11 @@ const importItemsCsv = define({
 const importCustomersCsv = define({
   name: "import_customers_csv",
   title: "Import customers from CSV",
-  description: "Import customers (or suppliers, via a type column) from CSV text with a header row. Columns: name (required), phone, address, telegram, notes, type, credit limit. Rows match existing contacts by phone, then by name+type, and update filled-in fields; new rows are created. dry_run=true reports only and writes nothing; it defaults to false. At most 1000 rows per call. Every row is reported.",
+  description: "Import customers (or suppliers, via a type column) from CSV text with a header row. Columns: name (required), phone, address, telegram, notes, type, credit limit. Rows match existing contacts by phone, then by name+type, and update filled-in fields; new rows are created. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. At most 1000 rows per call. Every row is reported.",
   scope: "import",
   inputSchema: jObj({
     csv: jStr("CSV text including the header row"),
-    dry_run: jBool("True = report only, write nothing (default false)"),
+    dry_run: jBool("Default TRUE = report only, write nothing; pass false explicitly to really import"),
     branchId: jStr("Branch new contacts belong to, if any"),
   }, ["csv"]),
   schema: z.strictObject({
@@ -1560,7 +1968,7 @@ const importCustomersCsv = define({
   }),
   run: async (ctx, args) => {
     await actorId(ctx);
-    const dryRun = args.dry_run ?? false;
+    const dryRun = args.dry_run ?? true;
     const branchId = args.branchId ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
     const { contacts, rejected, unknownColumns } = parseContactCsv(args.csv, "CUSTOMER");
     const totalRows = contacts.length + rejected.length;
@@ -1694,16 +2102,24 @@ function dateRange(args: { from?: string; to?: string }): { from: string; to: st
 const exportItemsCsv = define({
   name: "export_items_csv",
   title: "Export items CSV",
-  description: `Export items as CSV (id, name, category, sku, barcode, cost, price, stock, active). Stock is the total across the token's branches, or branchId when given. Money in currency units. Capped at ${MAX_EXPORT_ROWS} rows; truncated says whether more exist.`,
+  description: `Export items as CSV (id, name, category, sku, barcode, cost, price, stock, active). Stock is the total across the token's branches, or branchId when given. Money in currency units. include_inactive defaults to false, like the other tools (the old includeInactive spelling is still accepted and honoured when passed explicitly). Capped at ${MAX_EXPORT_ROWS} rows; truncated says whether more exist.`,
   scope: "export",
-  inputSchema: jObj({ branchId: jStr("Branch whose stock to report"), includeInactive: jBool("Default true") }),
-  schema: z.strictObject({ branchId: idArg.optional(), includeInactive: z.boolean().optional() }),
+  inputSchema: jObj({
+    branchId: jStr("Branch whose stock to report"),
+    include_inactive: jBool("Include deactivated items (default false)"),
+    includeInactive: jBool("Legacy alias of include_inactive, honoured when passed explicitly"),
+  }),
+  schema: z.strictObject({
+    branchId: idArg.optional(),
+    include_inactive: z.boolean().optional(), includeInactive: z.boolean().optional(),
+  }),
   run: async (ctx, args) => {
     const filter = await branchFilter(ctx, args.branchId);
+    const includeInactive = args.include_inactive ?? args.includeInactive ?? false;
     const items = await prisma.item.findMany({
       where: {
         businessId: ctx.businessId, deletedAt: null,
-        ...(args.includeInactive === false ? { active: true } : {}),
+        ...(includeInactive ? {} : { active: true }),
       },
       include: {
         category: { select: { name: true } },
@@ -1879,8 +2295,8 @@ export const writeTools: McpToolDef[] = [
   contactCreateTool("create_customer", "CUSTOMER"), updateCustomer,
   contactCreateTool("create_supplier", "SUPPLIER"),
   incomeExpenseTool("record_expense", "EXPENSE"), incomeExpenseTool("record_income", "INCOME"),
-  createRepair, updateRepairStatusTool, partnerJobUpdate,
-  walletTransfer, walletAdjust, billerTopup, purchaseCreate,
+  createRepair, updateRepairStatusTool, payRepair, partnerJobUpdate,
+  walletTransfer, walletAdjust, billerTopup, purchaseCreate, paySupplier,
   // sale
   createSaleTool, cancelSale, collectCredit,
   // import

@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { hasScope, McpToolError, type McpContext, type McpToolDef } from "./types";
+import { hasScope, McpToolError, safeErrorDetail, type McpContext, type McpToolDef } from "./types";
 
 /** The MCP server core: JSON-RPC 2.0 dispatch for the Streamable HTTP transport at
  *  POST /api/mcp. Pure apart from running the tools, so tests pass their own registry.
@@ -15,9 +15,11 @@ let registry: Promise<McpToolDef[]> | null = null;
 
 /** Every tool this server offers, before scope filtering. */
 export function getMcpTools(): Promise<McpToolDef[]> {
-  registry ??= Promise.all([import("./readTools"), import("./writeTools")]).then(
-    ([read, write]) => [...read.readTools, ...write.writeTools]
-  );
+  registry ??= Promise.all([
+    import("./readTools"),
+    import("./extraReadTools"),
+    import("./writeTools"),
+  ]).then(([read, extra, write]) => [...read.readTools, ...extra.extraReadTools, ...write.writeTools]);
   return registry;
 }
 
@@ -103,14 +105,15 @@ async function callTool(ctx: McpContext, tools: McpToolDef[], params: Record<str
       const issues = e.issues.map((i) => `${i.path.join(".") || "(arguments)"}: ${i.message}`).join("; ");
       return toolError(`Invalid arguments for ${tool.name}: ${issues}`);
     }
-    throw e;
+    console.error(`[mcp] tool ${tool.name} argument validation failed`, e);
+    return toolError(`${tool.name} failed: ${safeErrorDetail(e)}`);
   }
   try {
     return toolResult(await tool.run(ctx, parsed as never));
   } catch (e) {
     if (e instanceof McpToolError) return toolError(e.message);
     console.error(`[mcp] tool ${tool.name} failed`, e);
-    return toolError(`${tool.name} failed unexpectedly. Try again, or check the arguments.`);
+    return toolError(`${tool.name} failed: ${safeErrorDetail(e)}`);
   }
 }
 
@@ -146,7 +149,8 @@ async function handleOne(
         serverInfo: MCP_SERVER_INFO,
         instructions:
           "Mahar POS shop data. Money amounts in tool arguments and results are in currency units (e.g. MMK kyat), not minor units. " +
-          "Tools are limited by this token's scopes and branches; destructive tools need confirm: true.",
+          "Tools are limited by this token's scopes and branches; destructive tools need confirm: true. " +
+          "List tools paginate with limit/offset and report total, hasMore and nextOffset.",
       });
     }
     case "ping":
@@ -162,9 +166,10 @@ async function handleOne(
           title: t.title,
           description: t.description,
           inputSchema: t.inputSchema,
-          // Tools return shop records of varying shape; structuredContent is
-          // always a plain object when present.
-          outputSchema: { type: "object", additionalProperties: true },
+          // A tool's own outputSchema when it declares one; otherwise the
+          // generic object schema (structuredContent is always a plain
+          // object when present).
+          outputSchema: t.outputSchema ?? { type: "object", additionalProperties: true },
           annotations: {
             title: t.title,
             readOnlyHint: t.scope === "read",

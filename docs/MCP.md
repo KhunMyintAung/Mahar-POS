@@ -156,27 +156,113 @@ month's sales as CSV".
 
 The live `tools/list` response is the source of truth for exact tool names,
 descriptions and argument schemas — it is filtered by your token's scopes, so it
-always shows exactly what that token can do. In categories, the server offers:
+always shows exactly what that token can do. Tools may also declare an
+`outputSchema` describing their result; tools without one advertise a generic
+object schema. In categories, the server offers:
 
-44 tools in total:
+64 tools in total:
 
-- **Read (19)** — `dashboard_summary`, `list_items`, `get_item`, `stock_levels`,
+- **Read (37)** — `dashboard_summary`, `list_items`, `get_item`, `stock_levels`,
   `list_customers`, `list_suppliers`, `sales_history`, `sale_detail`,
   `list_purchases`, `reports_summary`, `list_repairs`, `partner_jobs`,
   `list_wallets`, `biller_balances`, `biller_audit`, `credit_balances`,
-  `staff_list`, `branches`, `list_categories`.
-- **Write (15)** — `create_item`, `update_item`, `adjust_stock`,
+  `staff_list`, `branches`, `list_categories`, plus:
+  - `list_income_expense` — income/expense entries (the list side of
+    `record_income` / `record_expense`).
+  - `list_payables` — supplier payables with remaining balances (find the
+    `payableId` for `pay_supplier` here).
+  - `best_selling_items` — best sellers by quantity/revenue for a range.
+  - `purchase_detail` — one purchase with its lines, IMEIs and due date.
+  - `wallet_ledger` — movements in one wallet.
+  - `get_repair` — one repair job in full.
+  - `lookup_imei` — find a serial/IMEI across stock, sales and purchases.
+  - `list_credit_records` — individual credit records with their ids (the
+    `receivableId` `collect_credit` accepts), not just per-customer totals.
+  - `list_audit_logs` — the audit trail, including MCP writes (`mcp.<tool>`).
+  - `list_pawns` — pawn tickets (status, overdue filter, principal/due date).
+  - `money_service_summary` — money-transfer/cash-out totals by kind plus the
+    transactions.
+  - `daily_close_status` — per-branch daily-close state for a date
+    (`NOT_STARTED` when a branch has no close record yet).
+  - `list_stock_counts` — stocktakes with line/counted-line counts.
+  - `list_part_orders` — spare-part orders (TODO / ORDERED / RECEIVED).
+  - `attendance_summary` — attendance day counts by status and per staff
+    member (names and counts only).
+  - `payroll_summary` — payroll totals/counts for a month, outstanding
+    advances and bonuses. Aggregates only: no individual's salary, national
+    ID, date of birth or pay account.
+  - `list_stock_transfers` — branch-to-branch transfers with lines and value.
+  - `list_trade_ins` — second-hand phones bought in, with each unit's IMEI
+    and QC state.
+- **Write (17)** — `create_item`, `update_item`, `adjust_stock`,
   `create_customer`, `update_customer`, `create_supplier`, `record_expense`,
   `record_income`, `create_repair`, `update_repair_status`,
   `partner_job_update`, `wallet_transfer`, `wallet_adjust` (destructive),
-  `biller_topup`, `purchase_create`.
+  `biller_topup`, `purchase_create`, plus:
+  - `pay_supplier` — pay a supplier, reducing the payable (unlike
+    `record_expense` with `supplierId`, which only tags an expense). By
+    `payableId`, or by `supplierId` + amount applied to the oldest open
+    payables first.
+  - `pay_repair` — collect a repair payment without delivering the job
+    (full balance by default, or a part payment).
 - **Sale (3)** — `create_sale` (idempotency `clientRef` required),
   `cancel_sale` (destructive), `collect_credit`.
 - **Import (2)** — `import_items_csv`, `import_customers_csv` (per-row report,
-  `dry_run` option, 1,000-row cap).
+  1,000-row cap). `dry_run` **defaults to true**: a call with no `dry_run`
+  only reports what would happen; pass `dry_run: false` explicitly to write.
+  Note item import **sets** stock to the file's count rather than adding to it.
 - **Export (5)** — `export_items_csv`, `export_sales_csv`,
   `export_customers_csv`, `export_stock_csv`, `export_report_csv`
   (5,000-row cap, truncation flagged).
+
+Print jobs/receipts deliberately have no MCP tool: they carry whole receipt
+HTML and are cleared after a day, so there is nothing useful to read back.
+
+### Pagination
+
+List tools take `limit` (default 50, max 200) and `offset` (default 0), and
+report `total`, `offset`, `limit`, `hasMore` and `nextOffset` in the result.
+To read everything, repeat the call with `offset` set to the previous
+`nextOffset` until `hasMore` is false. (`payroll_summary` is aggregates only,
+so it does not paginate.)
+
+### Contacts and branches
+
+A token limited to some branches still sees contacts with **no branch**
+(`branchId` null — they belong to the whole business), matching the CSV
+exports; the same rule applies to other branch-null records such as money
+service entries. `list_customers` includes **DEBTOR** contacts as well as
+CUSTOMER ones, so people who owe credit are findable there.
+
+### Naming
+
+The flag for including inactive rows is `include_inactive` (default false)
+everywhere; the camelCase `includeInactive` is accepted as an alias where it
+was used before (e.g. `export_items_csv`, whose default is still true).
+
+### Write safety: idempotency and confirmation
+
+- **Idempotency:** `create_sale` requires `clientRef`. Other writes accept an
+  optional `clientRef`: repeating a call with the same `clientRef` returns
+  the original result with `idempotent: true` instead of writing twice. Use a
+  fresh `clientRef` (e.g. a UUID) per distinct operation — reusing one for a
+  different operation returns the first operation's result.
+- **Confirmation gates:** destructive tools (`wallet_adjust`, `cancel_sale`,
+  `wallet_transfer`, `adjust_stock`, and the imports when they actually
+  write) require `"confirm": true` after explaining the change to the user,
+  unless the token has `admin`.
+- Every write is audit-logged as `mcp.<tool>` and can be read back with
+  `list_audit_logs`.
+
+### Errors
+
+A tool that fails for a known reason returns a plain message (e.g. "Give id
+or code (SKU/barcode)"). An unexpected failure returns the error name, a
+Prisma error code when there is one (e.g. `[P2022]`), and the message with
+secrets/tokens/passwords redacted and stack traces removed — enough to see
+*why* it failed without leaking credentials. The full error is logged
+server-side. The Bot API returns the same sanitized detail in its
+`error.message` with status 500.
 
 Money amounts in tool arguments and results are in **currency units** (e.g. MMK kyat), not minor units, unless a tool's description
 says otherwise — e.g. `1500` is 1,500 kyat.
@@ -232,9 +318,10 @@ token; only give `sale` to a bot that really rings up sales.
 
 ## For developers
 
-- Core: `src/lib/mcp/` — `types.ts` (contract), `auth.ts` (token hashing, auth,
-  rate limit), `server.ts` (JSON-RPC dispatch), `readTools.ts` / `writeTools.ts`
-  (the tool registry).
+- Core: `src/lib/mcp/` — `types.ts` (contract, incl. `safeErrorDetail`),
+  `auth.ts` (token hashing, auth, rate limit), `server.ts` (JSON-RPC dispatch),
+  `readTools.ts` / `extraReadTools.ts` / `writeTools.ts` (the tool registry),
+  `bot.ts` (the REST Bot API).
 - Route: `src/app/api/mcp/route.ts`; token management:
   `src/app/api/v1/mcp-tokens/` (`settings.manage`); model `McpToken` in
   `prisma/schema.prisma`.
@@ -250,4 +337,5 @@ token; only give `sale` to a bot that really rings up sales.
   access token plus a rotating 30-day refresh token; `/oauth/revoke` revokes
   either. Codes are single-use (5 min); only SHA-256 hashes are stored; grants
   are audit-logged. Models: `McpOAuthClient`, `McpOAuthCode`, `McpOAuthRefresh`.
-- Tests: `tests/mcpServer.test.ts`, `tests/mcpOauth.test.ts`.
+- Tests: `tests/mcpServer.test.ts`, `tests/mcpOauth.test.ts`,
+  `tests/mcpReview.test.ts` (error sanitization, extra tools, pagination).
