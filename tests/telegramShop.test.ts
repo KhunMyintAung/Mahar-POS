@@ -296,7 +296,7 @@ describe("AI answers on the shop's Telegram bot", () => {
 
   it("sends a staff member's typed answer to the customer, and hands their reply back to staff", async () => {
     await staffReply("owner", "b1", "Aung", "555", "ရှိပါတယ်ခင်ဗျ");
-    expect(last().text).toBe("💬 ဆိုင်မှ: ရှိပါတယ်ခင်ဗျ");
+    expect(last().text).toBe("ဆိုင်မှ: ရှိပါတယ်ခင်ဗျ");
     expect(JSON.parse(mocks.session!.data).humanUntil).toBeGreaterThan(Date.now());
     mocks.ai = async () => { throw new Error("the AI must keep out while staff have the chat"); };
     await say("ဘယ်လောက်လဲ");
@@ -332,11 +332,36 @@ describe("AI answers on the shop's Telegram bot", () => {
     await say("/start");
     expect(mocks.logs).toHaveLength(1);
     expect(mocks.logs[0]).toContain("Customer Bot · Ko @koaung");
-    expect(mocks.logs[0]).toContain("👤 /start");
-    expect(mocks.logs[0]).toContain("🤖 🙏 Mahar Shwe");
-    const tapped = conversationLog({ update_id: 1, callback_query: { id: "q", from, data: "s:rv", message: { message_id: 1, chat, reply_markup: { inline_keyboard: [[{ text: "🔧 စစ်ရန်", callback_data: "s:rv" }]] } } } }, ["a key ss://abc@1.2.3.4:5/?x"]);
-    expect(tapped).toContain("👆 🔧 စစ်ရန်");
+    expect(mocks.logs[0]).toContain("ဖောက်သည်: /start");
+    expect(mocks.logs[0]).toContain("Bot: Mahar Shwe");
+    const tapped = conversationLog({ update_id: 1, callback_query: { id: "q", from, data: "s:rv", message: { message_id: 1, chat, reply_markup: { inline_keyboard: [[{ text: "စစ်ရန်", callback_data: "s:rv" }]] } } } }, ["a key ss://abc@1.2.3.4:5/?x"]);
+    expect(tapped).toContain("ခလုတ်: စစ်ရန်");
     expect(tapped).not.toContain("abc@");
-    expect(tapped).toContain("VPN Key");
+    expect(tapped).toContain("[redacted VPN key]");
+  });
+
+  it("logs a voice note with sender, Yangon time and length, says it cannot transcribe, and keeps the step", async () => {
+    await tap("s:rv");
+    mocks.logs = []; mocks.sent = [];
+    await handleCustomerUpdate(
+      { update_id: 2, message: { message_id: 2, chat, from, date: 1797737939, voice: { file_id: "v1", duration: 12 } } },
+      "owner", "555",
+    );
+    expect(last().text).toContain("စာအဖြစ် မပြောင်းနိုင်ပါ");
+    expect(mocks.logs).toHaveLength(1);
+    expect(mocks.logs[0]).toContain("Ko @koaung (id 555) · 2026-12-20 10:08:59 Asia/Yangon");
+    expect(mocks.logs[0]).toContain("အသံမက်ဆေ့ချ် (12 စက္ကန့်)");
+    expect(mocks.logs[0]).toContain("စာအဖြစ် မပြောင်းထားပါ");
+    // Still waiting for the voucher number the voice note interrupted.
+    expect(JSON.parse(mocks.session!.data).step).toBe("rv");
+  });
+
+  it("never logs a secret the customer typed", async () => {
+    mocks.logs = [];
+    await say("my key is sk-1234567890abcdef password: hunter2");
+    expect(mocks.logs).toHaveLength(1);
+    expect(mocks.logs[0]).not.toContain("sk-1234");
+    expect(mocks.logs[0]).not.toContain("hunter2");
+    expect(mocks.logs[0]).toContain("[redacted API key]");
   });
 });

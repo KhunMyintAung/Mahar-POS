@@ -1,8 +1,16 @@
 import { prisma, Tx } from "./prisma";
+import { isSecretField, redactSecrets } from "./redact";
 
 function safeJson(v: unknown): string | undefined {
   if (v === undefined || v === null) return undefined;
-  return JSON.stringify(v, (_k, val) => (typeof val === "bigint" ? val.toString() : val));
+  // An audit row is read back by people: a caller that hands over a whole record must
+  // not store its password, token or key in it, whatever shape the value takes.
+  return JSON.stringify(v, (k, val) => {
+    if (k && isSecretField(k) && val !== undefined && val !== null && typeof val !== "boolean") return "[redacted]";
+    if (typeof val === "bigint") return val.toString();
+    if (typeof val === "string") return redactSecrets(val);
+    return val;
+  });
 }
 
 export async function audit(
@@ -33,7 +41,7 @@ export async function audit(
       resourceId: entry.resourceId,
       before: safeJson(entry.before),
       after: safeJson(entry.after),
-      reason: entry.reason,
+      reason: entry.reason ? redactSecrets(entry.reason) : entry.reason,
       ip: entry.ip,
       userAgent: entry.userAgent?.slice(0, 300),
     },

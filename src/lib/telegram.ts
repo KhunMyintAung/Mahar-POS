@@ -10,6 +10,8 @@
 // token as an explicit argument instead.
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { shopZone } from "./dates";
+import { redactSecrets } from "./redact";
 
 const tokenContext = new AsyncLocalStorage<string>();
 
@@ -24,6 +26,38 @@ export async function withTranscript<T>(chatId: string, fn: () => Promise<T>): P
 function keep(chatId: string, text: string) {
   const store = transcriptContext.getStore();
   if (store && store.chatId === chatId && text) store.lines.push(text);
+}
+
+/** Telegram sends an update again when it does not hear back in time, and the same
+ *  update_id can arrive twice. The first delivery claims it; a repeat inside the hour
+ *  is dropped, so an order, an AI answer or a log line is never made twice from one
+ *  message. In memory, like the AI rate limit: one server runs the bot. A malformed
+ *  update (no usable id) is never dropped on this account. */
+const seenUpdates = new Map<string, number>();
+const UPDATE_TTL_MS = 60 * 60_000;
+export function claimTelegramUpdate(ownerUserId: string, updateId: number, now = Date.now()): boolean {
+  if (!Number.isFinite(updateId)) return true;
+  const key = `${ownerUserId}:${updateId}`;
+  const seenAt = seenUpdates.get(key);
+  if (seenAt !== undefined && now - seenAt < UPDATE_TTL_MS) return false;
+  seenUpdates.set(key, now);
+  if (seenUpdates.size > 10_000) {
+    for (const [k, at] of seenUpdates) if (now - at >= UPDATE_TTL_MS) seenUpdates.delete(k);
+  }
+  return true;
+}
+
+/** A log timestamp on the shop's clock — Asia/Yangon unless the shop set another zone
+ *  (the webhook runs inside inShopZone), named so a reader never has to guess. */
+export function logTimestamp(at: Date): string {
+  const zone = shopZone();
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone, hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(at);
+  const v = (type: string) => parts.find((x) => x.type === type)?.value ?? "";
+  return `${v("year")}-${v("month")}-${v("day")} ${v("hour")}:${v("minute")}:${v("second")} ${zone}`;
 }
 
 /** Run `fn` with `token` as the active bot for any sendMessage/etc. calls inside it. */
@@ -50,7 +84,7 @@ async function call<T = unknown>(token: string, method: string, payload: Record<
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const data = await res.json();
-  if (!data.ok) throw new Error(data.description ?? `${method} failed`);
+  if (!data.ok) throw new Error(redactSecrets(String(data.description ?? `${method} failed`)));
   return data.result as T;
 }
 
@@ -62,7 +96,7 @@ async function callBestEffort<T = unknown>(method: string, payload: Record<strin
   try {
     return await call<T>(activeToken(), method, payload);
   } catch (e) {
-    console.error(`[telegram] ${method} failed:`, e instanceof Error ? e.message : e);
+    console.error(`[telegram] ${method} failed:`, redactSecrets(e instanceof Error ? e.message : String(e)));
     return undefined;
   }
 }
@@ -106,13 +140,15 @@ export async function sendMessage(
   text: string,
   opts?: { replyMarkup?: ReplyMarkup; parseMode?: "Markdown" | "HTML" }
 ) {
-  keep(chatId, text);
-  return callBestEffort("sendMessage", {
+  const sent = await callBestEffort("sendMessage", {
     chat_id: chatId,
     text,
     reply_markup: opts?.replyMarkup,
     parse_mode: opts?.parseMode,
   });
+  // The log says what the bot said, so only a send Telegram accepted is kept.
+  if (sent !== undefined) keep(chatId, text);
+  return sent;
 }
 
 /** Forward an image by file_id. The slip stays on Telegram's servers — we store the id,
@@ -122,12 +158,14 @@ export async function sendPhoto(
   fileId: string,
   opts?: { caption?: string; replyMarkup?: { inline_keyboard: InlineButton[][] } }
 ) {
-  return callBestEffort("sendPhoto", {
+  const sent = await callBestEffort("sendPhoto", {
     chat_id: chatId,
     photo: fileId,
     caption: opts?.caption,
     reply_markup: opts?.replyMarkup,
   });
+  if (sent !== undefined) keep(chatId, opts?.caption ? `[photo] ${opts.caption}` : "[photo]");
+  return sent;
 }
 
 /** An image made here (a QR code), uploaded with the message rather than sent by file_id. */
@@ -136,7 +174,6 @@ export async function sendPhotoFile(
   png: Buffer,
   opts?: { caption?: string; replyMarkup?: { inline_keyboard: InlineButton[][] } }
 ) {
-  keep(chatId, `📷 ${opts?.caption ?? ""}`.trim());
   try {
     const form = new FormData();
     form.set("chat_id", chatId);
@@ -147,10 +184,11 @@ export async function sendPhotoFile(
       method: "POST", body: form, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     const data = await res.json();
-    if (!data.ok) throw new Error(data.description ?? "sendPhoto failed");
+    if (!data.ok) throw new Error(redactSecrets(String(data.description ?? "sendPhoto failed")));
+    keep(chatId, opts?.caption ? `[photo] ${opts.caption}` : "[photo]");
     return data.result;
   } catch (e) {
-    console.error("[telegram] sendPhoto (upload) failed:", e instanceof Error ? e.message : e);
+    console.error("[telegram] sendPhoto (upload) failed:", redactSecrets(e instanceof Error ? e.message : String(e)));
     return undefined;
   }
 }
@@ -160,12 +198,14 @@ export async function sendDocument(
   fileId: string,
   opts?: { caption?: string; replyMarkup?: { inline_keyboard: InlineButton[][] } }
 ) {
-  return callBestEffort("sendDocument", {
+  const sent = await callBestEffort("sendDocument", {
     chat_id: chatId,
     document: fileId,
     caption: opts?.caption,
     reply_markup: opts?.replyMarkup,
   });
+  if (sent !== undefined) keep(chatId, opts?.caption ? `[document] ${opts.caption}` : "[document]");
+  return sent;
 }
 
 /** "typing…" at the top of the chat while the bot works on a reply. It clears itself on
@@ -213,6 +253,9 @@ export interface TgPhotoSize {
 }
 export interface TgMessage {
   message_id: number;
+  /** When Telegram received it, Unix seconds. Absent on a button's original message
+   *  for the tap itself, so a callback log uses the time it was handled. */
+  date?: number;
   /** "private" for a one-to-one chat; groups and channels say so. */
   chat: { id: number; type?: string };
   from?: TgUser;
@@ -222,6 +265,14 @@ export interface TgMessage {
   photo?: TgPhotoSize[];
   /** A slip sent as a file rather than a photo. */
   document?: { file_id: string; mime_type?: string; file_name?: string };
+  /** A voice note. The bot cannot transcribe it; it is named in the log with its
+   *  length and the sender is asked to type instead. */
+  voice?: { file_id: string; duration: number; mime_type?: string };
+  audio?: { file_id: string; duration: number; mime_type?: string; title?: string; performer?: string };
+  video_note?: { file_id: string; duration: number };
+  video?: { file_id: string; duration?: number };
+  animation?: { file_id: string };
+  sticker?: { file_id: string; emoji?: string };
   /** The buttons under a message the bot sent, as they come back with a button press. */
   reply_markup?: { inline_keyboard?: { text: string; callback_data?: string }[][] };
 }
@@ -235,6 +286,23 @@ export interface TgUpdate {
   update_id: number;
   message?: TgMessage;
   callback_query?: TgCallbackQuery;
+}
+
+export type NonTextKind = "voice" | "audio" | "video_note" | "video" | "animation" | "sticker" | "photo" | "document" | "other";
+
+/** What a message with no text actually is, for the reply that asks for typing and for
+ *  the log line that records it. Null when the message carries text. */
+export function nonTextKind(message?: TgMessage): { kind: NonTextKind; duration?: number } | null {
+  if (!message || message.text) return null;
+  if (message.voice) return { kind: "voice", duration: message.voice.duration };
+  if (message.audio) return { kind: "audio", duration: message.audio.duration };
+  if (message.video_note) return { kind: "video_note", duration: message.video_note.duration };
+  if (message.video) return { kind: "video", duration: message.video.duration };
+  if (message.animation) return { kind: "animation" };
+  if (message.sticker) return { kind: "sticker" };
+  if (message.photo) return { kind: "photo" };
+  if (message.document) return { kind: "document" };
+  return { kind: "other" };
 }
 
 /** A message straight to one chat with an explicit token, throwing on failure — for the

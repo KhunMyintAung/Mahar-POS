@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
-import { answerCallbackQuery, btn, keyboard, linkBtn, sendChatAction, sendDocument, sendMessage, sendPhoto, withTranscript, type InlineButton, type TgMessage, type TgUpdate, type TgUser } from "./telegram";
+import { answerCallbackQuery, btn, keyboard, linkBtn, logTimestamp, nonTextKind, sendChatAction, sendDocument, sendMessage, sendPhoto, withTranscript, type InlineButton, type TgMessage, type TgUpdate, type TgUser } from "./telegram";
+import { redactSecrets } from "./redact";
 import { notifyReportTargets } from "./telegramReports";
 import { loadAiKey } from "./aiKey";
 import { askAgent, AiError, type ChatTurn } from "./aiAgent";
@@ -30,7 +31,7 @@ import { appRows, loadVpnPayment, loadVpnPlans, notifyVpnWaiting, placeVpnOrder,
 
 const PAGE = 8;
 const appUrl = () => (process.env.APP_URL ?? "https://app.maharpos.shop").replace(/\/+$/, "");
-const CLOSED = `မင်္ဂလာပါ 🙏
+const CLOSED = `မင်္ဂလာပါ
 
 ဤ bot မှတစ်ဆင့် ဝန်ဆောင်မှု မရှိပါ။ ဆိုင်သို့ တိုက်ရိုက် ဆက်သွယ်ပါ။`;
 
@@ -142,13 +143,13 @@ function cartCount(state: State) {
 function homeButtons(ctx: Ctx, state: State): InlineButton[][] {
   const rows: InlineButton[][] = [];
   // Repairs and the shop's address are answered when asked (typed), not offered as buttons.
-  if (ctx.partsOn) rows.push([btn("📱 ဖုန်းမှန် / Parts ဈေးမေးရန်", "s:part")]);
-  if (ctx.topups.length > 0) rows.push([btn("💎 Game ဖြည့်ရန် (ML / PUBG)", "s:tus")]);
-  if (ctx.vpn.length > 0) rows.push([btn("🔐 VPN ဝယ်ရန်", "s:vps"), btn("🔑 ကျွန်ုပ်၏ VPN", "s:vpk")]);
+  if (ctx.partsOn) rows.push([btn("ဖုန်းမှန် / Parts ဈေးမေးရန်", "s:part")]);
+  if (ctx.topups.length > 0) rows.push([btn("Game ဖြည့်ရန် (ML / PUBG)", "s:tus")]);
+  if (ctx.vpn.length > 0) rows.push([btn("VPN ဝယ်ရန်", "s:vps"), btn("ကျွန်ုပ်၏ VPN", "s:vpk")]);
   if (ctx.shop) {
-    rows.push([btn("🛍 ပစ္စည်းအမျိုးအစားများ", "s:cats")]);
-    rows.push([btn(`🛒 ခြင်းတောင်း (${cartCount(state)})`, "s:cart")]);
-    rows.push([linkBtn("🌐 Online Shop ဖွင့်ရန်", `${appUrl()}/shop/${ctx.shop.slug}`)]);
+    rows.push([btn("ပစ္စည်းအမျိုးအစားများ", "s:cats")]);
+    rows.push([btn(`ခြင်းတောင်း (${cartCount(state)})`, "s:cart")]);
+    rows.push([linkBtn("Online Shop ဖွင့်ရန်", `${appUrl()}/shop/${ctx.shop.slug}`)]);
   }
   return rows;
 }
@@ -158,32 +159,32 @@ const shopPhone = (ctx: Ctx) => ctx.cfg.phone.trim() || ctx.business.phone || ""
 async function home(chatId: string, ctx: Ctx, state: State) {
   const b = ctx.business;
   await sendMessage(chatId, [
-    `🙏 ${b.name} မှ ကြိုဆိုပါတယ်`,
+    `${b.name} မှ ကြိုဆိုပါတယ်`,
     "",
-    ...(ctx.repairOn ? ["🔧 ပြင်ထားတဲ့ ဖုန်း ပြီးမပြီး Voucher နံပါတ် (ဥပမာ MS0012) ရိုက်ပို့ပြီး စစ်လို့ ရပါတယ်။"] : []),
-    ...(ctx.partsOn ? ["📱 ဖုန်းမှန်၊ Battery စတဲ့ ပစ္စည်းဈေး မေးလို့ ရပါတယ်။"] : []),
-    ...(ctx.topups.length > 0 ? ["💎 ML Diamond၊ PUBG UC ဖြည့်လို့ ရပါတယ်။"] : []),
-    ...(ctx.vpn.length > 0 ? ["🔐 VPN Key ဝယ်လို့ ရပါတယ်။ ငွေလွှဲ Screenshot ပို့ပြီး ဆိုင်က စစ်တာနဲ့ Key ရပါမယ်။"] : []),
-    ...(ctx.cfg.aiCustomers ? ["💬 မေးချင်တာကို စာရိုက်ပြီး မေးလို့ ရပါတယ်။"] : []),
+    ...(ctx.repairOn ? ["ပြင်ထားတဲ့ ဖုန်း ပြီးမပြီး Voucher နံပါတ် (ဥပမာ MS0012) ရိုက်ပို့ပြီး စစ်လို့ ရပါတယ်။"] : []),
+    ...(ctx.partsOn ? ["ဖုန်းမှန်၊ Battery စတဲ့ ပစ္စည်းဈေး မေးလို့ ရပါတယ်။"] : []),
+    ...(ctx.topups.length > 0 ? ["ML Diamond၊ PUBG UC ဖြည့်လို့ ရပါတယ်။"] : []),
+    ...(ctx.vpn.length > 0 ? ["VPN Key ဝယ်လို့ ရပါတယ်။ ငွေလွှဲ Screenshot ပို့ပြီး ဆိုင်က စစ်တာနဲ့ Key ရပါမယ်။"] : []),
+    ...(ctx.cfg.aiCustomers ? ["မေးချင်တာကို စာရိုက်ပြီး မေးလို့ ရပါတယ်။"] : []),
     ...(ctx.shop ? [
-      "🛍 ပစ္စည်းများကို ကြည့်ပြီး ဒီမှာပဲ မှာယူနိုင်ပါတယ်။",
-      "🔍 ရှာချင်တာကို စာရိုက်ပို့လိုက်ပါ (ဥပမာ - iPhone, charger)။",
+      "ပစ္စည်းများကို ကြည့်ပြီး ဒီမှာပဲ မှာယူနိုင်ပါတယ်။",
+      "ရှာချင်တာကို စာရိုက်ပို့လိုက်ပါ (ဥပမာ - iPhone, charger)။",
     ] : []),
   ].join("\n"), { replyMarkup: keyboard(homeButtons(ctx, state)) });
 }
 
-const BACK_HOME: InlineButton[] = [btn("🏠 ပင်မ", "s:home")];
+const BACK_HOME: InlineButton[] = [btn("ပင်မ", "s:home")];
 
 async function showInfo(chatId: string, ctx: Ctx) {
   const b = ctx.business;
   const map = shopMapHref(ctx.cfg.mapUrl, b.latitude, b.longitude, b.address);
   const rows: InlineButton[][] = [];
-  if (map) rows.push([linkBtn("🗺 မြေပုံ ဖွင့်ရန်", map)]);
+  if (map) rows.push([linkBtn("မြေပုံ ဖွင့်ရန်", map)]);
   rows.push(BACK_HOME);
   await sendMessage(chatId, [
-    `🏪 ${b.name}`,
-    ...(shopPhone(ctx) ? [`📞 ${shopPhone(ctx)}`] : []),
-    ...(b.address ? [`📍 ${b.address}`] : []),
+    b.name,
+    ...(shopPhone(ctx) ? [`ဖုန်း: ${shopPhone(ctx)}`] : []),
+    ...(b.address ? [`လိပ်စာ: ${b.address}`] : []),
   ].join("\n"), { replyMarkup: keyboard(rows) });
 }
 
@@ -196,7 +197,7 @@ const TYPED_VOUCHER = /^[A-Za-z]{2,4}[\s-]?\d{3,8}$/;
 
 async function askVoucher(chatId: string, state: State) {
   state.step = "rv";
-  await sendMessage(chatId, "🔧 Voucher နံပါတ် ရိုက်ပို့ပေးပါ (ဥပမာ MS0012)။\nဆိုင်က ပေးထားတဲ့ Voucher ပေါ်မှာ ပါပါတယ်။", {
+  await sendMessage(chatId, "Voucher နံပါတ် ရိုက်ပို့ပေးပါ (ဥပမာ MS0012)။\nဆိုင်က ပေးထားတဲ့ Voucher ပေါ်မှာ ပါပါတယ်။", {
     replyMarkup: keyboard([BACK_HOME]),
   });
 }
@@ -209,7 +210,7 @@ async function takeVoucher(chatId: string, state: State, text: string) {
   }
   state.rv = typed;
   state.step = "rp";
-  await sendMessage(chatId, "📞 Voucher ဖွင့်တုန်းက ပေးထားတဲ့ ဖုန်းနံပါတ်ရဲ့ နောက်ဆုံး ဂဏန်း ၄ လုံး ရိုက်ပေးပါ။", {
+  await sendMessage(chatId, "Voucher ဖွင့်တုန်းက ပေးထားတဲ့ ဖုန်းနံပါတ်ရဲ့ နောက်ဆုံး ဂဏန်း ၄ လုံး ရိုက်ပေးပါ။", {
     replyMarkup: keyboard([BACK_HOME]),
   });
 }
@@ -240,15 +241,15 @@ async function checkRepair(chatId: string, ctx: Ctx, state: State, ownerUserId: 
   state.step = "browse";
   const job = await lookupRepair(ctx, chatId, state.rv ?? "", digits);
   if (job === "limited") {
-    await sendMessage(chatId, "⏳ စစ်တာ များနေပါတယ်။ တစ်နာရီလောက် နေမှ ပြန်စစ်ပါ။", { replyMarkup: keyboard([BACK_HOME]) });
+    await sendMessage(chatId, "စစ်တာ များနေပါတယ်။ တစ်နာရီလောက် နေမှ ပြန်စစ်ပါ။", { replyMarkup: keyboard([BACK_HOME]) });
     return;
   }
   if (!job) {
     await sendMessage(chatId, [
-      "❌ Voucher နံပါတ် နဲ့ ဖုန်းနံပါတ် မကိုက်ပါ။",
+      "Voucher နံပါတ် နဲ့ ဖုန်းနံပါတ် မကိုက်ပါ။",
       "Voucher ပေါ်က နံပါတ်နဲ့ ဆိုင်ကို ပေးထားတဲ့ ဖုန်းနံပါတ်ကို ပြန်စစ်ပေးပါ။",
-      ...(shopPhone(ctx) ? ["", `မရရင် ဆိုင်ကို ဖုန်းဆက်ပါ 📞 ${shopPhone(ctx)}`] : []),
-    ].join("\n"), { replyMarkup: keyboard([[btn("🔁 ပြန်စစ်မည်", "s:rv")], BACK_HOME]) });
+      ...(shopPhone(ctx) ? ["", `မရရင် ဆိုင်ကို ဖုန်းဆက်ပါ ${shopPhone(ctx)}`] : []),
+    ].join("\n"), { replyMarkup: keyboard([[btn("ပြန်စစ်မည်", "s:rv")], BACK_HOME]) });
     return;
   }
   state.rv = undefined;
@@ -256,17 +257,17 @@ async function checkRepair(chatId: string, ctx: Ctx, state: State, ownerUserId: 
   if (waiting) await watchRepair(job.id, ownerUserId, chatId);
   const token = trackToken(job.id);
   const rows: InlineButton[][] = [];
-  if (token) rows.push([linkBtn("📄 အသေးစိတ် ကြည့်ရန်", `${appUrl()}/track/${token}`)]);
-  rows.push([btn("🔧 နောက်တစ်ခု စစ်မည်", "s:rv")], BACK_HOME);
+  if (token) rows.push([linkBtn("အသေးစိတ် ကြည့်ရန်", `${appUrl()}/track/${token}`)]);
+  rows.push([btn("နောက်တစ်ခု စစ်မည်", "s:rv")], BACK_HOME);
   await sendMessage(chatId, [
     repairCardText(job, ctx.business.currency),
-    ...(waiting ? ["", "🔔 အခြေအနေ ပြောင်းတာနဲ့ ဒီ Bot ကနေ အသိပေးပါမယ်။"] : []),
+    ...(waiting ? ["", "အခြေအနေ ပြောင်းတာနဲ့ ဒီ Bot ကနေ အသိပေးပါမယ်။"] : []),
   ].join("\n"), { replyMarkup: keyboard(rows) });
 }
 
 async function askPart(chatId: string, state: State) {
   state.step = "part";
-  await sendMessage(chatId, "📱 ဖုန်း Model နဲ့ လိုတဲ့ ပစ္စည်းကို ရိုက်ပို့ပေးပါ။\nဥပမာ - iPhone 11 မှန်၊ A54 battery၊ Redmi Note 9 အားသွင်းပေါက်", {
+  await sendMessage(chatId, "ဖုန်း Model နဲ့ လိုတဲ့ ပစ္စည်းကို ရိုက်ပို့ပေးပါ။\nဥပမာ - iPhone 11 မှန်၊ A54 battery၊ Redmi Note 9 အားသွင်းပေါက်", {
     replyMarkup: keyboard([BACK_HOME]),
   });
 }
@@ -281,7 +282,7 @@ const isPartQuestion = (text: string) => {
 
 async function quoteParts(chatId: string, ctx: Ctx, state: State, text: string, from?: { first_name: string; username?: string }) {
   const q = text.slice(0, 60);
-  const again: InlineButton[][] = [[btn("🔍 နောက်တစ်ခု မေးမည်", "s:part")], BACK_HOME];
+  const again: InlineButton[][] = [[btn("နောက်တစ်ခု မေးမည်", "s:part")], BACK_HOME];
   if (partQuery(q).model.length === 0) {
     await sendMessage(chatId, "ဖုန်း Model ကို ထည့်ရိုက်ပေးပါ (ဥပမာ - iPhone 11 မှန်)။", { replyMarkup: keyboard([BACK_HOME]) });
     return;
@@ -297,16 +298,16 @@ async function quoteParts(chatId: string, ctx: Ctx, state: State, text: string, 
   if (ctx.ownerChatId && allowOrder(`ask:${ctx.business.id}:${chatId}`, 3, 30 * 60_000)) {
     const who = [from?.first_name, from?.username ? `@${from.username}` : ""].filter(Boolean).join(" ");
     await sendMessage(ctx.ownerChatId, [
-      "❓ Customer က ပစ္စည်းဈေး မေးထားပါတယ် (စာရင်းထဲ မရှိ)",
+      "Customer က ပစ္စည်းဈေး မေးထားပါတယ် (စာရင်းထဲ မရှိ)",
       `"${q}"`,
-      ...(who ? [`👤 ${who}`] : []),
+      ...(who ? [`ဖောက်သည်: ${who}`] : []),
     ].join("\n"), { replyMarkup: replyButtons(chatId, from) });
   }
   await sendMessage(chatId, [
-    `🔍 "${q}"`,
+    `"${q}"`,
     "",
     "စာရင်းထဲမှာ မတွေ့ပါ။ ဆိုင်ကို အသိပေးထားပါတယ်။",
-    ...(shopPhone(ctx) ? [`အမြန်သိချင်ရင် ဖုန်းဆက်ပါ 📞 ${shopPhone(ctx)}`] : []),
+    ...(shopPhone(ctx) ? [`အမြန်သိချင်ရင် ဖုန်းဆက်ပါ ${shopPhone(ctx)}`] : []),
   ].join("\n"), { replyMarkup: keyboard(again) });
 }
 
@@ -315,7 +316,7 @@ async function quoteParts(chatId: string, ctx: Ctx, state: State, text: string, 
 async function list(chatId: string, shop: Shop, items: Item[], title: string, base: string, page: number) {
   if (items.length === 0) {
     await sendMessage(chatId, `${title}\n\nမတွေ့ပါ။ တခြားစကားလုံးနဲ့ ရှာကြည့်ပါ။`, {
-      replyMarkup: keyboard([[btn("🛍 အမျိုးအစားများ", "s:cats"), btn("🏠 ပင်မ", "s:home")]]),
+      replyMarkup: keyboard([[btn("အမျိုးအစားများ", "s:cats"), btn("ပင်မ", "s:home")]]),
     });
     return;
   }
@@ -325,26 +326,26 @@ async function list(chatId: string, shop: Shop, items: Item[], title: string, ba
     btn(`${itemName(i)} · ${price(shop, i.price)}${i.stock > 0 ? "" : " (ကုန်)"}`.slice(0, 60), `s:item:${i.id}`),
   ]);
   const nav: InlineButton[] = [];
-  if (p > 0) nav.push(btn("⬅️", `${base}:${p - 1}`));
-  if (p < pages - 1) nav.push(btn("➡️", `${base}:${p + 1}`));
+  if (p > 0) nav.push(btn("←", `${base}:${p - 1}`));
+  if (p < pages - 1) nav.push(btn("→", `${base}:${p + 1}`));
   if (nav.length) rows.push(nav);
-  rows.push([btn("🏠 ပင်မ", "s:home"), btn("🛒 ခြင်းတောင်း", "s:cart")]);
+  rows.push([btn("ပင်မ", "s:home"), btn("ခြင်းတောင်း", "s:cart")]);
   await sendMessage(chatId, `${title} (${items.length})${pages > 1 ? ` · ${p + 1}/${pages}` : ""}`, { replyMarkup: keyboard(rows) });
 }
 
 async function showItem(chatId: string, shop: Shop, state: State, item: Item) {
   const caption = [
-    `📦 ${itemName(item)}`,
-    `💰 ${price(shop, item.price)}`,
-    item.stock > 0 ? "✅ လက်ကျန် ရှိပါတယ်" : "❌ လောလောဆယ် ကုန်နေပါတယ်",
+    itemName(item),
+    `ဈေးနှုန်း: ${price(shop, item.price)}`,
+    item.stock > 0 ? "လက်ကျန် ရှိပါတယ်" : "လောလောဆယ် ကုန်နေပါတယ်",
     ...(item.description ? ["", item.description.slice(0, 700)] : []),
   ].join("\n");
   const inCart = state.cart[item.id] ?? 0;
   const rows: InlineButton[][] = [];
   // A game top-up goes to a game ID and is paid first, never through the cart.
-  if (isTopup(item)) rows.push([btn("💎 ဖြည့်မည်", `s:tu:${item.id}`)]);
-  else if (item.stock > 0) rows.push([btn(inCart ? `➕ ထပ်ထည့် (ခြင်းထဲ ${inCart})` : "➕ ခြင်းတောင်းထဲ ထည့်မည်", `s:add:${item.id}`)]);
-  rows.push([btn(`🛒 ခြင်းတောင်း (${cartCount(state)})`, "s:cart"), btn("🏠 ပင်မ", "s:home")]);
+  if (isTopup(item)) rows.push([btn("ဖြည့်မည်", `s:tu:${item.id}`)]);
+  else if (item.stock > 0) rows.push([btn(inCart ? `+ ထပ်ထည့် (ခြင်းထဲ ${inCart})` : "+ ခြင်းတောင်းထဲ ထည့်မည်", `s:add:${item.id}`)]);
+  rows.push([btn(`ခြင်းတောင်း (${cartCount(state)})`, "s:cart"), btn("ပင်မ", "s:home")]);
   if (item.images[0]) {
     await sendPhoto(chatId, `${appUrl()}/api/public/item-image/${item.images[0]}`, { caption, replyMarkup: keyboard(rows) });
   } else {
@@ -372,31 +373,31 @@ async function showCart(chatId: string, shop: Shop, state: State) {
   tidyCart(shop, state);
   const lines = cartLines(shop, state);
   if (lines.length === 0) {
-    await sendMessage(chatId, "🛒 ခြင်းတောင်းထဲမှာ ဘာမှ မရှိသေးပါ။", {
-      replyMarkup: keyboard([[btn("🛍 ပစ္စည်းအမျိုးအစားများ", "s:cats")], BACK_HOME]),
+    await sendMessage(chatId, "ခြင်းတောင်းထဲမှာ ဘာမှ မရှိသေးပါ။", {
+      replyMarkup: keyboard([[btn("ပစ္စည်းအမျိုးအစားများ", "s:cats")], BACK_HOME]),
     });
     return;
   }
   const total = lines.reduce((t, l) => t + l.item.price * BigInt(l.quantity), 0n);
   const rows: InlineButton[][] = lines.map((l) => [
-    btn("➖", `s:dec:${l.item.id}`),
+    btn("-", `s:dec:${l.item.id}`),
     btn(`${l.item.name} × ${l.quantity}`.slice(0, 40), `s:item:${l.item.id}`),
-    btn("➕", `s:inc:${l.item.id}`),
+    btn("+", `s:inc:${l.item.id}`),
   ]);
-  rows.push([btn("✅ မှာယူမည်", "s:checkout")]);
-  rows.push([btn("🛍 ဆက်ဝယ်မည်", "s:cats"), btn("🗑 ရှင်းမည်", "s:clear")]);
+  rows.push([btn("မှာယူမည်", "s:checkout")]);
+  rows.push([btn("ဆက်ဝယ်မည်", "s:cats"), btn("ရှင်းမည်", "s:clear")]);
   await sendMessage(chatId, [
-    "🛒 ခြင်းတောင်း",
+    "ခြင်းတောင်း",
     "",
-    ...lines.map((l) => `• ${itemName(l.item)} × ${l.quantity} = ${price(shop, l.item.price * BigInt(l.quantity))}`),
+    ...lines.map((l) => `- ${itemName(l.item)} × ${l.quantity} = ${price(shop, l.item.price * BigInt(l.quantity))}`),
     "",
-    `💰 စုစုပေါင်း: ${price(shop, total)}`,
+    `စုစုပေါင်း: ${price(shop, total)}`,
   ].join("\n"), { replyMarkup: keyboard(rows) });
 }
 
 async function askName(chatId: string, state: State) {
   state.step = "name";
-  await sendMessage(chatId, "👤 နာမည် ရိုက်ပို့ပေးပါ။", { replyMarkup: keyboard([[btn("❌ မလုပ်တော့ပါ", "s:cart")]]) });
+  await sendMessage(chatId, "နာမည် ရိုက်ပို့ပေးပါ။", { replyMarkup: keyboard([[btn("မလုပ်တော့ပါ", "s:cart")]]) });
 }
 
 async function confirm(chatId: string, shop: Shop, state: State) {
@@ -406,18 +407,18 @@ async function confirm(chatId: string, shop: Shop, state: State) {
   state.step = "browse";
   const total = lines.reduce((t, l) => t + l.item.price * BigInt(l.quantity), 0n);
   await sendMessage(chatId, [
-    "📝 အော်ဒါ စစ်ပေးပါ",
+    "အော်ဒါ စစ်ပေးပါ",
     "",
-    ...lines.map((l) => `• ${itemName(l.item)} × ${l.quantity} = ${price(shop, l.item.price * BigInt(l.quantity))}`),
-    `💰 စုစုပေါင်း: ${price(shop, total)}`,
+    ...lines.map((l) => `- ${itemName(l.item)} × ${l.quantity} = ${price(shop, l.item.price * BigInt(l.quantity))}`),
+    `စုစုပေါင်း: ${price(shop, total)}`,
     "",
-    `👤 ${state.name}`,
-    `📞 ${state.phone}`,
-    ...(state.address ? [`📍 ${state.address}`] : []),
+    `နာမည်: ${state.name}`,
+    `ဖုန်း: ${state.phone}`,
+    ...(state.address ? [`လိပ်စာ: ${state.address}`] : []),
   ].join("\n"), {
     replyMarkup: keyboard([
-      [btn("✅ အတည်ပြု မှာယူမည်", "s:confirm")],
-      [btn("✏️ အချက်အလက် ပြင်မည်", "s:edit"), btn("🛒 ခြင်းတောင်း", "s:cart")],
+      [btn("အတည်ပြု မှာယူမည်", "s:confirm")],
+      [btn("အချက်အလက် ပြင်မည်", "s:edit"), btn("ခြင်းတောင်း", "s:cart")],
     ]),
   });
 }
@@ -428,7 +429,7 @@ async function placeOrder(chatId: string, shop: Shop, state: State, username?: s
   if (lines.length === 0) return showCart(chatId, shop, state);
   if (!state.name || !state.phone) return askName(chatId, state);
   if (!allowOrder(`tg:${shop.business.id}:${chatId}`)) {
-    await sendMessage(chatId, "⏳ အော်ဒါ များနေပါတယ်။ ခဏနေမှ ပြန်ကြိုးစားပါ။");
+    await sendMessage(chatId, "အော်ဒါ များနေပါတယ်။ ခဏနေမှ ပြန်ကြိုးစားပါ။");
     return;
   }
   const result = await placeOnlineOrder(shop, {
@@ -440,18 +441,18 @@ async function placeOrder(chatId: string, shop: Shop, state: State, username?: s
   });
   if (!result.ok) {
     const left = /^Only (\d+) of (.+) left$/.exec(result.error);
-    await sendMessage(chatId, `⚠️ ${left ? `${left[2]} က ${left[1]} ခုပဲ ကျန်ပါတယ်။` : "ပစ္စည်းတစ်ခုခု ပြောင်းသွားလို့ အော်ဒါ မတင်ရပါ။"} ခြင်းတောင်းကို ပြန်စစ်ပေးပါ။`, {
-      replyMarkup: keyboard([[btn("🛒 ခြင်းတောင်း", "s:cart")]]),
+    await sendMessage(chatId, `${left ? `${left[2]} က ${left[1]} ခုပဲ ကျန်ပါတယ်။` : "ပစ္စည်းတစ်ခုခု ပြောင်းသွားလို့ အော်ဒါ မတင်ရပါ။"} ခြင်းတောင်းကို ပြန်စစ်ပေးပါ။`, {
+      replyMarkup: keyboard([[btn("ခြင်းတောင်း", "s:cart")]]),
     });
     return;
   }
   state.cart = {};
   await sendMessage(chatId, [
-    `✅ အော်ဒါ ${result.orderNo} ရပါပြီ`,
-    `💰 ${price(shop, result.total)}`,
+    `အော်ဒါ ${result.orderNo} ရပါပြီ`,
+    `စုစုပေါင်း: ${price(shop, result.total)}`,
     "",
-    "ဆိုင်က မကြာခင် ဖုန်းဆက် အတည်ပြုပေးပါမယ်။ ကျေးဇူးတင်ပါတယ် 🙏",
-  ].join("\n"), { replyMarkup: keyboard([[btn("🛍 ဆက်ဝယ်မည်", "s:cats"), btn("🏠 ပင်မ", "s:home")]]) });
+    "ဆိုင်က မကြာခင် ဖုန်းဆက် အတည်ပြုပေးပါမယ်။ ကျေးဇူးတင်ပါတယ်",
+  ].join("\n"), { replyMarkup: keyboard([[btn("ဆက်ဝယ်မည်", "s:cats"), btn("ပင်မ", "s:home")]]) });
 }
 
 // ---------------------------------------------------------------------------
@@ -463,20 +464,20 @@ async function placeOrder(chatId: string, shop: Shop, state: State, username?: s
 /** How staff answer a customer they were told about: through the bot, which works for every
  *  customer, and straight in Telegram when the customer has a username to open. */
 function replyButtons(chatId: string, from?: { username?: string }) {
-  const row: InlineButton[] = [btn("💬 Bot ကနေ ပြန်ဖြေရန်", `rep:${chatId}`)];
-  if (from?.username) row.push(linkBtn("👤 Telegram မှာ ဖွင့်ရန်", `https://t.me/${from.username}`));
+  const row: InlineButton[] = [btn("Bot ကနေ ပြန်ဖြေရန်", `rep:${chatId}`)];
+  if (from?.username) row.push(linkBtn("Telegram မှာ ဖွင့်ရန်", `https://t.me/${from.username}`));
   return keyboard([row]);
 }
 
 /** A staff member's answer, typed in their own chat, sent to the customer through the bot.
  *  For the next half hour the customer's replies go to the staff member, not the AI. */
 export async function staffReply(ownerUserId: string, businessId: string, staffName: string, customerChat: string, text: string) {
-  await sendMessage(customerChat, `💬 ဆိုင်မှ: ${text}`, { replyMarkup: keyboard([BACK_HOME]) });
+  await sendMessage(customerChat, `ဆိုင်မှ: ${text}`, { replyMarkup: keyboard([BACK_HOME]) });
   const state = await load(ownerUserId, customerChat);
   state.step = "browse";
   state.humanUntil = Date.now() + HUMAN_FOR;
   await save(ownerUserId, customerChat, state);
-  notifyReportTargets(businessId, `💬 Customer Bot · ဝန်ထမ်း ${staffName} ပြန်ဖြေ\n🧑‍💼 ${text.slice(0, LOG_LINE)}`);
+  notifyReportTargets(businessId, `Customer Bot · ဝန်ထမ်း ${staffName} ပြန်ဖြေ · ${logTimestamp(new Date())}\nဝန်ထမ်း: ${redactSecrets(text).slice(0, LOG_LINE)}`);
 }
 
 const who = (from?: { first_name?: string; username?: string }) =>
@@ -484,7 +485,7 @@ const who = (from?: { first_name?: string; username?: string }) =>
 
 async function listTopups(chatId: string, ctx: Ctx) {
   const rows = ctx.topups.slice(0, 40).map((i) => [btn(`${itemName(i)} · ${fmtMoneyPlain(i.price, ctx.business.currency)}`.slice(0, 60), `s:tu:${i.id}`)]);
-  await sendMessage(chatId, "💎 ဖြည့်မယ့် Package ကို ရွေးပါ", { replyMarkup: keyboard([...rows, BACK_HOME]) });
+  await sendMessage(chatId, "ဖြည့်မယ့် Package ကို ရွေးပါ", { replyMarkup: keyboard([...rows, BACK_HOME]) });
 }
 
 async function startTopup(chatId: string, ctx: Ctx, state: State, itemId: string) {
@@ -493,7 +494,7 @@ async function startTopup(chatId: string, ctx: Ctx, state: State, itemId: string
   state.tu = { itemId };
   state.step = "tu_id";
   await sendMessage(chatId, [
-    `💎 ${itemName(item)} · ${fmtMoneyPlain(item.price, ctx.business.currency)}`,
+    `${itemName(item)} · ${fmtMoneyPlain(item.price, ctx.business.currency)}`,
     "",
     "Game ID ရိုက်ပို့ပေးပါ။",
     "ML ဆိုရင် User ID နဲ့ Zone ID (ဥပမာ 12345678 (2001))",
@@ -512,15 +513,15 @@ async function takeGameId(chatId: string, ctx: Ctx, state: State, text: string) 
   state.step = "browse";
   // A top-up sent to a wrong ID cannot be taken back, so the ID is read back before paying.
   await sendMessage(chatId, [
-    "📝 စစ်ပေးပါ",
+    "စစ်ပေးပါ",
     "",
-    `💎 ${itemName(item)}`,
-    `🆔 ${id}`,
-    `💰 ${fmtMoneyPlain(item.price, ctx.business.currency)}`,
+    itemName(item),
+    `ID: ${id}`,
+    `ဈေးနှုန်း: ${fmtMoneyPlain(item.price, ctx.business.currency)}`,
     "",
-    "⚠️ ID မှားရင် ပြန်ယူလို့ မရပါ။",
+    "ID မှားရင် ပြန်ယူလို့ မရပါ။",
   ].join("\n"), {
-    replyMarkup: keyboard([[btn("✅ မှန်တယ် · ငွေလွှဲမယ်", "s:tu_pay")], [btn("✏️ ID ပြင်မယ်", `s:tu:${item.id}`)], BACK_HOME]),
+    replyMarkup: keyboard([[btn("မှန်တယ် · ငွေလွှဲမယ်", "s:tu_pay")], [btn("ID ပြင်မယ်", `s:tu:${item.id}`)], BACK_HOME]),
   });
 }
 
@@ -529,11 +530,11 @@ async function askPayment(chatId: string, ctx: Ctx, state: State) {
   if (!item || !state.tu?.gameId) return listTopups(chatId, ctx);
   state.step = "tu_pay";
   await sendMessage(chatId, [
-    `💰 ${fmtMoneyPlain(item.price, ctx.business.currency)} လွှဲပေးပါ`,
+    `${fmtMoneyPlain(item.price, ctx.business.currency)} လွှဲပေးပါ`,
     "",
     ctx.cfg.payment || "ဆိုင်ရဲ့ ငွေလွှဲ နံပါတ်ကို ဆိုင်မှာ မေးပါ။",
     "",
-    "📸 ငွေလွှဲပြီးရင် Screenshot ကို ဒီမှာ ပို့ပေးပါ။",
+    "ငွေလွှဲပြီးရင် Screenshot ကို ဒီမှာ ပို့ပေးပါ။",
   ].join("\n"), { replyMarkup: keyboard([BACK_HOME]) });
 }
 
@@ -542,11 +543,11 @@ async function takeSlip(chatId: string, ctx: Ctx, state: State, message: TgMessa
   const fileId = message.photo?.[message.photo.length - 1]?.file_id ?? message.document?.file_id;
   if (!item || !state.tu?.gameId || !ctx.shop) return listTopups(chatId, ctx);
   if (!fileId) {
-    await sendMessage(chatId, "📸 ငွေလွှဲ Screenshot ကို ပုံအနေနဲ့ ပို့ပေးပါ။", { replyMarkup: keyboard([BACK_HOME]) });
+    await sendMessage(chatId, "ငွေလွှဲ Screenshot ကို ပုံအနေနဲ့ ပို့ပေးပါ။", { replyMarkup: keyboard([BACK_HOME]) });
     return;
   }
   if (!ctx.ownerChatId || !allowOrder(`tu:${ctx.business.id}:${chatId}`, 5, 60 * 60_000)) {
-    await sendMessage(chatId, "⏳ ခဏနေမှ ပြန်ကြိုးစားပါ။", { replyMarkup: keyboard([BACK_HOME]) });
+    await sendMessage(chatId, "ခဏနေမှ ပြန်ကြိုးစားပါ။", { replyMarkup: keyboard([BACK_HOME]) });
     return;
   }
   const result = await placeOnlineOrder(ctx.shop, {
@@ -556,16 +557,16 @@ async function takeSlip(chatId: string, ctx: Ctx, state: State, message: TgMessa
     lines: [{ itemId: item.id, quantity: 1 }],
   });
   if (!result.ok) {
-    await sendMessage(chatId, "⚠️ ဒီ Package ကို အခု မရနိုင်ပါ။ ဆိုင်ကို ဆက်သွယ်ပါ။", { replyMarkup: keyboard([BACK_HOME]) });
+    await sendMessage(chatId, "ဒီ Package ကို အခု မရနိုင်ပါ။ ဆိုင်ကို ဆက်သွယ်ပါ။", { replyMarkup: keyboard([BACK_HOME]) });
     return;
   }
   // The decision buttons carry the customer's chat, so the answer reaches them.
-  const decide = keyboard([[btn("✅ ငွေရပြီ", `tu:ok:${result.orderId}:${chatId}`), btn("❌ ငွေမရ", `tu:no:${result.orderId}:${chatId}`)]]);
+  const decide = keyboard([[btn("ငွေရပြီ", `tu:ok:${result.orderId}:${chatId}`), btn("ငွေမရ", `tu:no:${result.orderId}:${chatId}`)]]);
   const caption = [
-    `💎 Game ဖြည့်ရန် ${result.orderNo}`,
+    `Game ဖြည့်ရန် ${result.orderNo}`,
     `${itemName(item)} · ${fmtMoneyPlain(item.price, ctx.business.currency)}`,
-    `🆔 ${state.tu.gameId}`,
-    `👤 ${who(message.from)}`,
+    `ID: ${state.tu.gameId}`,
+    `ဖောက်သည်: ${who(message.from)}`,
     "",
     "ငွေဝင်မဝင် ကိုယ့် KBZPay / Wave မှာ စစ်ပြီးမှ နှိပ်ပါ။ Screenshot တစ်ခုတည်းကို မယုံပါနဲ့။",
   ].join("\n");
@@ -574,7 +575,7 @@ async function takeSlip(chatId: string, ctx: Ctx, state: State, message: TgMessa
   state.tu = undefined;
   state.step = "browse";
   await sendMessage(chatId, [
-    `📨 ${result.orderNo} ပို့ပြီးပါပြီ။`,
+    `${result.orderNo} ပို့ပြီးပါပြီ။`,
     "ဆိုင်က ငွေဝင်တာ စစ်ပြီး ဖြည့်ပေးပါမယ်။ ပြီးရင် ဒီမှာ အသိပေးပါမယ်။",
   ].join("\n"), { replyMarkup: keyboard([BACK_HOME]) });
 }
@@ -586,8 +587,8 @@ async function takeSlip(chatId: string, ctx: Ctx, state: State, message: TgMessa
 
 async function listVpn(chatId: string, ctx: Ctx, state: State) {
   const rows = ctx.vpn.slice(0, 20).map((p) => [btn(planLine(p, ctx.business.currency).slice(0, 60), `s:vp:${p.id}`)]);
-  const head = state.vp?.renewId ? "🔁 သက်တမ်းတိုးမယ့် Plan ကို ရွေးပါ" : "🔐 VPN Plan ကို ရွေးပါ";
-  await sendMessage(chatId, `${head}\n\nOutline / Hiddify / V2Box · ဖုန်း၊ ကွန်ပျူတာ အကုန်သုံးလို့ ရပါတယ်။`, { replyMarkup: keyboard([...rows, [btn("📖 သုံးနည်း", "s:vph")], BACK_HOME]) });
+  const head = state.vp?.renewId ? "သက်တမ်းတိုးမယ့် Plan ကို ရွေးပါ" : "VPN Plan ကို ရွေးပါ";
+  await sendMessage(chatId, `${head}\n\nOutline / Hiddify / V2Box · ဖုန်း၊ ကွန်ပျူတာ အကုန်သုံးလို့ ရပါတယ်။`, { replyMarkup: keyboard([...rows, [btn("သုံးနည်း", "s:vph")], BACK_HOME]) });
 }
 
 async function askVpnPayment(chatId: string, ctx: Ctx, state: State, itemId: string) {
@@ -597,13 +598,13 @@ async function askVpnPayment(chatId: string, ctx: Ctx, state: State, itemId: str
   state.step = "vp_pay";
   await sendMessage(chatId, [
     planText(plan, ctx.business.currency),
-    ...(state.vp.renewId ? ["🔁 Key အဟောင်းကို သက်တမ်းတိုးပါမယ်။"] : []),
+    ...(state.vp.renewId ? ["Key အဟောင်းကို သက်တမ်းတိုးပါမယ်။"] : []),
     "",
-    `💰 ${fmtMoneyPlain(plan.price, ctx.business.currency)} လွှဲပေးပါ`,
+    `${fmtMoneyPlain(plan.price, ctx.business.currency)} လွှဲပေးပါ`,
     "",
     ctx.vpnPay || ctx.cfg.payment || "ဆိုင်ရဲ့ ငွေလွှဲ နံပါတ်ကို ဆိုင်မှာ မေးပါ။",
     "",
-    "📸 ငွေလွှဲပြီးရင် Screenshot ကို ဒီမှာ ပို့ပေးပါ။ ဆိုင်က ငွေဝင်တာ စစ်ပြီးတာနဲ့ Key ပို့ပေးပါမယ်။",
+    "ငွေလွှဲပြီးရင် Screenshot ကို ဒီမှာ ပို့ပေးပါ။ ဆိုင်က ငွေဝင်တာ စစ်ပြီးတာနဲ့ Key ပို့ပေးပါမယ်။",
   ].join("\n"), { replyMarkup: keyboard([BACK_HOME]) });
 }
 
@@ -612,22 +613,22 @@ async function takeVpnSlip(chatId: string, ctx: Ctx, state: State, message: TgMe
   const fileId = message.photo?.[message.photo.length - 1]?.file_id ?? message.document?.file_id;
   if (!plan) { state.step = "browse"; return listVpn(chatId, ctx, state); }
   if (!fileId) {
-    await sendMessage(chatId, "📸 ငွေလွှဲ Screenshot ကို ပုံအနေနဲ့ ပို့ပေးပါ။", { replyMarkup: keyboard([BACK_HOME]) });
+    await sendMessage(chatId, "ငွေလွှဲ Screenshot ကို ပုံအနေနဲ့ ပို့ပေးပါ။", { replyMarkup: keyboard([BACK_HOME]) });
     return;
   }
   if (!ctx.ownerChatId || !allowOrder(`vp:${ctx.business.id}:${chatId}`, 5, 60 * 60_000)) {
-    await sendMessage(chatId, "⏳ ခဏနေမှ ပြန်ကြိုးစားပါ။", { replyMarkup: keyboard([BACK_HOME]) });
+    await sendMessage(chatId, "ခဏနေမှ ပြန်ကြိုးစားပါ။", { replyMarkup: keyboard([BACK_HOME]) });
     return;
   }
   const renewId = state.vp?.renewId;
   const order = await placeVpnOrder(ctx.business.id, plan, {
     ownerUserId, chatId, customerName: message.from?.first_name ?? "Telegram", username: message.from?.username, renewId,
   });
-  const decide = keyboard([[btn("✅ ငွေရပြီ · Key ပို့မည်", `vp:ok:${order.id}`), btn("❌ ငွေမရ", `vp:no:${order.id}`)]]);
+  const decide = keyboard([[btn("ငွေရပြီ · Key ပို့မည်", `vp:ok:${order.id}`), btn("ငွေမရ", `vp:no:${order.id}`)]]);
   const caption = [
-    `🔐 VPN ${renewId ? "သက်တမ်းတိုး" : "ဝယ်ရန်"} ${order.orderNo}`,
+    `VPN ${renewId ? "သက်တမ်းတိုး" : "ဝယ်ရန်"} ${order.orderNo}`,
     planLine(plan, ctx.business.currency),
-    `👤 ${who(message.from)}`,
+    `ဖောက်သည်: ${who(message.from)}`,
     "",
     "ငွေဝင်မဝင် ကိုယ့် KBZPay / Wave မှာ စစ်ပြီးမှ နှိပ်ပါ။ နှိပ်တာနဲ့ Key ကို Customer ဆီ ချက်ချင်း ပို့ပါမယ်။",
   ].join("\n");
@@ -637,7 +638,7 @@ async function takeVpnSlip(chatId: string, ctx: Ctx, state: State, message: TgMe
   state.vp = undefined;
   state.step = "browse";
   await sendMessage(chatId, [
-    `📨 ${order.orderNo} ပို့ပြီးပါပြီ။`,
+    `${order.orderNo} ပို့ပြီးပါပြီ။`,
     "ဆိုင်က ငွေဝင်တာ စစ်ပြီးတာနဲ့ VPN Key ကို ဒီမှာ ပို့ပေးပါမယ်။",
   ].join("\n"), { replyMarkup: keyboard([BACK_HOME]) });
 }
@@ -664,23 +665,23 @@ export async function handleTopupDecision(
   if (action === "ok") {
     if (order.status !== "NEW") return sendMessage(staffChatId, `${order.orderNo} ကို ဆုံးဖြတ်ပြီးသားပါ။`);
     await move("CONFIRMED");
-    await sendMessage(customerChat, `✅ ${order.orderNo} ငွေရပါပြီ။ ဖြည့်ပေးနေပါပြီ၊ ခဏစောင့်ပေးပါ။`);
-    return sendMessage(staffChatId, `✅ ${title}\nငွေရပြီ။ ဖြည့်ပြီးရင် အောက်က ခလုတ် နှိပ်ပါ။`, {
-      replyMarkup: keyboard([[btn("💎 ဖြည့်ပြီး", `tu:done:${order.id}:${customerChat}`)]]),
+    await sendMessage(customerChat, `${order.orderNo} ငွေရပါပြီ။ ဖြည့်ပေးနေပါပြီ၊ ခဏစောင့်ပေးပါ။`);
+    return sendMessage(staffChatId, `${title}\nငွေရပြီ။ ဖြည့်ပြီးရင် အောက်က ခလုတ် နှိပ်ပါ။`, {
+      replyMarkup: keyboard([[btn("ဖြည့်ပြီး", `tu:done:${order.id}:${customerChat}`)]]),
     });
   }
   if (action === "no") {
     if (order.status !== "NEW") return sendMessage(staffChatId, `${order.orderNo} ကို ဆုံးဖြတ်ပြီးသားပါ။`);
     await move("CANCELLED");
-    await sendMessage(customerChat, `❌ ${order.orderNo} ငွေလွှဲတာ မတွေ့ပါ။ မှန်ရင် ဆိုင်ကို ဆက်သွယ်ပေးပါ။`);
-    return sendMessage(staffChatId, `❌ ${title}\nပယ်ပြီးပါပြီ။ Customer ကို အသိပေးပြီးပါပြီ။`);
+    await sendMessage(customerChat, `${order.orderNo} ငွေလွှဲတာ မတွေ့ပါ။ မှန်ရင် ဆိုင်ကို ဆက်သွယ်ပေးပါ။`);
+    return sendMessage(staffChatId, `${title}\nပယ်ပြီးပါပြီ။ Customer ကို အသိပေးပြီးပါပြီ။`);
   }
   if (action === "done") {
     const DONE = " · ဖြည့်ပြီး";
     if (order.status !== "CONFIRMED" || order.note?.endsWith(DONE)) return sendMessage(staffChatId, `${order.orderNo} ကို အသိပေးပြီးသားပါ။`);
     await prisma.onlineOrder.update({ where: { id: order.id }, data: { note: `${order.note ?? ""}${DONE}` } });
-    await sendMessage(customerChat, `💎 ${order.orderNo} ဖြည့်ပြီးပါပြီ။ Game ထဲမှာ စစ်ကြည့်ပါ။ ကျေးဇူးတင်ပါတယ် 🙏`);
-    return sendMessage(staffChatId, `💎 ${title}\nCustomer ကို အသိပေးပြီးပါပြီ။\n\nOnline Shop ထဲက ${order.orderNo} ကို POS မှာ ငွေဝင်တဲ့ Wallet နဲ့ ငွေရှင်းပါ။`);
+    await sendMessage(customerChat, `${order.orderNo} ဖြည့်ပြီးပါပြီ။ Game ထဲမှာ စစ်ကြည့်ပါ။ ကျေးဇူးတင်ပါတယ်`);
+    return sendMessage(staffChatId, `${title}\nCustomer ကို အသိပေးပြီးပါပြီ။\n\nOnline Shop ထဲက ${order.orderNo} ကို POS မှာ ငွေဝင်တဲ့ Wallet နဲ့ ငွေရှင်းပါ။`);
   }
 }
 
@@ -694,9 +695,9 @@ const HUMAN_FOR = 30 * 60_000;
 
 async function forwardToStaff(chatId: string, ctx: Ctx, text: string, from?: TgUser) {
   if (ctx.ownerChatId && allowOrder(`fw:${ctx.business.id}:${chatId}`, 15, HUMAN_FOR)) {
-    await sendMessage(ctx.ownerChatId, `💬 ${who(from)}\n${text.slice(0, 1000)}`, { replyMarkup: replyButtons(chatId, from) });
+    await sendMessage(ctx.ownerChatId, `ဖောက်သည်: ${who(from)}\n${text.slice(0, 1000)}`, { replyMarkup: replyButtons(chatId, from) });
   }
-  await sendMessage(chatId, "📨 ဆိုင်ကို ပို့ထားပါတယ်။ ဝန်ထမ်းက ပြန်ဖြေပေးပါမယ်။", { replyMarkup: keyboard([BACK_HOME]) });
+  await sendMessage(chatId, "ဆိုင်ကို ပို့ထားပါတယ်။ ဝန်ထမ်းက ပြန်ဖြေပေးပါမယ်။", { replyMarkup: keyboard([BACK_HOME]) });
 }
 
 /** Answers with AI when the shop turned it on and the bot's owner has a key. False when it did
@@ -784,7 +785,7 @@ async function aiAnswer(chatId: string, ctx: Ctx, state: State, ownerUserId: str
     if (name === "call_staff") {
       state.humanUntil = Date.now() + HUMAN_FOR;
       if (ctx.ownerChatId) {
-        await sendMessage(ctx.ownerChatId, [`🙋 Customer က ဝန်ထမ်းနဲ့ ပြောချင်ပါတယ်`, `👤 ${who(from)}`, `📝 ${s("reason")}`, `💬 "${text.slice(0, 300)}"`].join("\n"),
+        await sendMessage(ctx.ownerChatId, [`Customer က ဝန်ထမ်းနဲ့ ပြောချင်ပါတယ်`, `ဖောက်သည်: ${who(from)}`, `အကြောင်းရင်း: ${s("reason")}`, `"${text.slice(0, 300)}"`].join("\n"),
           { replyMarkup: replyButtons(chatId, from) });
       }
       return { ok: true, next: "A staff member will answer soon. Tell the customer so." };
@@ -800,7 +801,7 @@ async function aiAnswer(chatId: string, ctx: Ctx, state: State, ownerUserId: str
     console.error("[telegram shop ai]", e instanceof AiError ? `${e.kind} ${e.message}` : e);
     // A key that stopped working is the shop's to fix; say so once a day, not to the customer.
     if (e instanceof AiError && e.kind !== "failed" && ctx.ownerChatId && allowOrder(`aikey:${ctx.business.id}`, 1, DAY)) {
-      await sendMessage(ctx.ownerChatId, "⚠️ Customer Bot ရဲ့ AI Key အလုပ်မလုပ်ပါ (ငွေကုန် / Key မှား)။ Bot က ခလုတ်တွေနဲ့ပဲ ဆက်ဖြေနေပါတယ်။ 🤖 AI menu မှာ Key ပြန်ထည့်ပါ။");
+      await sendMessage(ctx.ownerChatId, "Customer Bot ရဲ့ AI Key အလုပ်မလုပ်ပါ (ငွေကုန် / Key မှား)။ Bot က ခလုတ်တွေနဲ့ပဲ ဆက်ဖြေနေပါတယ်။ AI menu မှာ Key ပြန်ထည့်ပါ။");
     }
     return false;
   }
@@ -823,34 +824,52 @@ export async function handleCustomerUpdate(update: TgUpdate, ownerUserId: string
     const text = conversationLog(update, lines);
     if (owner && text) notifyReportTargets(owner.businessId, text);
   } catch (e) {
-    console.error("[telegram shop log]", e instanceof Error ? e.message : e);
+    console.error("[telegram shop log]", redactSecrets(e instanceof Error ? e.message : String(e)));
   }
 }
 
 const LOG_LINE = 400;
 const LOG_MAX = 3500;
 
-/** One exchange as the shop reads it: who, what they typed or tapped, what the bot answered.
- *  A VPN key is a secret of the customer's, so only that one went is said, not the key. */
-export function conversationLog(update: TgUpdate, replies: string[]): string | null {
+const NON_TEXT_MM: Record<string, string> = {
+  voice: "အသံမက်ဆေ့ချ်", audio: "အသံဖိုင်", video_note: "ဗီဒီယိုမက်ဆေ့ချ်", video: "ဗီဒီယို",
+  animation: "GIF", sticker: "Sticker", photo: "ပုံ / Screenshot", document: "ဖိုင်", other: "စာမဟုတ်သော မက်ဆေ့ချ်",
+};
+
+/** One exchange as the shop reads it: who, when (the message's own time on the shop's
+ *  clock; a button tap has no time of its own, so when it was handled), what they typed,
+ *  tapped or sent, and what the bot answered. Secrets either side typed or was sent —
+ *  a VPN key, an API key, a bot token, a password — are named, never copied. A voice
+ *  note is recorded with its length; the bot cannot transcribe it, and the log says so
+ *  instead of pretending the customer said nothing. */
+export function conversationLog(update: TgUpdate, replies: string[], handledAt = new Date()): string | null {
   const cq = update.callback_query;
   const message = update.message;
   const from = cq?.from ?? message?.from;
   let said: string;
   if (cq) {
     const label = (cq.message?.reply_markup?.inline_keyboard ?? []).flat().find((b) => b.callback_data === cq.data)?.text;
-    said = `👆 ${label ?? cq.data ?? ""}`;
-  } else if (message?.photo || message?.document) said = `📸 ပုံ / Screenshot${message.caption ? ` · ${message.caption}` : ""}`;
-  else if (message?.text) said = `👤 ${message.text}`;
-  else return null;
+    said = `ခလုတ်: ${label ?? cq.data ?? ""}`;
+  } else if (message?.text) said = `ဖောက်သည်: ${message.text}`;
+  else if (message) {
+    const nonText = nonTextKind(message);
+    if (!nonText) return null;
+    const length = nonText.duration !== undefined ? ` (${nonText.duration} စက္ကန့်)` : "";
+    const heard = nonText.kind === "voice" || nonText.kind === "audio" || nonText.kind === "video_note"
+      ? " · စာအဖြစ် မပြောင်းထားပါ" : "";
+    const file = message.document?.file_name ? ` · ${message.document.file_name}` : "";
+    said = `ဖောက်သည်: ${NON_TEXT_MM[nonText.kind]}${length}${file}${message.caption ? ` · ${message.caption}` : ""}${heard}`;
+  } else return null;
   const clip = (s: string) => {
-    const t = s.replace(/ss:\/\/\S+/g, "ss://… (VPN Key)").trim();
+    const t = redactSecrets(s).trim();
     return t.length > LOG_LINE ? `${t.slice(0, LOG_LINE)}…` : t;
   };
+  const at = !cq && message?.date ? new Date(message.date * 1000) : handledAt;
+  const sender = from?.id ? `${who(from)} (id ${from.id})` : who(from);
   const text = [
-    `💬 Customer Bot · ${who(from)}`,
+    `Customer Bot · ${sender} · ${logTimestamp(at)}`,
     clip(said),
-    ...replies.map((r) => `🤖 ${clip(r)}`),
+    ...replies.map((r) => `Bot: ${clip(r)}`),
   ].join("\n");
   return text.length > LOG_MAX ? `${text.slice(0, LOG_MAX)}…` : text;
 }
@@ -885,15 +904,15 @@ async function answerCustomer(update: TgUpdate, ownerUserId: string, chatId: str
     else if (!shop) { state.step = "browse"; await home(chatId, ctx, state); }
     else if (action === "cats") {
       const cats = categories(shop);
-      await sendMessage(chatId, "🛍 ပစ္စည်းအမျိုးအစား ရွေးပါ", {
-        replyMarkup: keyboard([...cats.map((c, i) => [btn(c.slice(0, 60), `s:cat:${i}:0`)]), [btn("🏠 ပင်မ", "s:home")]]),
+      await sendMessage(chatId, "ပစ္စည်းအမျိုးအစား ရွေးပါ", {
+        replyMarkup: keyboard([...cats.map((c, i) => [btn(c.slice(0, 60), `s:cat:${i}:0`)]), [btn("ပင်မ", "s:home")]]),
       });
     } else if (action === "cat") {
       const name = categories(shop)[Number(arg)];
       const items = name ? shop.items.filter((i) => (i.category || "အခြား") === name) : [];
-      await list(chatId, shop, items, `🛍 ${name ?? ""}`, `s:cat:${arg}`, Number(page));
-    } else if (action === "all") await list(chatId, shop, shop.items, "📋 ပစ္စည်းအားလုံး", "s:all", Number(arg));
-    else if (action === "q") await list(chatId, shop, search(shop, state.q ?? ""), `🔍 "${state.q ?? ""}"`, "s:q", Number(arg));
+      await list(chatId, shop, items, `${name ?? ""}`, `s:cat:${arg}`, Number(page));
+    } else if (action === "all") await list(chatId, shop, shop.items, "ပစ္စည်းအားလုံး", "s:all", Number(arg));
+    else if (action === "q") await list(chatId, shop, search(shop, state.q ?? ""), `"${state.q ?? ""}"`, "s:q", Number(arg));
     else if (action === "item") {
       const item = byId(arg);
       if (item) await showItem(chatId, shop, state, item);
@@ -905,10 +924,10 @@ async function answerCustomer(update: TgUpdate, ownerUserId: string, chatId: str
       else if (!item || item.stock <= have) toast = item ? `${item.stock} ခုပဲ ကျန်ပါတယ်` : "ဒီပစ္စည်း မရှိတော့ပါ";
       else {
         state.cart[arg] = have + 1;
-        toast = `🛒 ထည့်ပြီး (${have + 1})`;
+        toast = `ထည့်ပြီး (${have + 1})`;
         if (action === "inc") await showCart(chatId, shop, state);
-        else await sendMessage(chatId, `🛒 ${itemName(item)} ကို ခြင်းတောင်းထဲ ထည့်ပြီးပါပြီ။`, {
-          replyMarkup: keyboard([[btn(`🛒 ခြင်းတောင်း (${cartCount(state)}) · မှာယူမည်`, "s:cart")], [btn("🛍 ဆက်ဝယ်မည်", "s:cats")]]),
+        else await sendMessage(chatId, `${itemName(item)} ကို ခြင်းတောင်းထဲ ထည့်ပြီးပါပြီ။`, {
+          replyMarkup: keyboard([[btn(`ခြင်းတောင်း (${cartCount(state)}) · မှာယူမည်`, "s:cart")], [btn("ဆက်ဝယ်မည်", "s:cats")]]),
         });
       }
     } else if (action === "dec") {
@@ -938,7 +957,16 @@ async function answerCustomer(update: TgUpdate, ownerUserId: string, chatId: str
     await home(chatId, ctx, state);
   } else if (state.step === "tu_pay" && message) await takeSlip(chatId, ctx, state, message);
   else if (state.step === "vp_pay" && message) await takeVpnSlip(chatId, ctx, state, message, ownerUserId);
-  else if (!text) { state.step = "browse"; await home(chatId, ctx, state); }
+  else if (!text) {
+    // A voice note, sticker or photo outside a slip step: the bot reads text and buttons
+    // only and cannot transcribe audio. Say so and keep the step they were in, so the
+    // typed answer that follows still lands where it was meant to.
+    const kind = nonTextKind(message)?.kind;
+    await sendMessage(chatId, kind === "voice" || kind === "audio" || kind === "video_note"
+      ? "အသံမက်ဆေ့ချ်ကို စာအဖြစ် မပြောင်းနိုင်ပါ။ မေးချင်တာကို စာရိုက်ပို့ပေးပါ (သို့) အောက်က ခလုတ်ကို နှိပ်ပါ။"
+      : "စာနဲ့ ခလုတ်ကိုပဲ ဖတ်နိုင်ပါတယ်။ စာရိုက်ပို့ပေးပါ (သို့) အောက်က ခလုတ်ကို နှိပ်ပါ။",
+      { replyMarkup: keyboard([BACK_HOME]) });
+  }
   else if (state.step === "rv") await takeVoucher(chatId, state, text);
   else if (state.step === "rp") await checkRepair(chatId, ctx, state, ownerUserId, text);
   else if (state.step === "part") await quoteParts(chatId, ctx, state, text, from);
@@ -956,7 +984,7 @@ async function answerCustomer(update: TgUpdate, ownerUserId: string, chatId: str
   else if (state.step === "name") {
     state.name = text.slice(0, 80);
     state.step = "phone";
-    await sendMessage(chatId, "📞 ဖုန်းနံပါတ် ရိုက်ပို့ပေးပါ။");
+    await sendMessage(chatId, "ဖုန်းနံပါတ် ရိုက်ပို့ပေးပါ။");
   } else if (state.step === "phone") {
     const phone = text.replace(/[\s-]/g, "");
     if (!/^\+?\d{6,15}$/.test(phone)) {
@@ -969,8 +997,8 @@ async function answerCustomer(update: TgUpdate, ownerUserId: string, chatId: str
         await confirm(chatId, shop, state);
       } else {
         state.step = "address";
-        await sendMessage(chatId, "📍 ပို့ရမယ့် လိပ်စာ ရိုက်ပို့ပေးပါ။ ဆိုင်မှာ လာယူမယ်ဆိုရင် ကျော်ပါ။", {
-          replyMarkup: keyboard([[btn("🏪 ဆိုင်မှာ လာယူမည် (ကျော်)", "s:skipaddr")]]),
+        await sendMessage(chatId, "ပို့ရမယ့် လိပ်စာ ရိုက်ပို့ပေးပါ။ ဆိုင်မှာ လာယူမယ်ဆိုရင် ကျော်ပါ။", {
+          replyMarkup: keyboard([[btn("ဆိုင်မှာ လာယူမည် (ကျော်)", "s:skipaddr")]]),
         });
       }
     }
@@ -979,7 +1007,7 @@ async function answerCustomer(update: TgUpdate, ownerUserId: string, chatId: str
     await confirm(chatId, shop, state);
   } else {
     state.q = text.slice(0, 60);
-    await list(chatId, shop, search(shop, state.q), `🔍 "${state.q}"`, "s:q", 0);
+    await list(chatId, shop, search(shop, state.q), `"${state.q}"`, "s:q", 0);
   }
   await save(ownerUserId, chatId, state);
 }

@@ -10,11 +10,11 @@ describe("repair and stock alerts", () => {
   it("lists a new repair one detail per line", () => {
     const text = repairNewNotice({ ...job, depositAmount: 20_000_00n, createdByName: "Khun" });
     expect(text).toBe([
-      "🆕 ပြင်ဆင်မှု MS1215 · အသစ်",
-      "📱 Realme C3",
-      "👤 U Nang · 09 7777 1234",
-      "🛠 မှန်လဲ",
-      "💰 79,000 Ks · စရံ 20,000 Ks",
+      "ပြင်ဆင်မှု MS1215 · အသစ်",
+      "Realme C3",
+      "ဖောက်သည်: U Nang · 09 7777 1234",
+      "ပြဿနာ: မှန်လဲ",
+      "ပမာဏ: 79,000 Ks · စရံ 20,000 Ks",
       "အခြေအနေ: လက်ခံပြီး",
       "လုပ်သူ: Khun",
     ].join("\n"));
@@ -23,11 +23,11 @@ describe("repair and stock alerts", () => {
   it("names the job, device, customer, problem, amount and the new status", () => {
     const text = repairStatusNotice({ ...job, from: "IN_PROGRESS", to: "DONE", createdByName: "Khun" });
     expect(text).toBe([
-      "✅ ပြင်ဆင်မှု MS1215 · ပြင်ပြီး",
-      "📱 Realme C3",
-      "👤 U Nang · 09 7777 1234",
-      "🛠 မှန်လဲ",
-      "💰 79,000 Ks",
+      "ပြင်ဆင်မှု MS1215 · ပြင်ပြီး",
+      "Realme C3",
+      "ဖောက်သည်: U Nang · 09 7777 1234",
+      "ပြဿနာ: မှန်လဲ",
+      "ပမာဏ: 79,000 Ks",
       "အခြေအနေ: ပြင်ဆင်နေဆဲ → ပြင်ပြီး",
       "လုပ်သူ: Khun",
     ].join("\n"));
@@ -35,8 +35,8 @@ describe("repair and stock alerts", () => {
 
   it("shows what is paid and still due", () => {
     const text = repairStatusNotice({ ...job, finalCost: 80_000_00n, paidAmount: 50_000_00n, paidNow: 30_000_00n, from: "DONE", to: "DELIVERED", createdByName: "Khun" });
-    expect(text).toContain("📦 ပြင်ဆင်မှု MS1215 · ပြန်ပေးပြီး");
-    expect(text).toContain("💰 80,000 Ks · ပေးပြီး 50,000 Ks · ကျန် 30,000 Ks\n💵 ယခုပေး: 30,000 Ks");
+    expect(text).toContain("ပြင်ဆင်မှု MS1215 · ပြန်ပေးပြီး");
+    expect(text).toContain("ပမာဏ: 80,000 Ks · ပေးပြီး 50,000 Ks · ကျန် 30,000 Ks\nယခုပေး: 30,000 Ks");
   });
 
   it("signs stock in and out", () => {

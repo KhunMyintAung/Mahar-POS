@@ -16,6 +16,12 @@ interface ReportsView {
 }
 interface SendResult { chatId: string; name: string; ok: boolean; error?: string }
 
+/** A business date (YYYY-MM-DD) as DD/MM/YYYY, as the report itself heads it. */
+function fmtReportDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+}
+
 /** Owner-only: the shop's send-only Telegram bot for the live feed and the daily report. */
 export function TelegramReportsCard() {
   const [cfg, setCfg] = useState<ReportsView | null>(null);
@@ -39,6 +45,12 @@ export function TelegramReportsCard() {
     const bad = cfg!.targets.find((t) => !/^-?\d{3,20}$|^@[A-Za-z0-9_]{4,64}$/.test(t.chatId.trim()));
     if (bad) {
       push(`"${bad.chatId || bad.name || "New chat"}" is not a chat ID. Use a number like 123456789 or -1001234567890.`, "error");
+      return false;
+    }
+    const chatIds = cfg!.targets.map((t) => t.chatId.trim());
+    const duplicate = chatIds.find((id, i) => chatIds.indexOf(id) !== i);
+    if (duplicate) {
+      push(`"${duplicate}" is listed twice. Each chat should be listed once, or it gets every message twice.`, "error");
       return false;
     }
     setBusy(true);
@@ -99,7 +111,7 @@ export function TelegramReportsCard() {
       <div>
         <h2 className="font-semibold">Reports bot (notifications only)</h2>
         <p className="mt-1 text-sm text-gray-600 dark:text-zinc-300">
-          A bot that only sends: every sale, top-up, transfer and other entry as it happens, and a daily report at the time you choose — to you, a staff group or a channel. It does not answer anyone.
+          A bot that only sends: every sale, top-up, transfer and other entry as it happens, and a daily report (all branches together) at the time you choose — to you, a staff group or a channel. It does not answer anyone.
         </p>
       </div>
 
@@ -188,7 +200,7 @@ export function TelegramReportsCard() {
           {cfg.enabled ? "On" : "Off"}
         </button>
       </div>
-      {cfg.lastDailySent && <p className="-mt-2 text-xs text-gray-500 dark:text-zinc-400">Last daily report: {cfg.lastDailySent}</p>}
+      {cfg.lastDailySent && <p className="-mt-2 text-xs text-gray-500 dark:text-zinc-400">Last daily report: {fmtReportDate(cfg.lastDailySent)}</p>}
 
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => save()}>{busy ? "Saving…" : "Save"}</Button>

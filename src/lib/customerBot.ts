@@ -140,16 +140,16 @@ export function partQuoteText(
   found: { parts: PartQuote[]; more: boolean },
   opts: { currency: string; hours: number; days: number; note: string },
 ): string {
-  const lines = [`🔍 "${query}"`, ""];
+  const lines = [`"${query}"`, ""];
   for (const p of found.parts) {
-    lines.push(`• ${p.name}`);
-    lines.push(`   💰 ${fmtMoneyPlain(p.price, opts.currency)}`);
+    lines.push(`- ${p.name}`);
+    lines.push(`   ဈေးနှုန်း: ${fmtMoneyPlain(p.price, opts.currency)}`);
     lines.push(p.inStock
-      ? `   ✅ ပစ္စည်းရှိ · ${mmNumber(opts.hours)} နာရီအတွင်း ရပါမယ်`
-      : `   ⏳ မှာယူရမည် · ${mmNumber(opts.days)} ရက်ခန့် ကြာပါမယ်`);
+      ? `   ပစ္စည်းရှိ · ${mmNumber(opts.hours)} နာရီအတွင်း ရပါမယ်`
+      : `   မှာယူရမည် · ${mmNumber(opts.days)} ရက်ခန့် ကြာပါမယ်`);
   }
   if (found.more) lines.push("", "နောက်ထပ် ရှိပါသေးတယ်။ ဖုန်း Model ကို ပိုတိကျအောင် ရိုက်ပါ။");
-  if (opts.note) lines.push("", `ℹ️ ${opts.note}`);
+  if (opts.note) lines.push("", opts.note);
   return lines.join("\n");
 }
 
@@ -165,7 +165,7 @@ const STATUS_HINT: Record<string, string> = {
   WAITING_PARTS: "လိုတဲ့ ပစ္စည်း မှာထားပါတယ်။ ရောက်တာနဲ့ ပြင်ပေးပါမယ်။",
   DONE: "ပြင်ပြီးပါပြီ။ ဆိုင်မှာ လာယူလို့ ရပါပြီ။",
   CANNOT_REPAIR: "ပြင်လို့ မရပါ။ ဖုန်းကို ဆိုင်မှာ ပြန်လာယူပါ။",
-  DELIVERED: "ဖုန်းကို ပြန်ပေးပြီးပါပြီ။ ကျေးဇူးတင်ပါတယ် 🙏",
+  DELIVERED: "ဖုန်းကို ပြန်ပေးပြီးပါပြီ။ ကျေးဇူးတင်ပါတယ်",
   CANCELLED: "ဒီ ပြင်ဆင်မှုကို ပယ်ဖျက်ထားပါတယ်။",
 };
 
@@ -175,18 +175,18 @@ export function repairCardText(job: CardJob, currency: string, heading?: string)
   const money = (minor: bigint) => fmtMoneyPlain(minor, currency);
   const lines = [
     ...(heading ? [heading, ""] : []),
-    `🔧 ${job.jobNo}`,
-    `📱 ${[job.deviceBrand, job.deviceModel].filter(Boolean).join(" ")}`,
-    `🛠 ${job.problem}`,
-    `📌 ${REPAIR_STATUS_MM[job.status] ?? job.status}`,
+    `ပြင်ဆင်မှု ${job.jobNo}`,
+    `${[job.deviceBrand, job.deviceModel].filter(Boolean).join(" ")}`,
+    `ပြဿနာ: ${job.problem}`,
+    `အခြေအနေ: ${REPAIR_STATUS_MM[job.status] ?? job.status}`,
     STATUS_HINT[job.status] ?? "",
   ];
   if (job.finalCost > 0n) {
-    lines.push("", `💰 ကျသင့်ငွေ ${money(job.finalCost)}`);
+    lines.push("", `ကျသင့်ငွေ: ${money(job.finalCost)}`);
     if (job.paidAmount > 0n) lines.push(`   ပေးပြီး ${money(job.paidAmount)}`);
     if (job.finalCost > job.paidAmount && job.status !== "DELIVERED") lines.push(`   ကျန်ငွေ ${money(job.finalCost - job.paidAmount)}`);
   } else if (job.estimatedCost > 0n) {
-    lines.push("", `💰 ခန့်မှန်း ကုန်ကျငွေ ${money(job.estimatedCost)}`);
+    lines.push("", `ခန့်မှန်း ကုန်ကျငွေ: ${money(job.estimatedCost)}`);
   }
   return lines.filter((l, i, all) => l !== "" || (i > 0 && all[i - 1] !== "")).join("\n").trim();
 }

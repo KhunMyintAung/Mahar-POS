@@ -18,12 +18,21 @@ export function startReportScheduler() {
     if (running) return;
     running = true;
     try {
-      await runDueDailyReports();
-      await runDueGsheetBackups();
-      await runDueVpnChecks();
-      await runDueProReminders();
-    } catch (e) {
-      console.error("[report scheduler]", e);
+      // Each job on its own: one failing (say a Telegram outage) must not stop the
+      // others from running on this tick.
+      const jobs: [string, () => Promise<unknown>][] = [
+        ["telegram reports", runDueDailyReports],
+        ["gsheet backups", runDueGsheetBackups],
+        ["vpn checks", runDueVpnChecks],
+        ["pro reminders", runDueProReminders],
+      ];
+      for (const [name, job] of jobs) {
+        try {
+          await job();
+        } catch (e) {
+          console.error(`[report scheduler] ${name}`, e);
+        }
+      }
     } finally {
       running = false;
     }

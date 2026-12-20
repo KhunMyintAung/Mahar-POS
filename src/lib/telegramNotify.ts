@@ -104,9 +104,9 @@ const ITEMS_SHOWN = 8;
  *  reading the feed on their phone wants to know. */
 export function itemLines(items: { name: string; quantity: number }[]): string {
   if (items.length === 0) return "";
-  const shown = items.slice(0, ITEMS_SHOWN).map((i) => `• ${i.name} × ${i.quantity}`);
+  const shown = items.slice(0, ITEMS_SHOWN).map((i) => `- ${i.name} × ${i.quantity}`);
   const rest = items.length - ITEMS_SHOWN;
-  if (rest > 0) shown.push(`• …နောက်ထပ် ${rest} မျိုး`);
+  if (rest > 0) shown.push(`- …နောက်ထပ် ${rest} မျိုး`);
   return `\n${shown.join("\n")}`;
 }
 
@@ -119,7 +119,7 @@ export function saleNotice(opts: {
   notes?: string | null;
 }) {
   return (
-    `🧾 အရောင်း ${opts.txnNo}` +
+    `အရောင်း ${opts.txnNo}` +
     itemLines(opts.items ?? []) +
     `\nလုပ်သူ: ${opts.createdByName} · စုစုပေါင်း: ${money(opts.total)} · အမြတ်: ${money(opts.profit)}` +
     noteLine(opts.notes)
@@ -138,14 +138,14 @@ export function billerNotice(opts: {
 }) {
   const what = opts.kind === "TOPUP" ? "ဘေလက်ကျန် ဝယ်" : opts.kind === "SALE" ? "ဖုန်းဘေ ရောင်း" : "ဘေလက်ကျန် ပြင်";
   return (
-    `📱 ${opts.billerName} — ${what} ${opts.txnNo}\n` +
+    `${opts.billerName} — ${what} ${opts.txnNo}\n` +
     `ဘေ: ${money(opts.faceAmount)} · ငွေသား: ${money(opts.cashAmount)} · အမြတ်: ${money(opts.profit)}\n` +
     `လက်ရှိ ဘေလက်ကျန်: ${money(opts.balanceAfter)} · လုပ်သူ: ${opts.createdByName}`
   );
 }
 
 export function moneyServiceNotice(opts: { kind: string; txnNo: string; accountName: string; cashName: string; amount: bigint; fee: bigint; customer?: string | null; createdByName: string }) {
-  const what = opts.kind === "TRANSFER" ? "💸 ငွေလွဲပေး" : "💵 ငွေထုတ်ပေး";
+  const what = opts.kind === "TRANSFER" ? "ငွေလွဲပေး" : "ငွေထုတ်ပေး";
   const flow = opts.kind === "TRANSFER" ? `${opts.cashName} ← ငွေသား · ${opts.accountName} မှ လွဲ` : `${opts.accountName} ထဲ ဝင် · ${opts.cashName} မှ ငွေသား ပေး`;
   return (
     `${what} ${opts.txnNo}${opts.customer ? ` · ${opts.customer}` : ""}
@@ -160,28 +160,26 @@ export function transferNotice(opts: { txnNo: string; sourceName: string; destNa
   const amount = opts.sourceCurrency === opts.destCurrency
     ? money(opts.sourceAmount, opts.sourceCurrency)
     : `${money(opts.sourceAmount, opts.sourceCurrency)} → ${money(opts.destAmount, opts.destCurrency)}`;
-  return `🔁 ငွေလွှဲ ${opts.txnNo}\n${opts.sourceName} → ${opts.destName} · ${amount}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.notes)}`;
+  return `ငွေလွှဲ ${opts.txnNo}\n${opts.sourceName} → ${opts.destName} · ${amount}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.notes)}`;
 }
 
 export function incomeExpenseNotice(opts: { txnNo: string; type: string; categoryName: string; amount: bigint; currency: string; createdByName: string; description?: string | null }) {
-  const icon = opts.type === "INCOME" ? "💰" : opts.type === "WITHDRAW" ? "➖" : "💸";
   const label = opts.type === "INCOME" ? "ဝင်ငွေ" : opts.type === "WITHDRAW" ? "ငွေထုတ်" : "ထွက်ငွေ";
-  return `${icon} ${label} ${opts.txnNo}\n${opts.categoryName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.description)}`;
+  return `${label} ${opts.txnNo}\n${opts.categoryName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.description)}`;
 }
 
 export function creditPayableNotice(opts: { kind: "credit" | "payable"; txnNo: string; partyName: string; amount: bigint; currency: string; createdByName: string }) {
-  const icon = opts.kind === "credit" ? "🤝" : "📤";
   const label = opts.kind === "credit" ? "အကြွေး ကောက်ပြီး" : "ပေးရန်ငွေ ချေပြီး";
-  return `${icon} ${label} — ${opts.txnNo}\n${opts.partyName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}`;
+  return `${label} — ${opts.txnNo}\n${opts.partyName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}`;
 }
 
 export function newCreditNotice(opts: { txnNo: string; customerName: string; amount: bigint; currency: string; createdByName: string; notes?: string | null }) {
-  return `🆕 အကြွေးသစ် — ${opts.txnNo}\n${opts.customerName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.notes)}`;
+  return `အကြွေးသစ် — ${opts.txnNo}\n${opts.customerName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.notes)}`;
 }
 
 /** Sent after a REVERSE action — different verb, includes the required reason. */
 export function reversalNotice(opts: { icon: string; label: string; txnNo: string; reason: string; createdByName: string }) {
-  return `${opts.icon} ${opts.label} ပြန်ဖျက်ပြီး — ${opts.txnNo}\nအကြောင်းရင်း: ${opts.reason}\nလုပ်သူ: ${opts.createdByName}`;
+  return `${opts.label} ပြန်ဖျက်ပြီး — ${opts.txnNo}\nအကြောင်းရင်း: ${opts.reason}\nလုပ်သူ: ${opts.createdByName}`;
 }
 
 // Written in Myanmar, statuses as printed on the voucher; forShop puts a notice into the
@@ -214,18 +212,18 @@ const ks = (minor: bigint) => `${money(minor, "").trim()} Ks`;
 function repairLines(job: RepairForNotice, amountLine: string) {
   const customer = [job.customerName?.trim(), job.customerPhone?.trim()].filter(Boolean).join(" · ");
   return [
-    `📱 ${job.deviceBrand} ${job.deviceModel}`.trim(),
-    customer ? `👤 ${customer}` : "",
-    job.problem?.trim() ? `🛠 ${job.problem.trim()}` : "",
+    `${job.deviceBrand} ${job.deviceModel}`.trim(),
+    customer ? `ဖောက်သည်: ${customer}` : "",
+    job.problem?.trim() ? `ပြဿနာ: ${job.problem.trim()}` : "",
     amountLine,
   ].filter(Boolean).join("\n");
 }
 
 /** A phone taken in for repair. */
 export function repairNewNotice(job: RepairForNotice & { createdByName: string }) {
-  const amount = `💰 ${ks(job.estimatedCost)}` + (job.depositAmount && job.depositAmount > 0n ? ` · စရံ ${ks(job.depositAmount)}` : "");
+  const amount = `ပမာဏ: ${ks(job.estimatedCost)}` + (job.depositAmount && job.depositAmount > 0n ? ` · စရံ ${ks(job.depositAmount)}` : "");
   return [
-    `🆕 ပြင်ဆင်မှု ${job.jobNo} · အသစ်`,
+    `ပြင်ဆင်မှု ${job.jobNo} · အသစ်`,
     repairLines(job, amount),
     "အခြေအနေ: လက်ခံပြီး",
     `လုပ်သူ: ${job.createdByName}`,
@@ -236,16 +234,15 @@ export function repairNewNotice(job: RepairForNotice & { createdByName: string }
 export function repairStatusNotice(job: RepairForNotice & {
   from: string; to: string; paidNow?: bigint; createdByName: string; notes?: string | null;
 }) {
-  const icon = job.to === "DONE" ? "✅" : job.to === "DELIVERED" ? "📦" : job.to === "CANCELLED" || job.to === "CANNOT_REPAIR" ? "⛔" : "🔄";
   const charge = job.finalCost && job.finalCost > 0n ? job.finalCost : job.estimatedCost;
   const paid = job.paidAmount ?? 0n;
   const due = charge - paid;
-  const amount = `💰 ${ks(charge)}` +
+  const amount = `ပမာဏ: ${ks(charge)}` +
     (paid > 0n ? ` · ပေးပြီး ${ks(paid)}` : "") +
     (due > 0n && paid > 0n ? ` · ကျန် ${ks(due)}` : "") +
-    (job.paidNow && job.paidNow > 0n ? `\n💵 ယခုပေး: ${ks(job.paidNow)}` : "");
+    (job.paidNow && job.paidNow > 0n ? `\nယခုပေး: ${ks(job.paidNow)}` : "");
   return [
-    `${icon} ပြင်ဆင်မှု ${job.jobNo} · ${statusLabel(job.to)}`,
+    `ပြင်ဆင်မှု ${job.jobNo} · ${statusLabel(job.to)}`,
     repairLines(job, amount),
     job.from === job.to ? `အခြေအနေ: ${statusLabel(job.to)}` : `အခြေအနေ: ${statusLabel(job.from)} → ${statusLabel(job.to)}`,
     `လုပ်သူ: ${job.createdByName}` + (job.notes?.trim() ? `\nမှတ်ချက်: ${job.notes.trim()}` : ""),
@@ -258,7 +255,7 @@ export function stockMoveNotice(opts: {
 }) {
   const sign = opts.quantity > 0 ? `+${opts.quantity}` : String(opts.quantity);
   return (
-    `📦 ${STOCK_LABEL_MM[opts.label] ?? opts.label}: ${opts.itemName} ${sign}\n` +
+    `${STOCK_LABEL_MM[opts.label] ?? opts.label}: ${opts.itemName} ${sign}\n` +
     `လက်ကျန်: ${opts.qtyAfter} · လုပ်သူ: ${opts.createdByName}` +
     noteLine(opts.detail)
   );
@@ -270,10 +267,10 @@ export function onlineOrderNotice(opts: {
   lines: { name: string; quantity: number; unitPrice: bigint }[]; total: bigint;
 }) {
   return [
-    `🛍️ Online အော်ဒါ ${opts.orderNo} · အသစ်`,
-    `👤 ${opts.customerName} · ${opts.customerPhone}`,
-    ...(opts.address?.trim() ? [`📍 ${opts.address.trim()}`] : []),
-    ...opts.lines.map((l) => `• ${l.name} × ${l.quantity} = ${money(l.unitPrice * BigInt(l.quantity))}`),
-    `💰 စုစုပေါင်း: ${money(opts.total)}`,
+    `Online အော်ဒါ ${opts.orderNo} · အသစ်`,
+    `ဖောက်သည်: ${opts.customerName} · ${opts.customerPhone}`,
+    ...(opts.address?.trim() ? [`လိပ်စာ: ${opts.address.trim()}`] : []),
+    ...opts.lines.map((l) => `- ${l.name} × ${l.quantity} = ${money(l.unitPrice * BigInt(l.quantity))}`),
+    `စုစုပေါင်း: ${money(opts.total)}`,
   ].join("\n") + noteLine(opts.note);
 }

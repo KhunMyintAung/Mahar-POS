@@ -8,6 +8,7 @@ import {
   TIME_PATTERN,
   buildDailyReport,
   loadTelegramReports,
+  parseTelegramReports,
   saveTelegramReports,
   sendToTargets,
   type TelegramReports,
@@ -17,7 +18,8 @@ import {
 // sent back to the browser; the page only learns whether one is saved.
 
 function view(cfg: TelegramReports) {
-  const { botToken, ...rest } = cfg;
+  const { botToken, dailyFailures, ...rest } = cfg;
+  void dailyFailures; // internal retry bookkeeping, not shown
   return { ...rest, hasToken: Boolean(botToken) };
 }
 
@@ -59,15 +61,19 @@ export const PUT = withAuth("settings.manage", async ({ req, user }) => {
     }
   }
   if (body.enabled && !botToken) throw new ApiError(422, "Add the bot token first");
-  const next: TelegramReports = {
+  // Normalised the same way it is read back (one entry per chat), and lastDailySent
+  // is kept even when the time changes: today's report, once sent, is not sent again
+  // because the owner moved the time. A new time earlier than now still sends today
+  // if today's has not gone yet. Saving also clears the failed-attempt count, so a
+  // corrected chat ID is tried again straight away.
+  const next: TelegramReports = parseTelegramReports({
     enabled: body.enabled,
     botToken,
     botUsername,
     dailyTime: body.dailyTime,
     targets: body.targets,
-    // A new time for today should still send today.
-    lastDailySent: body.dailyTime !== prev.dailyTime ? null : prev.lastDailySent,
-  };
+    lastDailySent: prev.lastDailySent,
+  });
   await saveTelegramReports(user.businessId, next);
   await audit(prisma, {
     businessId: user.businessId, userId: user.id, action: "UPDATE", module: "settings",
@@ -99,7 +105,7 @@ export const POST = withAuth("settings.manage", async ({ req, user }) => {
 
   if (cfg.targets.length === 0) throw new ApiError(422, "Add at least one chat ID first");
   const text = action === "test"
-    ? "✅ Mahar Mini POS reports bot is connected to this chat."
+    ? "Mahar Mini POS reports bot is connected to this chat."
     : await buildDailyReport(user.businessId, todayBusinessDate());
   const results = await sendToTargets(cfg, action === "test" ? "all" : "daily", text);
   return json({ results });

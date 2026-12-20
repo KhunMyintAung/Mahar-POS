@@ -1,8 +1,7 @@
-import { currencyLanguage } from "./currency";
-import { translateNotice } from "./telegramNoticeText";
+import { currencyLanguage, type AppLanguage } from "./currency";
 import { prisma } from "./prisma";
 import { sendMessageWith } from "./telegram";
-import { shopClock, todayBusinessDate } from "./dates";
+import { addDays, dateRangeUtc, isValidBusinessDate, shopClock, todayBusinessDate } from "./dates";
 import { inShopZone } from "./shopZone";
 import { computeDaySummary } from "@/services/summaryService";
 import { buildReport } from "@/services/reportService";
@@ -35,6 +34,10 @@ export interface TelegramReports {
   targets: ReportTarget[];
   /** The business date the daily report last went out for, so it goes once a day. */
   lastDailySent: string | null;
+  /** Failed attempts for one day's report, so a broken chat is retried a few times
+   *  and then left alone instead of being retried every minute all day. Internal:
+   *  the settings route does not show it, and saving the settings clears it. */
+  dailyFailures?: { date: string; count: number };
 }
 
 export const DEFAULT_TELEGRAM_REPORTS: TelegramReports = {
@@ -43,21 +46,40 @@ export const DEFAULT_TELEGRAM_REPORTS: TelegramReports = {
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** How many times one day's report is attempted before it is given up on. */
+export const MAX_DAILY_ATTEMPTS = 5;
+
 export function parseTelegramReports(raw: unknown): TelegramReports {
   const v = (raw && typeof raw === "object" ? raw : {}) as Partial<TelegramReports>;
-  const targets = Array.isArray(v.targets)
-    ? v.targets
-        .filter((t): t is ReportTarget => Boolean(t && typeof t.chatId === "string" && t.chatId.trim()))
-        .map((t) => ({ chatId: t.chatId.trim(), name: String(t.name ?? "").slice(0, 60), live: Boolean(t.live), daily: Boolean(t.daily) }))
-        .slice(0, 10)
-    : [];
+  // One entry per chat: the same chat listed twice would get every message twice.
+  // Duplicates are merged, keeping the first name and either kind of message.
+  const byChat = new Map<string, ReportTarget>();
+  if (Array.isArray(v.targets)) {
+    for (const t of v.targets) {
+      if (!t || typeof t.chatId !== "string" || !t.chatId.trim()) continue;
+      const chatId = t.chatId.trim();
+      const held = byChat.get(chatId);
+      if (held) {
+        held.live = held.live || Boolean(t.live);
+        held.daily = held.daily || Boolean(t.daily);
+        if (!held.name) held.name = String(t.name ?? "").slice(0, 60);
+      } else {
+        byChat.set(chatId, { chatId, name: String(t.name ?? "").slice(0, 60), live: Boolean(t.live), daily: Boolean(t.daily) });
+      }
+    }
+  }
+  const failures = v.dailyFailures;
   return {
     enabled: Boolean(v.enabled),
     botToken: typeof v.botToken === "string" && v.botToken ? v.botToken : null,
     botUsername: typeof v.botUsername === "string" ? v.botUsername : null,
     dailyTime: typeof v.dailyTime === "string" && TIME_PATTERN.test(v.dailyTime) ? v.dailyTime : DEFAULT_TELEGRAM_REPORTS.dailyTime,
-    targets,
-    lastDailySent: typeof v.lastDailySent === "string" ? v.lastDailySent : null,
+    targets: [...byChat.values()].slice(0, 10),
+    lastDailySent: typeof v.lastDailySent === "string" && isValidBusinessDate(v.lastDailySent) ? v.lastDailySent : null,
+    ...(failures && typeof failures.date === "string" && isValidBusinessDate(failures.date)
+      && Number.isInteger(failures.count) && failures.count > 0
+      ? { dailyFailures: { date: failures.date, count: failures.count } }
+      : {}),
   };
 }
 
@@ -70,13 +92,34 @@ export async function loadTelegramReports(businessId: string): Promise<TelegramR
   }
 }
 
+const laterDate = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : a ?? b);
+
+/** Saves the settings without ever moving lastDailySent backwards, and without
+ *  overwriting a change made at the same moment (the scheduler claiming today's
+ *  report while the owner saves): the write only lands on the value that was read,
+ *  otherwise it reads again and retries. */
 export async function saveTelegramReports(businessId: string, value: TelegramReports) {
-  const json = JSON.stringify(value);
-  await prisma.systemSetting.upsert({
-    where: { businessId_key: { businessId, key: TELEGRAM_REPORTS_KEY } },
-    create: { businessId, key: TELEGRAM_REPORTS_KEY, value: json },
-    update: { value: json },
-  });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await prisma.systemSetting.findUnique({ where: { businessId_key: { businessId, key: TELEGRAM_REPORTS_KEY } } });
+    if (!row) {
+      try {
+        await prisma.systemSetting.create({ data: { businessId, key: TELEGRAM_REPORTS_KEY, value: JSON.stringify(value) } });
+        return;
+      } catch {
+        continue; // Someone created it first; go round and update that row.
+      }
+    }
+    let current: TelegramReports;
+    try { current = parseTelegramReports(JSON.parse(row.value)); } catch { current = { ...DEFAULT_TELEGRAM_REPORTS }; }
+    const json = JSON.stringify({ ...value, lastDailySent: laterDate(current.lastDailySent, value.lastDailySent) });
+    if (json === row.value) return;
+    const written = await prisma.systemSetting.updateMany({
+      where: { businessId, key: TELEGRAM_REPORTS_KEY, value: row.value },
+      data: { value: json },
+    });
+    if (written.count === 1) return;
+  }
+  throw new Error("Telegram report settings changed while saving; try again");
 }
 
 /** Sends to every chat that wants this kind of message. Returns, per chat, whether it
@@ -108,79 +151,254 @@ export function notifyReportTargets(businessId: string, text: string): void {
   })().catch((e) => console.error("[telegram reports] live feed failed:", e));
 }
 
-/** One day's figures as a Telegram message: the day's income and expense by part of the
- *  shop (the same columns as the Reports daily summary) and its net profit or loss, then
- *  repairs, wallets and debts. */
-export async function buildDailyReport(businessId: string, date: string): Promise<string> {
-  const [business, day, summary, wallets] = await Promise.all([
-    prisma.business.findUnique({ where: { id: businessId }, select: { name: true } }),
-    buildReport(businessId, date, date),
-    computeDaySummary(prisma, businessId, date),
-    prisma.wallet.findMany({
-      where: { businessId, deletedAt: null, active: true },
-      select: { name: true, currency: true, currentBalance: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
-  const t = day.totals;
-  const totals = summaryStatement(t);
-  const parts = ([["sales", "အရောင်း"], ["service", "ဝန်ဆောင်မှု"]] as const).filter(([k]) => day.shown[k]);
-  const col = (label: string, v: bigint) => `   • ${label}: ${money(v)}`;
+/** A business date (YYYY-MM-DD) as DD/MM/YYYY, the way the report heads it. */
+export function formatReportDate(date: string): string {
+  if (!isValidBusinessDate(date)) return date;
+  const [y, m, d] = date.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+/** One day's figures, all money in minor units of `currency` (wallets keep their own). */
+export interface DailyReportFigures {
+  businessName: string;
+  /** The one branch's name when the shop has a single branch; null when the figures
+   *  cover every branch, which the heading then says. */
+  branchName: string | null;
+  date: string;
+  currency: string;
+  shown: { sales: boolean; service: boolean };
+  income: { sales: bigint; service: bigint; other: bigint };
+  expense: { sales: bigint; service: bigint; other: bigint };
+  repairs: { received: number; finished: number };
+  wallets: { name: string; currency: string; balance: bigint }[];
+  /** Outstanding now (when the report is sent), not at the end of `date`. */
+  creditOutstanding: bigint;
+  payableOutstanding: bigint;
+}
+
+const LABELS: Record<AppLanguage, Record<string, string>> = {
+  mm: {
+    title: "နေ့စဉ် အစီရင်ခံစာ", allBranches: "ဆိုင်ခွဲ အားလုံး",
+    income: "ဝင်ငွေ", sales: "အရောင်း", service: "ဝန်ဆောင်မှု", otherIncome: "အခြား ဝင်ငွေ", totalIncome: "ဝင်ငွေ စုစုပေါင်း",
+    expense: "ထွက်ငွေ", salesCost: "အရောင်း ကုန်ကျစရိတ်", serviceCost: "ဝန်ဆောင်မှု ကုန်ကျစရိတ်",
+    otherExpense: "အခြား ထွက်ငွေ", totalExpense: "ထွက်ငွေ စုစုပေါင်း",
+    netProfit: "အသားတင် အမြတ်", netLoss: "အသားတင် အရှုံး",
+    repairsReceived: "ပြင်ဆင်မှု လက်ခံ", finished: "ပြီး",
+    current: "လက်ရှိ အခြေအနေ", wallets: "Wallet များ", noWallets: "Wallet မရှိပါ",
+    credit: "ဖောက်သည် အကြွေး", payable: "ပေးသွင်းသူ ပေးရန်",
+  },
+  en: {
+    title: "Daily report", allBranches: "All branches",
+    income: "Income", sales: "Sales", service: "Service", otherIncome: "Other income", totalIncome: "Total income",
+    expense: "Expense", salesCost: "Sales costs", serviceCost: "Service costs",
+    otherExpense: "Other expense", totalExpense: "Total expense",
+    netProfit: "Net profit", netLoss: "Net loss",
+    repairsReceived: "Repairs received", finished: "finished",
+    current: "Current balances", wallets: "Wallets", noWallets: "No wallets",
+    credit: "Customers owe", payable: "Owed to suppliers",
+  },
+  th: {
+    title: "รายงานประจำวัน", allBranches: "ทุกสาขา",
+    income: "รายรับ", sales: "ขาย", service: "บริการ", otherIncome: "รายรับอื่น", totalIncome: "รวมรายรับ",
+    expense: "รายจ่าย", salesCost: "ต้นทุนขาย", serviceCost: "ต้นทุนบริการ",
+    otherExpense: "รายจ่ายอื่น", totalExpense: "รวมรายจ่าย",
+    netProfit: "กำไรสุทธิ", netLoss: "ขาดทุนสุทธิ",
+    repairsReceived: "รับซ่อม", finished: "เสร็จ",
+    current: "ยอดปัจจุบัน", wallets: "กระเป๋าเงิน", noWallets: "ไม่มีกระเป๋าเงิน",
+    credit: "ลูกหนี้ค้างชำระ", payable: "ค้างจ่ายผู้จำหน่าย",
+  },
+};
+
+/** The daily report as a Telegram message. Totals and net are added up here from the
+ *  lines shown, so the message always adds up as printed. Written in the shop's
+ *  language (from its currency, as the other Telegram notices are). */
+export function formatDailyReport(f: DailyReportFigures): string {
+  const t = LABELS[currencyLanguage(f.currency)];
+  const parts = (["sales", "service"] as const).filter((k) => f.shown[k]);
+  const line = (label: string, v: bigint, currency = f.currency) => `  ${label}: ${money(v)} ${currency}`;
+  const incomeTotal = parts.reduce((sum, k) => sum + f.income[k], f.income.other);
+  const expenseTotal = parts.reduce((sum, k) => sum + f.expense[k], f.expense.other);
+  const net = incomeTotal - expenseTotal;
 
   const lines = [
-    `📊 နေ့စဉ် အစီရင်ခံစာ · ${business?.name ?? ""}`,
-    `📅 ${date}`,
+    f.businessName ? `${t.title} - ${f.businessName}` : t.title,
+    `${formatReportDate(f.date)} - ${f.branchName ?? t.allBranches}`,
     "",
-    "💰 ဝင်ငွေ",
-    ...parts.map(([k, label]) => col(label, t.inc[k])),
-    col("အခြား ဝင်ငွေ", totals.otherIncome),
-    `   = ဝင်ငွေ စုစုပေါင်း: ${money(t.inc.total)} ${day.currency}`,
+    t.income,
+    ...parts.map((k) => line(t[k], f.income[k])),
+    line(t.otherIncome, f.income.other),
+    line(t.totalIncome, incomeTotal),
     "",
-    "💸 ထွက်ငွေ",
-    ...parts.map(([k, label]) => col(label, t.exp[k])),
-    col("အခြား ထွက်ငွေ", totals.otherExpense),
-    `   = ထွက်ငွေ စုစုပေါင်း: ${money(totals.expense)} ${day.currency}`,
+    t.expense,
+    // The expense side of a part is what it cost (goods at cost, service costs),
+    // not the part's takings again, so it is labelled as a cost.
+    ...parts.map((k) => line(k === "sales" ? t.salesCost : t.serviceCost, f.expense[k])),
+    line(t.otherExpense, f.expense.other),
+    line(t.totalExpense, expenseTotal),
     "",
-    `${totals.net >= 0n ? "📈 အသားတင် အမြတ်" : "📉 အသားတင် အရှုံး"}: ${money(totals.net)} ${day.currency}`,
+    // A loss is named as a loss and shown without a second, minus, sign.
+    net >= 0n ? `${t.netProfit}: ${money(net)} ${f.currency}` : `${t.netLoss}: ${money(-net)} ${f.currency}`,
     "",
-    `🔧 ပြင်ဆင်မှု လက်ခံ: ${day.repairs.received} · ပြီး: ${day.repairs.finished}`,
+    `${t.repairsReceived}: ${f.repairs.received}, ${t.finished}: ${f.repairs.finished}`,
     "",
-    "👛 လက်ရှိ Wallet များ:",
-    ...wallets.map((w) => `   • ${w.name}: ${money(w.currentBalance)} ${w.currency}`),
+    t.current,
+    ...(f.wallets.length
+      ? [`  ${t.wallets}:`, ...f.wallets.map((w) => `    ${w.name}: ${money(w.balance)} ${w.currency}`)]
+      : [`  ${t.noWallets}`]),
+    line(t.credit, f.creditOutstanding),
+    line(t.payable, f.payableOutstanding),
   ];
-  if (summary.credit.outstanding > 0n) lines.push("", `🧾 ဖောက်သည် အကြွေး: ${money(summary.credit.outstanding)} ${day.currency}`);
-  if (summary.payable.outstanding > 0n) lines.push(`🏷️ ပေးသွင်းသူ ပေးရန်: ${money(summary.payable.outstanding)} ${day.currency}`);
-  // Written in Myanmar; a THB or USD shop reads it in its own language.
-  return translateNotice(lines.join("\n"), currencyLanguage(day.currency));
+  return lines.join("\n");
+}
+
+/** One day's figures as a Telegram message: the day's income and expense by part of the
+ *  shop (the same columns as the Reports daily summary, so sales and profit agree with
+ *  it; voided sales, cancelled entries and the like are already excluded there) and its
+ *  net profit or loss, then repairs, and the balances as they stand now. Every branch
+ *  is included, and the heading says so (or names the shop's only branch). */
+export async function buildDailyReport(businessId: string, date: string): Promise<string> {
+  if (!isValidBusinessDate(date)) throw new Error(`Invalid report date: ${date}`);
+  // The day's boundaries are the shop's own (Business.timezone, Asia/Yangon by
+  // default), whoever calls this: the scheduler, the preview, or "send now".
+  return inShopZone(businessId, async () => {
+    const range = dateRangeUtc(date);
+    const [business, branches, day, summary, wallets, repairsReceived, repairsFinished] = await Promise.all([
+      prisma.business.findUnique({ where: { id: businessId }, select: { name: true } }),
+      prisma.branch.findMany({ where: { businessId }, select: { name: true } }),
+      buildReport(businessId, date, date),
+      computeDaySummary(prisma, businessId, date),
+      prisma.wallet.findMany({
+        where: { businessId, deletedAt: null, active: true },
+        select: { name: true, currency: true, currentBalance: true },
+        orderBy: { name: "asc" },
+      }),
+      // Counted here rather than taken from the report, whose counts include jobs
+      // that were cancelled: a cancelled job was not taken in or finished.
+      prisma.repairJob.count({
+        where: { businessId, deletedAt: null, status: { not: "CANCELLED" }, receivedAt: range },
+      }),
+      prisma.repairJob.count({
+        where: { businessId, deletedAt: null, status: { not: "CANCELLED" }, completedAt: range },
+      }),
+    ]);
+    const t = day.totals;
+    const totals = summaryStatement(t);
+    return formatDailyReport({
+      businessName: business?.name ?? "",
+      branchName: branches.length === 1 ? branches[0].name : null,
+      date,
+      currency: day.currency,
+      shown: { sales: day.shown.sales, service: day.shown.service },
+      income: { sales: t.inc.sales, service: t.inc.service, other: totals.otherIncome },
+      expense: { sales: t.exp.sales, service: t.exp.service, other: totals.otherExpense },
+      repairs: { received: repairsReceived, finished: repairsFinished },
+      wallets: wallets.map((w: { name: string; currency: string; currentBalance: bigint }) => ({ name: w.name, currency: w.currency, balance: w.currentBalance })),
+      creditOutstanding: summary.credit.outstanding,
+      payableOutstanding: summary.payable.outstanding,
+    });
+  });
+}
+
+/** Some runtimes print midnight as "24:00"; on the shop's clock that is "00:00" of
+ *  the new day, and reading it as later than every dailyTime would send the new
+ *  day's (empty) report at midnight and mark the day done. */
+export function normalizeShopClock(time: string): string {
+  return time.startsWith("24:") ? `00:${time.slice(3)}` : time;
+}
+
+/** Which day's report is due now, if any. Normally today's, once dailyTime has come
+ *  and it has not gone yet. A day that was missed altogether (the server was down at
+ *  dailyTime and came back the next day) is sent as yesterday's report instead of
+ *  being lost; only the most recent missed day, and only once reports have gone
+ *  before, so switching the bot on does not immediately send yesterday's. */
+export function dueDailyReportDate(
+  cfg: Pick<TelegramReports, "enabled" | "dailyTime" | "targets" | "lastDailySent">,
+  date: string,
+  time: string
+): string | null {
+  if (!cfg.enabled || !cfg.targets.some((t) => t.daily)) return null;
+  const yesterday = addDays(date, -1);
+  if (cfg.lastDailySent && cfg.lastDailySent < yesterday) return yesterday;
+  if (normalizeShopClock(time) >= cfg.dailyTime && cfg.lastDailySent !== date
+    && !(cfg.lastDailySent && cfg.lastDailySent > date)) return date;
+  return null;
 }
 
 /** The shop's clock: today's business date and the time now as "HH:MM". */
 function shopNow(): { date: string; time: string } {
-  return { date: todayBusinessDate(), time: shopClock() };
+  return { date: todayBusinessDate(), time: normalizeShopClock(shopClock()) };
 }
 
-/** Called every minute: sends each shop's daily report once its time has come today. */
+/** Called every minute: sends each shop's daily report once its time has come today.
+ *  One shop failing never holds up the others. */
 export async function runDueDailyReports() {
   const rows = await prisma.systemSetting.findMany({ where: { key: TELEGRAM_REPORTS_KEY } });
   // Each shop by its own clock: a shop in Bangkok gets its report at its time, for its day.
-  for (const row of rows) await inShopZone(row.businessId, () => sendDueDailyReport(row));
+  for (const row of rows) {
+    try {
+      await inShopZone(row.businessId, () => sendDueDailyReport(row));
+    } catch (e) {
+      console.error(`[telegram reports] daily report for ${row.businessId} failed:`, e);
+    }
+  }
 }
 
 async function sendDueDailyReport(row: { businessId: string; value: string }) {
-  {
-    const { date, time } = shopNow();
-    let cfg: TelegramReports;
-    try { cfg = parseTelegramReports(JSON.parse(row.value)); } catch { return; }
-    if (!cfg.enabled || !cfg.botToken || !cfg.targets.some((t) => t.daily)) return;
-    if (time < cfg.dailyTime || cfg.lastDailySent === date) return;
-    // Marked first, so a slow send can never go out twice from the next tick.
-    await saveTelegramReports(row.businessId, { ...cfg, lastDailySent: date });
-    try {
-      const text = await buildDailyReport(row.businessId, date);
-      const results = await sendToTargets(cfg, "daily", text);
-      for (const r of results) if (!r.ok) console.error(`[telegram reports] daily to ${r.chatId}: ${r.error}`);
-    } catch (e) {
-      console.error("[telegram reports] daily report failed:", e);
+  const { date, time } = shopNow();
+  let cfg: TelegramReports;
+  try { cfg = parseTelegramReports(JSON.parse(row.value)); } catch { return; }
+  if (!cfg.botToken) return;
+  const dueDate = dueDailyReportDate(cfg, date, time);
+  if (!dueDate) return;
+
+  // Claimed before sending, by writing lastDailySent only over the exact value just
+  // read: a second process, or the owner saving settings at the same moment, loses
+  // the race and this report still goes out exactly once.
+  const claimed: TelegramReports = {
+    ...cfg,
+    lastDailySent: dueDate,
+    ...(cfg.dailyFailures?.date === dueDate ? { dailyFailures: cfg.dailyFailures } : { dailyFailures: undefined }),
+  };
+  const claimedJson = JSON.stringify(claimed);
+  const claim = await prisma.systemSetting.updateMany({
+    where: { businessId: row.businessId, key: TELEGRAM_REPORTS_KEY, value: row.value },
+    data: { value: claimedJson },
+  });
+  if (claim.count !== 1) return; // Changed under us; the next tick reads it afresh.
+
+  try {
+    const text = await buildDailyReport(row.businessId, dueDate);
+    const results = await sendToTargets(cfg, "daily", text);
+    const failed = results.filter((r) => !r.ok);
+    for (const r of failed) console.error(`[telegram reports] daily to ${r.chatId}: ${r.error}`);
+    if (results.length > 0 && failed.length === results.length) {
+      await releaseDailyReport(row.businessId, claimedJson, cfg, dueDate);
+    } else if (cfg.dailyFailures) {
+      // It went (to at least one chat, so it is not retried and nobody gets it
+      // twice); forget the earlier failures. Only over our own claim, so a
+      // settings save in the meantime is not overwritten.
+      await prisma.systemSetting.updateMany({
+        where: { businessId: row.businessId, key: TELEGRAM_REPORTS_KEY, value: claimedJson },
+        data: { value: JSON.stringify({ ...claimed, dailyFailures: undefined }) },
+      });
     }
+  } catch (e) {
+    console.error("[telegram reports] daily report failed:", e);
+    await releaseDailyReport(row.businessId, claimedJson, cfg, dueDate);
   }
+}
+
+/** Puts a failed report back to unsent so the next tick tries again, counting the
+ *  attempt. After MAX_DAILY_ATTEMPTS the claim stands and the day is given up on,
+ *  rather than a permanently wrong chat ID being retried every minute. */
+async function releaseDailyReport(businessId: string, claimedJson: string, cfg: TelegramReports, dueDate: string) {
+  const attempts = (cfg.dailyFailures?.date === dueDate ? cfg.dailyFailures.count : 0) + 1;
+  if (attempts >= MAX_DAILY_ATTEMPTS) {
+    console.error(`[telegram reports] giving up on the ${dueDate} report after ${attempts} attempts`);
+    return;
+  }
+  await prisma.systemSetting.updateMany({
+    where: { businessId, key: TELEGRAM_REPORTS_KEY, value: claimedJson },
+    data: { value: JSON.stringify({ ...cfg, dailyFailures: { date: dueDate, count: attempts } }) },
+  });
 }

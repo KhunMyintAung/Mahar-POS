@@ -56,6 +56,6 @@ describe("Telegram notices in the shop's language", () => {
 
   it("writes a USD shop's sale in English", () => {
     const text = forShop(saleNotice({ txnNo: "S1", total: 100_00n, profit: 20_00n, createdByName: "A" }), "USD");
-    expect(text).toBe("🧾 Sale S1\nBy: A · Total: 100 USD · Profit: 20 USD");
+    expect(text).toBe("Sale S1\nBy: A · Total: 100 USD · Profit: 20 USD");
   });
 });
