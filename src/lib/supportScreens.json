@@ -113,6 +113,13 @@
    "permission": "settings.manage"
   },
   {
+   "path": "/mcp",
+   "name": "MCP Server",
+   "section": "Setup",
+   "under": "/settings",
+   "permission": "settings.manage"
+  },
+  {
    "path": "/audit",
    "name": "စစ်ဆေးမှတ်တမ်း (Audit Logs)",
    "section": "Setup",
@@ -1270,6 +1277,14 @@
    ]
   },
   {
+   "path": "/mcp",
+   "labels": [
+    "MCP က server လိုအပ်လို့ ဒီ device မှာပဲ ထားတဲ့ ဆိုင်မှာ မရပါ။ (MCP needs the server, so it is not available for a shop kept on this device only.)",
+    "ဆက်တင် စီမံခွင့်ရှိသူသာ MCP token ဖန်တီးနိုင်ပါသည်။ (Only users who can manage settings can create MCP tokens.)",
+    "ဆက်တင်များ (Settings)"
+   ]
+  },
+  {
    "path": "/money-service",
    "labels": [
     "KBZPay / Wave",
@@ -2126,12 +2141,16 @@
     "Website ခလုတ် စာသား (Website button text)",
     "ကိုယ်ရေးကိုယ်တာ မူဝါဒ (Privacy policy)",
     "ကိုယ်ရေးကိုယ်တာနှင့် အကောင့် (Privacy and account)",
+    "ကြိမ် (sales)",
+    "ချိတ်ဆက်မှုများ (Connections)",
+    "ငွေကြေး (Currency)",
     "စတုရန်း သို့မဟုတ် အလျားလိုက် logo နှစ်မျိုးလုံး ရပါသည် (PNG, JPG, WebP, GIF, SVG)။ (Square or wide logos both work (PNG, JPG, WebP, GIF, SVG).)",
     "စရံငွေ၊ Mark as paid နှင့် ဖုန်းပြန်ပေးချိန်တွင် ငွေကို Wallet ထဲ ထည့်သည်။ ထိုနေရာမှ Service ဝင်ငွေအဖြစ် တွက်သည်။ (A deposit, Mark as paid and handing the phone back take the money into a wallet. It counts as Service income from there.)",
+    "ဆက်တင် ရှာမည် (Search settings)",
     "ဆက်တင် သိမ်းပြီး (Settings saved)",
     "ဆက်တင်များ (Settings)",
-    "ဆိုင် (Shop)",
     "ဆိုင် Logo (Business logo)",
+    "ဆိုင် အချက်အလက် (Shop details)",
     "ဆိုင်က သူ့ဝဘ်ဆိုက်ကို ချိတ်ထားတဲ့နေရာမှာ ပြသမှာ ဖြစ်ပါတယ်။ ဥပမာ - ဆိုင်ကို လာရောက်ကြည့်ရှုပါ။ (Shown where the shop links to its website, for example Visit our shop.)",
     "ဆိုင်ခွဲ ထည့်ပြီးပါပြီ (Branch added)",
     "ဆိုင်ခွဲ ထည့်မည် (Add branch)",
@@ -2148,6 +2167,7 @@
     "ပြုပြင်ခ ငွေ (Repair money)",
     "ပြုပြင်ရေး QR စာမျက်နှာရှိ website ခလုတ်တွင် ဤစာသား ပေါ်ပါမည်။ ဥပမာ Game Shop သို့မဟုတ် Visit Our Website။ (The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website.)",
     "ပြုပြင်ရေး အပိုပစ္စည်း (Repair parts)",
+    "ပြုပြင်၊ အပေါင်နှင့် Partner ဆိုင်များ (Repair, pawn & partner shops)",
     "ဖယ်ရှားမည် (Remove)",
     "ဖိုင်ကို ဖတ်၍ မရပါ (Could not read the file)",
     "ဖုန်း (Phone)",
@@ -2161,6 +2181,7 @@
     "မြို့ (City)",
     "မှတ်တမ်းသာ (Record only)",
     "ရှာနေသည်… (Finding…)",
+    "ရှာမတွေ့ပါ (No setting found)",
     "လက်ကျန် (stock)",
     "လက်ရှိ တည်နေရာ သုံးမည် (Use my current location)",
     "လိပ်စာ (Address)",
@@ -2168,6 +2189,7 @@
     "လုပ်ငန်းအချက်အလက်သိမ်းမည် (Save profile)",
     "လုပ်ငန်းအမည် (Business name)",
     "လုပ်ငန်းအမည် ရိုက်ထည့်ပါ (Type the business name)",
+    "ဝန်ဆောင်မှု (Services)",
     "ဝဘ်ဆိုက် (Website)",
     "သိမ်းနေသည်… (Saving…)",
     "သိမ်းပြီးပါပြီ (Saved)",
@@ -2178,6 +2200,8 @@
     "အဓိကငွေကြေး (Main currency)",
     "အပိုပစ္စည်း Stock မထား — Job တစ်ခုချင်းအတွက် ဝယ်ပြီး Mark as paid တွင် ဝယ်ဈေး ရိုက်ထည့်သည်။ ငွေရှင်းသည့်နေ့၏ ဝန်ဆောင်မှု အမြတ်မှ ထိုကုန်ကျစရိတ်ကို Reports က နုတ်မည်။ (No parts stock: the part is bought for each job and its price typed in at Mark as paid. Reports take that cost off service profit on the day the job was paid.)",
     "အပြီးဖျက်မည် (Delete permanently)",
+    "အရောင်းနှင့် ပုံနှိပ် (Sales & printing)",
+    "အသိပေးချက်နှင့် Offline (Notifications & offline)",
     "အသုံးပြုသူနှင့် အခန်းကဏ္ဍ (Users & Roles)",
     "အသုံးပြုသူနှင့် အခန်းကဏ္ဍများ ဖွင့်မည် (Turn on Users & Roles)",
     "ဤဖိုင်ကို ပုံအဖြစ် ဖတ်၍ မရပါ။ PNG သို့မဟုတ် JPG ဖြင့် စမ်းကြည့်ပါ။ (That file is not an image this browser can read. Try a PNG or JPG.)",

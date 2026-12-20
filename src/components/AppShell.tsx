@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Wallet, HandCoins, FileBarChart,
   Users, UserCog, IdCard, Settings, ScrollText, Info, Menu, X, LogOut, HardDrive,
   Receipt, Plus, ShoppingCart, Package, Truck, MessageCircle,
-  Wrench, Smartphone, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
+  Wrench, Smartphone, Bot, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
 } from "lucide-react";
 import { api } from "@/lib/client";
 import { setShopTimeZone } from "@/lib/format";
@@ -228,6 +228,7 @@ const NAV: NavItem[] = [
   { href: "/staff", label: "Staff Management", short: "Staff", icon: IdCard, perm: "staff.manage", feature: "staff", section: "Setup" },
   { href: "/users", label: "Users & Roles", icon: UserCog, perm: "users.manage", feature: "users", section: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings, perm: "settings.manage", section: "Setup" },
+  { href: "/mcp", label: "MCP Server", icon: Bot, perm: "settings.manage", section: "Setup", parent: "/settings" },
   { href: "/audit", label: "Audit Logs", icon: ScrollText, perm: "audit.view", feature: "audit", section: "Setup" },
   { href: "/about", label: "About Us", icon: Info, perm: null, feature: "about", section: "Setup" },
 ];
@@ -389,6 +390,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     Boolean(t.alternativeAccess && hasPerm(t.alternativeAccess.perm) && featureEnabled(t.alternativeAccess.feature));
   const visibleNav = NAV.flatMap((n): NavItem[] => {
     if (n.href === "/items/pawns" && (!me.pawnEnabled || deviceShop || !hasPerm("item.view"))) return [];
+    if (n.href === "/mcp" && deviceShop) return [];
     if (n.tabs) {
       // A group lands on its first page this user may open, and is hidden if there is none.
       const open = n.tabs.filter(tabAllowed);

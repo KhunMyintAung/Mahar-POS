@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
-import { ChevronRight, FileSpreadsheet, LayoutList, LocateFixed, MapPin, Printer, ShieldCheck, Sparkles, Store, TriangleAlert, UserCircle } from "lucide-react";
+import { Bot, ChevronRight, LayoutList, LocateFixed, MapPin, MessageCircle, Plug, Search, ShieldCheck, ShoppingCart, Sparkles, Store, TriangleAlert, UserCircle, Wrench } from "lucide-react";
 import { Button, Card, CardTitle, Input, Spinner, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { RepairFlowCard } from "@/components/RepairFlowCard";
@@ -37,7 +37,6 @@ const DeviceShopAllowCard = dynamic(() => import("@/components/DeviceShopAllowCa
 const ProUpgradeCard = dynamic(() => import("@/components/ProUpgradeCard").then((m) => m.ProUpgradeCard));
 const PawnSettingsCard = dynamic(() => import("@/components/PawnSettingsCard").then((m) => m.PawnSettingsCard));
 const PartnerShopSettingsCard = dynamic(() => import("@/components/PartnerShopSettingsCard").then((m) => m.PartnerShopSettingsCard));
-const McpTokensCard = dynamic(() => import("@/components/McpTokensCard").then((m) => m.McpTokensCard));
 const NetModeCard = dynamic(() => import("@/components/NetModeBar").then((m) => m.NetModeCard));
 const PushNotifyCard = dynamic(() => import("@/components/NetModeBar").then((m) => m.PushNotifyCard));
 
@@ -60,6 +59,7 @@ export default function SettingsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState("shop");
+  const [query, setQuery] = useState("");
   // The Pro upgrade card shows only when the shop arrives from the upgrade link/banner (?upgrade=1),
   // not on every visit to Settings.
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -67,7 +67,8 @@ export default function SettingsPage() {
 
   // The open tab lives in the URL hash, so a reload or a shared link lands on the same one.
   useEffect(() => {
-    const fromHash = window.location.hash.slice(1);
+    const alias: Record<string, string> = { printing: "sales", sheets: "connect" };
+    const fromHash = alias[window.location.hash.slice(1)] ?? window.location.hash.slice(1);
     if (fromHash) {
       const timer = window.setTimeout(() => setTab(fromHash), 0);
       return () => window.clearTimeout(timer);
@@ -195,19 +196,68 @@ export default function SettingsPage() {
   // print vouchers or warranty cards.
   const hasPrinting = featureEnabled("pos") || featureEnabled("repair");
   const deviceShop = isDeviceShop();
+  const hasServices = featureEnabled("repair") || (phoneShop && !deviceShop);
+  // Grouped by topic so related cards sit together: shop facts, selling,
+  // services (repair/pawn/partner), the sidebar menu, outside connections
+  // (Sheet/Telegram/MCP), then the account itself. Old hashes (#printing,
+  // #sheets) are aliased above so saved links still land in the right group.
   const tabs = [
-    { key: "shop", label: "Shop", icon: Store },
-    ...(hasPrinting ? [{ key: "printing", label: "Printing", icon: Printer }] : []),
-    // Google Sheet backup needs the server: not for a shop kept on this device only.
-    ...(featureEnabled("reports") && !deviceShop ? [{ key: "sheets", label: "Google Sheet", icon: FileSpreadsheet }] : []),
+    { key: "shop", label: "Shop details", icon: Store },
+    ...(hasPrinting ? [{ key: "sales", label: "Sales & printing", icon: ShoppingCart }] : []),
+    ...(hasServices ? [{ key: "services", label: "Services", icon: Wrench }] : []),
     { key: "menu", label: "Menu", icon: LayoutList },
+    ...(!deviceShop ? [{ key: "connect", label: "Connections", icon: Plug }] : []),
     { key: "account", label: "Account", icon: UserCircle },
   ] as const;
   const current = tabs.some((t) => t.key === tab) ? tab : "shop";
+  // Search jumps to the group holding a card, instead of hunting through tabs.
+  const searchIndex: { label: string; keywords: string; tab: string; href?: string }[] = [
+    { label: "Business profile", keywords: "name phone address city location website logo branch", tab: "shop" },
+    { label: "Currency", keywords: "money kyat mmk exchange", tab: "sales" },
+    { label: "Tax", keywords: "vat percent", tab: "sales" },
+    { label: "Printing", keywords: "printer paper receipt voucher warranty slip", tab: "sales" },
+    { label: "Repair, pawn & partner shops", keywords: "repair flow pawn partner interest", tab: "services" },
+    { label: "Sidebar functions", keywords: "menu modules show hide", tab: "menu" },
+    { label: "Google Sheet", keywords: "sheet backup sync export", tab: "connect" },
+    { label: "Telegram", keywords: "bot message report", tab: "connect", href: "/telegram" },
+    { label: "MCP Server", keywords: "mcp ai token claude chatgpt cursor bot api", tab: "connect", href: "/mcp" },
+    { label: "Notifications & offline", keywords: "push notify offline sync net mode", tab: "connect" },
+    { label: "Privacy and account", keywords: "privacy delete account device backup", tab: "account" },
+  ].filter((entry) => tabs.some((t) => t.key === entry.tab));
+  const q = query.trim().toLowerCase();
+  const searchHits = q ? searchIndex.filter((e) => `${e.label} ${e.keywords}`.toLowerCase().includes(q)) : [];
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <PageHeader title={<>Settings</>} />
+
+      <div className="relative">
+        <Search size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search settings"
+          aria-label="Search settings"
+          className="h-9 w-full rounded-xl border border-gray-200 bg-white pl-8 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-night-700 dark:bg-night-850 dark:text-zinc-100"
+        />
+        {q && (
+          <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg dark:border-night-700 dark:bg-night-850">
+            {searchHits.length === 0
+              ? <p className="px-3 py-2 text-sm text-gray-500 dark:text-zinc-400">No setting found</p>
+              : searchHits.map((hit) => (
+                <button
+                  key={hit.label}
+                  type="button"
+                  className="flex min-h-9 w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-night-800"
+                  onClick={() => { setQuery(""); if (hit.href) window.location.href = hit.href; else selectTab(hit.tab); }}
+                >
+                  <span className="font-medium">{hit.label}</span>
+                  <span className="shrink-0 text-xs text-gray-500 dark:text-zinc-400">{tabs.find((t) => t.key === hit.tab)?.label}</span>
+                </button>
+              ))}
+          </div>
+        )}
+      </div>
 
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-night-800" role="tablist" aria-label="Settings">
         {tabs.map((t) => (
@@ -306,19 +356,16 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <BusinessLogoCard initial={data.business.logoUrl ?? null} onSaved={() => { refreshAuth(); }} />
+
+      <BranchesCard usersOn={featureEnabled("users")} onShowUsers={showUsers} />
+      </>}
+
+      {current === "sales" && <>
       <CurrencyCard onSaved={() => { refreshAuth(); }} />
 
       {featureEnabled("pos") && <TaxSettingsCard />}
 
-      <BusinessLogoCard initial={data.business.logoUrl ?? null} onSaved={() => { refreshAuth(); }} />
-
-      <BranchesCard usersOn={featureEnabled("users")} onShowUsers={showUsers} />
-
-      {/* How the shop gets repair parts: decides where their cost counts in Reports. */}
-      {featureEnabled("repair") && <RepairFlowCard />}
-      </>}
-
-      {current === "printing" && <>
       <PrinterPaperCard />
 
       {/* Any shop, including a mini mart. A phone uses it; a computer still prints as before. */}
@@ -331,7 +378,36 @@ export default function SettingsPage() {
       {featureEnabled("pos") && phoneShop && <WarrantySettingsCard />}
       </>}
 
-      {current === "sheets" && <GsheetSyncCard />}
+      {current === "services" && <>
+      {/* How the shop gets repair parts: decides where their cost counts in Reports. */}
+      {featureEnabled("repair") && <RepairFlowCard />}
+      {phoneShop && !deviceShop && me?.user.roleName === "Owner" && <PawnSettingsCard />}
+      {phoneShop && !deviceShop && featureEnabled("repair") &&
+        hasPerm("settings.manage") && <PartnerShopSettingsCard />}
+      </>}
+
+      {current === "connect" && <>
+      {featureEnabled("reports") && <GsheetSyncCard />}
+      <Card>
+        <CardTitle icon={Plug} title="Connections" />
+        <div className="mt-2 divide-y divide-gray-100 dark:divide-night-750">
+          <Link href="/telegram" className="flex min-h-11 items-center gap-2.5 py-1.5 text-sm font-medium hover:text-brand-700 dark:hover:text-brand-300">
+            <MessageCircle size={17} className="shrink-0 text-brand-600 dark:text-brand-400" />
+            <span className="min-w-0 flex-1">Telegram</span>
+            <ChevronRight size={16} className="shrink-0 text-gray-400" />
+          </Link>
+          {hasPerm("settings.manage") && (
+            <Link href="/mcp" className="flex min-h-11 items-center gap-2.5 py-1.5 text-sm font-medium hover:text-brand-700 dark:hover:text-brand-300">
+              <Bot size={17} className="shrink-0 text-brand-600 dark:text-brand-400" />
+              <span className="min-w-0 flex-1">MCP Server</span>
+              <ChevronRight size={16} className="shrink-0 text-gray-400" />
+            </Link>
+          )}
+        </div>
+      </Card>
+      {featureEnabled("pos") && <NetModeCard />}
+      <PushNotifyCard />
+      </>}
 
       {current === "menu" && <>
       <Card>
@@ -366,20 +442,13 @@ export default function SettingsPage() {
           Save sidebar functions
         </Button>
       </Card>
-      {phoneShop && !deviceShop && me?.user.roleName === "Owner" && <PawnSettingsCard />}
-      {phoneShop && !deviceShop && featureEnabled("repair") &&
-        hasPerm("settings.manage") && <PartnerShopSettingsCard />}
       </>}
 
       {current === "account" && <>
       {/* Online only / Sync later / Offline for this device's till; a shop kept on this device
           only has no server to reach. */}
-      {deviceShop ? <DeviceShopCard /> : featureEnabled("pos") && <NetModeCard />}
-      {/* System pop-ups come from the server: not for a shop kept on this device only. */}
-      {!deviceShop && <PushNotifyCard />}
+      {deviceShop && <DeviceShopCard />}
       {!deviceShop && me?.user.roleName === "Owner" && <DeviceShopAllowCard />}
-      {/* MCP tokens reach the server, so not for a shop kept on this device only. */}
-      {!deviceShop && hasPerm("settings.manage") && <McpTokensCard />}
 
       {!deviceShop && <Card>
         <CardTitle icon={ShieldCheck} title="Privacy and account" />
