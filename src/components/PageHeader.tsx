@@ -11,7 +11,7 @@ export const TopBarTitle = createContext<HTMLElement | null>(null);
 export const TopBarActions = createContext<HTMLElement | null>(null);
 
 const actionBtn =
-  "[&_:is(button,a)]:min-h-9 [&_:is(button,a)]:shrink-0 [&_:is(button,a)]:whitespace-nowrap [&_:is(button,a)]:px-2.5 [&_:is(button,a)]:text-[13px] sm:[&_:is(button,a)]:px-3 sm:[&_:is(button,a)]:text-sm";
+  "[&_:is(button,a)]:h-9 [&_:is(button,a)]:min-h-9 [&_:is(button,a)]:max-w-[36vw] [&_:is(button,a)]:overflow-hidden [&_:is(button,a)]:text-ellipsis [&_:is(button,a)]:whitespace-nowrap [&_:is(button,a)]:px-2 [&_:is(button,a)]:py-0 [&_:is(button,a)]:text-xs sm:[&_:is(button,a)]:max-w-none sm:[&_:is(button,a)]:px-3 sm:[&_:is(button,a)]:text-sm";
 
 /** Buttons in the app header: all inline on wide screens; on a phone the first two
  *  show and the rest sit behind a "more" menu, so the bar never overflows. */
@@ -39,7 +39,7 @@ function HeaderActions({ children, compact }: { children: ReactNode; compact?: b
   // never the overflow menu, and rendered once so tab state is not duplicated.
   if (compact) {
     return createPortal(
-      <div className="flex max-w-[72vw] items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:max-w-none">
+      <div className="flex max-w-[58vw] items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:max-w-none">
         {children}
       </div>,
       slot
@@ -47,9 +47,9 @@ function HeaderActions({ children, compact }: { children: ReactNode; compact?: b
   }
   const overflow = items.slice(2);
   return createPortal(
-    <div ref={ref} className="relative flex items-center gap-1.5">
+    <div ref={ref} className="relative flex max-w-full items-center gap-1 sm:gap-1.5">
       <div className={cn("hidden items-center gap-1.5 sm:flex", actionBtn)}>{items}</div>
-      <div className={cn("flex items-center gap-1.5 sm:hidden", actionBtn)}>{items.slice(0, 2)}</div>
+      <div className={cn("flex min-w-0 items-center gap-1 sm:hidden", actionBtn)}>{items.slice(0, 2)}</div>
       {overflow.length > 0 && (
         <div className="sm:hidden">
           <button

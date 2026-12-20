@@ -543,10 +543,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Mobile drawer */}
           {drawer && (
             <div className="fixed inset-0 z-40 bg-black/50 dark:bg-black/70 lg:hidden" onClick={() => setDrawer(false)}>
-              <aside className="h-full w-[min(18rem,88vw)] overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-night-900 dark:text-zinc-100" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-night-750">
+              <aside className="flex h-full w-[min(18rem,88vw)] flex-col overflow-hidden bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-night-900 dark:text-zinc-100" onClick={(e) => e.stopPropagation()}>
+                <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white p-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-night-750 dark:bg-night-900">
                   {sidebarBrand}
-                  <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="shrink-0 rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"><X size={20} /></button>
+                  <button type="button" aria-label="Close menu" title="Close menu" onClick={() => setDrawer(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-100 dark:hover:bg-night-800"><X size={20} /></button>
                 </div>
                 {/* Someone without the Dashboard (a technician) has no top bar with these on a
                     phone, so they sit at the top of the menu instead. */}
@@ -557,27 +557,27 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <ThemeToggle />
                   </div>
                 )}
-                {sidebar}
+                <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
               </aside>
             </div>
           )}
 
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Top bar */}
-            <header className="no-print relative z-30 flex min-h-11 items-center justify-between border-b border-gray-200 bg-white/90 px-3 py-1 backdrop-blur dark:border-night-750 dark:bg-night-900/90 sm:px-4">
-              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <button type="button" aria-label="Open menu" className="rounded-lg p-1.5 hover:bg-gray-100 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50 lg:hidden" onClick={() => setDrawer(true)}>
+            <header className="no-print relative z-30 flex min-h-11 items-center justify-between gap-2 overflow-hidden border-b border-gray-200 bg-white/90 px-3 py-1 backdrop-blur dark:border-night-750 dark:bg-night-900/90 sm:px-4">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+                <button type="button" aria-label="Open menu" className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-100 dark:hover:bg-night-800 lg:hidden" onClick={() => setDrawer(true)}>
                   <Menu size={20} />
                 </button>
                 <button
-                  className="hidden rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-50 lg:inline-flex"
+                  className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-200 dark:hover:bg-night-800 lg:inline-flex"
                   onClick={() => setSidebarPref({ path: pathname, hidden: !sidebarHidden })}
                   title={sidebarHidden ? "Show menu" : "Hide menu"}
                   aria-label={sidebarHidden ? "Show menu" : "Hide menu"}
                 >
                   {sidebarHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
                 </button>
-                <MaharLogo size={34} className={cn("rounded-md bg-white", !sidebarHidden && "lg:hidden")} />
+                <MaharLogo size={30} className={cn("hidden shrink-0 rounded-md bg-white min-[420px]:block", !sidebarHidden && "lg:hidden")} />
                 {/* The page's name. A page with a <PageHeader> puts its own here (a
                     customer's name, say), and the menu name steps aside for it. */}
                 <div ref={setTitleSlot} className="flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden">
@@ -588,8 +588,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   keep the bar for their name. All of them are in the menu too. A first page
                   other than the Dashboard (Repairs, with its tabs) needs the bar on a phone,
                   so there they show on a wide screen only. */}
-              <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                <div ref={setActionsSlot} className="flex items-center" />
+              <div className="ml-auto flex min-w-0 max-w-[64vw] items-center gap-1 sm:max-w-none sm:gap-1.5">
+                <div ref={setActionsSlot} className="flex min-w-0 max-w-full items-center" />
               {pathname === homeHref && (
               <div className={cn("shrink-0 items-center gap-1", homeHref === "/" ? "flex" : "hidden lg:flex")}>
                 <LanguageSwitch className="mr-1" />
@@ -669,7 +669,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href={`${createAction.section}?new=1`}
                 onClick={() => window.dispatchEvent(new Event(NEW_EVENT))}
-                className="no-print fixed bottom-16 right-4 z-30 rounded-full bg-brand-600 p-3.5 text-white shadow-lg shadow-brand-600/30 ring-4 ring-white dark:ring-night-950 lg:hidden"
+                className="no-print fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] right-4 z-30 rounded-full bg-brand-600 p-3 text-white shadow-lg shadow-brand-600/30 ring-4 ring-white dark:ring-night-950 lg:hidden"
                 title={createAction.label}
                 aria-label={createAction.label}
               >
