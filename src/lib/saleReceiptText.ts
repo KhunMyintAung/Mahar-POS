@@ -105,6 +105,19 @@ export function receiptHasOwnLanguage(currency?: string | null): boolean {
   return !currency || currency.length > 0;
 }
 
+/** The tax line's label on a slip: "{name} {rate}%", with "(ပါပြီး)" (already included)
+ *  after it when the prices already contain the tax. The name is the shop's own word
+ *  from Settings (အခွန်, VAT…); အခွန် when the sale carries none. */
+export function taxReceiptLabel(
+  taxName?: string | null,
+  taxRate?: number | null,
+  taxMode?: "EXCLUSIVE" | "INCLUSIVE" | null,
+): string {
+  const name = taxName?.trim() || "အခွန်";
+  const rate = taxRate ? ` ${Number(taxRate.toFixed(2))}%` : "";
+  return `${name}${rate}${taxMode === "INCLUSIVE" ? " (ပါပြီး)" : ""}`;
+}
+
 export function receiptText(language: AppLanguage = "en"): ReceiptText {
   if (language === "mm") return MM;
   if (language === "th") return TH;

@@ -1132,6 +1132,14 @@ model Sale {
   subtotal      BigInt
   discount      BigInt    @default(0)
   total         BigInt
+  /// Tax taken on this sale, as it stood when rung up: the amount inside total,
+  /// the percent, the name printed, and EXCLUSIVE (added on top) or INCLUSIVE
+  /// (already in the prices). All zero/null when no tax was applied. Tax is
+  /// never profit: profit = total - taxAmount - totalCost.
+  taxAmount     BigInt    @default(0)
+  taxRate       Float     @default(0)
+  taxName       String?
+  taxMode       String?
   paidAmount    BigInt    @default(0)
   paymentStatus String    @default("PAID") // PAID PARTIAL UNPAID
   status        String    @default("COMPLETED") // COMPLETED CANCELLED

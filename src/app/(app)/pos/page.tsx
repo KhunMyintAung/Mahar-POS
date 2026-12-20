@@ -30,6 +30,9 @@ import { NetModeBar } from "@/components/NetModeBar";
 import { findItemByCode, itemMatchesQuery } from "@/lib/itemMaster";
 import { isCoverCategory, isPhoneCategory } from "@/lib/itemCategoryPresets";
 import { POS_TOPUP_CATEGORY, posTopupCards, type PosTopupCard } from "@/lib/posTopup";
+import {
+  DEFAULT_TAX_SETTINGS, TAX_SETTINGS_KEY, computeTax, parseTaxSettings, type TaxSettings,
+} from "@/lib/tax";
 
 interface Item {
   id: string; name: string; sku: string; barcode?: string;
@@ -86,6 +89,8 @@ interface PosCart {
   partialAmount: string;
   cashReceived: string;
   onlineOrder: OnlineOrderRef | null;
+  /** အခွန် on this sale; only shown when tax is enabled in Settings, default on. */
+  applyTax: boolean;
   outsideMode: "PAID" | "OWE";
   outsideWalletId: string;
   outsideShop: string;
@@ -93,7 +98,7 @@ interface PosCart {
 const MAX_CARTS = 4;
 const emptyCart = (id: string, walletId = ""): PosCart => ({
   id, lines: [], discount: "0", walletId, splitOn: false, wallet2Id: "", splitAmount: "",
-  customerId: "", payMode: "full", partialAmount: "", cashReceived: "", onlineOrder: null,
+  customerId: "", payMode: "full", partialAmount: "", cashReceived: "", onlineOrder: null, applyTax: true,
   outsideMode: "PAID", outsideWalletId: "", outsideShop: "",
 });
 /** A cart as kept on this device. The old single-cart draft is this shape at the top
@@ -113,6 +118,7 @@ interface Draft {
   partialAmount?: string;
   cashReceived?: string;
   onlineOrder?: OnlineOrderRef | null;
+  applyTax?: boolean;
 }
 
 const DRAFT_LIFETIME = 12 * 60 * 60 * 1000;
@@ -147,6 +153,16 @@ function topupItemOf(card: CartTopup): Item {
 
 function readAmount(value: string) {
   return parseFloat(value.replace(/,/g, "")) || 0;
+}
+
+/** Tax on a taxable amount in kyat (this page counts in kyat, the server in minor
+ *  units): EXCLUSIVE adds the tax on top, INCLUSIVE leaves the total as it is and
+ *  only reports the tax inside it. No tax (disabled or turned off for the sale)
+ *  leaves the amount untouched. */
+function taxTotals(taxable: number, settings: TaxSettings, apply: boolean) {
+  if (!settings.enabled || !apply) return { taxAmount: 0, total: taxable };
+  const { taxAmount, total } = computeTax(BigInt(Math.round(taxable * 100)), settings);
+  return { taxAmount: Number(taxAmount) / 100, total: Number(total) / 100 };
 }
 
 function cashSuggestions(total: number) {
@@ -204,6 +220,7 @@ export default function PosPage() {
   const partialAmount = activeCart.partialAmount;
   const cashReceived = activeCart.cashReceived;
   const onlineOrder = activeCart.onlineOrder;
+  const applyTax = activeCart.applyTax;
   const outsideMode = activeCart.outsideMode;
   const outsideWalletId = activeCart.outsideWalletId;
   const outsideShop = activeCart.outsideShop;
@@ -222,10 +239,12 @@ export default function PosPage() {
   const setPartialAmount = cartSetter("partialAmount");
   const setCashReceived = cartSetter("cashReceived");
   const setOnlineOrder = cartSetter("onlineOrder");
+  const setApplyTax = cartSetter("applyTax");
   const setOutsideMode = cartSetter("outsideMode");
   const setOutsideWalletId = cartSetter("outsideWalletId");
   const setOutsideShop = cartSetter("outsideShop");
   const [warrantySettings, setWarrantySettings] = useState<WarrantySettings>(DEFAULT_WARRANTY);
+  const [taxSettings, setTaxSettings] = useState<TaxSettings>(DEFAULT_TAX_SETTINGS);
   const [newCustomer, setNewCustomer] = useState<{ name: string; phone: string } | null>(null);
   // Goods fetched from another shop: the one being added, and how that shop is paid.
   const [outsideForm, setOutsideForm] = useState<{ name: string; quantity: string; price: string; cost: string; kind: OutsideKind } | null>(null);
@@ -273,6 +292,9 @@ export default function PosPage() {
     api<{ settings: Record<string, unknown> }>(urls.warranty)
       .then((data) => setWarrantySettings(parseWarrantySettings(data.settings[WARRANTY_SETTING])))
       .catch(() => {});
+    api<{ settings: Record<string, unknown> }>(`/api/v1/settings?key=${TAX_SETTINGS_KEY}`)
+      .then((data) => setTaxSettings(parseTaxSettings(data.settings[TAX_SETTINGS_KEY])))
+      .catch(() => {});
   }, [push, defaultBranchId, cur]);
 
   useEffect(load, [load]);
@@ -287,7 +309,7 @@ export default function PosPage() {
   }, [billerOn]);
 
   // A changed sale is a different sale: it gets its own id when completed.
-  useEffect(() => { attemptRef.current = null; }, [activeCartId, cart, discount, customerId, walletId, payMode, partialAmount]);
+  useEffect(() => { attemptRef.current = null; }, [activeCartId, cart, discount, customerId, walletId, payMode, partialAmount, applyTax]);
 
   useEffect(() => {
     // Asked after mount: there is no window on the server to ask whether it can decode.
@@ -323,9 +345,9 @@ export default function PosPage() {
             lines: draft.lines ?? [], discount: draft.discount ?? "0", walletId: draft.walletId ?? "",
             customerId: draft.customerId ?? "", payMode: draft.payMode ?? "full",
             partialAmount: draft.partialAmount ?? "", cashReceived: draft.cashReceived ?? "",
-            onlineOrder: draft.onlineOrder ?? null,
+            onlineOrder: draft.onlineOrder ?? null, applyTax: draft.applyTax ?? true,
           }];
-          const restored = held.map((entry) => ({ ...emptyCart(entry.id), ...entry, lines: restoreLines(entry.lines ?? []) }));
+          const restored = held.map((entry) => ({ ...emptyCart(entry.id), ...entry, applyTax: entry.applyTax ?? true, lines: restoreLines(entry.lines ?? []) }));
           setCarts(restored);
           setActiveCartId(restored.some((entry) => entry.id === draft.activeCartId) ? draft.activeCartId! : restored[0].id);
         } else if (raw) {
@@ -628,8 +650,12 @@ export default function PosPage() {
   const subtotal = goodsSubtotal + cardTotal;
   const disc = readAmount(discount);
   const goodsTotal = Math.max(0, goodsSubtotal - disc);
-  const total = goodsTotal + cardTotal;
-  const goodsPaid = payMode === "full" ? goodsTotal : payMode === "credit" ? 0 : Math.min(goodsTotal, readAmount(partialAmount));
+  const taxApplied = taxSettings.enabled && applyTax;
+  const { taxAmount, total } = taxTotals(goodsTotal + cardTotal, taxSettings, applyTax);
+  // What the customer still owes beyond the cards (paid in cash with the sale):
+  // the goods, the discount taken off, and the tax when it is added on top.
+  const goodsDue = total - cardTotal;
+  const goodsPaid = payMode === "full" ? goodsDue : payMode === "credit" ? 0 : Math.min(goodsDue, readAmount(partialAmount));
   // Cards are paid in cash with the sale. Credit applies only to the other goods.
   const paidAmount = goodsPaid + cardTotal;
   const creditAmount = total - paidAmount;
@@ -642,7 +668,7 @@ export default function PosPage() {
   const missingImei = cart.find((l) => l.item.trackSerial && l.quantity < 1);
   // A partial amount over the total used to be capped silently, so the till took less
   // than the cashier typed with no sign of it. Say so, and do not check out until fixed.
-  const partialOver = payMode === "partial" && readAmount(partialAmount) > goodsTotal;
+  const partialOver = payMode === "partial" && readAmount(partialAmount) > goodsDue;
   // A line priced at 0 that was not marked FOC goes out free; warn before checkout.
   const zeroPriced = cart.filter((l) => !l.topup && !l.foc && l.unitPrice === 0);
   const outsideCost = cart.reduce((total, line) => total + (line.outside ? line.outside.cost * line.quantity : 0), 0);
@@ -663,6 +689,7 @@ export default function PosPage() {
     setWallet2Id("");
     setSplitAmount("");
     setOnlineOrder(null);
+    setApplyTax(true);
     setOutsideShop("");
   }
 
@@ -670,7 +697,7 @@ export default function PosPage() {
   const cartTotal = (entry: PosCart) => {
     const goods = entry.lines.reduce((sum, line) => sum + (line.topup ? 0 : line.quantity * line.unitPrice), 0);
     const cards = entry.lines.reduce((sum, line) => sum + (line.topup ? line.quantity * line.unitPrice : 0), 0);
-    return Math.max(0, goods - readAmount(entry.discount)) + cards;
+    return taxTotals(Math.max(0, goods - readAmount(entry.discount)) + cards, taxSettings, entry.applyTax).total;
   };
 
   function addCart() {
@@ -746,6 +773,7 @@ export default function PosPage() {
             imeis: line.item.trackSerial ? line.imeis : undefined,
           })),
           discount: disc.toString(),
+          applyTax: taxApplied,
           paidAmount: paidAmount.toString(),
           walletId: paidAmount > 0 ? walletId : undefined,
           payments: split
@@ -780,6 +808,10 @@ export default function PosPage() {
         })),
         subtotal,
         discount: disc,
+        taxAmount: taxApplied ? taxAmount : undefined,
+        taxRate: taxApplied ? taxSettings.rate : undefined,
+        taxName: taxApplied ? taxSettings.name : undefined,
+        taxMode: taxApplied ? taxSettings.mode : undefined,
         total,
         paid: paidAmount,
         change,
@@ -1280,7 +1312,7 @@ export default function PosPage() {
               ))}
             </div>
             {payMode === "partial" && <div><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Amount received now</span><Input aria-label="Amount received now" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={partialAmount} onChange={(event) => setPartialAmount(event.target.value)} inputMode="decimal" /></div>}
-            {partialOver && <p className="text-xs font-medium text-red-600 dark:text-red-400">{`Amount received now is more than the total (${goodsTotal.toLocaleString()} MMK). Lower it, or choose Full.`}</p>}
+            {partialOver && <p className="text-xs font-medium text-red-600 dark:text-red-400">{`Amount received now is more than the total (${goodsDue.toLocaleString()} MMK). Lower it, or choose Full.`}</p>}
             {payMode === "full" && (
               <>
                 <div><span className="mb-0.5 block text-xs font-medium text-gray-600 dark:text-zinc-400">Cash received (optional)</span><Input aria-label="Cash received (optional)" className="h-9! min-h-9! px-2.5! py-1! text-sm! sm:min-h-9!" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} inputMode="decimal" /></div>
@@ -1358,6 +1390,24 @@ export default function PosPage() {
                 <input value={discount} onChange={(event) => setDiscount(event.target.value)} className="h-9 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs tabular-nums text-gray-900 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100" inputMode="decimal" />
               </label>
             </div>
+            {taxSettings.enabled && (
+              <div className="flex items-center justify-between gap-2 text-xs text-gray-600 dark:text-zinc-400">
+                <label className="flex min-h-9 cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={applyTax}
+                    onChange={(event) => setApplyTax(event.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-brand-600"
+                  />
+                  <span data-no-i18n>{taxSettings.name} {taxSettings.rate}% ထည့်မည်</span>
+                </label>
+                <b className="shrink-0 tabular-nums text-gray-900 dark:text-zinc-100">
+                  {taxApplied
+                    ? `${taxSettings.mode === "EXCLUSIVE" ? "+" : ""}${taxAmount.toLocaleString()}${taxSettings.mode === "INCLUSIVE" ? " (ပါပြီး)" : ""}`
+                    : "0"}
+                </b>
+              </div>
+            )}
             {disc > goodsSubtotal && <p className="text-xs text-red-600 dark:text-red-400">Discount cannot exceed subtotal.</p>}
             {zeroPriced.length > 0 && <p className="text-xs font-medium text-amber-600 dark:text-amber-400">Some items are priced at 0 and will be given free. Check the prices before completing the sale.</p>}
             {missingImei && (
@@ -1465,6 +1515,14 @@ export default function PosPage() {
             ))}
           </div>
           <div className="space-y-1 border-t border-gray-200 pt-2 text-sm tabular-nums dark:border-night-700">
+            {taxApplied && <>
+              <div className="flex justify-between"><span>Subtotal</span><span>{subtotal.toLocaleString()} MMK</span></div>
+              {disc > 0 && <div className="flex justify-between"><span>Discount</span><span>-{disc.toLocaleString()} MMK</span></div>}
+              <div className="flex justify-between">
+                <span data-no-i18n>{taxSettings.name} {taxSettings.rate}%{taxSettings.mode === "INCLUSIVE" ? " (ပါပြီး)" : ""}</span>
+                <span>{taxSettings.mode === "EXCLUSIVE" ? "+" : ""}{taxAmount.toLocaleString()} MMK</span>
+              </div>
+            </>}
             <div className="flex justify-between"><span>Total</span><b>{total.toLocaleString()} MMK</b></div>
             <div className="flex justify-between"><span>Received</span><b>{paidAmount.toLocaleString()} MMK</b></div>
             {split && (

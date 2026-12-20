@@ -19,6 +19,8 @@ interface Cols { sales: Money; service: Money; topup: Money; other: Money; total
 interface Margin { income: Money; cost: Money; profit: Money; percent: number | null }
 interface Row {
   period: string; inc: Cols; exp: Cols; salary: Money;
+  /** Tax collected on sales in the period (minor units). Not income, not in profit. */
+  taxCollected?: Money;
   margin: { sales: Margin; service: Margin; topup: Margin; all: Margin };
 }
 interface Settings {
@@ -217,6 +219,12 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             </div>
+            {t.taxCollected && big(t.taxCollected) > 0n && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
+                <span className="text-gray-600 dark:text-zinc-300">ကောက်ခံထားသော အခွန်</span>
+                <b className="tabular-nums">{fmtMoney(t.taxCollected)}</b>
+              </div>
+            )}
           </Card>
 
           {report.days && <OffDaySummary days={report.days} />}

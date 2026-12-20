@@ -13,6 +13,7 @@ import { canSellOnTill, posSaleNote, topupSaleName } from "@/lib/posTopup";
 import { recordBillerTxn, voidBillerTxn } from "@/services/billerService";
 import { purchaseLineDefault } from "@/lib/purchasePurpose";
 import { resolvePurchaseDate } from "@/lib/purchaseDate";
+import { computeTax, loadTaxSettings } from "@/lib/tax";
 
 // Purchases and sales tie inventory to the money system:
 // - purchase: stock in; paid part leaves a wallet, unpaid part becomes a Payable
@@ -306,6 +307,9 @@ export async function createSale(
     dueDate?: string;
     reference?: string;
     notes?: string;
+    /** Take tax on this sale. Left out, the shop's tax setting decides; asking
+     *  for tax while it is switched off in Settings is refused, never guessed. */
+    applyTax?: boolean;
   }
 ) {
   if (opts.lines.length === 0) throw new ApiError(422, "A sale needs at least one line");
@@ -355,7 +359,19 @@ export async function createSale(
     });
     if (!customer) throw new ApiError(404, "Customer not found");
   }
-  const { subtotal, total } = computeTotals(opts.lines, opts.discount);
+  const { subtotal, total: taxable } = computeTotals(opts.lines, opts.discount);
+  // Tax is worked out here from the shop's settings, never taken from the till:
+  // the rate, name and mode stored on the sale are the ones in force now.
+  const taxSettings = await loadTaxSettings(tx, opts.businessId);
+  const applyTax = opts.applyTax ?? taxSettings.enabled;
+  if (applyTax && !taxSettings.enabled)
+    throw new ApiError(422, "Tax is not enabled in Settings (အခွန် မဖွင့်ရသေးပါ)");
+  const { taxAmount, total } = applyTax
+    ? computeTax(taxable, taxSettings)
+    : { taxAmount: 0n, total: taxable };
+  const taxRate = applyTax ? taxSettings.rate : 0;
+  const taxName = applyTax ? taxSettings.name : null;
+  const taxMode = applyTax ? taxSettings.mode : null;
   if (opts.paidAmount < 0n || opts.paidAmount > total)
     throw new ApiError(422, "Paid amount cannot exceed the total");
   if (opts.paidAmount > 0n && receipts.length === 0)
@@ -374,6 +390,10 @@ export async function createSale(
       subtotal,
       discount: opts.discount,
       total,
+      taxAmount,
+      taxRate,
+      taxName,
+      taxMode,
       paidAmount: opts.paidAmount,
       paymentStatus: unpaid === 0n ? "PAID" : opts.paidAmount > 0n ? "PARTIAL" : "UNPAID",
       walletId: receipts[0]?.walletId ?? opts.walletId,
@@ -459,7 +479,8 @@ export async function createSale(
       await sellSerials(tx, { businessId: opts.businessId, branchId: opts.branchId, itemId: l.itemId, imeis: lineImeis, saleId: sale.id, saleLineId: line.id });
     }
   }
-  const profit = total - totalCost;
+  // Tax collected for the government is not the shop's money, so never profit.
+  const profit = total - taxAmount - totalCost;
   await tx.sale.update({ where: { id: sale.id }, data: { totalCost, profit } });
 
   // The till posts the cash once, on this sale, including any top-up cards. The biller
@@ -569,10 +590,10 @@ export async function createSale(
   await audit(tx, {
     businessId: opts.businessId, userId: opts.userId, branchId: opts.branchId,
     action: "CREATE", module: "sale", resourceType: "Sale", resourceId: sale.id,
-    after: { txnNo, total, paidAmount: opts.paidAmount, profit, lines: opts.lines.length },
+    after: { txnNo, total, taxAmount, paidAmount: opts.paidAmount, profit, lines: opts.lines.length },
   });
 
-  return { ...sale, totalCost, profit, receivableId, soldItems };
+  return { ...sale, total, taxAmount, taxRate, taxName, taxMode, totalCost, profit, receivableId, soldItems };
 }
 
 /** Cancel a sale or purchase: reverse stock and wallet movements. Linked

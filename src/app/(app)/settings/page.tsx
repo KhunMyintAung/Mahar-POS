@@ -8,6 +8,7 @@ import { Button, Card, CardTitle, Input, Spinner, Switch, cn, useToast } from "@
 import { useAuth } from "@/components/AppShell";
 import { RepairFlowCard } from "@/components/RepairFlowCard";
 import { CurrencyCard } from "@/components/CurrencyCard";
+import { TaxSettingsCard } from "@/components/TaxSettingsCard";
 import { BusinessLogoCard } from "@/components/BusinessLogoCard";
 import { BranchesCard } from "@/components/BranchesCard";
 import { isDeviceShop } from "@/lib/device";
@@ -306,6 +307,8 @@ export default function SettingsPage() {
       </Card>
 
       <CurrencyCard onSaved={() => { refreshAuth(); }} />
+
+      {featureEnabled("pos") && <TaxSettingsCard />}
 
       <BusinessLogoCard initial={data.business.logoUrl ?? null} onSaved={() => { refreshAuth(); }} />
 

@@ -9,7 +9,7 @@ import {
 const blank = (): PeriodRow => ({
   period: "2026-12-04", sales: 0n, salesCost: 0n, service: 0n, topup: 0n, topupMargin: 0n, billProfit: 0n, otherIncome: 0n,
   expense: 0n, salary: 0n, shares: 0n, cashIn: 0n, cashOut: 0n, expSales: 0n, expService: 0n, expTopup: 0n, expGeneral: 0n,
-  directSales: 0n, directService: 0n, directTopup: 0n, floatBought: 0n, stockBought: 0n, costOfSales: 0n, topupCost: 0n,
+  directSales: 0n, directService: 0n, directTopup: 0n, floatBought: 0n, stockBought: 0n, costOfSales: 0n, topupCost: 0n, taxCollected: 0n,
 });
 
 const billers = [

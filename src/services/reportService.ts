@@ -22,6 +22,10 @@ import { PAWN_INTEREST_LABEL } from "@/lib/pawnTerms";
  *  - Profit: what the shop earned. Sales count at their margin over cost, top-up at its
  *    margin, service and other income in full; operating expenses and staff salary come
  *    off. Spare parts taken from stock for repairs are not counted (the shop's choice). Shares (owner and partner drawings) are shown after net profit.
+ *  - Tax (အခွန်) collected on sales is the government's money passing through the till,
+ *    never the shop's income: sales revenue counts ex-tax (total less taxAmount, whether
+ *    the tax was added on top or already inside the prices), so profit and margin never
+ *    include it. What was collected is carried separately as `taxCollected`.
  *  - Sections: each part of the shop (sales, service, top-up & bill, general) has its own
  *    income and expense, and its own profit. Their sum is the profit; staff salary comes off
  *    that, then the capital kept for next month, and what is left is split among partners.
@@ -127,7 +131,10 @@ export async function loadReportSettings(businessId: string): Promise<ReportSett
 
 export interface PeriodRow {
   period: string;
+  /** Sales revenue ex-tax: sale totals less the tax collected on them. */
   sales: bigint; salesCost: bigint; service: bigint; topup: bigint; topupMargin: bigint; otherIncome: bigint;
+  /** Tax collected on completed sales in the period. Not income; shown on its own line. */
+  taxCollected: bigint;
   /** Profit of bill sales not filed as Bill Profit income (older ones), moved into otherIncome. */
   billProfit: bigint;
   expense: bigint; salary: bigint; shares: bigint;
@@ -262,7 +269,7 @@ export interface Report {
 }
 
 const zeroRow = (period: string): PeriodRow => ({
-  period, sales: 0n, salesCost: 0n, service: 0n, topup: 0n, topupMargin: 0n, billProfit: 0n, otherIncome: 0n,
+  period, sales: 0n, salesCost: 0n, service: 0n, topup: 0n, topupMargin: 0n, billProfit: 0n, otherIncome: 0n, taxCollected: 0n,
   expense: 0n, salary: 0n, shares: 0n, cashIn: 0n, cashOut: 0n,
   expSales: 0n, expService: 0n, expTopup: 0n, expGeneral: 0n, directSales: 0n, directService: 0n, directTopup: 0n,
   floatBought: 0n, stockBought: 0n, costOfSales: 0n, topupCost: 0n,
@@ -275,6 +282,11 @@ const zeroRow = (period: string): PeriodRow => ({
  *
  *  A bill sale shows the operator's part under Top-up and its profit as Other income (Bill
  *  Profit): filed there as an income entry (`profitBooked`), or added here for older sales. */
+/** A sale's revenue to the shop: its total less the tax collected on it. In EXCLUSIVE
+ *  mode the tax sits on top of the bill, in INCLUSIVE mode inside the prices; either way
+ *  total − taxAmount is what the goods earned, matching Sale.profit's own formula. */
+export const saleRevenueExTax = (s: { total: bigint; taxAmount: bigint }): bigint => s.total - s.taxAmount;
+
 export function addBillerTxn(r: PeriodRow, b: { kind: string; cashAmount: bigint; profit: bigint }, profitBooked = false) {
   if (b.kind === "SALE") {
     r.topup += b.cashAmount - b.profit;
@@ -359,7 +371,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
   const salarySet = new Set(settings.salaryCategories.map((c) => c.toLowerCase()));
 
   const [sales, saleLines, ledger, billerSales, entries, keyedCats, jobsIn, jobsDone, jobsDelivered, jobsCancelled, wallets, purchases, pawnCredit] = await Promise.all([
-    prisma.sale.findMany({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, select: { date: true, total: true, totalCost: true } }),
+    prisma.sale.findMany({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, select: { date: true, total: true, taxAmount: true, totalCost: true } }),
     prisma.saleLine.findMany({
       where: { sale: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch } },
       select: { quantity: true, lineTotal: true, unitCost: true, item: { select: { name: true } } },
@@ -393,7 +405,12 @@ export async function buildReport(businessId: string, from: string, to: string, 
   const rows = new Map(dayKeys.map((k) => [k, zeroRow(k)]));
   const at = (date: string) => rows.get(date) ?? rows.set(date, zeroRow(date)).get(date)!;
 
-  for (const s of sales) { const r = at(s.date); r.sales += s.total; r.salesCost += s.totalCost; }
+  for (const s of sales) {
+    const r = at(s.date);
+    r.sales += saleRevenueExTax(s);
+    r.taxCollected += s.taxAmount;
+    r.salesCost += s.totalCost;
+  }
   // What the Service column is made of, line by line: each repair payment under its voucher.
   const serviceBy = new Map<string, { date: string; label: string; amount: bigint }[]>();
   const addService = (period: string, date: string, label: string, amount: bigint) => {

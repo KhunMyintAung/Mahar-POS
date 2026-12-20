@@ -1,7 +1,7 @@
 import type { ReceiptData } from "@/components/SaleReceipt";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
 import { REPAIR_STATUS_LABELS, type RepairStatus } from "@/lib/repairStatus";
-import { receiptText } from "@/lib/saleReceiptText";
+import { receiptText, taxReceiptLabel } from "@/lib/saleReceiptText";
 import { voucherText } from "@/lib/repairVoucherText";
 import { readAppLanguage, receiptLanguage } from "@/lib/slipLanguage";
 import type { AppLanguage } from "@/lib/currency";
@@ -111,6 +111,7 @@ export function buildTextReceipt(data: ReceiptData, width = deviceTextColumns())
 
   lines.push(row(t.subtotal, money(data.subtotal), width));
   if (data.discount > 0) lines.push(row(t.discount, `-${money(data.discount)}`, width));
+  if ((data.taxAmount ?? 0) > 0) lines.push(row(taxReceiptLabel(data.taxName, data.taxRate, data.taxMode), money(data.taxAmount!), width));
   lines.push(row(t.total, `${money(data.total)}${data.currency ? ` ${data.currency}` : ""}`, width));
   lines.push(row(t.paid, money(data.paid), width));
   if (data.change > 0) lines.push(row(t.change, money(data.change), width));

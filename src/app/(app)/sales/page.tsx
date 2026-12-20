@@ -11,12 +11,14 @@ import { Button, Card, Input, Modal, Spinner, Badge, Table, Empty, useToast } fr
 import { Paginated } from "@/components/Pager";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { type ReceiptData } from "@/components/SaleReceipt";
+import { taxReceiptLabel } from "@/lib/saleReceiptText";
 import { receiptForSale, SaleReprintDialog } from "@/components/SaleReprint";
 import { PageHeader } from "@/components/PageHeader";
 
 interface Sale {
   id: string; txnNo: string; date: string; total: string; paidAmount: string; profit: string;
   subtotal: string; discount: string;
+  taxAmount?: string; taxRate?: number; taxName?: string | null; taxMode?: "EXCLUSIVE" | "INCLUSIVE" | null;
   paymentStatus: string; status: string; customerName?: string; cashierName?: string; createdAt: string;
   lines: {
     id: string; quantity: number; unitPrice: string; item: { name: string };
@@ -127,6 +129,11 @@ export default function SalesPage() {
                         {l.note && <span className="ml-1 text-gray-400">· {l.note}</span>}
                       </li>
                     ))}
+                    {s.taxAmount && BigInt(s.taxAmount) > 0n && (
+                      <li>
+                        {taxReceiptLabel(s.taxName, s.taxRate, s.taxMode)}: <b className="tabular-nums">{fmtMoney(s.taxAmount)}</b>
+                      </li>
+                    )}
                   </ul>
                 )}
               </td>

@@ -9,6 +9,8 @@ import { warrantyUntil } from "@/lib/warranty";
 /** A saved sale as the sales API returns it, enough to print its slip again. */
 export interface SavedSale {
   txnNo: string; total: string; paidAmount: string; subtotal: string; discount: string;
+  /** Tax as saved on the sale: amount in minor units, rate in percent. Absent on old sales. */
+  taxAmount?: string; taxRate?: number; taxName?: string | null; taxMode?: "EXCLUSIVE" | "INCLUSIVE" | null;
   customerName?: string; cashierName?: string; createdAt: string;
   lines: {
     quantity: number; unitPrice: string; item: { name: string };
@@ -49,6 +51,10 @@ export function receiptForSale(s: SavedSale, shop?: Shop | null): ReceiptData {
     })),
     subtotal: major(s.subtotal),
     discount: major(s.discount),
+    taxAmount: s.taxAmount ? major(s.taxAmount) : undefined,
+    taxRate: s.taxRate,
+    taxName: s.taxName ?? undefined,
+    taxMode: s.taxMode ?? undefined,
     total,
     paid,
     change: 0,

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { fmtDateTime } from "@/lib/format";
 import { usePrintSlip } from "@/lib/usePrintSlip";
-import { receiptText } from "@/lib/saleReceiptText";
+import { receiptText, taxReceiptLabel } from "@/lib/saleReceiptText";
 import { useLanguage } from "@/components/LanguageProvider";
 
 /** What a slip needs, captured at the moment of sale.
@@ -34,6 +34,13 @@ export interface ReceiptData {
   }[];
   subtotal: number;
   discount: number;
+  /** Tax taken on this sale, in whole currency units like the rest. Shown as its own
+   *  line between discount and total when above 0. EXCLUSIVE: added on top of the bill;
+   *  INCLUSIVE: already inside the prices, labelled "(ပါပြီး)". */
+  taxAmount?: number;
+  taxRate?: number;
+  taxName?: string;
+  taxMode?: "EXCLUSIVE" | "INCLUSIVE" | null;
   total: number;
   paid: number;
   change: number;
@@ -133,6 +140,7 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
       <div className="mt-1.5">
         <div className={row}><span className="text-gray-600">{t.subtotal}</span><b className="tabular-nums">{money(data.subtotal)}</b></div>
         {data.discount > 0 && <div className={row}><span className="text-gray-600">{t.discount}</span><b className="tabular-nums">-{money(data.discount)}</b></div>}
+        {(data.taxAmount ?? 0) > 0 && <div className={row}><span className="text-gray-600">{taxReceiptLabel(data.taxName, data.taxRate, data.taxMode)}</span><b className="tabular-nums">{money(data.taxAmount!)}</b></div>}
         <div className={`${row} mt-0.5 border-t-2 border-black pt-1 text-[12px] font-bold`}>
           <span>{t.total}</span><span className="tabular-nums">{`${money(data.total)} ${cur}`}</span>
         </div>

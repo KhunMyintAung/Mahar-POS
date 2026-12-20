@@ -1,5 +1,6 @@
 import { WARRANTY_SETTING } from "@/lib/warranty";
 import { REPAIR_FLOW_KEY } from "@/lib/repairFlow";
+import { TAX_SETTINGS_KEY } from "@/lib/tax";
 
 /** The reads the till makes to ring up a sale. One list for the POS and for getting a device
  *  ready offline, so what is kept is exactly what the till asks for. */
@@ -11,6 +12,7 @@ export function posDataUrls(branchId: string | null | undefined) {
     wallets: "/api/v1/wallets",
     customers: "/api/v1/customers?type=CUSTOMER&pageSize=200",
     warranty: `/api/v1/settings?key=${WARRANTY_SETTING}`,
+    tax: `/api/v1/settings?key=${TAX_SETTINGS_KEY}`,
   };
 }
 

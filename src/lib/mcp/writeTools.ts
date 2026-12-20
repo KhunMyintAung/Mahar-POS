@@ -13,6 +13,7 @@ import { REPAIR_STATUSES, PRIORITIES, type RepairStatus } from "@/lib/repairStat
 import { assertBarcodeFree } from "@/services/itemAliasService";
 import { moveStock } from "@/services/stockService";
 import { createSale, createPurchase, cancelSaleOrPurchase } from "@/services/posService";
+import { computeTax, loadTaxSettings } from "@/lib/tax";
 import { collectReceivable, payPayable } from "@/services/creditService";
 import { createTransfer, postLedger } from "@/services/walletService";
 import { recordBillerTxn } from "@/services/billerService";
@@ -484,10 +485,13 @@ function saleOut(s: {
   discount: bigint; total: bigint; paidAmount: bigint; paymentStatus: string; status: string;
   walletId: string | null; receivableId: string | null; date: string; clientRef: string | null;
   totalCost: bigint; profit: bigint;
+  taxAmount: bigint; taxRate: number; taxName: string | null; taxMode: string | null;
 }) {
   return {
     id: s.id, txnNo: s.txnNo, branchId: s.branchId, customerId: s.customerId,
-    subtotal: out(s.subtotal), discount: out(s.discount), total: out(s.total),
+    subtotal: out(s.subtotal), discount: out(s.discount),
+    taxAmount: out(s.taxAmount), taxRate: s.taxRate, taxName: s.taxName, taxMode: s.taxMode,
+    total: out(s.total),
     paidAmount: out(s.paidAmount), unpaidAmount: out(s.total - s.paidAmount),
     paymentStatus: s.paymentStatus, status: s.status, walletId: s.walletId,
     receivableId: s.receivableId, date: s.date, clientRef: s.clientRef,
@@ -1592,7 +1596,7 @@ const paySupplier = define({
 const createSaleTool = define({
   name: "create_sale",
   title: "Create sale",
-  description: "Ring up a sale through the POS service: stock falls, money received enters a wallet, any unpaid part becomes a receivable for the customer. Line price defaults to the item's selling price. payment.mode: cash = paid in full, credit = nothing paid (customerId required), partial = paidAmount received now. clientRef is REQUIRED and idempotent: repeating the same clientRef returns the original sale instead of selling twice. Amounts in currency units.",
+  description: "Ring up a sale through the POS service: stock falls, money received enters a wallet, any unpaid part becomes a receivable for the customer. Line price defaults to the item's selling price. payment.mode: cash = paid in full, credit = nothing paid (customerId required), partial = paidAmount received now. clientRef is REQUIRED and idempotent: repeating the same clientRef returns the original sale instead of selling twice. apply_tax: leave out to follow the shop's tax setting (Settings tax: rate, name, EXCLUSIVE adds tax on top / INCLUSIVE prices already contain it); true forces tax on (refused when tax is switched off in Settings), false sells without tax. The result carries taxAmount/taxRate/taxName/taxMode. Amounts in currency units.",
   scope: "sale",
   inputSchema: jObj({
     branchId: jStr(), customerId: jStr(),
@@ -1607,6 +1611,7 @@ const createSaleTool = define({
       },
       required: ["mode"], additionalProperties: false,
     },
+    apply_tax: jBool("Take tax on this sale; omit to follow the shop's tax setting"),
     clientRef: jStr("Unique idempotency key for this sale, e.g. a UUID"),
     date: jDate("YYYY-MM-DD, defaults to today"), dueDate: jDate("Credit due date"),
     reference: jStr(), notes: jStr(),
@@ -1619,6 +1624,7 @@ const createSaleTool = define({
       mode: z.enum(["cash", "credit", "partial"]),
       walletId: idArg.optional(), paidAmount: money.optional(),
     }).optional(),
+    apply_tax: z.boolean().optional(),
     clientRef: text(200).min(1),
     date: dateArg.optional(), dueDate: dateArg.optional(),
     reference: text(200).optional(), notes: text(1000).optional(),
@@ -1655,8 +1661,16 @@ const createSaleTool = define({
           return { itemId: l.itemId, quantity: l.qty, unitPrice, imeis: l.imeis, note: l.note };
         });
         const discount = minor(args.discount ?? 0);
-        const total = lines.reduce((sum, l) => sum + BigInt(l.quantity) * l.unitPrice, 0n) - discount;
-        if (total < 0n) throw new McpToolError("Discount exceeds the sale total");
+        const taxable = lines.reduce((sum, l) => sum + BigInt(l.quantity) * l.unitPrice, 0n) - discount;
+        if (taxable < 0n) throw new McpToolError("Discount exceeds the sale total");
+        // The payment modes are worked against the bill the customer actually pays,
+        // tax included, so the tax is figured here the same way createSale will.
+        const taxSettings = await loadTaxSettings(tx, ctx.businessId);
+        const applyTax = args.apply_tax ?? taxSettings.enabled;
+        if (applyTax && !taxSettings.enabled) {
+          throw new McpToolError("apply_tax is true but tax is not enabled in Settings (အခွန် မဖွင့်ရသေးပါ)");
+        }
+        const total = applyTax ? computeTax(taxable, taxSettings).total : taxable;
         let paidAmount: bigint;
         if (mode === "cash") {
           if (args.payment?.paidAmount !== undefined && minor(args.payment.paidAmount) !== total) {
@@ -1680,7 +1694,7 @@ const createSaleTool = define({
         const sale = await createSale(tx, {
           businessId: ctx.businessId, branchId, userId,
           date: args.date ?? todayBusinessDate(), customerId: args.customerId,
-          lines, discount, paidAmount, walletId: wallet?.id,
+          lines, discount, paidAmount, walletId: wallet?.id, applyTax: args.apply_tax,
           clientRef: args.clientRef, dueDate: args.dueDate,
           reference: args.reference?.trim() || undefined, notes: args.notes?.trim() || undefined,
         });
@@ -1689,6 +1703,7 @@ const createSaleTool = define({
           after: {
             txnNo: sale.txnNo, clientRef: args.clientRef, mode,
             total: out(sale.total), paidAmount: out(sale.paidAmount),
+            taxAmount: out(sale.taxAmount), taxRate: sale.taxRate, taxName: sale.taxName, taxMode: sale.taxMode,
             lines: lines.length, customerId: args.customerId ?? null,
           },
         });
@@ -2214,7 +2229,7 @@ const exportItemsCsv = define({
 const exportSalesCsv = define({
   name: "export_sales_csv",
   title: "Export sales CSV",
-  description: `Export sales in a date range as CSV (date, txn_no, branch, customer, status, payment_status, subtotal, discount, total, paid, unpaid, profit). Defaults to the last 30 days. Money in currency units. Capped at ${MAX_EXPORT_ROWS} rows.`,
+  description: `Export sales in a date range as CSV (date, txn_no, branch, customer, status, payment_status, subtotal, discount, tax_amount, tax_rate, tax_name, tax_mode, total, paid, unpaid, profit). Defaults to the last 30 days. Money in currency units. Capped at ${MAX_EXPORT_ROWS} rows.`,
   scope: "export",
   inputSchema: jObj({
     from: jDate("YYYY-MM-DD"), to: jDate("YYYY-MM-DD"), branchId: jStr(),
@@ -2242,12 +2257,13 @@ const exportSalesCsv = define({
     const rows = page.map((s) => [
       s.date, s.txnNo, s.id, branchName.get(s.branchId) ?? s.branchId,
       s.customerId ? customerName.get(s.customerId) ?? s.customerId : "",
-      s.status, s.paymentStatus, out(s.subtotal), out(s.discount), out(s.total),
+      s.status, s.paymentStatus, out(s.subtotal), out(s.discount),
+      out(s.taxAmount), s.taxRate, s.taxName ?? "", s.taxMode ?? "", out(s.total),
       out(s.paidAmount), out(s.total - s.paidAmount), out(s.profit), s.clientRef ?? "",
     ]);
     return finishExport(ctx, "export_sales_csv", `sales-${from}-to-${to}.csv`,
       ["date", "txn_no", "id", "branch", "customer", "status", "payment_status",
-        "subtotal", "discount", "total", "paid", "unpaid", "profit", "client_ref"],
+        "subtotal", "discount", "tax_amount", "tax_rate", "tax_name", "tax_mode", "total", "paid", "unpaid", "profit", "client_ref"],
       rows, truncated, args.branchId);
   },
 });

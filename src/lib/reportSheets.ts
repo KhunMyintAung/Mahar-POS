@@ -35,7 +35,11 @@ export function resolvePeriod(kind: string | null, value: string | null, from?: 
 
 const n = (minor: bigint) => Number(minor) / 100;
 
-type SummaryRow = Pick<Report["rows"][number], "period" | "inc" | "exp" | "salary">;
+type SummaryRow = Pick<Report["rows"][number], "period" | "inc" | "exp" | "salary"> & {
+  /** Tax collected on sales; the column only appears once a shop has collected some,
+   *  so a sheet's layout never shifts for a shop that takes no tax. */
+  taxCollected?: bigint;
+};
 type SheetReport = Pick<Report, "groupBy" | "shown" | "settings" | "stock" | "stockByBrand"> & {
   totals: SummaryRow;
   rows: SummaryRow[];
@@ -47,15 +51,19 @@ export function reportSheets(r: SheetReport, forFile: "download" | "sheet"): She
   const parts = summarySections.filter(([section]) => r.shown[section]);
 
   const width = parts.length + 2;
-  const head1: Cell[] = ["", "Income", ...Array(width - 1).fill(""), "Expense", ...Array(width - 1).fill(""), ""];
+  // Tax collected is not income and not in the net; its own column, last, when there is any.
+  const showTax = (t.taxCollected ?? 0n) > 0n;
+  const head1: Cell[] = ["", "Income", ...Array(width - 1).fill(""), "Expense", ...Array(width - 1).fill(""), "", ...(showTax ? [""] : [])];
   const head2: Cell[] = [r.groupBy === "day" ? "Date" : "Month",
     ...parts.map(([, en]) => en), "Other income", "Total income",
-    ...parts.map(([, , cost]) => cost), "Other Expense", "Total Expense", "Net Profit / Loss"];
+    ...parts.map(([, , cost]) => cost), "Other Expense", "Total Expense", "Net Profit / Loss",
+    ...(showTax ? ["ကောက်ခံထားသော အခွန်"] : [])];
   const line = (x: SummaryRow, label: string): Cell[] => {
     const totals = summaryStatement(x);
     return [
       label, ...parts.map(([k]) => n(x.inc[k])), n(totals.otherIncome), n(x.inc.total),
       ...parts.map(([k]) => n(x.exp[k])), n(totals.otherExpense), n(totals.expense), n(totals.net),
+      ...(showTax ? [n(x.taxCollected ?? 0n)] : []),
     ];
   };
   // Laid out the same on every sync (the sync only rewrites values, so a shift would put the

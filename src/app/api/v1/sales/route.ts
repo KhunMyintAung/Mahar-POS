@@ -103,6 +103,9 @@ const schema = z.object({
   dueDate: z.string().optional(),
   reference: z.string().optional(),
   notes: z.string().optional(),
+  // Take tax on this sale; left out, the shop's tax setting decides. The amount
+  // is always worked out on the server from those settings.
+  applyTax: z.boolean().optional(),
   // The till's own id for this sale, sent with every sale: when the reply is lost on a weak
   // connection and the till sends it again, it is recorded once.
   clientRef: z.string().trim().min(8).max(64).optional(),
@@ -167,6 +170,7 @@ export const POST = withAuth("sale.create", async ({ req, user }) => {
       dueDate: body.dueDate,
       reference: body.reference,
       notes: body.notes,
+      applyTax: body.applyTax,
     }));
   } catch (error) {
     // The same offline sale sent twice at once: the other send recorded it.

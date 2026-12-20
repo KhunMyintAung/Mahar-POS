@@ -781,7 +781,8 @@ const listSuppliers = tool({
 
 const saleSelect = {
   id: true, txnNo: true, branchId: true, customerId: true, date: true,
-  subtotal: true, discount: true, total: true, paidAmount: true,
+  subtotal: true, discount: true, taxAmount: true, taxRate: true, taxName: true, taxMode: true,
+  total: true, paidAmount: true,
   paymentStatus: true, status: true, totalCost: true, profit: true,
   reference: true, notes: true, createdAt: true,
   _count: { select: { lines: true } },
@@ -790,6 +791,7 @@ const saleSelect = {
 type SaleRow = {
   id: string; txnNo: string; branchId: string; customerId: string | null;
   date: string; subtotal: bigint; discount: bigint; total: bigint;
+  taxAmount: bigint; taxRate: number; taxName: string | null; taxMode: string | null;
   paidAmount: bigint; paymentStatus: string; status: string;
   totalCost: bigint; profit: bigint; reference: string | null;
   notes: string | null; createdAt: Date; _count: { lines: number };
@@ -807,6 +809,10 @@ const saleOut = (s: SaleRow, branches: Map<string, string>, customers: Map<strin
   paymentStatus: s.paymentStatus,
   subtotal: m(s.subtotal),
   discount: m(s.discount),
+  taxAmount: m(s.taxAmount),
+  taxRate: s.taxRate,
+  taxName: s.taxName,
+  taxMode: s.taxMode,
   total: m(s.total),
   paid: m(s.paidAmount),
   balanceDue: m(s.total - s.paidAmount),
@@ -885,7 +891,7 @@ const salesHistory = tool({
         prisma.sale.aggregate({
           // Range totals cover completed sales, or the requested status when filtered.
           where: { ...where, status: args.status ?? "COMPLETED" },
-          _sum: { total: true, profit: true, paidAmount: true },
+          _sum: { total: true, profit: true, paidAmount: true, taxAmount: true },
           _count: true,
         }),
       ]);
@@ -901,6 +907,7 @@ const salesHistory = tool({
           total: m(agg._sum.total ?? 0n),
           profit: m(agg._sum.profit ?? 0n),
           paid: m(agg._sum.paidAmount ?? 0n),
+          taxCollected: m(agg._sum.taxAmount ?? 0n),
         },
         sales: rows.map((s) => saleOut(s, branches, customers)),
       };
@@ -1363,6 +1370,8 @@ const reportsSummary = tool({
           other: m(t.otherIncome),
           total: m(t.totalIncome),
         },
+        // Tax collected on sales: not income, already out of sales/profit above.
+        taxCollected: m(t.taxCollected),
         costOfSales: m(t.costOfSales),
         expense: m(t.expense),
         salary: m(t.salary),

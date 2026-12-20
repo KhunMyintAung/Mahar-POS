@@ -213,6 +213,15 @@ object schema. In categories, the server offers:
     (full balance by default, or a part payment).
 - **Sale (3)** — `create_sale` (idempotency `clientRef` required),
   `cancel_sale` (destructive), `collect_credit`.
+  - **Tax (အခွန်):** `create_sale` takes optional `apply_tax` — omit it to
+    follow the shop's tax setting (rate/name/mode from Settings; EXCLUSIVE
+    adds tax on top, INCLUSIVE means prices already contain it), `true`
+    forces tax on (refused while tax is switched off in Settings), `false`
+    sells without tax. Sale results (`create_sale`, `sales_history`,
+    `sale_detail`) carry `taxAmount` (currency units), `taxRate` (percent),
+    `taxName` and `taxMode`; `sales_history` totals add `taxCollected`, and
+    `export_sales_csv` has `tax_amount`/`tax_rate`/`tax_name`/`tax_mode`
+    columns. Tax collected is never counted as income or profit.
 - **Import (2)** — `import_items_csv`, `import_customers_csv` (per-row report,
   1,000-row cap). `dry_run` **defaults to true**: a call with no `dry_run`
   only reports what would happen; pass `dry_run: false` explicitly to write.

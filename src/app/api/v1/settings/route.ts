@@ -12,6 +12,7 @@ import { PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
 import { PARTNER_SHOP_SETTINGS_KEY, partnerShopSettingsSchema } from "@/lib/partnerShopSettings";
 import { PARTNER_WORKSPACE_PREFIX } from "@/lib/partnerWorkspace";
 import { PARTNER_PORTAL_KEY_PREFIX } from "@/lib/partnerPortal";
+import { TAX_SETTINGS_KEY, taxSettingsSchema } from "@/lib/tax";
 
 // Keys with secrets in them, read and written only by their own owner-only routes; and the
 // shop cover photo, too big to send with every settings read, which has its own route.
@@ -71,6 +72,11 @@ export const PUT = withAuth("settings.manage", async ({ req, user }) => {
     if (!isPhoneShop(access) || !access.features.repair) throw new ApiError(403, "Partner Shops requires phone shop repairs");
     const result = partnerShopSettingsSchema.safeParse(body.value);
     if (!result.success) throw new ApiError(422, "Invalid Partner Shops settings");
+    value = result.data;
+  }
+  if (body.key === TAX_SETTINGS_KEY) {
+    const result = taxSettingsSchema.safeParse(body.value);
+    if (!result.success) throw new ApiError(422, "Invalid tax settings");
     value = result.data;
   }
   const setting = await prisma.$transaction(async (tx) => {

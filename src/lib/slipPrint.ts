@@ -13,7 +13,7 @@ import type { ReceiptData } from "@/components/SaleReceipt";
 import type { RepairVoucherData } from "@/components/RepairVoucher";
 import type { RepairStatus } from "@/lib/repairStatus";
 import { voucherText } from "@/lib/repairVoucherText";
-import { receiptText } from "@/lib/saleReceiptText";
+import { receiptText, taxReceiptLabel } from "@/lib/saleReceiptText";
 import { a5PrintCss, getDocumentPaper, usesA5Sheet } from "@/lib/documentPaper";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
 import { buildTextReceipt, buildTextRepair, repairSlipLanguage } from "@/lib/thermalReceipt";
@@ -191,7 +191,7 @@ export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null 
     ${brandBlock({ name: sale.shopName, logo: sale.shopLogo, phone: sale.shopPhone, address: sale.shopAddress }, t.title)}
     <div class="meta"><div><span>${escapeHtml(t.invoice)}</span><b>${escapeHtml(sale.txnNo)}</b></div><div><span>${escapeHtml(t.date)}</span><b>${escapeHtml(when(sale.at))}</b></div>${sale.cashierName ? `<div><span>${escapeHtml(t.cashier)}</span><b>${escapeHtml(sale.cashierName)}</b></div>` : ""}</div>
     <table class="items"><thead><tr><th>${escapeHtml(t.item)}</th><th class="center c-qty">${escapeHtml(t.qty)}</th><th class="right c-price">${escapeHtml(t.price)}</th><th class="right c-total">${escapeHtml(t.amount)}</th></tr></thead><tbody>${items}</tbody></table>
-    <div class="summary"><div><span>${escapeHtml(t.subtotal)}</span><b>${money(sale.subtotal)}</b></div>${sale.discount > 0 ? `<div><span>${escapeHtml(t.discount)}</span><b>${money(sale.discount)}</b></div>` : ""}<div class="grand"><span>${escapeHtml(t.total)}</span><b>${money(sale.total)} ${cur}</b></div>${sale.paid !== sale.total || sale.change > 0 ? `<div><span>${escapeHtml(t.paid)}</span><b>${money(sale.paid)}</b></div>` : ""}${sale.change > 0 ? `<div><span>${escapeHtml(t.change)}</span><b>${money(sale.change)}</b></div>` : ""}${sale.credit > 0 ? `<div><span>${escapeHtml(t.owing)}</span><b>${money(sale.credit)}</b></div>` : ""}<div><span>${escapeHtml(t.customer)}</span><b>${escapeHtml(sale.customerName || t.walkIn)}</b></div></div>
+    <div class="summary"><div><span>${escapeHtml(t.subtotal)}</span><b>${money(sale.subtotal)}</b></div>${sale.discount > 0 ? `<div><span>${escapeHtml(t.discount)}</span><b>${money(sale.discount)}</b></div>` : ""}${(sale.taxAmount ?? 0) > 0 ? `<div><span>${escapeHtml(taxReceiptLabel(sale.taxName, sale.taxRate, sale.taxMode))}</span><b>${money(sale.taxAmount!)}</b></div>` : ""}<div class="grand"><span>${escapeHtml(t.total)}</span><b>${money(sale.total)} ${cur}</b></div>${sale.paid !== sale.total || sale.change > 0 ? `<div><span>${escapeHtml(t.paid)}</span><b>${money(sale.paid)}</b></div>` : ""}${sale.change > 0 ? `<div><span>${escapeHtml(t.change)}</span><b>${money(sale.change)}</b></div>` : ""}${sale.credit > 0 ? `<div><span>${escapeHtml(t.owing)}</span><b>${money(sale.credit)}</b></div>` : ""}<div><span>${escapeHtml(t.customer)}</span><b>${escapeHtml(sale.customerName || t.walkIn)}</b></div></div>
     <div class="footer">${escapeHtml(t.thanks)}</div>
     ${autoPrint()}</body></html>`;
   if (a5) return printSheetWindow(targetWindow, html, sale.txnNo);
