@@ -670,7 +670,7 @@ async function listContacts(
       skip: args.offset,
       select: {
         id: true, name: true, phone: true, telegram: true, address: true,
-        type: true, branchId: true, currency: true, creditLimit: true,
+        type: true, supplierType: true, branchId: true, currency: true, creditLimit: true,
         notes: true, active: true, createdAt: true,
       },
     }),
@@ -701,6 +701,7 @@ async function listContacts(
       id: c.id,
       name: c.name,
       type: c.type,
+      supplier_type: c.supplierType ?? null,
       phone: c.phone,
       telegram: c.telegram,
       address: c.address,
@@ -754,7 +755,7 @@ const listSuppliers = tool({
   name: "list_suppliers",
   title: "List suppliers",
   description:
-    "Suppliers with contact details and how much the shop still owes them (outstanding payables). Suppliers with no branch are shared and always included. Paginated with limit/offset. Money in currency units.",
+    "Suppliers with contact details, supplier_type (SALE = goods to sell, SERVICE = repair parts, null = not set yet — purchase_create will ask) and how much the shop still owes them (outstanding payables). Suppliers with no branch are shared and always included. Paginated with limit/offset. Money in currency units.",
   inputSchema: jObj({
     search: jStr("Match name, phone or Telegram"),
     branchId: jBranch,

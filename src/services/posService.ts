@@ -11,6 +11,7 @@ import { averageCost, averageCostWithout } from "@/lib/costing";
 import { todayBusinessDate } from "@/lib/dates";
 import { canSellOnTill, posSaleNote, topupSaleName } from "@/lib/posTopup";
 import { recordBillerTxn, voidBillerTxn } from "@/services/billerService";
+import { purchaseLineDefault } from "@/lib/purchasePurpose";
 
 // Purchases and sales tie inventory to the money system:
 // - purchase: stock in; paid part leaves a wallet, unpaid part becomes a Payable
@@ -129,12 +130,20 @@ export async function createPurchase(
     select: { id: true },
   });
   if (!branch) throw new ApiError(404, "Branch not found");
+  let supplierType: string | null = null;
   if (opts.supplierId) {
     const supplier = await tx.contact.findFirst({
       where: { id: opts.supplierId, businessId: opts.businessId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, supplierType: true },
     });
     if (!supplier) throw new ApiError(404, "Supplier not found");
+    supplierType = supplier.supplierType;
+  }
+  // Report side only: explicit choice wins, else the supplier's type. Neither
+  // known: ask — never guess. (Trade-ins pass SALE explicitly from their form.)
+  const line = purchaseLineDefault(opts.line, supplierType);
+  if (!line) {
+    throw new ApiError(422, "Sale or Service? This supplier has no type set yet (ရောင်းရန် ပစ္စည်း / ဝန်ဆောင်မှု). Ask, then pass purpose SALE or SERVICE — and save it as the supplier type so it is not asked again.");
   }
   // Buying in means adding to a count, and this item has none: what it costs is an expense.
   const uncounted = await tx.item.findFirst({
@@ -167,7 +176,7 @@ export async function createPurchase(
       date: opts.date,
       reference: opts.reference,
       notes: opts.notes,
-      line: opts.line,
+      line,
       tradeIn: opts.tradeIn ?? false,
       createdById: opts.userId,
     },

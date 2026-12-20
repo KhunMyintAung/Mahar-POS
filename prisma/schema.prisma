@@ -613,6 +613,9 @@ model Contact {
   telegram    String?
   address     String?
   type        String    @default("CUSTOMER") // CUSTOMER SUPPLIER AGENT CREDITOR DEBTOR OTHER
+  /// For a SUPPLIER: SALE (goods to sell) or SERVICE (repair parts). Purchases from
+  /// them default to this side for reports, so the buyer is not asked each time.
+  supplierType String?
   currency    String    @default("MMK")
   creditLimit BigInt    @default(0)
   notes       String?

@@ -17,7 +17,7 @@ import { ContactCsvTools } from "@/components/ContactCsv";
 import { NewTradeInModal, TradeInList } from "@/components/TradeIn";
 import { QuickItemModal } from "@/components/QuickItemModal";
 import { itemMatchesQuery } from "@/lib/itemMaster";
-import { purchaseLineChosen, purchasePurposeAsk, type PurchaseLine } from "@/lib/purchasePurpose";
+import { purchaseLineChosen, purchaseLineDefault, purchasePurposeAsk, type PurchaseLine } from "@/lib/purchasePurpose";
 
 
 interface Purchase {
@@ -239,7 +239,7 @@ export default function PurchasesPage() {
     : lines.some((l) => !l.foc && !num(l.unitPrice)) ? "Enter a cost for every item, or tick FOC"
     : paid > 0 && !walletId ? "Choose the wallet you paid from"
     : unpaid > 0 && !form.supplierId ? "Choose a supplier for the unpaid amount"
-    : purposeAsk === "inline" && !forLine ? "Choose Sale or Service"
+    : purposeAsk === "inline" && !forLine && !suppliers.find((s) => s.id === form.supplierId)?.supplierType ? "Choose Sale or Service"
     : "";
 
   // Purchases whose full item list is opened in the table.
@@ -296,6 +296,11 @@ export default function PurchasesPage() {
           line,
         },
       });
+      // The answer just given becomes this supplier's type, so it is not asked again.
+      const chosenSupplier = suppliers.find((x) => x.id === form.supplierId);
+      if (chosenSupplier && !chosenSupplier.supplierType) {
+        api(`/api/v1/customers/${chosenSupplier.id}`, { method: "PATCH", body: { supplierType: line } }).catch(() => {});
+      }
       push("Purchase recorded — stock updated");
       // Expense is money paid: only what was paid now. What is owed goes into expense
       // as the supplier is paid, so a purchase on credit asks nothing here.
@@ -315,6 +320,13 @@ export default function PurchasesPage() {
   }
 
   function confirmPurchase() {
+    // A chosen supplier decides the side by its type — no asking. Only a purchase
+    // with no supplier still asks (phone shop popup / inline choice).
+    const supplier = suppliers.find((s) => s.id === form.supplierId);
+    const fromSupplier = supplier ? purchaseLineDefault(forLine, supplier.supplierType) : null;
+    if (fromSupplier) { void create(fromSupplier); return; }
+    // Supplier with no type set: always ask, whatever the shop kind.
+    if (supplier && purposeAsk !== "inline") { setAskPurpose(true); return; }
     if (purposeAsk === "popup") { setAskPurpose(true); return; }
     void create(purposeAsk === "hidden" ? "SALE" : purchaseLineChosen(forLine));
   }
@@ -737,9 +749,14 @@ export default function PurchasesPage() {
               <span className="text-base font-bold tabular-nums">{total.toLocaleString()} MMK</span>
             </div>
 
-            {/* A mini mart is not asked. A phone shop is asked on the next step. Other shops
-                keep the choice here, where it already was. */}
-            {purposeAsk === "inline" && (
+            {/* A chosen supplier decides by its type, so nothing is asked. With no
+                supplier: a mini mart is not asked, a phone shop is asked on the next
+                step, other shops keep the choice here. */}
+            {suppliers.find((x) => x.id === form.supplierId)?.supplierType ? (
+              <p className="text-xs text-gray-500 dark:text-zinc-400">
+                အဝယ် အမျိုးအစား: {suppliers.find((x) => x.id === form.supplierId)?.supplierType === "SERVICE" ? "ဝန်ဆောင်မှု (Service)" : "ရောင်းရန် ပစ္စည်း (Sale)"}
+              </p>
+            ) : purposeAsk === "inline" && (
             <div className="space-y-1">
               <p className="text-xs font-medium text-gray-600 dark:text-zinc-300">Bought for</p>
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">

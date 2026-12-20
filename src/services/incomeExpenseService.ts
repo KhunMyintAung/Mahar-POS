@@ -187,8 +187,9 @@ export async function recordFloatExpense(tx: Tx, opts: { businessId: string; use
  *  Reports it stands in for that side's cost. One per purchase; asking again with the other
  *  side moves the record there. */
 export async function recordPurchaseExpense(tx: Tx, opts: { businessId: string; userId: string; purchaseId: string; line?: "SALE" | "SERVICE" }) {
-  const line = opts.line ?? "SALE";
   const purchase = await tx.purchase.findFirst({ where: { id: opts.purchaseId, businessId: opts.businessId, deletedAt: null } });
+  // No explicit side: the purchase's own side (set from the supplier type at buying).
+  const line = opts.line ?? (purchase?.line === "SERVICE" ? "SERVICE" : "SALE");
   if (!purchase) throw new ApiError(404, "Purchase not found");
   if (purchase.status !== "COMPLETED") throw new ApiError(422, `${purchase.txnNo} is cancelled`);
   if (purchase.total <= 0n) throw new ApiError(422, "This purchase has nothing to record (all FOC)");

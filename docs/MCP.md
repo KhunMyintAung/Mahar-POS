@@ -160,7 +160,7 @@ always shows exactly what that token can do. Tools may also declare an
 `outputSchema` describing their result; tools without one advertise a generic
 object schema. In categories, the server offers:
 
-64 tools in total:
+65 tools in total:
 
 - **Read (37)** — `dashboard_summary`, `list_items`, `get_item`, `stock_levels`,
   `list_customers`, `list_suppliers`, `sales_history`, `sale_detail`,
@@ -194,11 +194,15 @@ object schema. In categories, the server offers:
   - `list_stock_transfers` — branch-to-branch transfers with lines and value.
   - `list_trade_ins` — second-hand phones bought in, with each unit's IMEI
     and QC state.
-- **Write (17)** — `create_item`, `update_item`, `adjust_stock`,
-  `create_customer`, `update_customer`, `create_supplier`, `record_expense`,
+- **Write (18)** — `create_item`, `update_item`, `adjust_stock`,
+  `create_customer`, `update_customer`, `create_supplier`, `update_supplier`,
+  `record_expense`,
   `record_income`, `create_repair`, `update_repair_status`,
   `partner_job_update`, `wallet_transfer`, `wallet_adjust` (destructive),
-  `biller_topup`, `purchase_create`, plus:
+  `biller_topup`, `purchase_create` (its `purpose` SALE/SERVICE is the report
+  side: omit it and the supplier's `supplier_type` decides; a supplier with no
+  type set returns an error asking Sale or Service — ask the user, pass
+  `purpose`, and save it via `update_supplier`), plus:
   - `pay_supplier` — pay a supplier, reducing the payable (unlike
     `record_expense` with `supplierId`, which only tags an expense). By
     `payableId`, or by `supplierId` + amount applied to the oldest open

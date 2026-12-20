@@ -469,11 +469,12 @@ function itemOut(item: {
 
 function contactOut(c: {
   id: string; name: string; phone: string | null; telegram: string | null; address: string | null;
-  type: string; branchId: string | null; creditLimit: bigint; notes: string | null; active: boolean;
+  type: string; supplierType?: string | null; branchId: string | null; creditLimit: bigint; notes: string | null; active: boolean;
 }) {
   return {
     id: c.id, name: c.name, phone: c.phone, telegram: c.telegram, address: c.address,
-    type: c.type, branchId: c.branchId, creditLimit: out(c.creditLimit), notes: c.notes, active: c.active,
+    type: c.type, supplier_type: c.supplierType ?? null, branchId: c.branchId,
+    creditLimit: out(c.creditLimit), notes: c.notes, active: c.active,
   };
 }
 
@@ -718,16 +719,18 @@ function contactCreateTool(name: "create_customer" | "create_supplier", type: "C
   return define({
     name,
     title: `Create ${label}`,
-    description: `Create a ${label} contact. creditLimit is in currency units.`,
+    description: `Create a ${label} contact. creditLimit is in currency units.${type === "SUPPLIER" ? " supplier_type SALE (goods to sell) or SERVICE (repair parts) sets the report side purchases default to; leave it out if unknown and purchase_create will ask." : ""}`,
     scope: "write",
     inputSchema: jObj({
       name: jStr(), phone: jStr(), address: jStr(), telegram: jStr(), notes: jStr(),
       creditLimit: jMoney(), branchId: jStr("Branch this contact belongs to, if any"),
+      ...(type === "SUPPLIER" ? { supplier_type: { type: "string", enum: ["SALE", "SERVICE"], description: "SALE = goods to sell, SERVICE = repair parts; omit if unknown" } } : {}),
     }, ["name"]),
     schema: z.strictObject({
       name: text(200).min(1), phone: text(40).optional(), address: text(500).optional(),
       telegram: text(100).optional(), notes: text(1000).optional(),
       creditLimit: money.optional(), branchId: idArg.optional(),
+      ...(type === "SUPPLIER" ? { supplier_type: z.enum(["SALE", "SERVICE"]).optional() } : {}),
     }),
     run: async (ctx, args) => {
       await actorId(ctx);
@@ -736,6 +739,7 @@ function contactCreateTool(name: "create_customer" | "create_supplier", type: "C
         const contact = await tx.contact.create({
           data: {
             businessId: ctx.businessId, branchId, name: args.name.trim(), type,
+            supplierType: type === "SUPPLIER" ? (args as { supplier_type?: "SALE" | "SERVICE" }).supplier_type ?? null : null,
             phone: args.phone?.trim() || null, address: args.address?.trim() || null,
             telegram: args.telegram?.trim() || null, notes: args.notes?.trim() || null,
             creditLimit: minor(args.creditLimit ?? 0),
@@ -752,49 +756,55 @@ function contactCreateTool(name: "create_customer" | "create_supplier", type: "C
   });
 }
 
-const updateCustomer = define({
-  name: "update_customer",
-  title: "Update customer",
-  description: "Update a customer (or any contact) by id: name, phone/address/telegram/notes (null clears), creditLimit, active. Only the fields passed change.",
-  scope: "write",
-  inputSchema: jObj({
-    id: jStr("Contact id"), name: jStr(),
-    phone: { type: ["string", "null"] }, address: { type: ["string", "null"] },
-    telegram: { type: ["string", "null"] }, notes: { type: ["string", "null"] },
-    creditLimit: jMoney(), active: jBool(),
-  }, ["id"]),
-  schema: z.strictObject({
-    id: idArg, name: text(200).min(1).optional(),
-    phone: text(40).nullable().optional(), address: text(500).nullable().optional(),
-    telegram: text(100).nullable().optional(), notes: text(1000).nullable().optional(),
-    creditLimit: money.optional(), active: z.boolean().optional(),
-  }),
-  run: async (ctx, args) => {
-    await actorId(ctx);
-    return prisma.$transaction(async (tx) => {
-      const before = await requireContact(tx, ctx.businessId, args.id, "Customer");
-      assertBranchInScope(ctx, before.branchId, "Customer");
-      const data: Record<string, unknown> = {};
-      if (args.name !== undefined) data.name = args.name.trim();
-      if (args.phone !== undefined) data.phone = args.phone?.trim() || null;
-      if (args.address !== undefined) data.address = args.address?.trim() || null;
-      if (args.telegram !== undefined) data.telegram = args.telegram?.trim() || null;
-      if (args.notes !== undefined) data.notes = args.notes?.trim() || null;
-      if (args.creditLimit !== undefined) data.creditLimit = minor(args.creditLimit);
-      if (args.active !== undefined) data.active = args.active;
-      if (Object.keys(data).length === 0) throw new McpToolError("Nothing to update: pass at least one field besides id");
-      const contact = await tx.contact.update({ where: { id: before.id }, data });
-      await auditMcp(tx, ctx, "update_customer", {
-        branchId: contact.branchId, resourceType: "Contact", resourceId: contact.id,
-        after: {
-          name: contact.name, type: contact.type,
-          changes: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "bigint" ? out(v) : v])),
-        },
+function contactUpdateTool(name: "update_customer" | "update_supplier", label: "Customer" | "Supplier") {
+  return define({
+    name,
+    title: `Update ${label.toLowerCase()}`,
+    description: `Update a ${label.toLowerCase()} (or any contact) by id: name, phone/address/telegram/notes (null clears), creditLimit, active${label === "Supplier" ? ", supplier_type (SALE = goods to sell, SERVICE = repair parts, null clears back to unset)" : ""}. Only the fields passed change.`,
+    scope: "write",
+    inputSchema: jObj({
+      id: jStr("Contact id"), name: jStr(),
+      phone: { type: ["string", "null"] }, address: { type: ["string", "null"] },
+      telegram: { type: ["string", "null"] }, notes: { type: ["string", "null"] },
+      creditLimit: jMoney(), active: jBool(),
+      ...(label === "Supplier" ? { supplier_type: { type: ["string", "null"], enum: ["SALE", "SERVICE", null], description: "SALE or SERVICE; null = unset (purchase_create will ask)" } } : {}),
+    }, ["id"]),
+    schema: z.strictObject({
+      id: idArg, name: text(200).min(1).optional(),
+      phone: text(40).nullable().optional(), address: text(500).nullable().optional(),
+      telegram: text(100).nullable().optional(), notes: text(1000).nullable().optional(),
+      creditLimit: money.optional(), active: z.boolean().optional(),
+      ...(label === "Supplier" ? { supplier_type: z.enum(["SALE", "SERVICE"]).nullable().optional() } : {}),
+    }),
+    run: async (ctx, args) => {
+      await actorId(ctx);
+      return prisma.$transaction(async (tx) => {
+        const before = await requireContact(tx, ctx.businessId, args.id, label);
+        assertBranchInScope(ctx, before.branchId, label);
+        const data: Record<string, unknown> = {};
+        if (args.name !== undefined) data.name = args.name.trim();
+        if (args.phone !== undefined) data.phone = args.phone?.trim() || null;
+        if (args.address !== undefined) data.address = args.address?.trim() || null;
+        if (args.telegram !== undefined) data.telegram = args.telegram?.trim() || null;
+        if (args.notes !== undefined) data.notes = args.notes?.trim() || null;
+        if (args.creditLimit !== undefined) data.creditLimit = minor(args.creditLimit);
+        if (args.active !== undefined) data.active = args.active;
+        const supplierType = (args as { supplier_type?: "SALE" | "SERVICE" | null }).supplier_type;
+        if (supplierType !== undefined) data.supplierType = supplierType;
+        if (Object.keys(data).length === 0) throw new McpToolError("Nothing to update: pass at least one field besides id");
+        const contact = await tx.contact.update({ where: { id: before.id }, data });
+        await auditMcp(tx, ctx, name, {
+          branchId: contact.branchId, resourceType: "Contact", resourceId: contact.id,
+          after: {
+            name: contact.name, type: contact.type,
+            changes: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "bigint" ? out(v) : v])),
+          },
+        });
+        return contactOut(contact);
       });
-      return contactOut(contact);
-    });
-  },
-});
+    },
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Write tools: income / expense, repairs, partner jobs
@@ -1402,12 +1412,13 @@ const jLine = (priceField: string, priceDesc: string) => ({
 const purchaseCreate = define({
   name: "purchase_create",
   title: "Create purchase",
-  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). Amounts in currency units. Pass clientRef to make a retry safe (same clientRef returns the original purchase, idempotent:true).",
+  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). purpose SALE (goods to sell) or SERVICE (repair parts) is the report side: omit it and the supplier's supplier_type decides silently; if the supplier has no type set, this returns an error asking Sale or Service — ask the user, pass purpose, and save it with update_supplier. Amounts in currency units. Pass clientRef to make a retry safe (same clientRef returns the original purchase, idempotent:true).",
   scope: "write",
   inputSchema: jObj({
     supplierId: jStr(), branchId: jStr(),
     items: { type: "array", minItems: 1, items: jLine("cost", "Unit cost; defaults to the item's cost price") },
     discount: jMoney(), paidAmount: jMoney(), walletId: jStr(),
+    purpose: { type: "string", enum: ["SALE", "SERVICE"], description: "Report side; omit to use the supplier's supplier_type" },
     date: jDate("YYYY-MM-DD, defaults to today"), dueDate: jDate("Payable due date"),
     reference: jStr(), notes: jStr(), clientRef: jClientRef,
   }, ["items"]),
@@ -1415,6 +1426,7 @@ const purchaseCreate = define({
     supplierId: idArg.optional(), branchId: idArg.optional(),
     items: z.array(lineArg.extend({ cost: money.optional() })).min(1).max(200),
     discount: money.optional(), paidAmount: money.optional(), walletId: idArg.optional(),
+    purpose: z.enum(["SALE", "SERVICE"]).optional(),
     date: dateArg.optional(), dueDate: dateArg.optional(),
     reference: text(200).optional(), notes: text(1000).optional(), clientRef: clientRefArg,
   }),
@@ -1449,7 +1461,7 @@ const purchaseCreate = define({
       const purchase = await createPurchase(tx, {
         businessId: ctx.businessId, branchId, userId,
         date: args.date ?? todayBusinessDate(), supplierId: args.supplierId,
-        lines, discount, paidAmount, walletId: wallet?.id, dueDate: args.dueDate,
+        lines, discount, paidAmount, walletId: wallet?.id, dueDate: args.dueDate, line: args.purpose,
         reference: args.reference?.trim() || undefined, notes: args.notes?.trim() || undefined,
       });
       const result = {
@@ -1457,7 +1469,7 @@ const purchaseCreate = define({
         subtotal: out(purchase.subtotal), discount: out(purchase.discount), total: out(purchase.total),
         paidAmount: out(purchase.paidAmount), unpaidAmount: out(purchase.total - purchase.paidAmount),
         paymentStatus: purchase.paymentStatus, walletId: wallet?.id ?? null,
-        payableId: purchase.payableId ?? null, date: purchase.date,
+        payableId: purchase.payableId ?? null, date: purchase.date, purpose: purchase.line,
       };
       await idemRecord(tx, ctx, "purchase_create", args.clientRef, purchase.id);
       await auditMcp(tx, ctx, "purchase_create", {
@@ -2348,8 +2360,8 @@ const exportReportCsv = define({
 export const writeTools: McpToolDef[] = [
   // write
   createItem, updateItem, adjustStock,
-  contactCreateTool("create_customer", "CUSTOMER"), updateCustomer,
-  contactCreateTool("create_supplier", "SUPPLIER"),
+  contactCreateTool("create_customer", "CUSTOMER"), contactUpdateTool("update_customer", "Customer"),
+  contactCreateTool("create_supplier", "SUPPLIER"), contactUpdateTool("update_supplier", "Supplier"),
   incomeExpenseTool("record_expense", "EXPENSE"), incomeExpenseTool("record_income", "INCOME"),
   createRepair, updateRepairStatusTool, payRepair, partnerJobUpdate,
   walletTransfer, walletAdjust, billerTopup, purchaseCreate, paySupplier,

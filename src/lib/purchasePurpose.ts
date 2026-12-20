@@ -12,6 +12,25 @@ export function purchasePurposeAsk(shop: { category?: string | null; phoneShop: 
   return "inline";
 }
 
+/** A supplier's usual side: SALE (goods to sell) or SERVICE (repair parts). Set once on
+ *  the supplier; purchases from them default to it, so nobody is asked each time. */
+export type SupplierType = PurchaseLine;
+
+/** Null when the supplier has no type set yet — then the buyer must be asked. */
+export function supplierTypeOf(value: string | null | undefined): SupplierType | null {
+  return value === "SERVICE" ? "SERVICE" : value === "SALE" ? "SALE" : null;
+}
+
+/** The purchase side: an explicit choice wins, else the supplier's type.
+ *  Null means neither is known and Sale-or-Service must be asked. */
+export function purchaseLineDefault(
+  explicit: PurchaseLine | "" | null | undefined,
+  supplierType: string | null | undefined,
+): PurchaseLine | null {
+  if (explicit === "SERVICE" || explicit === "SALE") return explicit;
+  return supplierTypeOf(supplierType);
+}
+
 /** Sale unless they picked Service. Closing the popup without an answer is Sale. */
 export function purchaseLineChosen(answer: PurchaseLine | "" | null | undefined): PurchaseLine {
   return answer === "SERVICE" ? "SERVICE" : "SALE";

@@ -10,7 +10,7 @@ export const GET = withAuth("customer.view", async ({ req, user }) => {
   const type = req.nextUrl.searchParams.get("type") || undefined;
   const contacts = await prisma.contact.findMany({
     where: { businessId: user.businessId, deletedAt: null, ...(type ? { type } : {}) },
-    select: { id: true, name: true, phone: true, type: true, telegram: true, address: true, notes: true, creditLimit: true, active: true },
+    select: { id: true, name: true, phone: true, type: true, supplierType: true, telegram: true, address: true, notes: true, creditLimit: true, active: true },
     orderBy: { name: "asc" },
   });
   const rows = await contactBalances(user.businessId, contacts.map((c) => c.id), {

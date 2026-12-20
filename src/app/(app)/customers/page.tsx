@@ -41,7 +41,7 @@ export default function CustomersPage() {
   const { push } = useToast();
   const { hasPerm } = useAuth();
 
-  const [form, setForm] = useState({ name: "", phone: "", telegram: "", address: "", type: "CUSTOMER", notes: "" });
+  const [form, setForm] = useState({ name: "", phone: "", telegram: "", address: "", type: "CUSTOMER", supplierType: "", notes: "" });
 
   // Every contact of the type with what they owe and are owed; the search filters here.
   // Only the newest load may set the list, so a slow earlier answer cannot overwrite
@@ -63,10 +63,10 @@ export default function CustomersPage() {
   async function create() {
     setBusy(true);
     try {
-      await api("/api/v1/customers", { method: "POST", body: form });
+      await api("/api/v1/customers", { method: "POST", body: { ...form, supplierType: form.supplierType || null } });
       push("Contact created");
       setShowNew(false);
-      setForm({ name: "", phone: "", telegram: "", address: "", type: "CUSTOMER", notes: "" });
+      setForm({ name: "", phone: "", telegram: "", address: "", type: "CUSTOMER", supplierType: "", notes: "" });
       load();
     } catch (e) {
       push(e instanceof Error ? e.message : "Failed", "error");
@@ -111,7 +111,7 @@ export default function CustomersPage() {
             <tr key={c.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-night-800/50" onClick={() => router.push(`/customers/${c.id}`)}>
               <td className="px-3 py-1.5 font-medium text-brand-600 dark:text-brand-300">{c.name}</td>
               <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{c.phone ?? "—"}</td>
-              <td className="whitespace-nowrap px-3 py-1.5 text-xs">{c.type}</td>
+              <td className="whitespace-nowrap px-3 py-1.5 text-xs">{c.type}{c.type === "SUPPLIER" && <span className="ml-1.5 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-night-800 dark:text-zinc-300">{c.supplierType === "SERVICE" ? "ဝန်ဆောင်မှု" : c.supplierType === "SALE" ? "ရောင်းရန် ပစ္စည်း" : "အမျိုးအစား မသတ်မှတ်"}</span>}</td>
               <td className="px-3 py-1.5 text-right text-xs tabular-nums">
                 {BigInt(c.sold) > 0n && <div>{fmtMoney(c.sold)}</div>}
                 {BigInt(c.bought) > 0n && <div className="text-gray-500 dark:text-zinc-400">{fmtMoney(c.bought)}</div>}
@@ -136,6 +136,13 @@ export default function CustomersPage() {
               {CONTACT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </Select>
           </div>
+          {form.type === "SUPPLIER" && (
+            <Select label="အဝယ် အမျိုးအစား" value={form.supplierType} onChange={(e) => setForm({ ...form, supplierType: e.target.value })}>
+              <option value="">မသတ်မှတ်ရသေး (အဝယ်မှာ မေးမည်)</option>
+          <option value="SALE">ရောင်းရန် ပစ္စည်း (Sale Supplier)</option>
+              <option value="SERVICE">ဝန်ဆောင်မှု (Service Supplier)</option>
+            </Select>
+          )}
           <Input label="Telegram" value={form.telegram} onChange={(e) => setForm({ ...form, telegram: e.target.value })} />
           <Input label="Shop address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           <Input label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />

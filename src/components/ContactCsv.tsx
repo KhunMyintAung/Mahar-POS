@@ -9,7 +9,7 @@ import { Button, Modal, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 
 export interface ContactBalanceRow {
-  id: string; name: string; phone?: string | null; type: string; telegram?: string | null; address?: string | null;
+  id: string; name: string; phone?: string | null; type: string; supplierType?: string | null; telegram?: string | null; address?: string | null;
   notes?: string | null; creditLimit: string; active: boolean;
   theyOwe: string | null; weOwe: string | null; openCount: number; sold: string; bought: string;
 }

@@ -41,6 +41,7 @@ const patchSchema = z.object({
   telegram: z.string().optional(),
   address: z.string().optional(),
   type: z.enum(["CUSTOMER", "SUPPLIER", "AGENT", "CREDITOR", "DEBTOR", "OTHER"]).optional(),
+  supplierType: z.enum(["SALE", "SERVICE"]).nullable().optional(),
   creditLimit: z.string().optional(),
   notes: z.string().optional(),
   active: z.boolean().optional(),
