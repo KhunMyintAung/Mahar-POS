@@ -101,7 +101,7 @@ function statusLabel(job: Job, partnerView: boolean) {
 
 function statusClass(status: Status) {
   return cn(
-    "inline-flex whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium",
+    "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]",
     statusColors[status] ?? "bg-gray-100 text-gray-700 dark:bg-zinc-800 dark:text-zinc-300",
   );
 }

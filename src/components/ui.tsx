@@ -171,7 +171,7 @@ export function Select({ label, children, ...props }: {
 
 export function Badge({ status }: { status: string }) {
   return (
-    <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>
+    <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]", STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>
       {status.replace(/_/g, " ")}
     </span>
   );

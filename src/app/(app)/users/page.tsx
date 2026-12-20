@@ -334,7 +334,7 @@ export default function UsersPage() {
     u.allBranches ? "ဆိုင်ခွဲအားလုံး" : u.branches.map((b) => b.branch.name).join(", ");
 
   const statusBadge = (u: User) => (
-    <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", u.active ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300" : "bg-gray-100 text-gray-500 dark:bg-zinc-800 dark:text-zinc-400")}>
+    <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]", u.active ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300" : "bg-gray-100 text-gray-500 dark:bg-zinc-800 dark:text-zinc-400")}>
       {u.active ? "Active" : "ပိတ်ထား"}
     </span>
   );
@@ -597,7 +597,7 @@ export default function UsersPage() {
                       <td className={cn("px-3 py-2.5 text-xs", !branchText(u) && "font-medium text-amber-600 dark:text-amber-400")}>
                         {branchText(u) || "ဆိုင်ခွဲ မသတ်မှတ်ရသေး"}
                       </td>
-                      <td className="px-3 py-2.5">{statusBadge(u)}</td>
+                      <td className="min-w-28 whitespace-nowrap px-3 py-2.5">{statusBadge(u)}</td>
                       <td className="px-3 py-2.5">{userActions(u, "justify-end")}</td>
                     </tr>
                   ))}
@@ -641,7 +641,7 @@ export default function UsersPage() {
                     <Card key={r.id} className="p-3 sm:p-3.5">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <h3 className="min-w-0 font-semibold">{roleLabel(r.name)}</h3>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium",
+                        <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium leading-tight [word-break:keep-all]",
                           r.isSystem
                             ? "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
                             : "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300")}>

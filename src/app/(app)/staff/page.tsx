@@ -109,7 +109,7 @@ function Pill({ tone, children }: { tone: "green" | "amber" | "gray" | "red"; ch
     gray: "bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-300",
     red: "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300",
   }[tone];
-  return <span className={cn("inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium", cls)}>{children}</span>;
+  return <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-tight [word-break:keep-all]", cls)}>{children}</span>;
 }
 
 /** A heading inside a long form, so its fields read in groups. */
@@ -341,7 +341,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
                   <td className="px-3 py-2 text-sm tabular-nums">{s.startDate ?? "—"}</td>
                   <td className="px-3 py-2 text-sm tabular-nums">{servedFor(s.startDate, s.active ? null : s.endDate) || "—"}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{payAmount(s.salary, showPay(s.id), cur)}</td>
-                  <td className="px-3 py-2 text-sm">{s.active ? <Pill tone="green">Active</Pill> : <span className="inline-flex items-center gap-1"><Pill tone="gray">Has left</Pill>{s.endDate ? <span className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">{s.endDate}</span> : null}</span>}</td>
+                  <td className="min-w-28 whitespace-nowrap px-3 py-2 text-sm">{s.active ? <Pill tone="green">Active</Pill> : <span className="inline-flex items-center gap-1"><Pill tone="gray">Has left</Pill>{s.endDate ? <span className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">{s.endDate}</span> : null}</span>}</td>
                   <td className="px-3 py-2">
                     <span className="flex items-center gap-1">
                       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void toggleActive(s)}>{s.active ? "Switch off" : "Switch on"}</Button>

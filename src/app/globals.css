@@ -389,3 +389,18 @@ html[lang="my"] {
 /* Owner preference: no visible scrollbars */
 * { scrollbar-width: none !important; }
 *::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+
+/* Status pills/badges: one compact line, Burmese words never split mid-syllable.
+   Table cell clipping must not squeeze a pill into a tall oval. */
+span.rounded-full {
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  flex-shrink: 0;
+}
+.rtable tbody > tr > td span.rounded-full,
+.grid-table td span.rounded-full {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}

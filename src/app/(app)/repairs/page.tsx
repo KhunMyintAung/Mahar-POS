@@ -132,7 +132,7 @@ function progressFace(job: Pick<Job, "status" | "cannotRepair">): { label: strin
 
 /** Every control in a list row — status pill, collect pill, icon and pay buttons — is the
  *  same height, font size and weight, so rows line up instead of each control sizing itself. */
-const ROW_CONTROL = "inline-flex h-9 items-center justify-center whitespace-nowrap px-2.5 text-xs font-medium leading-tight sm:h-8";
+const ROW_CONTROL = "inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap px-2.5 text-xs font-medium leading-tight [word-break:keep-all] sm:h-8";
 const ROW_PILL = ROW_CONTROL + " min-w-[5.25rem] rounded-full";
 
 const REPAIR_FORM = "space-y-2 sm:space-y-3 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-9! max-sm:[&_input]:text-sm! max-sm:[&_select]:min-h-9! max-sm:[&_select]:text-sm! max-sm:[&_label>span:first-child]:text-xs";
