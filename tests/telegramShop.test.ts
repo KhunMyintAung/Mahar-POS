@@ -331,7 +331,9 @@ describe("AI answers on the shop's Telegram bot", () => {
     mocks.logs = [];
     await say("/start");
     expect(mocks.logs).toHaveLength(1);
-    expect(mocks.logs[0]).toContain("Customer Bot · Ko @koaung");
+    expect(mocks.logs[0]).toContain("မှတ်တမ်း · Customer Bot");
+    expect(mocks.logs[0]).toContain("လုပ်သူ");
+    expect(mocks.logs[0]).toContain("Ko @koaung");
     expect(mocks.logs[0]).toContain("ဖောက်သည်: /start");
     expect(mocks.logs[0]).toContain("Bot: Mahar Shwe");
     const tapped = conversationLog({ update_id: 1, callback_query: { id: "q", from, data: "s:rv", message: { message_id: 1, chat, reply_markup: { inline_keyboard: [[{ text: "စစ်ရန်", callback_data: "s:rv" }]] } } } }, ["a key ss://abc@1.2.3.4:5/?x"]);
@@ -349,7 +351,8 @@ describe("AI answers on the shop's Telegram bot", () => {
     );
     expect(last().text).toContain("စာအဖြစ် မပြောင်းနိုင်ပါ");
     expect(mocks.logs).toHaveLength(1);
-    expect(mocks.logs[0]).toContain("Ko @koaung (id 555) · 2026-12-20 10:08:59 Asia/Yangon");
+    expect(mocks.logs[0]).toContain("Ko @koaung (id 555)");
+    expect(mocks.logs[0]).toContain("2026-12-20 10:08:59 Asia/Yangon");
     expect(mocks.logs[0]).toContain("အသံမက်ဆေ့ချ် (12 စက္ကန့်)");
     expect(mocks.logs[0]).toContain("စာအဖြစ် မပြောင်းထားပါ");
     // Still waiting for the voucher number the voice note interrupted.

@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { answerCallbackQuery, btn, keyboard, linkBtn, logTimestamp, nonTextKind, sendChatAction, sendDocument, sendMessage, sendPhoto, withTranscript, type InlineButton, type TgMessage, type TgUpdate, type TgUser } from "./telegram";
 import { redactSecrets } from "./redact";
 import { notifyReportTargets } from "./telegramReports";
+import { tgLog } from "./telegramFormat";
 import { loadAiKey } from "./aiKey";
 import { askAgent, AiError, type ChatTurn } from "./aiAgent";
 import { CUSTOMER_TOOLS, VPN_TOOLS, customerPrompt } from "./customerAgent";
@@ -477,7 +478,12 @@ export async function staffReply(ownerUserId: string, businessId: string, staffN
   state.step = "browse";
   state.humanUntil = Date.now() + HUMAN_FOR;
   await save(ownerUserId, customerChat, state);
-  notifyReportTargets(businessId, `Customer Bot · ဝန်ထမ်း ${staffName} ပြန်ဖြေ · ${logTimestamp(new Date())}\nဝန်ထမ်း: ${redactSecrets(text).slice(0, LOG_LINE)}`);
+  notifyReportTargets(businessId, tgLog("မှတ်တမ်း · Customer Bot", [
+    ["အချိန်", logTimestamp(new Date())],
+    ["လုပ်သူ", staffName],
+    ["လုပ်ဆောင်ချက်", "ဝန်ထမ်း ပြန်ဖြေ"],
+    ["ရလဒ်", redactSecrets(text).slice(0, LOG_LINE)],
+  ]));
 }
 
 const who = (from?: { first_name?: string; username?: string }) =>
@@ -695,7 +701,7 @@ const HUMAN_FOR = 30 * 60_000;
 
 async function forwardToStaff(chatId: string, ctx: Ctx, text: string, from?: TgUser) {
   if (ctx.ownerChatId && allowOrder(`fw:${ctx.business.id}:${chatId}`, 15, HUMAN_FOR)) {
-    await sendMessage(ctx.ownerChatId, `ဖောက်သည်: ${who(from)}\n${text.slice(0, 1000)}`, { replyMarkup: replyButtons(chatId, from) });
+    await sendMessage(ctx.ownerChatId, `ဖောက်သည် မက်ဆေ့ချ်\n\nဖောက်သည်: ${who(from)}\n\n${text.slice(0, 1000)}`, { replyMarkup: replyButtons(chatId, from) });
   }
   await sendMessage(chatId, "ဆိုင်ကို ပို့ထားပါတယ်။ ဝန်ထမ်းက ပြန်ဖြေပေးပါမယ်။", { replyMarkup: keyboard([BACK_HOME]) });
 }
@@ -866,12 +872,23 @@ export function conversationLog(update: TgUpdate, replies: string[], handledAt =
   };
   const at = !cq && message?.date ? new Date(message.date * 1000) : handledAt;
   const sender = from?.id ? `${who(from)} (id ${from.id})` : who(from);
-  const text = [
-    `Customer Bot · ${sender} · ${logTimestamp(at)}`,
-    clip(said),
-    ...replies.map((r) => `Bot: ${clip(r)}`),
-  ].join("\n");
-  return text.length > LOG_MAX ? `${text.slice(0, LOG_MAX)}…` : text;
+  // A log like a log: time, actor, action, result — one field per line in a
+  // monospace box. Fields are clipped before formatting, so the markup and
+  // the box are never cut in half; long exchanges name their first replies.
+  const shown = replies.slice(0, 6).map((r) => clip(r));
+  if (replies.length > shown.length) shown.push(`…နောက်ထပ် ${replies.length - shown.length} ခု`);
+  const text = tgLog("မှတ်တမ်း · Customer Bot", [
+    ["အချိန်", logTimestamp(at)],
+    ["လုပ်သူ", sender],
+    ["လုပ်ဆောင်ချက်", clip(said)],
+    ["ရလဒ်", shown.length ? shown.map((r) => `Bot: ${r}`).join("\n") : "-"],
+  ]);
+  return text.length > LOG_MAX ? tgLog("မှတ်တမ်း · Customer Bot", [
+    ["အချိန်", logTimestamp(at)],
+    ["လုပ်သူ", sender],
+    ["လုပ်ဆောင်ချက်", clip(said)],
+    ["ရလဒ်", shown[0] ? `Bot: ${shown[0]}` : "-"],
+  ]) : text;
 }
 
 async function answerCustomer(update: TgUpdate, ownerUserId: string, chatId: string) {

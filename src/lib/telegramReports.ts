@@ -7,6 +7,7 @@ import { computeDaySummary } from "@/services/summaryService";
 import { buildReport } from "@/services/reportService";
 import { summaryStatement } from "./reportSummary";
 import { fmtMoneyPlain as money } from "./format";
+import { escHtml, tgMessage, tgSection, tgTable } from "./telegramFormat";
 
 /** The shop's send-only Telegram bot: it posts the live transaction feed and a daily
  *  report to chats the owner picks (themselves, a staff group, a channel) and never
@@ -183,7 +184,7 @@ const LABELS: Record<AppLanguage, Record<string, string>> = {
     expense: "ထွက်ငွေ", salesCost: "အရောင်း ကုန်ကျစရိတ်", serviceCost: "ဝန်ဆောင်မှု ကုန်ကျစရိတ်",
     otherExpense: "အခြား ထွက်ငွေ", totalExpense: "ထွက်ငွေ စုစုပေါင်း",
     netProfit: "အသားတင် အမြတ်", netLoss: "အသားတင် အရှုံး",
-    repairsReceived: "ပြင်ဆင်မှု လက်ခံ", finished: "ပြီး",
+    repairsReceived: "ပြင်ဆင်မှု လက်ခံ", finished: "ပြီး", repairs: "ပြင်ဆင်မှု", received: "လက်ခံ", result: "ရလဒ်",
     current: "လက်ရှိ အခြေအနေ", wallets: "Wallet များ", noWallets: "Wallet မရှိပါ",
     credit: "ဖောက်သည် အကြွေး", payable: "ပေးသွင်းသူ ပေးရန်",
   },
@@ -193,7 +194,7 @@ const LABELS: Record<AppLanguage, Record<string, string>> = {
     expense: "Expense", salesCost: "Sales costs", serviceCost: "Service costs",
     otherExpense: "Other expense", totalExpense: "Total expense",
     netProfit: "Net profit", netLoss: "Net loss",
-    repairsReceived: "Repairs received", finished: "finished",
+    repairsReceived: "Repairs received", finished: "finished", repairs: "Repairs", received: "Received", result: "Result",
     current: "Current balances", wallets: "Wallets", noWallets: "No wallets",
     credit: "Customers owe", payable: "Owed to suppliers",
   },
@@ -203,52 +204,59 @@ const LABELS: Record<AppLanguage, Record<string, string>> = {
     expense: "รายจ่าย", salesCost: "ต้นทุนขาย", serviceCost: "ต้นทุนบริการ",
     otherExpense: "รายจ่ายอื่น", totalExpense: "รวมรายจ่าย",
     netProfit: "กำไรสุทธิ", netLoss: "ขาดทุนสุทธิ",
-    repairsReceived: "รับซ่อม", finished: "เสร็จ",
+    repairsReceived: "รับซ่อม", finished: "เสร็จ", repairs: "งานซ่อม", received: "รับเข้า", result: "ผลลัพธ์",
     current: "ยอดปัจจุบัน", wallets: "กระเป๋าเงิน", noWallets: "ไม่มีกระเป๋าเงิน",
     credit: "ลูกหนี้ค้างชำระ", payable: "ค้างจ่ายผู้จำหน่าย",
   },
 };
 
-/** The daily report as a Telegram message. Totals and net are added up here from the
- *  lines shown, so the message always adds up as printed. Written in the shop's
- *  language (from its currency, as the other Telegram notices are). */
+/** The daily report as a Telegram message, in the house style: bold title and
+ *  divider, then each part in its own box — income, expense, the result,
+ *  repairs, and the balances as they stand — with amounts right-aligned in a
+ *  monospace column. Totals and net are added up here from the lines shown, so
+ *  the message always adds up as printed. Written in the shop's language (from
+ *  its currency, as the other Telegram notices are). */
 export function formatDailyReport(f: DailyReportFigures): string {
   const t = LABELS[currencyLanguage(f.currency)];
   const parts = (["sales", "service"] as const).filter((k) => f.shown[k]);
-  const line = (label: string, v: bigint, currency = f.currency) => `  ${label}: ${money(v)} ${currency}`;
+  const amt = (v: bigint, currency = f.currency) => `${money(v)} ${currency}`;
   const incomeTotal = parts.reduce((sum, k) => sum + f.income[k], f.income.other);
   const expenseTotal = parts.reduce((sum, k) => sum + f.expense[k], f.expense.other);
   const net = incomeTotal - expenseTotal;
 
-  const lines = [
-    f.businessName ? `${t.title} - ${f.businessName}` : t.title,
-    `${formatReportDate(f.date)} - ${f.branchName ?? t.allBranches}`,
-    "",
-    t.income,
-    ...parts.map((k) => line(t[k], f.income[k])),
-    line(t.otherIncome, f.income.other),
-    line(t.totalIncome, incomeTotal),
-    "",
-    t.expense,
+  const income = tgSection(t.income, tgTable([
+    ...parts.map((k): [string, string] => [t[k], amt(f.income[k])]),
+    [t.otherIncome, amt(f.income.other)],
+    [t.totalIncome, amt(incomeTotal)],
+  ]));
+  const expense = tgSection(t.expense, tgTable([
     // The expense side of a part is what it cost (goods at cost, service costs),
     // not the part's takings again, so it is labelled as a cost.
-    ...parts.map((k) => line(k === "sales" ? t.salesCost : t.serviceCost, f.expense[k])),
-    line(t.otherExpense, f.expense.other),
-    line(t.totalExpense, expenseTotal),
-    "",
-    // A loss is named as a loss and shown without a second, minus, sign.
-    net >= 0n ? `${t.netProfit}: ${money(net)} ${f.currency}` : `${t.netLoss}: ${money(-net)} ${f.currency}`,
-    "",
-    `${t.repairsReceived}: ${f.repairs.received}, ${t.finished}: ${f.repairs.finished}`,
-    "",
-    t.current,
+    ...parts.map((k): [string, string] => [k === "sales" ? t.salesCost : t.serviceCost, amt(f.expense[k])]),
+    [t.otherExpense, amt(f.expense.other)],
+    [t.totalExpense, amt(expenseTotal)],
+  ]));
+  // A loss is named as a loss and shown without a second, minus, sign.
+  const result = tgSection(t.result,
+    `<b>${escHtml(net >= 0n ? t.netProfit : t.netLoss)}: ${escHtml(amt(net >= 0n ? net : -net))}</b>`);
+  const repairs = tgSection(t.repairs, tgTable([
+    [t.received, String(f.repairs.received)],
+    [t.finished, String(f.repairs.finished)],
+  ]));
+  const current = tgSection(t.current, tgTable([
     ...(f.wallets.length
-      ? [`  ${t.wallets}:`, ...f.wallets.map((w) => `    ${w.name}: ${money(w.balance)} ${w.currency}`)]
-      : [`  ${t.noWallets}`]),
-    line(t.credit, f.creditOutstanding),
-    line(t.payable, f.payableOutstanding),
-  ];
-  return lines.join("\n");
+      ? [[t.wallets, ""] as [string, string],
+         ...f.wallets.map((w): [string, string] => [`  ${w.name}`, amt(w.balance, w.currency)])]
+      : [[t.noWallets, ""] as [string, string]]),
+    [t.credit, amt(f.creditOutstanding)],
+    [t.payable, amt(f.payableOutstanding)],
+  ]));
+
+  return tgMessage(
+    f.businessName ? `${t.title} - ${f.businessName}` : t.title,
+    `${formatReportDate(f.date)} - ${f.branchName ?? t.allBranches}`,
+    [income, expense, result, repairs, current],
+  );
 }
 
 /** One day's figures as a Telegram message: the day's income and expense by part of the

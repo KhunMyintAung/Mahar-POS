@@ -293,6 +293,7 @@ async function blStepWallet(chatId: string, user: AuthUser, data: Record<string,
   await setSession(user.id, chatId, "bl.confirm", { ...data, walletId, walletName: wallet.name });
   const lines = [
     kind === "TOPUP" ? "ဘေလက်ကျန် ဝယ်" : "ဖောက်သည်ကို ရောင်း",
+    "",
     `${data.billerName}`,
     `ဘေ: ${fmtMoneyPlain(face)}`,
     `ငွေသား: ${fmtMoneyPlain(cash)} (${wallet.name} ${kind === "TOPUP" ? "မှ ထွက်" : "ထဲ ဝင်"})`,
@@ -441,6 +442,7 @@ async function ieAskConfirm(chatId: string, user: AuthUser, data: Record<string,
   const label = type === "INCOME" ? "ဝင်ငွေ" : type === "EXPENSE" ? "ထွက်ငွေ" : "ငွေထုတ်";
   const lines = [
     `${label} အတည်ပြုပါ`,
+    "",
     `Wallet: ${data.walletName}`,
     data.categoryName ? `အမျိုးအစား: ${data.categoryName}` : undefined,
     `ပမာဏ: ${money(data.amount as string)} ${data.currency}`,
@@ -541,6 +543,7 @@ async function trStepRateText(chatId: string, user: AuthUser, data: Record<strin
 async function trAskConfirm(chatId: string, user: AuthUser, data: Record<string, unknown>) {
   const lines = [
     "ငွေလွှဲ အတည်ပြုပါ",
+    "",
     `${data.sourceName} → ${data.destName}`,
     `ပမာဏ: ${money(data.amount as string)} ${data.sourceCurrency}`,
     data.rate ? `နှုန်း: ${data.rate}` : undefined,
@@ -749,6 +752,7 @@ async function cpStepWallet(chatId: string, user: AuthUser, data: Record<string,
   const kind = data.kind as "credit" | "payable";
   const lines = [
     `${kind === "credit" ? "အကြွေးကောက်ခြင်း" : "ငွေပေးချေခြင်း"} အတည်ပြုပါ`,
+    "",
     `${data.partyName} · ${data.txnNo}`,
     `ပမာဏ: ${money(data.amount as string)} ${data.currency}`,
     `Wallet: ${wallet.name}`,
@@ -857,6 +861,7 @@ async function ncStepWallet(chatId: string, user: AuthUser, data: Record<string,
 async function ncAskConfirm(chatId: string, user: AuthUser, data: Record<string, unknown>) {
   const lines = [
     "အကြွေးသစ် အတည်ပြုပါ",
+    "",
     `ဖောက်သည်: ${data.customerName}`,
     `ပမာဏ: ${money(data.amount as string)} ${data.currency}`,
     data.walletName ? `ထုတ်ပေးတဲ့ wallet: ${data.walletName}` : "ထုတ်ပေးတဲ့ wallet: — (ပစ္စည်း အကြွေး၊ ငွေသား မထွက်ပါ)",
@@ -926,6 +931,7 @@ async function showRepairJob(chatId: string, user: AuthUser, job: BotRepairJob, 
   rows.push([btn("ပိတ်မည်", "cancel")]);
   const lines = [
     heading,
+    "",
     `ပြင်ဆင်မှု ${job.jobNo} · ${job.deviceBrand} ${job.deviceModel}`,
     job.customerName || job.customerPhone ? `ဖောက်သည်: ${[job.customerName, job.customerPhone].filter(Boolean).join(" · ")}` : null,
     `ပြဿနာ: ${job.problem}`,
@@ -975,6 +981,7 @@ async function showMyRepairs(chatId: string, user: AuthUser) {
   if (!mine) return showMenu(chatId, user, `ဒီလ (${month}): ${user.name} အမည်နဲ့ ပြင်ဆင်မှု မရှိသေးပါ။`);
   const lines = [
     `${mine.name} · ဒီလ (${month})`,
+    "",
     `လက်ခံ: ${mine.takenIn}`,
     `ပြင်ပြီး: ${mine.repaired}`,
     `မပြင်နိုင်: ${mine.cannotRepair}`,

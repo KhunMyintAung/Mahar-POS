@@ -12,6 +12,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { shopZone } from "./dates";
 import { redactSecrets } from "./redact";
+import { premiumText, stripTelegramHtml } from "./telegramFormat";
 
 const tokenContext = new AsyncLocalStorage<string>();
 
@@ -140,14 +141,18 @@ export async function sendMessage(
   text: string,
   opts?: { replyMarkup?: ReplyMarkup; parseMode?: "Markdown" | "HTML" }
 ) {
+  // House style: bold title, divider, boxed sections (telegramFormat.ts).
+  // Templates stay plain text; they are dressed here, at the send boundary.
+  const dressed = opts?.parseMode && opts.parseMode !== "HTML" ? text : premiumText(text);
   const sent = await callBestEffort("sendMessage", {
     chat_id: chatId,
-    text,
+    text: dressed,
     reply_markup: opts?.replyMarkup,
-    parse_mode: opts?.parseMode,
+    parse_mode: opts?.parseMode ?? "HTML",
   });
-  // The log says what the bot said, so only a send Telegram accepted is kept.
-  if (sent !== undefined) keep(chatId, text);
+  // The log says what the bot said, so only a send Telegram accepted is kept —
+  // as plain text, the way it reads, without the markup.
+  if (sent !== undefined) keep(chatId, stripTelegramHtml(dressed));
   return sent;
 }
 
@@ -308,7 +313,9 @@ export function nonTextKind(message?: TgMessage): { kind: NonTextKind; duration?
 /** A message straight to one chat with an explicit token, throwing on failure — for the
  *  send-only reports bot, whose test button must say plainly when a chat ID is wrong. */
 export async function sendMessageWith(token: string, chatId: string, text: string) {
-  return call(token, "sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
+  return call(token, "sendMessage", {
+    chat_id: chatId, text: premiumText(text), parse_mode: "HTML", disable_web_page_preview: true,
+  });
 }
 
 /** Chats that have messaged a bot lately, so a shop can pick a chat ID instead of looking

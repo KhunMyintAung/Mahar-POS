@@ -89,7 +89,7 @@ async function run(businessId: string, text: string, excludeChatId?: string, act
 const money = (minor: bigint | string, currency = MAIN_CURRENCY) => fmtMoneyPlain(minor, currency);
 
 function noteLine(note?: string | null) {
-  return note?.trim() ? `\nမှတ်ချက်: ${note.trim()}` : "";
+  return note?.trim() ? `\n\nမှတ်ချက်: ${note.trim()}` : "";
 }
 
 /** How many lines are named before the rest are summed up.
@@ -118,12 +118,14 @@ export function saleNotice(opts: {
   items?: { name: string; quantity: number }[];
   notes?: string | null;
 }) {
-  return (
-    `အရောင်း ${opts.txnNo}` +
-    itemLines(opts.items ?? []) +
-    `\nလုပ်သူ: ${opts.createdByName} · စုစုပေါင်း: ${money(opts.total)} · အမြတ်: ${money(opts.profit)}` +
-    noteLine(opts.notes)
-  );
+  return [
+    `အရောင်း ${opts.txnNo}`,
+    ...(opts.items?.length ? ["", "ပစ္စည်းများ", itemLines(opts.items).trim()] : []),
+    "",
+    `စုစုပေါင်း: ${money(opts.total)}`,
+    `အမြတ်: ${money(opts.profit)}`,
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n") + noteLine(opts.notes);
 }
 
 export function billerNotice(opts: {
@@ -137,49 +139,92 @@ export function billerNotice(opts: {
   createdByName: string;
 }) {
   const what = opts.kind === "TOPUP" ? "ဘေလက်ကျန် ဝယ်" : opts.kind === "SALE" ? "ဖုန်းဘေ ရောင်း" : "ဘေလက်ကျန် ပြင်";
-  return (
-    `${opts.billerName} — ${what} ${opts.txnNo}\n` +
-    `ဘေ: ${money(opts.faceAmount)} · ငွေသား: ${money(opts.cashAmount)} · အမြတ်: ${money(opts.profit)}\n` +
-    `လက်ရှိ ဘေလက်ကျန်: ${money(opts.balanceAfter)} · လုပ်သူ: ${opts.createdByName}`
-  );
+  return [
+    `${what} ${opts.txnNo}`,
+    "",
+    `ပမာဏ: ${money(opts.faceAmount)}`,
+    `ငွေသား: ${money(opts.cashAmount)}`,
+    `အမြတ်: ${money(opts.profit)}`,
+    `လက်ရှိ ဘေလက်ကျန်: ${money(opts.balanceAfter)}`,
+    "",
+    `အမည်: ${opts.billerName}`,
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n");
 }
 
 export function moneyServiceNotice(opts: { kind: string; txnNo: string; accountName: string; cashName: string; amount: bigint; fee: bigint; customer?: string | null; createdByName: string }) {
   const what = opts.kind === "TRANSFER" ? "ငွေလွဲပေး" : "ငွေထုတ်ပေး";
   const flow = opts.kind === "TRANSFER" ? `${opts.cashName} ← ငွေသား · ${opts.accountName} မှ လွဲ` : `${opts.accountName} ထဲ ဝင် · ${opts.cashName} မှ ငွေသား ပေး`;
-  return (
-    `${what} ${opts.txnNo}${opts.customer ? ` · ${opts.customer}` : ""}
-` +
-    `ပမာဏ: ${money(opts.amount)} · ခ: ${money(opts.fee)}
-${flow}
-လုပ်သူ: ${opts.createdByName}`
-  );
+  return [
+    `${what} ${opts.txnNo}`,
+    "",
+    `ပမာဏ: ${money(opts.amount)}`,
+    `ခ: ${money(opts.fee)}`,
+    flow,
+    "",
+    ...(opts.customer ? [`ဖောက်သည်: ${opts.customer}`] : []),
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n");
 }
 
 export function transferNotice(opts: { txnNo: string; sourceName: string; destName: string; sourceAmount: bigint; sourceCurrency: string; destAmount: bigint; destCurrency: string; createdByName: string; notes?: string | null }) {
   const amount = opts.sourceCurrency === opts.destCurrency
     ? money(opts.sourceAmount, opts.sourceCurrency)
     : `${money(opts.sourceAmount, opts.sourceCurrency)} → ${money(opts.destAmount, opts.destCurrency)}`;
-  return `ငွေလွှဲ ${opts.txnNo}\n${opts.sourceName} → ${opts.destName} · ${amount}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.notes)}`;
+  return [
+    `ငွေလွှဲ ${opts.txnNo}`,
+    "",
+    `မှ: ${opts.sourceName}`,
+    `သို့: ${opts.destName}`,
+    `ပမာဏ: ${amount}`,
+    "",
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n") + noteLine(opts.notes);
 }
 
 export function incomeExpenseNotice(opts: { txnNo: string; type: string; categoryName: string; amount: bigint; currency: string; createdByName: string; description?: string | null }) {
   const label = opts.type === "INCOME" ? "ဝင်ငွေ" : opts.type === "WITHDRAW" ? "ငွေထုတ်" : "ထွက်ငွေ";
-  return `${label} ${opts.txnNo}\n${opts.categoryName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.description)}`;
+  return [
+    `${label} ${opts.txnNo}`,
+    "",
+    `အမျိုးအစား: ${opts.categoryName}`,
+    `ပမာဏ: ${money(opts.amount, opts.currency)}`,
+    "",
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n") + noteLine(opts.description);
 }
 
 export function creditPayableNotice(opts: { kind: "credit" | "payable"; txnNo: string; partyName: string; amount: bigint; currency: string; createdByName: string }) {
   const label = opts.kind === "credit" ? "အကြွေး ကောက်ပြီး" : "ပေးရန်ငွေ ချေပြီး";
-  return `${label} — ${opts.txnNo}\n${opts.partyName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}`;
+  return [
+    `${label} ${opts.txnNo}`,
+    "",
+    `အမည်: ${opts.partyName}`,
+    `ပမာဏ: ${money(opts.amount, opts.currency)}`,
+    "",
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n");
 }
 
 export function newCreditNotice(opts: { txnNo: string; customerName: string; amount: bigint; currency: string; createdByName: string; notes?: string | null }) {
-  return `အကြွေးသစ် — ${opts.txnNo}\n${opts.customerName} · ${money(opts.amount, opts.currency)}\nလုပ်သူ: ${opts.createdByName}${noteLine(opts.notes)}`;
+  return [
+    `အကြွေးသစ် ${opts.txnNo}`,
+    "",
+    `ဖောက်သည်: ${opts.customerName}`,
+    `ပမာဏ: ${money(opts.amount, opts.currency)}`,
+    "",
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n") + noteLine(opts.notes);
 }
 
 /** Sent after a REVERSE action — different verb, includes the required reason. */
 export function reversalNotice(opts: { icon: string; label: string; txnNo: string; reason: string; createdByName: string }) {
-  return `${opts.label} ပြန်ဖျက်ပြီး — ${opts.txnNo}\nအကြောင်းရင်း: ${opts.reason}\nလုပ်သူ: ${opts.createdByName}`;
+  return [
+    `${opts.label} ပြန်ဖျက်ပြီး ${opts.txnNo}`,
+    "",
+    `အကြောင်းရင်း: ${opts.reason}`,
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n");
 }
 
 // Written in Myanmar, statuses as printed on the voucher; forShop puts a notice into the
@@ -224,7 +269,9 @@ export function repairNewNotice(job: RepairForNotice & { createdByName: string }
   const amount = `ပမာဏ: ${ks(job.estimatedCost)}` + (job.depositAmount && job.depositAmount > 0n ? ` · စရံ ${ks(job.depositAmount)}` : "");
   return [
     `ပြင်ဆင်မှု ${job.jobNo} · အသစ်`,
+    "",
     repairLines(job, amount),
+    "",
     "အခြေအနေ: လက်ခံပြီး",
     `လုပ်သူ: ${job.createdByName}`,
   ].join("\n");
@@ -243,10 +290,12 @@ export function repairStatusNotice(job: RepairForNotice & {
     (job.paidNow && job.paidNow > 0n ? `\nယခုပေး: ${ks(job.paidNow)}` : "");
   return [
     `ပြင်ဆင်မှု ${job.jobNo} · ${statusLabel(job.to)}`,
+    "",
     repairLines(job, amount),
+    "",
     job.from === job.to ? `အခြေအနေ: ${statusLabel(job.to)}` : `အခြေအနေ: ${statusLabel(job.from)} → ${statusLabel(job.to)}`,
-    `လုပ်သူ: ${job.createdByName}` + (job.notes?.trim() ? `\nမှတ်ချက်: ${job.notes.trim()}` : ""),
-  ].join("\n");
+    `လုပ်သူ: ${job.createdByName}`,
+  ].join("\n") + (job.notes?.trim() ? `\n\nမှတ်ချက်: ${job.notes.trim()}` : "");
 }
 
 /** A stock movement entered by hand: in, out, used for repair, correction. */
@@ -254,11 +303,15 @@ export function stockMoveNotice(opts: {
   itemName: string; label: string; quantity: number; qtyAfter: number; createdByName: string; detail?: string | null;
 }) {
   const sign = opts.quantity > 0 ? `+${opts.quantity}` : String(opts.quantity);
-  return (
-    `${STOCK_LABEL_MM[opts.label] ?? opts.label}: ${opts.itemName} ${sign}\n` +
-    `လက်ကျန်: ${opts.qtyAfter} · လုပ်သူ: ${opts.createdByName}` +
-    noteLine(opts.detail)
-  );
+  return [
+    `Stock · ${STOCK_LABEL_MM[opts.label] ?? opts.label}`,
+    "",
+    `ပစ္စည်း: ${opts.itemName}`,
+    `အရေအတွက်: ${sign}`,
+    `လက်ကျန်: ${opts.qtyAfter}`,
+    "",
+    `လုပ်သူ: ${opts.createdByName}`,
+  ].join("\n") + noteLine(opts.detail);
 }
 
 /** An order a customer sent from the Online Shop. */
@@ -268,9 +321,14 @@ export function onlineOrderNotice(opts: {
 }) {
   return [
     `Online အော်ဒါ ${opts.orderNo} · အသစ်`,
-    `ဖောက်သည်: ${opts.customerName} · ${opts.customerPhone}`,
+    "",
+    `ဖောက်သည်: ${opts.customerName}`,
+    `ဖုန်း: ${opts.customerPhone}`,
     ...(opts.address?.trim() ? [`လိပ်စာ: ${opts.address.trim()}`] : []),
+    "",
+    "ပစ္စည်းများ",
     ...opts.lines.map((l) => `- ${l.name} × ${l.quantity} = ${money(l.unitPrice * BigInt(l.quantity))}`),
+    "",
     `စုစုပေါင်း: ${money(opts.total)}`,
   ].join("\n") + noteLine(opts.note);
 }

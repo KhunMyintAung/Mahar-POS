@@ -1,3 +1,4 @@
+import { stripTelegramHtml } from "./telegramFormat";
 import webpush from "web-push";
 import { prisma } from "./prisma";
 
@@ -113,6 +114,6 @@ export async function sendPush(businessId: string, notice: PushNotice, audience:
 
 /** A Telegram-style notice (title line, then details) as a pop-up's title and text. */
 export function noticeToPush(text: string, url?: string): PushNotice {
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = stripTelegramHtml(text).split("\n").map((l) => l.trim()).filter(Boolean);
   return { title: lines[0] ?? "Mahar POS", body: lines.slice(1).join("\n"), url };
 }

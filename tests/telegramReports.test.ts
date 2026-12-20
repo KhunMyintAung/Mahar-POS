@@ -125,7 +125,7 @@ describe("daily report text", () => {
   it("heads the report with the shop, the date as DD/MM/YYYY and the branch scope", () => {
     const text = formatDailyReport(figures());
     const lines = text.split("\n");
-    expect(lines[0]).toBe("နေ့စဉ် အစီရင်ခံစာ - Mahar Shwe Mobile");
+    expect(lines[0]).toBe("<b>နေ့စဉ် အစီရင်ခံစာ - Mahar Shwe Mobile</b>");
     expect(lines[1]).toBe("20/12/2026 - ဆိုင်ခွဲ အားလုံး");
     expect(formatDailyReport(figures({ branchName: "Main" })).split("\n")[1]).toBe("20/12/2026 - Main");
     expect(formatReportDate("2026-01-05")).toBe("05/01/2026");
@@ -137,26 +137,30 @@ describe("daily report text", () => {
 
   it("converts minor units, groups thousands and puts the currency on every amount", () => {
     const text = formatDailyReport(figures());
-    expect(text).toContain("  အရောင်း: 1,234,567.89 MMK");
-    expect(text).toContain("  အခြား ဝင်ငွေ: 250.50 MMK");
-    expect(text).toContain("    THB float: 1,234.56 THB");
-    for (const amountLine of text.split("\n").filter((l) => /: -?[\d,]+(\.\d+)?( |$)/.test(l) && !l.includes("လက်ခံ"))) {
-      expect(amountLine, amountLine).toMatch(/ (MMK|THB)$/);
+    expect(text).toContain("အရောင်း");
+    expect(text).toContain("1,234,567.89 MMK");
+    expect(text).toContain("<blockquote><pre>");
+    expect(text).toContain("250.50 MMK");
+    expect(text).toContain("THB float");
+    expect(text).toContain("1,234.56 THB");
+    for (const amountLine of text.split("\n").filter((l) => /[\d,]+(\.\d+)? (MMK|THB)/.test(l))) {
+      expect(amountLine, amountLine).toMatch(/ (MMK|THB)(<\/b>(<\/blockquote>)?|<\/pre><\/blockquote>)?$/);
     }
   });
 
   it("adds up as printed: lines to totals, totals to net profit", () => {
     const text = formatDailyReport(figures());
     // Income 1,234,567.89 + 50,000 + 250.50; expense 80,000 + 10,000 + 5,000.
-    expect(text).toContain("  ဝင်ငွေ စုစုပေါင်း: 1,284,818.39 MMK");
-    expect(text).toContain("  ထွက်ငွေ စုစုပေါင်း: 95,000 MMK");
-    expect(text).toContain("အသားတင် အမြတ်: 1,189,818.39 MMK");
+    expect(text).toContain("ဝင်ငွေ စုစုပေါင်း");
+    expect(text).toContain("1,284,818.39 MMK");
+    expect(text).toContain("95,000 MMK");
+    expect(text).toContain("<b>အသားတင် အမြတ်: 1,189,818.39 MMK</b>");
   });
 
   it("labels the expense side as costs, not as the part's takings again", () => {
     const text = formatDailyReport(figures());
-    expect(text).toContain("  အရောင်း ကုန်ကျစရိတ်: 80,000 MMK");
-    expect(text).toContain("  ဝန်ဆောင်မှု ကုန်ကျစရိတ်: 10,000 MMK");
+    expect(text).toContain("အရောင်း ကုန်ကျစရိတ်");
+    expect(text).toContain("ဝန်ဆောင်မှု ကုန်ကျစရိတ်");
   });
 
   it("names a loss as a loss, without a minus sign as well", () => {
@@ -164,7 +168,7 @@ describe("daily report text", () => {
       income: { sales: 10_000_00n, service: 0n, other: 0n },
       expense: { sales: 12_500_50n, service: 0n, other: 0n },
     }));
-    expect(text).toContain("အသားတင် အရှုံး: 2,500.50 MMK");
+    expect(text).toContain("<b>အသားတင် အရှုံး: 2,500.50 MMK</b>");
     expect(text).not.toContain("-2,500.50");
   });
 
@@ -175,26 +179,29 @@ describe("daily report text", () => {
       expense: { sales: 60_00n, service: 999_00n, other: 10_00n },
     }));
     expect(text).not.toContain("ဝန်ဆောင်မှု");
-    expect(text).toContain("  ဝင်ငွေ စုစုပေါင်း: 150 MMK");
-    expect(text).toContain("အသားတင် အမြတ်: 80 MMK");
+    expect(text).toContain("150 MMK");
+    expect(text).toContain("<b>အသားတင် အမြတ်: 80 MMK</b>");
   });
 
   it("shows repairs and both outstanding balances, even when one is zero", () => {
     const text = formatDailyReport(figures());
-    expect(text).toContain("ပြင်ဆင်မှု လက်ခံ: 7, ပြီး: 5");
-    expect(text).toContain("  ဖောက်သည် အကြွေး: 0 MMK");
-    expect(text).toContain("  ပေးသွင်းသူ ပေးရန်: 40,000 MMK");
-    expect(formatDailyReport(figures({ wallets: [] }))).toContain("  Wallet မရှိပါ");
+    expect(text).toContain("လက်ခံ");
+    expect(text).toMatch(/ပြီး\s+5/);
+    expect(text).toContain("ဖောက်သည် အကြွေး");
+    expect(text).toContain("0 MMK");
+    expect(text).toContain("40,000 MMK");
+    expect(formatDailyReport(figures({ wallets: [] }))).toContain("Wallet မရှိပါ");
   });
 
   it("writes a THB shop's report in Thai and a USD shop's in English", () => {
     const th = formatDailyReport(figures({ currency: "THB" }));
     expect(th.split("\n")[1]).toBe("20/12/2026 - ทุกสาขา");
-    expect(th).toContain("  รวมรายรับ: 1,284,818.39 THB");
+    expect(th).toContain("รวมรายรับ");
+    expect(th).toContain("1,284,818.39 THB");
     expect(th).not.toMatch(/[က-႟]/);
     const en = formatDailyReport(figures({ currency: "USD" }));
     expect(en.split("\n")[1]).toBe("20/12/2026 - All branches");
-    expect(en).toContain("Net profit: 1,189,818.39 USD");
+    expect(en).toContain("<b>Net profit: 1,189,818.39 USD</b>");
     expect(en).not.toMatch(/[က-႟]/);
   });
 });

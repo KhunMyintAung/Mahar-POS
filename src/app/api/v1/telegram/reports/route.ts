@@ -13,6 +13,7 @@ import {
   sendToTargets,
   type TelegramReports,
 } from "@/lib/telegramReports";
+import { stripTelegramHtml } from "@/lib/telegramFormat";
 
 // The shop's send-only reports bot. Owner only (settings.manage). The bot token is never
 // sent back to the browser; the page only learns whether one is saved.
@@ -88,7 +89,7 @@ const postSchema = z.object({ action: z.enum(["test", "daily-now", "chats", "pre
 export const POST = withAuth("settings.manage", async ({ req, user }) => {
   const { action } = await parseBody(req, postSchema);
   // Today's report as it would go out, without sending it (no bot needed).
-  if (action === "preview") return json({ text: await buildDailyReport(user.businessId, todayBusinessDate()) });
+  if (action === "preview") return json({ text: stripTelegramHtml(await buildDailyReport(user.businessId, todayBusinessDate())) });
   const cfg = await loadTelegramReports(user.businessId);
   if (!cfg.botToken) throw new ApiError(422, "Add the bot token first");
 

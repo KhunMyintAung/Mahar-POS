@@ -140,13 +140,13 @@ export function partQuoteText(
   found: { parts: PartQuote[]; more: boolean },
   opts: { currency: string; hours: number; days: number; note: string },
 ): string {
-  const lines = [`"${query}"`, ""];
+  const lines = [`ပစ္စည်း ဈေးနှုန်း · "${query}"`];
   for (const p of found.parts) {
-    lines.push(`- ${p.name}`);
-    lines.push(`   ဈေးနှုန်း: ${fmtMoneyPlain(p.price, opts.currency)}`);
+    lines.push("", p.name);
+    lines.push(`ဈေးနှုန်း: ${fmtMoneyPlain(p.price, opts.currency)}`);
     lines.push(p.inStock
-      ? `   ပစ္စည်းရှိ · ${mmNumber(opts.hours)} နာရီအတွင်း ရပါမယ်`
-      : `   မှာယူရမည် · ${mmNumber(opts.days)} ရက်ခန့် ကြာပါမယ်`);
+      ? `အခြေအနေ: ပစ္စည်းရှိ · ${mmNumber(opts.hours)} နာရီအတွင်း ရပါမယ်`
+      : `အခြေအနေ: မှာယူရမည် · ${mmNumber(opts.days)} ရက်ခန့် ကြာပါမယ်`);
   }
   if (found.more) lines.push("", "နောက်ထပ် ရှိပါသေးတယ်။ ဖုန်း Model ကို ပိုတိကျအောင် ရိုက်ပါ။");
   if (opts.note) lines.push("", opts.note);
@@ -176,15 +176,17 @@ export function repairCardText(job: CardJob, currency: string, heading?: string)
   const lines = [
     ...(heading ? [heading, ""] : []),
     `ပြင်ဆင်မှု ${job.jobNo}`,
-    `${[job.deviceBrand, job.deviceModel].filter(Boolean).join(" ")}`,
+    "",
+    `ပစ္စည်း: ${[job.deviceBrand, job.deviceModel].filter(Boolean).join(" ")}`,
     `ပြဿနာ: ${job.problem}`,
+    "",
     `အခြေအနေ: ${REPAIR_STATUS_MM[job.status] ?? job.status}`,
     STATUS_HINT[job.status] ?? "",
   ];
   if (job.finalCost > 0n) {
     lines.push("", `ကျသင့်ငွေ: ${money(job.finalCost)}`);
-    if (job.paidAmount > 0n) lines.push(`   ပေးပြီး ${money(job.paidAmount)}`);
-    if (job.finalCost > job.paidAmount && job.status !== "DELIVERED") lines.push(`   ကျန်ငွေ ${money(job.finalCost - job.paidAmount)}`);
+    if (job.paidAmount > 0n) lines.push(`ပေးပြီး: ${money(job.paidAmount)}`);
+    if (job.finalCost > job.paidAmount && job.status !== "DELIVERED") lines.push(`ကျန်ငွေ: ${money(job.finalCost - job.paidAmount)}`);
   } else if (job.estimatedCost > 0n) {
     lines.push("", `ခန့်မှန်း ကုန်ကျငွေ: ${money(job.estimatedCost)}`);
   }

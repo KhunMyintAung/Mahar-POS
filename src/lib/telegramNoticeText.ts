@@ -22,7 +22,7 @@ const RULES: Rule[] = [
   [/^(.+) ← ငွေသား · (.+) မှ လွဲ$/gm, { en: "$1 ← cash · sent from $2", th: "$1 ← เงินสด · โอนจาก $2" }],
   [/^(.+) ထဲ ဝင် · (.+) မှ ငွေသား ပေး$/gm, { en: "Into $1 · cash paid from $2", th: "เข้า $1 · จ่ายเงินสดจาก $2" }],
   [/ပြင်ဆင်မှု လက်ခံ: (\d+) · ပြီး: (\d+)/g, { en: "Repairs taken in: $1 · finished: $2", th: "รับซ่อม: $1 · เสร็จ: $2" }],
-  [/ · ခ: /g, { en: " · Fee: ", th: " · ค่าบริการ: " }],
+  [/^ခ: /gm, { en: "Fee: ", th: "ค่าบริการ: " }],
   [/ · ကျန် /g, { en: " · due ", th: " · ค้าง " }],
   [/ · စရံ /g, { en: " · deposit ", th: " · มัดจำ " }],
   [/ · အသစ်$/gm, { en: " · new", th: " · ใหม่" }],
@@ -31,6 +31,14 @@ const RULES: Rule[] = [
 /** Myanmar label, English, Thai. Longer labels are tried first, so one that contains
  *  another ("အခြား ဝင်ငွေ" and "ဝင်ငွေ") is never cut in half. */
 const LABELS: [string, string, string][] = [
+  ["ပစ္စည်းများ", "Items", "รายการสินค้า"],
+  ["ပစ္စည်း:", "Item:", "สินค้า:"],
+  ["အမျိုးအစား:", "Category:", "หมวดหมู่:"],
+  ["အမည်:", "Name:", "ชื่อ:"],
+  ["ဖုန်း:", "Phone:", "โทรศัพท์:"],
+  ["အရေအတွက်:", "Quantity:", "จำนวน:"],
+  ["မှ:", "From:", "จาก:"],
+  ["သို့:", "To:", "ไปยัง:"],
   ["မှတ်ချက်:", "Note:", "หมายเหตุ:"],
   ["လုပ်သူ:", "By:", "โดย:"],
   ["ဖောက်သည်:", "Customer:", "ลูกค้า:"],

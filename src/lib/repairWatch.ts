@@ -29,7 +29,7 @@ export async function notifyRepairWatchers(repairJobId: string): Promise<void> {
   }
   if (!TELL.has(job.status)) return;
   const business = await prisma.business.findUnique({ where: { id: job.businessId }, select: { currency: true, name: true } });
-  const text = repairCardText(job, business?.currency ?? "MMK", `🔔 ${business?.name ?? ""} မှ အသိပေးချက်`.trim());
+  const text = repairCardText(job, business?.currency ?? "MMK", `${business?.name ?? ""} မှ အသိပေးချက်`.trim());
 
   for (const w of watches) {
     const owner = await prisma.user.findUnique({ where: { id: w.ownerUserId }, select: { telegramBotToken: true, businessId: true, active: true } });
