@@ -1,5 +1,6 @@
 import { UNLIMITED_STOCK } from "./unlimitedStock";
 import { ancestorPath, type CategoryNode } from "./categoryTree";
+import { searchWords, wordForms } from "./searchWords";
 import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 
@@ -294,6 +295,126 @@ export async function publicShop(slug: string) {
       stock: Math.max(0, stock.get(i.id) ?? 0),
       images: i.images.map((im) => im.id),
     })),
+  };
+}
+
+export type ShopSort = "default" | "price-asc" | "price-desc" | "name";
+export interface ShopCatalogQuery { page: number; pageSize: number; category: string; search: string; sort: ShopSort }
+export const SHOP_PAGE_SIZE = 24;
+
+/** Page/sort/filter for the storefront, clamped so a hand-made URL cannot ask for
+ *  the whole catalogue in one response. */
+export function parseShopCatalogQuery(q: URLSearchParams): ShopCatalogQuery {
+  const int = (v: string | null, fallback: number) => {
+    const n = Number(v);
+    return Number.isInteger(n) && n > 0 ? n : fallback;
+  };
+  const sort = q.get("sort");
+  return {
+    page: Math.min(int(q.get("page"), 1), 10000),
+    pageSize: Math.min(int(q.get("pageSize"), SHOP_PAGE_SIZE), 48),
+    category: (q.get("category") ?? "").slice(0, 120),
+    search: (q.get("search") ?? "").slice(0, 120),
+    sort: sort === "price-asc" || sort === "price-desc" || sort === "name" ? sort : "default",
+  };
+}
+
+const SHOP_ITEM_SELECT = {
+  id: true, name: true, description: true, sellingPrice: true, model: true, variant: true, trackSerial: true,
+  category: { select: { name: true, parentId: true } },
+  images: { select: { id: true }, orderBy: [{ sort: "asc" as const }, { createdAt: "asc" as const }] },
+};
+
+/** One page of the storefront catalogue, however many items/categories the shop has:
+ *  the database does the filter, sort and slice, and category counts/lowest prices come
+ *  from one groupBy. publicShop() above stays as it was for the order routes, the
+ *  Telegram shop and the old storefront API, which need the whole list. */
+export async function publicShopCatalog(slug: string, query: ShopCatalogQuery) {
+  const business = await prisma.business.findUnique({
+    where: { shopSlug: slug },
+    select: { id: true, name: true, phone: true, address: true, logoUrl: true, currency: true, latitude: true, longitude: true },
+  });
+  if (!business) return null;
+  const cfg = await loadOnlineShop(business.id);
+  if (!cfg.enabled) return null;
+
+  const words = searchWords(query.search);
+  const where = {
+    ...publishedItemWhere(business.id),
+    ...(query.category ? { category: { name: query.category } } : {}),
+    ...(words.length ? {
+      AND: words.map((w) => ({
+        OR: wordForms(w).flatMap((f) => [
+          { name: { contains: f, mode: "insensitive" as const } },
+          { model: { contains: f, mode: "insensitive" as const } },
+          { variant: { contains: f, mode: "insensitive" as const } },
+          { category: { name: { contains: f, mode: "insensitive" as const } } },
+        ]),
+      })),
+    } : {}),
+  };
+  const orderBy = query.sort === "price-asc" ? [{ sellingPrice: "asc" as const }, { name: "asc" as const }]
+    : query.sort === "price-desc" ? [{ sellingPrice: "desc" as const }, { name: "asc" as const }]
+    : [{ name: "asc" as const }];
+
+  const [total, rows, grouped, thumbs, catRows, featuredRows] = await Promise.all([
+    prisma.item.count({ where }),
+    prisma.item.findMany({ where, select: SHOP_ITEM_SELECT, orderBy, skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
+    prisma.item.groupBy({
+      by: ["categoryId"],
+      where: publishedItemWhere(business.id),
+      _count: { _all: true },
+      _min: { sellingPrice: true },
+    }),
+    prisma.item.findMany({
+      where: { ...publishedItemWhere(business.id), categoryId: { not: null }, images: { some: {} } },
+      select: { categoryId: true, images: { select: { id: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }], take: 1 } },
+      orderBy: { name: "asc" },
+      distinct: ["categoryId"],
+    }),
+    prisma.itemCategory.findMany({
+      where: { businessId: business.id },
+      select: { id: true, name: true, parentId: true },
+    }),
+    // A handful of photo candidates for the featured banner; stock is checked below.
+    prisma.item.findMany({
+      where: { ...publishedItemWhere(business.id), images: { some: {} } },
+      select: SHOP_ITEM_SELECT, orderBy: { name: "asc" }, take: 12,
+    }),
+  ]);
+
+  const catById = new Map<string, CategoryNode>(catRows.map((c) => [c.id, c]));
+  const stock = await stockByItem([...new Set([...rows, ...featuredRows].map((i) => i.id))]);
+  const shape = (i: (typeof rows)[number]) => ({
+    id: i.id,
+    name: i.name,
+    description: i.description ?? "",
+    category: i.category?.name ?? "",
+    parentCategory: ancestorPath(i.category?.parentId, catById) ?? "",
+    trackSerial: i.trackSerial,
+    model: i.model ?? "",
+    variant: i.variant ?? "",
+    price: i.sellingPrice,
+    stock: Math.max(0, stock.get(i.id) ?? 0),
+    images: i.images.map((im) => im.id),
+  });
+  const items = rows.map(shape);
+  const featured = featuredRows.map(shape).find((i) => i.stock > 0) ?? items.find((i) => i.stock > 0) ?? null;
+  const thumbByCat = new Map(thumbs.map((t) => [t.categoryId, t.images[0]?.id]));
+  const categories = grouped
+    .flatMap((g) => {
+      const name = g.categoryId ? catById.get(g.categoryId)?.name : "";
+      return name ? [{ name, count: g._count._all, low: (g._min.sellingPrice ?? 0n).toString(), thumb: thumbByCat.get(g.categoryId) ?? "" }] : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "my", { numeric: true }));
+
+  return {
+    business, cfg, items, featured, categories,
+    total,
+    totalItems: grouped.reduce((n, g) => n + g._count._all, 0),
+    page: query.page,
+    pageSize: query.pageSize,
+    totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
   };
 }
 

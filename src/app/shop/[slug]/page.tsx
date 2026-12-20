@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { loadShopCover, publicShop, shopLinkHref, shopMapHref, SHOP_LINK_KINDS } from "@/lib/onlineShop";
+import { loadShopCover, parseShopCatalogQuery, publicShopCatalog, shopLinkHref, shopMapHref, SHOP_LINK_KINDS } from "@/lib/onlineShop";
 import { ShopFront } from "@/components/ShopFront";
 
 /** A shop's Online Shop: its items shown online, with photos, price and stock, and a cart
@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const shop = await publicShop(slug);
+  const shop = await publicShopCatalog(slug, parseShopCatalogQuery(new URLSearchParams()));
   if (!shop) return { title: "Shop not found", robots: { index: false, follow: false } };
-  const first = shop.items.find((i) => i.images.length)?.images[0];
+  const first = shop.featured?.images[0] ?? shop.items.find((i) => i.images.length)?.images[0];
   return {
     title: `${shop.business.name} · Online Shop`,
     description: shop.cfg.intro || `${shop.business.name} — ပစ္စည်းများ ကြည့်ပြီး Online မှ မှာယူနိုင်ပါသည်`,
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ShopPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const shop = await publicShop(slug);
+  const shop = await publicShopCatalog(slug, parseShopCatalogQuery(new URLSearchParams()));
   if (!shop) notFound();
   const cover = await loadShopCover(shop.business.id);
   const links = SHOP_LINK_KINDS.map((kind) => ({ kind, href: shopLinkHref(kind, shop.cfg.links[kind]) })).filter((l) => l.href);
@@ -44,6 +44,10 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
         gameTopupUrl: shop.cfg.gameTopupUrl,
       }}
       items={shop.items.map((i) => ({ ...i, price: i.price.toString() }))}
+      total={shop.total}
+      totalItems={shop.totalItems}
+      categories={shop.categories}
+      featured={shop.featured ? { ...shop.featured, price: shop.featured.price.toString() } : null}
     />
   );
 }

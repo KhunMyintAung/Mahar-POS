@@ -1,12 +1,11 @@
 "use client";
 
 import { UNLIMITED_STOCK } from "@/lib/unlimitedStock";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Gamepad2, MapPin, Minus, Navigation, Phone, Plus, Search, Loader2, ShieldCheck, ShoppingBag, Trash2, Truck, Wallet, X } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
 import { cn } from "@/components/ui";
 import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
-import { matchesWords } from "@/lib/searchWords";
 
 /** The customer's side of the Online Shop: the shop's items as cards with photos, price and
  *  stock; a cart; and a short form (name, phone, address) that sends the order. Written in
@@ -47,8 +46,14 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "name", label: "အမည်အလိုက်" },
 ];
 interface DoneOrder { orderNo: string; total: string; lines: { name: string; quantity: number; price: string }[] }
+interface CategoryStat { name: string; count: number; low: string; thumb: string }
+const PAGE_SIZE = 24;
+const CATEGORY_CARDS_SHOWN = 6;
 
-export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo; items: ShopItem[] }) {
+export function ShopFront({ slug, shop, items: firstPage, total: firstTotal, totalItems, categories: catStats, featured }: {
+  slug: string; shop: ShopInfo; items: ShopItem[]; total: number; totalItems: number;
+  categories: CategoryStat[]; featured: ShopItem | null;
+}) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
@@ -56,29 +61,85 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
   const [checkout, setCheckout] = useState(false);
   const [sort, setSort] = useState<SortKey>("default");
   const [done, setDone] = useState<DoneOrder | null>(null);
+  // One page at a time from the server, however big the catalogue: filter, search and
+  // sort happen there, "load more" appends the next page.
+  const [items, setItems] = useState(firstPage);
+  const [total, setTotal] = useState(firstTotal);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [catsExpanded, setCatsExpanded] = useState(false);
+  const [catQ, setCatQ] = useState("");
+  // Every item ever loaded, so the cart keeps its lines when the page/filter changes.
+  const [known, setKnown] = useState<Record<string, ShopItem>>(() =>
+    Object.fromEntries([...firstPage, ...(featured ? [featured] : [])].map((i) => [i.id, i])));
+  const requestSeq = useRef(0);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const selectedChipRef = useRef<HTMLButtonElement | null>(null);
 
-  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const categories = useMemo(() => [...new Set(items.map((i) => i.category).filter(Boolean))].sort(), [items]);
-  const needle = q.trim().toLowerCase();
-  const shown = items.filter((i) => (!category || i.category === category) && (!needle || matchesWords(needle, i.name, i.category, i.model, i.variant)));
-  const groups = [...groupByModel(shown)].sort((a, b) => {
-    if (sort === "name") return a.model.localeCompare(b.model, "my", { numeric: true });
-    if (sort === "default") return 0;
-    const low = (g: ModelGroup<ShopItem>) => priceSpan(g.items.map((it) => BigInt(it.price))).low;
-    const diff = low(a) < low(b) ? -1 : low(a) > low(b) ? 1 : 0;
-    return sort === "price-asc" ? diff : -diff;
-  });
+  const fetchPage = useCallback(async (nextPage: number, append: boolean) => {
+    const seq = ++requestSeq.current;
+    setLoading(true);
+    setLoadError("");
+    try {
+      const params = new URLSearchParams({ page: String(nextPage), pageSize: String(PAGE_SIZE), sort });
+      if (category) params.set("category", category);
+      if (q.trim()) params.set("search", q.trim());
+      const res = await fetch(`/api/public/shop/${encodeURIComponent(slug)}/products?${params}`);
+      const data = await res.json().catch(() => null) as { ok?: boolean; items?: ShopItem[]; total?: number; error?: string } | null;
+      if (!res.ok || !data?.ok || !data.items) throw new Error(data?.error ?? "ပစ္စည်းများ တင်၍ မရပါ");
+      if (seq !== requestSeq.current) return; // a newer filter already answered
+      const fresh = data.items;
+      setKnown((k) => ({ ...k, ...Object.fromEntries(fresh.map((i) => [i.id, i])) }));
+      setItems((prev) => append ? [...prev, ...fresh.filter((i) => !prev.some((p) => p.id === i.id))] : fresh);
+      setTotal(data.total ?? fresh.length);
+      setPage(nextPage);
+    } catch (e) {
+      if (seq === requestSeq.current) setLoadError(e instanceof Error ? e.message : "ပစ္စည်းများ တင်၍ မရပါ");
+    } finally {
+      if (seq === requestSeq.current) setLoading(false);
+    }
+  }, [slug, category, q, sort]);
+
+  // Search/category/sort start again at page 1 (debounced for typing). The first
+  // render already has page 1 from the server, so it is not fetched again.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    const t = setTimeout(() => { void fetchPage(1, false); }, q ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [fetchPage, q]);
+
+  const hasMore = items.length < total;
+  const loadMore = useCallback(() => {
+    if (!loading && items.length < total) void fetchPage(page + 1, true);
+  }, [loading, items.length, total, page, fetchPage]);
+
+  // Infinite scroll where it works; the button under the grid is the fallback.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) loadMore(); }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore]);
+
+  useEffect(() => {
+    selectedChipRef.current?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [category]);
+
+  const categories = catStats.map((c) => c.name);
+  const needle = q.trim();
+  const groups = groupByModel(items);
   const clearFilters = () => { setQ(""); setCategory(""); };
-  const lines = Object.entries(cart).flatMap(([id, quantity]) => { const item = byId.get(id); return item && quantity > 0 ? [{ item, quantity }] : []; });
+  const lines = Object.entries(cart).flatMap(([id, quantity]) => { const item = known[id]; return item && quantity > 0 ? [{ item, quantity }] : []; });
   const count = lines.reduce((n, l) => n + l.quantity, 0);
-  const total = lines.reduce((t, l) => t + BigInt(l.item.price) * BigInt(l.quantity), 0n);
+  const totalMoney = lines.reduce((t, l) => t + BigInt(l.item.price) * BigInt(l.quantity), 0n);
 
-  const featured = items.find((i) => i.stock > 0 && i.images.length) ?? items.find((i) => i.stock > 0);
-  const catStats = categories.map((c) => {
-    const list = items.filter((i) => i.category === c);
-    const low = list.length ? list.reduce((m, i) => (BigInt(i.price) < m ? BigInt(i.price) : m), BigInt(list[0].price)) : 0n;
-    return { name: c, count: list.length, low, thumb: list.find((i) => i.images.length)?.images[0] };
-  });
+  const catNeedle = catQ.trim().toLowerCase();
+  const matchedCats = catNeedle ? catStats.filter((c) => c.name.toLowerCase().includes(catNeedle)) : catStats;
+  const shownCats = catsExpanded || catNeedle ? matchedCats : matchedCats.slice(0, CATEGORY_CARDS_SHOWN);
+  const hiddenCats = matchedCats.length - shownCats.length;
 
   const setQty = (item: ShopItem, quantity: number) =>
     setCart((c) => ({ ...c, [item.id]: Math.max(0, Math.min(item.stock, quantity)) }));
@@ -174,7 +235,7 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
             {shop.phone && <a href={`tel:${shop.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-11 items-center gap-1.5 rounded-full border border-[#DCE3D8] bg-white px-5 font-semibold dark:border-night-750 dark:bg-night-850"><Phone size={16} />{shop.phone}</a>}
           </div>
           <dl className="mt-7 grid max-w-md grid-cols-3 gap-3 text-center sm:text-left">
-            <div><dt className="text-xs text-[#6B7168] dark:text-zinc-400">ပစ္စည်း</dt><dd className="text-xl font-extrabold tabular-nums">{items.length}</dd></div>
+            <div><dt className="text-xs text-[#6B7168] dark:text-zinc-400">ပစ္စည်း</dt><dd className="text-xl font-extrabold tabular-nums">{totalItems}</dd></div>
             <div><dt className="text-xs text-[#6B7168] dark:text-zinc-400">အမျိုးအစား</dt><dd className="text-xl font-extrabold tabular-nums">{categories.length}</dd></div>
             <div><dt className="text-xs text-[#6B7168] dark:text-zinc-400">ငွေချေ</dt><dd className="text-xl font-extrabold">အတည်ပြုပြီး</dd></div>
           </dl>
@@ -247,8 +308,14 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
             <h2 className="text-2xl font-extrabold">အမျိုးအစားများ</h2>
             {category && <button type="button" onClick={() => setCategory("")} className="min-h-11 shrink-0 rounded-full border border-[#DCE3D8] bg-white px-4 text-sm font-semibold dark:border-night-750 dark:bg-night-850">အားလုံး ပြမည်</button>}
           </div>
+          {catStats.length > 12 && (
+            <label className="relative mb-3 block max-w-sm">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7168] dark:text-zinc-500" />
+              <input value={catQ} onChange={(e) => setCatQ(e.target.value)} placeholder="အမျိုးအစား ရှာရန်…" aria-label="အမျိုးအစား ရှာရန်" className="min-h-11 w-full rounded-full border border-[#DCE3D8] bg-white pl-10 pr-4 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-750 dark:bg-night-850" />
+            </label>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
-            {catStats.map((c) => {
+            {shownCats.map((c) => {
               const open = category === c.name;
               return (
                 <div key={c.name} className={cn(card, open && "ring-2 ring-brand-500/40")}>
@@ -265,7 +332,7 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="block text-[11px] text-[#6B7168] dark:text-zinc-400">စတင်ဈေး</span>
-                      <span className="block font-extrabold tabular-nums text-brand-700 dark:text-brand-300">{fmtMoney(c.low.toString())}</span>
+                      <span className="block font-extrabold tabular-nums text-brand-700 dark:text-brand-300">{fmtMoney(c.low)}</span>
                     </span>
                     <ChevronDown size={18} className={cn("shrink-0 text-[#6B7168] transition-transform", open && "rotate-180")} />
                   </button>
@@ -281,20 +348,42 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
               );
             })}
           </div>
-          <div className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-            {["", ...categories].map((c) => (
-              <button key={c || "all"} type="button" onClick={() => setCategory(c)} className={cn("min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold", category === c ? "border-brand-600 bg-brand-600 text-white" : "border-[#DCE3D8] bg-white text-[#141613] dark:border-night-750 dark:bg-night-850 dark:text-zinc-100")}>{c || "အားလုံး"}</button>
-            ))}
-          </div>
+          {matchedCats.length === 0 && <p className="py-4 text-center text-sm text-[#6B7168] dark:text-zinc-400">“{catQ.trim()}” နှင့် ကိုက်ညီသော အမျိုးအစား မရှိပါ</p>}
+          {(hiddenCats > 0 || (catsExpanded && !catNeedle && catStats.length > CATEGORY_CARDS_SHOWN)) && (
+            <button type="button" onClick={() => setCatsExpanded((v) => !v)} aria-expanded={catsExpanded} className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[#DCE3D8] bg-white font-semibold dark:border-night-750 dark:bg-night-850">
+              {catsExpanded ? "အမျိုးအစားများ ခေါက်သိမ်းမည်" : `နောက်ထပ် အမျိုးအစားများ (${hiddenCats})`}
+              <ChevronDown size={18} className={cn("transition-transform", catsExpanded && "rotate-180")} />
+            </button>
+          )}
         </section>
       )}
 
       {/* Products */}
       <section id="products" className="mx-auto max-w-6xl scroll-mt-24 px-4">
+        {catStats.length > 1 && (
+          <div className="sticky top-[4.75rem] z-20 -mx-4 mb-3 bg-[#EEF2EC]/95 px-4 py-2 backdrop-blur dark:bg-night-900/95">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="အမျိုးအစားများ">
+              {[{ name: "", count: totalItems }, ...catStats].map((c) => (
+                <button
+                  key={c.name || "all"}
+                  ref={category === c.name ? selectedChipRef : undefined}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === c.name}
+                  onClick={() => setCategory(c.name)}
+                  className={cn("flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold", category === c.name ? "border-brand-600 bg-brand-600 text-white" : "border-[#DCE3D8] bg-white text-[#141613] dark:border-night-750 dark:bg-night-850 dark:text-zinc-100")}
+                >
+                  {c.name || "အားလုံး"}
+                  <span className={cn("rounded-full px-1.5 text-[11px] font-bold tabular-nums", category === c.name ? "bg-white/25" : "bg-[#EEF2EC] text-[#6B7168] dark:bg-night-800 dark:text-zinc-400")}>{c.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-2xl font-extrabold">{category || "ပစ္စည်းများ"}</h2>
-            <p className="text-xs text-[#6B7168] dark:text-zinc-400" aria-live="polite">ပစ္စည်း {shown.length} မျိုး{needle ? ` · “${q.trim()}” ရှာထားသည်` : ""}</p>
+            <p className="text-xs text-[#6B7168] dark:text-zinc-400" aria-live="polite">ပစ္စည်း {total} မျိုး · ပြထားသည် {items.length}/{total}{needle ? ` · “${q.trim()}” ရှာထားသည်` : ""}</p>
           </div>
           <label className="relative shrink-0">
             <span className="sr-only">စီရန်</span>
@@ -315,6 +404,19 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
             <button type="button" onClick={clearFilters} className="min-h-11 rounded-full px-3 text-sm font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-300">အားလုံး ရှင်းမည်</button>
           </div>
         )}
+        {loadError && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            <span>{loadError}</span>
+            <button type="button" onClick={() => void fetchPage(items.length ? page + 1 : 1, items.length > 0)} className="min-h-11 rounded-full bg-white px-4 font-semibold text-red-700 dark:bg-night-850 dark:text-red-300">ပြန်စမ်းမည်</button>
+          </div>
+        )}
+        {loading && items.length === 0 ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="ပစ္စည်းများ တင်နေသည်">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className={cn(card, "animate-pulse p-2")}><div className="aspect-square rounded-[14px] bg-[#EEF2EC] dark:bg-night-800" /><div className="mx-1.5 mb-2 mt-3 h-4 rounded-full bg-[#EEF2EC] dark:bg-night-800" /><div className="mx-1.5 mb-1.5 h-11 rounded-full bg-[#EEF2EC] dark:bg-night-800" /></div>
+            ))}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {groups.map((g) => {
           const item = g.items[0];
@@ -357,11 +459,11 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
             </div>
           );
         })}
-        {shown.length === 0 && (
+        {!loading && items.length === 0 && (
           <div className={cn(card, "col-span-full px-4 py-12 text-center")}>
             <Search size={36} className="mx-auto text-brand-600/60" />
-            <p className="mt-3 font-bold">{items.length ? "ပစ္စည်း မတွေ့ပါ" : "ပစ္စည်းများ မကြာမီ တင်ပေးပါမည်"}</p>
-            {items.length > 0 && (
+            <p className="mt-3 font-bold">{totalItems ? "ပစ္စည်း မတွေ့ပါ" : "ပစ္စည်းများ မကြာမီ တင်ပေးပါမည်"}</p>
+            {totalItems > 0 && (
               <>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-[#6B7168] dark:text-zinc-400">
                   {needle && category ? `“${q.trim()}” ကို ${category} ထဲမှာ မတွေ့ပါ။ စာလုံးပေါင်း စစ်ကြည့်ပါ (သို့) စစ်ထုတ်ထားတာတွေ ရှင်းပြီး ပြန်ရှာပါ။`
@@ -374,6 +476,19 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
           </div>
         )}
         </div>
+        )}
+        <div ref={sentinelRef} aria-hidden="true" />
+        {hasMore && (
+          <div className="pt-5 text-center">
+            <button type="button" disabled={loading} onClick={loadMore} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-600 px-6 font-bold text-white disabled:opacity-60">
+              {loading ? <><Loader2 size={18} className="animate-spin" />တင်နေသည်…</> : "နောက်ထပ် ပြမည်"}
+            </button>
+            <p className="mt-2 text-xs text-[#6B7168] dark:text-zinc-400" aria-live="polite">ပြထားသည် {items.length}/{total} မျိုး</p>
+          </div>
+        )}
+        {!hasMore && total > PAGE_SIZE && (
+          <p className="pt-5 text-center text-xs text-[#6B7168] dark:text-zinc-400">ပစ္စည်း {total} မျိုး အားလုံး ပြပြီးပါပြီ</p>
+        )}
       </section>
 
       {/* Trust / info */}
@@ -395,7 +510,7 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
         <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button type="button" onClick={() => setCheckout(true)} className="mx-auto flex w-full max-w-md items-center gap-3 rounded-full bg-brand-600 px-4 py-2.5 text-white shadow-[0_10px_32px_rgba(12,122,59,0.35)]">
             <span className="relative"><ShoppingBag size={22} /><span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1 text-[11px] font-bold">{count}</span></span>
-            <span className="min-w-0 flex-1 text-left text-lg font-bold tabular-nums">{fmtMoney(total.toString())} ကျပ်</span>
+            <span className="min-w-0 flex-1 text-left text-lg font-bold tabular-nums">{fmtMoney(totalMoney.toString())} ကျပ်</span>
             <span className="rounded-full bg-white px-4 py-2 text-brand-700 text-sm font-semibold">မှာယူမည်</span>
           </button>
         </div>
@@ -406,7 +521,7 @@ export function ShopFront({ slug, shop, items }: { slug: string; shop: ShopInfo;
         <Checkout
           slug={slug}
           lines={lines}
-          total={total}
+          total={totalMoney}
           onQty={setQty}
           onClose={() => setCheckout(false)}
           onDone={(r) => { setCheckout(false); setDone(r); }}
