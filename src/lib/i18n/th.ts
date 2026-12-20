@@ -2327,6 +2327,7 @@ export const TH: Record<string, string> = {
   "Yes, move to Service": "ใช่ ย้ายไปบริการ",
   "Yes, move to Sale": "ใช่ ย้ายไปการขาย",
   "Sub-category": "หมวดย่อย",
+  "Show sub-category": "แสดงหมวดย่อย",
   "No internet": "ไม่มีอินเทอร์เน็ต",
   "Internet connection (this device)": "การเชื่อมต่ออินเทอร์เน็ต (อุปกรณ์นี้)",
   "(default)": "(ค่าเริ่มต้น)",

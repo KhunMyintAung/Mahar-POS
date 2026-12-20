@@ -2374,6 +2374,7 @@ const MM: Record<string, string> = {
   "Yes, move to Service": "ဟုတ်ကဲ့၊ ဝန်ဆောင်မှု သို့ ရွှေ့မည်",
   "Yes, move to Sale": "ဟုတ်ကဲ့၊ အရောင်း သို့ ရွှေ့မည်",
   "Sub-category": "အမျိုးအစားခွဲ",
+  "Show sub-category": "အမျိုးအစားခွဲ ထပ်ပြမည်",
   // The till's connection modes and the sales kept on the device.
   "No internet": "အင်တာနက် မရှိပါ",
   "Internet connection (this device)": "အင်တာနက် ချိတ်ဆက်မှု (ဒီစက်)",

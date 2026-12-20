@@ -114,6 +114,9 @@ export default function ItemsPage() {
   const [meta, setMeta] = useState<Meta>({ categories: [], units: [] });
   /** Adding a category from the item form: a main one, or a sub-category under the main picked. */
   const [newCat, setNewCat] = useState<{ parentId: string | null; name: string } | null>(null);
+  /** The third category level stays hidden behind a small + (rarely needed, and a second
+   *  "Sub-category" box confuses people). Holds the sub-category id it was opened for. */
+  const [thirdOpenFor, setThirdOpenFor] = useState<string | null>(null);
   const [addingCat, setAddingCat] = useState(false);
   const [q, setQ] = useState("");
   const [showNew, setShowNew] = useNewModal();
@@ -327,7 +330,7 @@ export default function ItemsPage() {
         }
         push("Item created");
       }
-      setShowNew(false); setEditItem(null); setVariantOf(null); setForm(empty);
+      setShowNew(false); setEditItem(null); setVariantOf(null); setForm(empty); setThirdOpenFor(null);
       load();
     } catch (e) {
       push(e instanceof Error ? e.message : "Failed", "error");
@@ -733,8 +736,8 @@ export default function ItemsPage() {
         />
       )}
 
-      <Modal open={showNew} onClose={() => { setShowNew(false); setEditItem(null); setVariantOf(null); setNewCat(null); }} title={editItem ? `Edit ${editItem.name}` : variantOf ? `New variant of ${form.model}` : "New item"} footer={<>
-          <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); }}>Cancel</Button>
+      <Modal open={showNew} onClose={() => { setShowNew(false); setEditItem(null); setVariantOf(null); setNewCat(null); setThirdOpenFor(null); }} title={editItem ? `Edit ${editItem.name}` : variantOf ? `New variant of ${form.model}` : "New item"} footer={<>
+          <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); setThirdOpenFor(null); }}>Cancel</Button>
           <Button onClick={save} disabled={busy || !form.name}>{editItem ? "Save changes" : "Create item"}</Button>
         </>}>
         <div className="space-y-2">
@@ -771,7 +774,9 @@ export default function ItemsPage() {
             // The sub-category picker shows once a main is picked: to choose one, or add the first.
             // Phone › New and Phone › Second both open one more level (a brand under either).
             const showSubs = Boolean(rootId) && (subs.length > 0 || canAdd);
-            const showThird = Boolean(level2) && (thirds.length > 0 || canAdd);
+            const thirdAvailable = Boolean(level2) && (thirds.length > 0 || canAdd);
+            // Shown only when the item already sits at the third level, or + was tapped.
+            const showThird = thirdAvailable && (Boolean(level3) || thirdOpenFor === level2?.id);
             const saveNew = async () => {
               if (!newCat?.name.trim()) return;
               setAddingCat(true);
@@ -806,7 +811,7 @@ export default function ItemsPage() {
             };
             return (
               <>
-              <div className={cn("grid items-end gap-2", showThird ? "grid-cols-2 sm:grid-cols-4" : showSubs ? "grid-cols-3" : "grid-cols-2")}>
+              <div className={cn("grid items-end gap-2", showThird ? "grid-cols-2 sm:grid-cols-4" : thirdAvailable ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,0.7fr)]" : showSubs ? "grid-cols-3" : "grid-cols-2")}>
                 <Select label="Category" value={rootId} onChange={(e) => {
                   if (e.target.value === "__new__") { setNewCat({ parentId: null, name: "" }); return; }
                   setNewCat(null);
@@ -828,8 +833,20 @@ export default function ItemsPage() {
                     {canAdd && <option value="__new__">+ New sub-category</option>}
                   </Select>
                 )}
+                {thirdAvailable && !showThird && level2 && (
+                  <button
+                    type="button"
+                    onClick={() => setThirdOpenFor(level2.id)}
+                    title="Show sub-category"
+                    aria-label="Show sub-category"
+                    className="flex h-10 w-9 items-center justify-center rounded-lg border border-gray-300 text-base leading-none text-gray-500 hover:bg-gray-50 hover:text-gray-700 dark:border-night-700 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-100"
+                  >
+                    +
+                  </button>
+                )}
                 {showThird && level2 && (
                   <Select label="Sub-category" value={level3?.id ?? ""} onChange={(e) => {
+                    setThirdOpenFor(level2.id);
                     if (e.target.value === "__new__") { setNewCat({ parentId: level2.id, name: "" }); return; }
                     setNewCat(null);
                     choose(e.target.value || level2.id);
