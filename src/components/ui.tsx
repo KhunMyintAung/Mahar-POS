@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode, useMemo } from "react";
-import { Check, Download, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Download, X, type LucideIcon } from "lucide-react";
 import { STATUS_COLORS } from "@/lib/format";
 import { playError, playSuccess } from "@/lib/sound";
 
@@ -75,6 +75,59 @@ export function CardTitle({ icon: Icon, title, hint, tone = "blue", className, c
         {hint && <p className="mt-0.5 text-xs leading-snug text-gray-500 dark:text-zinc-400">{hint}</p>}
       </div>
       {children}
+    </div>
+  );
+}
+
+/** Long explanations stay folded behind this small toggle, so a settings
+ *  card shows its title, status and control only until asked. */
+export function DetailsToggle({ children, className }: { children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="inline-flex h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/10"
+      >
+        {open ? "Hide details" : "Details"}
+        <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open && <div className="mt-1 space-y-1.5 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">{children}</div>}
+    </div>
+  );
+}
+
+/** Compact one-line choice: short labels, the picked one filled brand green.
+ *  Explanations belong in a DetailsToggle, not inside the buttons. */
+export function Segmented<T extends string>({ value, options, onChange, ariaLabel, className }: {
+  value: T;
+  options: { value: T; label: ReactNode; disabled?: boolean }[];
+  onChange: (value: T) => void;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={ariaLabel} className={cn("flex flex-wrap gap-1 rounded-xl bg-gray-100 p-1 dark:bg-night-800", className)}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          disabled={o.disabled}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "min-h-9 flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium leading-tight transition disabled:cursor-not-allowed disabled:opacity-40",
+            value === o.value
+              ? "bg-brand-600 text-white shadow-sm dark:bg-brand-500"
+              : "text-gray-600 hover:text-gray-900 dark:text-zinc-300 dark:hover:text-zinc-50"
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }

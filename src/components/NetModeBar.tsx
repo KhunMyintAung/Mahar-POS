@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, CloudOff, Download, RefreshCw, Wifi } from "lucide-react";
-import { Button, Card, CardTitle, ConfirmDialog, Modal, cn, useToast } from "./ui";
+import { Button, Card, CardTitle, ConfirmDialog, DetailsToggle, Modal, Segmented, cn, useToast } from "./ui";
 import { useAuth } from "./AppShell";
 import { fmtMoney } from "@/lib/format";
 import { prepareOffline, setNetMode, useNetMode, useOfflineReadyAt, useOnline, type NetMode } from "@/lib/netMode";
@@ -64,29 +64,29 @@ export function NetModeCard() {
 
   return (
     <Card className="space-y-3">
-      <CardTitle icon={Wifi} title="Internet connection (this device)" hint="How the till on this device sells when the internet is weak or gone." />
-      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Connection mode">
+      <CardTitle icon={Wifi} title="Internet connection (this device)" />
+      <Segmented
+        value={mode}
+        ariaLabel="Connection mode"
+        onChange={(value) => { setNetMode(value); push(MODES.find((m) => m.value === value)!.label); }}
+        options={MODES.map((m) => ({ value: m.value, label: m.label, disabled: !installed && m.value !== "online" }))}
+      />
+      <DetailsToggle>
+        <p>{"How the till on this device sells when the internet is weak or gone."}</p>
         {MODES.map((m) => (
-          <button
-            key={m.value}
-            type="button"
-            role="radio"
-            aria-checked={mode === m.value}
-            disabled={!installed && m.value !== "online"}
-            onClick={() => { setNetMode(m.value); push(m.label); }}
-            className={cn(
-              "rounded-lg border-2 px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50",
-              mode === m.value ? "border-brand-600 bg-brand-50 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700"
-            )}
-          >
-            <span className="block text-sm font-semibold">{m.label}{m.value === "online" && <span className="ml-1 text-xs font-normal text-gray-500 dark:text-zinc-400">{"(default)"}</span>}</span>
-            <span className="mt-1 block text-xs text-gray-500 dark:text-zinc-400">{m.hint}</span>
-          </button>
+          <p key={m.value}>
+            <span className="font-semibold text-gray-700 dark:text-zinc-200">{m.label}</span>
+            {m.value === "online" && <>{" "}<span>{"(default)"}</span></>}
+            {" — "}{m.hint}
+          </p>
         ))}
-      </div>
-      {!installed && (
-        <p className="text-xs text-amber-700 dark:text-amber-400">{"Sync later and Offline work in the installed app only: the app on the phone's home screen, the app installed on the computer, or the Android app. A browser tab is always Online only."}</p>
-      )}
+        {!installed && (
+          <p className="text-amber-700 dark:text-amber-400">{"Sync later and Offline work in the installed app only: the app on the phone's home screen, the app installed on the computer, or the Android app. A browser tab is always Online only."}</p>
+        )}
+        {mode !== "online" && (
+          <p>{"Offline works for selling at the POS, taking in and updating repairs, and looking up items and stock. Purchases, reports and settings need the internet."}</p>
+        )}
+      </DetailsToggle>
 
       <div className="space-y-2 rounded-lg bg-gray-50 p-3 text-sm dark:bg-night-800/60">
         <p className={cn("flex items-center gap-1 font-medium", online ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400")}>
@@ -114,9 +114,6 @@ export function NetModeCard() {
           )}
         </div>
       </div>
-      {mode !== "online" && (
-        <p className="text-xs text-gray-500 dark:text-zinc-400">{"Offline works for selling at the POS, taking in and updating repairs, and looking up items and stock. Purchases, reports and settings need the internet."}</p>
-      )}
     </Card>
   );
 }
@@ -174,33 +171,42 @@ export function PushNotifyCard() {
 
   return (
     <Card className="space-y-3">
-      <CardTitle icon={Bell} title="Notifications (this device)" hint="A pop-up on this device for new repairs, repair changes, sales and Online Shop orders, even when the app is closed, while the browser or the installed app is running." />
-      {state === null ? null : state === "ios-install" ? (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-          {"On iPhone and iPad, notifications work only in the app added to the Home Screen (iOS 16.4 or later). In Safari press Share, then Add to Home Screen, open Mahar POS from the Home Screen and turn notifications on here."}
-        </p>
-      ) : state === "unsupported" ? (
-        <p className="text-sm text-gray-600 dark:text-zinc-300">{"This browser cannot show notifications. Use Chrome, Edge, Safari or Firefox, or the installed app."}</p>
+      <CardTitle icon={Bell} title="Notifications (this device)" />
+      {state === null ? null : state === "ios-install" || state === "unsupported" ? (
+        <p className="text-sm font-medium text-gray-600 dark:text-zinc-300">{"Off for this device"}</p>
       ) : serverReady === false ? (
         <p className="text-sm text-gray-600 dark:text-zinc-300">{"Notifications are not set up on this server yet"}</p>
       ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={cn("text-sm font-medium", state === "on" ? "text-green-700 dark:text-green-400" : "text-gray-600 dark:text-zinc-300")}>
-              {state === "on" ? "On for this device" : "Off for this device"}
-            </span>
-            <span className="ml-auto flex gap-2">
-              {state === "on" && <Button size="sm" variant="secondary" onClick={test} disabled={busy}>{"Send a test"}</Button>}
-              {state === "on"
-                ? <Button size="sm" variant="secondary" onClick={off} disabled={busy}>{"Turn off"}</Button>
-                : <Button size="sm" onClick={on} disabled={busy}>{"Turn on notifications"}</Button>}
-            </span>
-          </div>
-          {state === "denied" && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">{"Notifications are blocked for this site. Allow them in the browser's site settings (the icon beside the address), then press Turn on notifications."}</p>
-          )}
-          <p className="text-xs text-gray-500 dark:text-zinc-400">{"Each person turns it on on their own devices. Signing out turns it off on this device."}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn("text-sm font-medium", state === "on" ? "text-green-700 dark:text-green-400" : "text-gray-600 dark:text-zinc-300")}>
+            {state === "on" ? "On for this device" : "Off for this device"}
+          </span>
+          <span className="ml-auto flex gap-2">
+            {state === "on" && <Button size="sm" variant="secondary" onClick={test} disabled={busy}>{"Send a test"}</Button>}
+            {state === "on"
+              ? <Button size="sm" variant="secondary" onClick={off} disabled={busy}>{"Turn off"}</Button>
+              : <Button size="sm" onClick={on} disabled={busy}>{"Turn on notifications"}</Button>}
+          </span>
         </div>
+      )}
+      {state !== null && (
+        <DetailsToggle>
+          <p>{"A pop-up on this device for new repairs, repair changes, sales and Online Shop orders, even when the app is closed, while the browser or the installed app is running."}</p>
+          {state === "ios-install" && (
+            <p className="text-amber-700 dark:text-amber-400">
+              {"On iPhone and iPad, notifications work only in the app added to the Home Screen (iOS 16.4 or later). In Safari press Share, then Add to Home Screen, open Mahar POS from the Home Screen and turn notifications on here."}
+            </p>
+          )}
+          {state === "unsupported" && (
+            <p>{"This browser cannot show notifications. Use Chrome, Edge, Safari or Firefox, or the installed app."}</p>
+          )}
+          {state === "denied" && serverReady !== false && (
+            <p className="text-amber-700 dark:text-amber-400">{"Notifications are blocked for this site. Allow them in the browser's site settings (the icon beside the address), then press Turn on notifications."}</p>
+          )}
+          {state !== "ios-install" && state !== "unsupported" && serverReady !== false && (
+            <p>{"Each person turns it on on their own devices. Signing out turns it off on this device."}</p>
+          )}
+        </DetailsToggle>
       )}
     </Card>
   );

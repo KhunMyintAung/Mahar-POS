@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Percent } from "lucide-react";
 import { api } from "@/lib/client";
-import { Button, Card, CardTitle, Input, Select, Switch, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, Input, Segmented, Switch, useToast } from "@/components/ui";
 import {
   DEFAULT_TAX_SETTINGS,
   TAX_SETTINGS_KEY,
@@ -67,40 +67,52 @@ export function TaxSettingsCard() {
 
   return (
     <Card>
-      <div data-no-i18n className="space-y-2.5">
-        <CardTitle icon={Percent} title="အခွန်" hint="အရောင်းတိုင်းတွင် အခွန်ထည့်နိုင်သည်။ အရောင်းတစ်ခုချင်းစီတွင် ပိတ်ထားနိုင်သည်။" />
-        <div className="flex min-h-9 items-center justify-between gap-3">
-          <span className="text-sm font-medium text-gray-700 dark:text-zinc-200">အခွန် ဖွင့်မည်</span>
-          <Switch on={enabled} label="အခွန် ဖွင့်မည်" disabled={!loaded || busy} onChange={setEnabled} />
+      <div className="space-y-2">
+        <div data-no-i18n>
+          <CardTitle icon={Percent} title="အခွန်" />
         </div>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <Input
-            label="အခွန်နှုန်း (%)"
-            value={rate}
-            inputMode="decimal"
-            disabled={!loaded || busy}
-            onChange={(e) => setRate(e.target.value)}
-          />
-          <Input
-            label="အခွန်အမည်"
-            value={name}
-            maxLength={40}
-            disabled={!loaded || busy}
-            onChange={(e) => setName(e.target.value)}
-          />
+        {/* Outside data-no-i18n so the Details label itself translates; the
+            Burmese explanation is marked so it is left exactly as written. */}
+        <DetailsToggle>
+          <p data-no-i18n>အရောင်းတိုင်းတွင် အခွန်ထည့်နိုင်သည်။ အရောင်းတစ်ခုချင်းစီတွင် ပိတ်ထားနိုင်သည်။</p>
+        </DetailsToggle>
+        <div data-no-i18n className="space-y-2.5">
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            <span className="text-sm font-medium text-gray-700 dark:text-zinc-200">အခွန် ဖွင့်မည်</span>
+            <Switch on={enabled} label="အခွန် ဖွင့်မည်" disabled={!loaded || busy} onChange={setEnabled} />
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <Input
+              label="အခွန်နှုန်း (%)"
+              value={rate}
+              inputMode="decimal"
+              disabled={!loaded || busy}
+              onChange={(e) => setRate(e.target.value)}
+            />
+            <Input
+              label="အခွန်အမည်"
+              value={name}
+              maxLength={40}
+              disabled={!loaded || busy}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="min-w-0">
+            <span className="mb-1 block text-sm font-medium leading-snug text-gray-700 dark:text-zinc-300">အခွန်တွက်နည်း</span>
+            <Segmented<TaxMode>
+              ariaLabel="အခွန်တွက်နည်း"
+              value={mode}
+              options={[
+                { value: "EXCLUSIVE", label: "ဈေးနှုန်းအပြင် ထပ်ပေါင်းမည်", disabled: !loaded || busy },
+                { value: "INCLUSIVE", label: "ဈေးနှုန်းထဲ ပါပြီး", disabled: !loaded || busy },
+              ]}
+              onChange={setMode}
+            />
+          </div>
+          <Button size="sm" disabled={!loaded || busy} onClick={save}>
+            {busy ? "သိမ်းနေသည်…" : "သိမ်းမည်"}
+          </Button>
         </div>
-        <Select
-          label="အခွန်တွက်နည်း"
-          value={mode}
-          disabled={!loaded || busy}
-          onChange={(e) => setMode(e.target.value as TaxMode)}
-        >
-          <option value="EXCLUSIVE">ဈေးနှုန်းအပြင် ထပ်ပေါင်းမည်</option>
-          <option value="INCLUSIVE">ဈေးနှုန်းထဲ ပါပြီး</option>
-        </Select>
-        <Button disabled={!loaded || busy} onClick={save}>
-          {busy ? "သိမ်းနေသည်…" : "သိမ်းမည်"}
-        </Button>
       </div>
     </Card>
   );

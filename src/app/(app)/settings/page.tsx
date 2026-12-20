@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
 import { Bot, ChevronRight, LayoutList, LocateFixed, MapPin, MessageCircle, Plug, Search, ShieldCheck, ShoppingCart, Sparkles, Store, TriangleAlert, UserCircle, Wrench } from "lucide-react";
-import { Button, Card, CardTitle, Input, Spinner, Switch, cn, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, Input, Spinner, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { RepairFlowCard } from "@/components/RepairFlowCard";
 import { CurrencyCard } from "@/components/CurrencyCard";
@@ -297,7 +297,7 @@ export default function SettingsPage() {
       )}
       {showUpgrade && <ProUpgradeCard />}
       <Card>
-        <CardTitle icon={Store} title="Business profile" className="mb-3" />
+        <CardTitle icon={Store} title="Business profile" className="mb-2" />
         <div className="space-y-2.5">
           <Input label="Business name" value={biz.name} onChange={(e) => setBiz({ ...biz, name: e.target.value })} />
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -334,25 +334,31 @@ export default function SettingsPage() {
             {biz.latitude != null && biz.longitude != null && (
               <iframe
                 title="Shop location"
-                className="h-40 w-full rounded-lg border-0 sm:h-48"
+                className="h-36 w-full rounded-lg border-0 sm:h-44"
                 loading="lazy"
                 src={`https://www.openstreetmap.org/export/embed.html?bbox=${biz.longitude - 0.004},${biz.latitude - 0.003},${biz.longitude + 0.004},${biz.latitude + 0.003}&layer=mapnik&marker=${biz.latitude},${biz.longitude}`}
               />
             )}
-            <p className="text-xs text-gray-500 dark:text-zinc-400">{phoneShop ? "Press the button while you are at the shop. The repair QR page's location button opens this spot." : "Press the button while you are at the shop. This is the spot shown for the shop."}</p>
+            <DetailsToggle>
+              <p>{phoneShop ? "Press the button while you are at the shop. The repair QR page's location button opens this spot." : "Press the button while you are at the shop. This is the spot shown for the shop."}</p>
+            </DetailsToggle>
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
             <Input label="Website" value={biz.website} placeholder="maharpos.shop" onChange={(e) => setBiz({ ...biz, website: e.target.value })} />
             <Input label="Website button text" value={biz.websiteLabel} placeholder="Online Shop" onChange={(e) => setBiz({ ...biz, websiteLabel: e.target.value })} />
           </div>
-          <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">
-            {phoneShop
-              ? "The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website."
-              : "Shown where the shop links to its website, for example Visit our shop."}
-          </p>
-          <p className="text-xs text-gray-500 dark:text-zinc-400">{`Time zone: ${data.business.timezone}`}</p>
-          <Button disabled={busy} onClick={() => save(() => api("/api/v1/settings", { method: "PATCH", body: biz }))}>Save profile</Button>
+          <DetailsToggle className="-mt-1">
+            <p>
+              {phoneShop
+                ? "The website button on the repair QR page shows this text, for example Game Shop or Visit Our Website."
+                : "Shown where the shop links to its website, for example Visit our shop."}
+            </p>
+          </DetailsToggle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-gray-500 dark:text-zinc-400">{`Time zone: ${data.business.timezone}`}</p>
+            <Button disabled={busy} onClick={() => save(() => api("/api/v1/settings", { method: "PATCH", body: biz }))}>Save profile</Button>
+          </div>
         </div>
       </Card>
 
@@ -413,8 +419,8 @@ export default function SettingsPage() {
       <Card>
         <CardTitle icon={LayoutList} title="Sidebar functions" />
         {FEATURE_GROUPS.map((group) => (
-          <div key={group} className="mt-3">
-            <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-zinc-400">{group}</h4>
+          <div key={group} className="mt-2.5">
+            <h4 className="mb-1.5 text-xs font-semibold uppercase text-gray-500 dark:text-zinc-400">{group}</h4>
             <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-night-750 dark:border-night-750">
               {FEATURE_DEFINITIONS
                 .filter((item) => item.group === group)
@@ -461,15 +467,15 @@ export default function SettingsPage() {
       {me?.user.roleName === "Owner" && !deviceShop && (
         <Card className="border-red-300 dark:border-red-500/30">
           <CardTitle icon={TriangleAlert} tone="red" title="Delete this business" />
-          <p className="mt-2 text-sm text-gray-600 dark:text-zinc-300">
+          <p className="mt-1.5 text-[13px] leading-snug text-gray-600 dark:text-zinc-300">
             Erases this business and everything in it — wallets and their history, credits,
             sales, purchases, stock, records, users and audit logs. It happens immediately
             and cannot be undone, and there is no copy afterwards.
           </p>
-          <p className="mt-2 text-sm text-gray-600 dark:text-zinc-300">
+          <p className="mt-1.5 text-[13px] leading-snug text-gray-600 dark:text-zinc-300">
             {`Type ${data.business.name} to confirm.`}
           </p>
-          <div className="mt-3 flex flex-wrap items-end gap-2">
+          <div className="mt-2.5 flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1 basis-52">
               <Input
                 label="Business name"

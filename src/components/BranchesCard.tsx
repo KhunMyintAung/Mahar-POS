@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Plus, Store, UserCog } from "lucide-react";
 import { api } from "@/lib/client";
-import { Button, Card, CardTitle, Input, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, Input, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 
 /** A short branch code from its name, e.g. "Mahar Shwe Hlaing" → "MSH". Kept unique by a
@@ -50,12 +50,12 @@ export function BranchesCard({ usersOn, onShowUsers }: { usersOn: boolean; onSho
   }
 
   return (
-    <Card className="space-y-4">
-      <CardTitle icon={Store} title="Branches and staff" hint="Run more than one shop under this account, and give each person their own login." />
+    <Card className="space-y-2.5">
+      <CardTitle icon={Store} title="Branches and staff" />
 
       <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-700">
         {branches.map((b) => (
-          <div key={b.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+          <div key={b.id} className="flex min-h-10 items-center gap-2.5 px-3 py-1.5 text-sm">
             <Store size={16} className="shrink-0 text-brand-600 dark:text-brand-400" />
             <span className="min-w-0 flex-1 truncate font-medium">{b.name}</span>
             <span className="font-mono text-xs text-gray-400 dark:text-zinc-500">{b.code}</span>
@@ -64,9 +64,9 @@ export function BranchesCard({ usersOn, onShowUsers }: { usersOn: boolean; onSho
       </div>
 
       {form ? (
-        <div className="space-y-3 rounded-lg bg-gray-50 p-3 dark:bg-night-800/60">
+        <div className="space-y-2.5 rounded-lg bg-gray-50 p-2.5 dark:bg-night-800/60">
           <Input label="Branch name" value={form.name} autoFocus placeholder="Mahar Shwe 2" onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <Input label="Phone" value={form.phone} inputMode="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <Input label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </div>
@@ -91,9 +91,10 @@ export function BranchesCard({ usersOn, onShowUsers }: { usersOn: boolean; onSho
           )}
         </div>
       )}
-      <p className="text-xs text-gray-500 dark:text-zinc-400">
-        In Users &amp; Roles you add staff logins, choose their role (Admin, Cashier, Accountant, Viewer or your own), and the branches each one may use.
-      </p>
+      <DetailsToggle>
+        <p>Run more than one shop under this account, and give each person their own login.</p>
+        <p>In Users &amp; Roles you add staff logins, choose their role (Admin, Cashier, Accountant, Viewer or your own), and the branches each one may use.</p>
+      </DetailsToggle>
     </Card>
   );
 }

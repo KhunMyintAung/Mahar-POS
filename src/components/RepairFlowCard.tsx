@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { Wrench } from "lucide-react";
-import { Card, CardTitle, useToast, cn } from "@/components/ui";
+import { Card, CardTitle, DetailsToggle, Segmented, useToast } from "@/components/ui";
 import { DEFAULT_REPAIR_FLOW, parseRepairFlow, REPAIR_FLOW_KEY, type RepairFlow } from "@/lib/repairFlow";
 
 const PARTS: { v: RepairFlow["parts"]; title: string; body: string }[] = [
@@ -40,28 +40,33 @@ export function RepairFlowCard() {
     }
   }
   if (!flow) return null;
-  const choice = (selected: boolean) =>
-    cn("rounded-lg border p-3 text-left", selected ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700");
   return (
-    <Card className="space-y-2 p-4">
+    <Card className="space-y-2.5">
       <CardTitle icon={Wrench} title="Repair parts" />
-      <div className="grid gap-2 sm:grid-cols-2">
-        {PARTS.map((o) => (
-          <button key={o.v} type="button" disabled={busy} onClick={() => void save({ ...flow, parts: o.v })} className={choice(flow.parts === o.v)}>
-            <div className="text-sm font-semibold">{o.title}</div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{o.body}</p>
-          </button>
-        ))}
+      <Segmented<RepairFlow["parts"]>
+        ariaLabel="Repair parts"
+        value={flow.parts}
+        options={PARTS.map((o) => ({ value: o.v, label: o.title, disabled: busy }))}
+        onChange={(parts) => void save({ ...flow, parts })}
+      />
+      <div>
+        <div className="mb-1 text-[13px] font-semibold">{"Repair money"}</div>
+        <Segmented<RepairFlow["money"]>
+          ariaLabel="Repair money"
+          value={flow.money}
+          options={MONEY.map((o) => ({ value: o.v, label: o.title, disabled: busy }))}
+          onChange={(money) => void save({ ...flow, money })}
+        />
       </div>
-      <div className="pt-2 text-sm font-semibold">{"Repair money"}</div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {MONEY.map((o) => (
-          <button key={o.v} type="button" disabled={busy} onClick={() => void save({ ...flow, money: o.v })} className={choice(flow.money === o.v)}>
-            <div className="text-sm font-semibold">{o.title}</div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{o.body}</p>
-          </button>
+      <DetailsToggle>
+        {[...PARTS, ...MONEY].map((o) => (
+          <p key={o.title}>
+            <strong className="font-semibold text-gray-700 dark:text-zinc-200">{o.title}</strong>
+            {" — "}
+            {o.body}
+          </p>
         ))}
-      </div>
+      </DetailsToggle>
     </Card>
   );
 }

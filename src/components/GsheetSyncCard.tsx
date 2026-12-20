@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, CheckCircle2, Copy, ExternalLink, FileSpreadsheet, Link2, Loader2, RefreshCw, Unplug } from "lucide-react";
 import { api } from "@/lib/client";
-import { Button, Card, CardTitle, Switch, cn, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, Segmented, Switch, cn, useToast } from "@/components/ui";
 
 type Interval = "hourly" | "daily";
 interface Cfg { url: string | null; auto: boolean; interval: Interval; time: string; lastSent: string | null; lastResult: string | null; script: string }
@@ -22,14 +22,14 @@ function lastRun(result: string | null) {
 
 function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: React.ReactNode }) {
   return (
-    <li className="relative flex gap-3 pb-5 last:pb-0">
+    <li className="relative flex gap-2.5 pb-3.5 last:pb-0">
       <span className={cn("z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold",
         done ? "bg-green-600 text-white" : "bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300")}>
         {done ? <Check size={15} /> : n}
       </span>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold">{title}</div>
-        <div className="mt-1.5 space-y-2 text-sm text-gray-600 dark:text-zinc-300">{children}</div>
+        <div className="mt-1 space-y-1.5 text-sm text-gray-600 dark:text-zinc-300">{children}</div>
       </div>
     </li>
   );
@@ -126,7 +126,7 @@ export function GsheetSyncCard() {
   const showSetup = !connected || setupOpen;
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-3">
       {/* Header + status */}
       <div>
         <CardTitle icon={FileSpreadsheet} tone="green" title="Google Sheet sync">
@@ -134,12 +134,15 @@ export function GsheetSyncCard() {
             {connected ? "Connected" : "Not connected"}
           </span>
         </CardTitle>
-        <p className="mt-2 text-sm text-gray-500 dark:text-zinc-400">Your reports in your own Google Sheet. Only the numbers change — your colours, column widths and fonts stay as you set them.</p>
+        <DetailsToggle className="mt-1">
+          <p>Your reports in your own Google Sheet. Only the numbers change — your colours, column widths and fonts stay as you set them.</p>
+          {connected && <p>Each sync sends this month (daily summary, Stock) and this year&apos;s monthly summary, one tab each.</p>}
+        </DetailsToggle>
       </div>
 
       {/* Connected: status and controls */}
       {connected && (
-        <div className="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-night-750">
+        <div className="space-y-2.5 rounded-xl border border-gray-200 p-3 dark:border-night-750">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {last ? (
               <span className={cn("flex items-center gap-1.5", last.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400")}>
@@ -153,26 +156,26 @@ export function GsheetSyncCard() {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3 dark:border-night-750">
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-gray-100 pt-2.5 dark:border-night-750">
             <Switch on={cfg.auto} disabled={busy !== ""} onChange={(v) => save({ auto: v }, true)} />
             <span className="text-sm font-medium">Auto sync</span>
-            <div className={cn("inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-night-700", !cfg.auto && "opacity-50")}>
-              {(["hourly", "daily"] as const).map((k) => (
-                <button key={k} type="button" disabled={!cfg.auto || busy !== ""} onClick={() => save({ interval: k }, true)}
-                  className={cn("rounded-md px-3 py-1.5 text-sm", cfg.interval === k ? "bg-green-600 text-white" : "text-gray-600 dark:text-zinc-300")}>
-                  {k === "hourly" ? "Every hour" : "Every day"}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              value={cfg.interval}
+              ariaLabel="Auto sync"
+              onChange={(k) => save({ interval: k }, true)}
+              options={[
+                { value: "hourly", label: "Every hour", disabled: !cfg.auto || busy !== "" },
+                { value: "daily", label: "Every day", disabled: !cfg.auto || busy !== "" },
+              ]}
+            />
             {cfg.auto && cfg.interval === "daily" && (
               <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-zinc-300">at
                 <input type="time" value={cfg.time} onChange={(e) => setCfg({ ...cfg, time: e.target.value })} onBlur={(e) => save({ time: e.target.value }, true)} className={field} />
               </label>
             )}
           </div>
-          <p className="text-xs text-gray-500 dark:text-zinc-400">Each sync sends this month (daily summary, Stock) and this year&apos;s monthly summary, one tab each.</p>
 
-          <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-3 text-sm dark:border-night-750">
+          <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-2.5 text-sm dark:border-night-750">
             <button type="button" className="flex items-center gap-1 text-brand-600 dark:text-brand-400" onClick={() => setSetupOpen(!setupOpen)}><Link2 size={14} />{setupOpen ? "Hide setup" : "Change sheet / update script"}</button>
             <button type="button" className="flex items-center gap-1 text-red-600 dark:text-red-400" disabled={busy !== ""} onClick={() => { if (window.confirm("Disconnect this Google Sheet? Your sheet keeps what it has.")) { setUrl(""); save({ url: "", auto: false }); } }}><Unplug size={14} />Disconnect</button>
           </div>
@@ -181,7 +184,7 @@ export function GsheetSyncCard() {
 
       {/* Setup: three steps */}
       {showSetup && (
-        <ol className="relative rounded-xl bg-gray-50 p-4 before:absolute before:bottom-6 before:left-[29px] before:top-7 before:w-px before:bg-gray-200 dark:bg-night-800/50 dark:before:bg-night-750">
+        <ol className="relative rounded-xl bg-gray-50 p-3 before:absolute before:bottom-5 before:left-[25px] before:top-6 before:w-px before:bg-gray-200 dark:bg-night-800/50 dark:before:bg-night-750">
           <Step n={1} title="Copy the script" done={copied}>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={copyScript}>{copied ? <><Check size={15} className="mr-1 inline" />Copied</> : <><Copy size={15} className="mr-1 inline" />Copy script</>}</Button>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { ReceiptText } from "lucide-react";
-import { Button, Card, CardTitle, Input, Select, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, Input, Segmented, useToast } from "@/components/ui";
 import { useCurrency } from "@/components/AppShell";
 import type { AppLanguage } from "@/lib/currency";
 import { VOUCHER_TEXT } from "@/lib/repairVoucherText";
@@ -91,9 +91,9 @@ export function RepairVoucherSettingsCard() {
 
   return (
     <Card>
-      <CardTitle icon={ReceiptText} title="Repair voucher" className="mb-3" hint="Voucher number format and the text printed on the repair voucher." />
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-3">
+      <CardTitle icon={ReceiptText} title="Repair voucher" className="mb-2" />
+      <div className="space-y-2.5">
+        <div className="grid gap-2.5 sm:grid-cols-3">
           <Input label="Voucher prefix" value={form.prefix} maxLength={6} placeholder={autoPrefix} onChange={(e) => setForm({ ...form, prefix: e.target.value.replace(/[^A-Za-z0-9]/g, "") })} />
           <Input label="Digits" type="number" min={1} max={8} value={form.digits} onChange={(e) => setForm({ ...form, digits: e.target.value })} />
           <Input label="Next number" type="number" min={1} value={form.nextNumber} onChange={(e) => setForm({ ...form, nextNumber: e.target.value })} />
@@ -102,26 +102,39 @@ export function RepairVoucherSettingsCard() {
           Next voucher: <b className="font-mono text-gray-800 dark:text-zinc-200">{preview}</b>
           {" "}— leave the prefix empty to use {autoPrefix}, from your shop name.
         </p>
-        <Select label="Voucher language" value={form.language} onChange={(e) => pickLanguage(e.target.value as VoucherLanguageChoice)}>
-          <option value="auto">{`Auto · ${currency} · ${LANGUAGE_NAMES[voucherLanguage("auto", currency)]}`}</option>
-          {(Object.keys(LANGUAGE_NAMES) as AppLanguage[]).map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
-        </Select>
-        <p className="text-xs text-gray-500 dark:text-zinc-400">{"The voucher and the customer's status page are written in this language, whatever language the app is shown in."}</p>
+        <div>
+          <div className="mb-1 text-sm font-medium text-gray-700 dark:text-zinc-300">Voucher language</div>
+          <Segmented
+            ariaLabel="Voucher language"
+            value={form.language}
+            onChange={pickLanguage}
+            options={[
+              { value: "auto" as VoucherLanguageChoice, label: `Auto · ${currency} · ${LANGUAGE_NAMES[voucherLanguage("auto", currency)]}` },
+              ...(Object.keys(LANGUAGE_NAMES) as AppLanguage[]).map((l) => ({ value: l as VoucherLanguageChoice, label: LANGUAGE_NAMES[l] })),
+            ]}
+          />
+        </div>
         <Input label="Line under shop name" value={form.tagline} placeholder={printLanguage === "mm" ? "ဖုန်းပြင်ဆိုင်နှင့် အရောင်းဆိုင်" : undefined} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">Warnings (one per line)</span>
           <textarea
-            rows={6}
+            rows={5}
             value={form.terms}
             onChange={(e) => setForm({ ...form, terms: e.target.value })}
             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-night-700 dark:bg-night-800"
           />
         </label>
-        <button type="button" className="text-xs text-brand-600 dark:text-brand-400 hover:underline" onClick={() => setForm({ ...form, terms: defaultRepairTerms(printLanguage).join("\n") })}>
-          Reset warnings to default
-        </button>
         <Input label="Text under QR" value={form.qrCaption} onChange={(e) => setForm({ ...form, qrCaption: e.target.value })} />
-        <Button disabled={busy} onClick={save}>Save voucher settings</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={busy} onClick={save}>Save voucher settings</Button>
+          <button type="button" className="inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10" onClick={() => setForm({ ...form, terms: defaultRepairTerms(printLanguage).join("\n") })}>
+            Reset warnings to default
+          </button>
+        </div>
+        <DetailsToggle>
+          <p>Voucher number format and the text printed on the repair voucher.</p>
+          <p>{"The voucher and the customer's status page are written in this language, whatever language the app is shown in."}</p>
+        </DetailsToggle>
       </div>
     </Card>
   );

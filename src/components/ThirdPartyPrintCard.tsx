@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { api } from "@/lib/client";
-import { Button, Card, cn, useToast } from "@/components/ui";
+import { Button, Card, DetailsToggle, Segmented, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { printSaleReceipt } from "@/lib/slipPrint";
 import {
@@ -74,41 +74,38 @@ export function ThirdPartyPrintCard() {
 
   if (!setting) return null;
   return (
-    <Card className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold">Third-party print app</h3>
-          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
-            On a phone, Print sends a picture of the slip preview to a Bluetooth print app. A computer keeps the usual print window. You can turn this on here and print from the phone later.
-          </p>
-        </div>
-        <Button variant={setting.enabled ? "primary" : "secondary"} disabled={busy} onClick={() => void save({ ...setting, enabled: !setting.enabled })}>
-          {setting.enabled ? "On" : "Off"}
+    <Card className="space-y-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold">Third-party print app</h3>
+        <Segmented
+          ariaLabel="Third-party print app"
+          className="shrink-0"
+          value={setting.enabled ? "on" : "off"}
+          onChange={(v) => { if ((v === "on") !== setting.enabled) void save({ ...setting, enabled: v === "on" }); }}
+          options={[{ value: "on", label: "On", disabled: busy }, { value: "off", label: "Off", disabled: busy }]}
+        />
+      </div>
+      <Segmented
+        ariaLabel="Third-party print app"
+        value={setting.app}
+        onChange={(app) => void save({ ...setting, app })}
+        options={APPS.map((app) => ({ value: app.id, label: app.title, disabled: busy || !setting.enabled }))}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" disabled={!setting.enabled} onClick={testPrint}>
+          <Printer size={16} className="mr-1 inline" />Test with print app
         </Button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <DetailsToggle>
+        <p>On a phone, Print sends a picture of the slip preview to a Bluetooth print app. A computer keeps the usual print window. You can turn this on here and print from the phone later.</p>
         {APPS.map((app) => (
-          <button
-            key={app.id}
-            type="button"
-            disabled={busy || !setting.enabled}
-            onClick={() => void save({ ...setting, app: app.id })}
-            className={cn(
-              "rounded-lg border p-3 text-left disabled:opacity-50",
-              setting.app === app.id && setting.enabled ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20" : "border-gray-200 dark:border-night-700",
-            )}
-          >
-            <div className="text-sm font-semibold">{app.title}</div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{app.body}</p>
-          </button>
+          <div key={app.id}>
+            <p className="font-medium text-gray-700 dark:text-zinc-300">{app.title}</p>
+            <p>{app.body}</p>
+          </div>
         ))}
-      </div>
-      <p className="text-xs text-gray-500 dark:text-zinc-400">
-        On Android, RawBT is the usual free app. Install it and pair the printer there. The slip it receives is a picture of the preview, at 80mm, because the M810 text fonts are ASCII only. On an iPhone, Print shares that same picture: open it in a Bluetooth printer app and print the picture to the M810. Safari cannot open the printer itself; a one-tap connection would need a native app. A computer still uses the print window. When Cloud Print is on for that phone, the slip still goes to the counter printer.
-      </p>
-      <Button variant="secondary" disabled={!setting.enabled} onClick={testPrint}>
-        <Printer size={16} className="mr-1 inline" />Test with print app
-      </Button>
+        <p>On Android, RawBT is the usual free app. Install it and pair the printer there. The slip it receives is a picture of the preview, at 80mm, because the M810 text fonts are ASCII only. On an iPhone, Print shares that same picture: open it in a Bluetooth printer app and print the picture to the M810. Safari cannot open the printer itself; a one-tap connection would need a native app. A computer still uses the print window. When Cloud Print is on for that phone, the slip still goes to the counter printer.</p>
+      </DetailsToggle>
     </Card>
   );
 }

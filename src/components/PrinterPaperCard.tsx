@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
-import { Button, Card, CardTitle, Select, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, Segmented, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { printSaleReceipt } from "@/lib/slipPrint";
 import { forgetLegacyPaperWidth } from "@/lib/printSettings";
@@ -45,15 +45,21 @@ export function PrinterPaperCard() {
   }
 
   return (
-    <Card className="space-y-3">
-      <CardTitle icon={Printer} title="Receipt printer paper" hint="Receipts, vouchers, pay slips and warranty cards print on an 80mm roll." />
-      <p className="text-sm text-gray-600 dark:text-zinc-300">The roll is 80mm, for the counter printer and the M810. Slips are drawn at that width.</p>
-      <Select label="Invoice and quotation paper" value={documentPaper} onChange={(e) => chooseDocument(e.target.value === "a5" ? "a5" : "roll")}>
-        <option value="roll">Receipt roll (80mm)</option>
-        <option value="a5">A5 (148mm × 210mm)</option>
-      </Select>
-      <p className="text-xs text-gray-500 dark:text-zinc-400">Sale invoices and quotations use this paper. A5 is a cut sheet, 148mm × 210mm. The receipt roll stays 80mm.</p>
-      <div className="flex flex-wrap items-center gap-3">
+    <Card className="space-y-2.5">
+      <CardTitle icon={Printer} title="Receipt printer paper" />
+      <div>
+        <div className="mb-1 text-sm font-medium text-gray-700 dark:text-zinc-300">Invoice and quotation paper</div>
+        <Segmented
+          ariaLabel="Invoice and quotation paper"
+          value={documentPaper}
+          onChange={chooseDocument}
+          options={[
+            { value: "roll", label: "Receipt roll (80mm)" },
+            { value: "a5", label: "A5 (148mm × 210mm)" },
+          ]}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => {
           printSaleReceipt({
             txnNo: "TEST-0001", at: new Date().toISOString(),
@@ -67,20 +73,31 @@ export function PrinterPaperCard() {
         }}>
           <Printer size={16} className="mr-1 inline" />Test print
         </Button>
-        <p className="text-xs text-gray-500 dark:text-zinc-400">In the print window choose the printer and keep Margins on Default and Scale on 100%. Allow pop-ups for this site if the print window does not open.</p>
       </div>
+      <DetailsToggle>
+        <p>Receipts, vouchers, pay slips and warranty cards print on an 80mm roll.</p>
+        <p>The roll is 80mm, for the counter printer and the M810. Slips are drawn at that width.</p>
+        <p>Sale invoices and quotations use this paper. A5 is a cut sheet, 148mm × 210mm. The receipt roll stays 80mm.</p>
+        <p>In the print window choose the printer and keep Margins on Default and Scale on 100%. Allow pop-ups for this site if the print window does not open.</p>
+      </DetailsToggle>
 
       {cloudShop && phone && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 p-3 dark:border-night-700">
-          <div>
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 p-2.5 dark:border-night-700">
+          <div className="min-w-0">
             <div className="text-sm font-semibold">Counter printer (Cloud Print)</div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
+            <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
               {cloudOn
                 ? "On: Print sends the slip to the shop's XP-80C (80mm). ဖုန်းကနေ Print နှိပ်ရင် ဆိုင်ရဲ့ printer ကနေ ထွက်ပါမယ်။"
                 : "Off: slips print on this phone's own printer, at the paper size above."}
             </p>
           </div>
-          <Button variant={cloudOn ? "primary" : "secondary"} onClick={toggleCloud}>{cloudOn ? "On" : "Off"}</Button>
+          <Segmented
+            ariaLabel="Counter printer (Cloud Print)"
+            className="shrink-0"
+            value={cloudOn ? "on" : "off"}
+            onChange={(v) => { if ((v === "on") !== cloudOn) toggleCloud(); }}
+            options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
+          />
         </div>
       )}
       {cloudShop && !phone && hasPerm("settings.manage") && (

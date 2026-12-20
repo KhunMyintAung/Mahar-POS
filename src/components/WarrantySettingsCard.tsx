@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plus, ShieldCheck, X } from "lucide-react";
 import { api } from "@/lib/client";
-import { Button, Card, CardTitle, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, useToast } from "@/components/ui";
 import {
   DEFAULT_WARRANTY,
   WARRANTY_SETTING,
@@ -20,12 +20,12 @@ const toOptions = (rows: Row[]): WarrantyOption[] =>
 function OptionList({ title, hint, rows, onChange }: {
   title: string; hint: string; rows: Row[]; onChange: (rows: Row[]) => void;
 }) {
-  const input = "min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-night-700 dark:bg-night-800";
+  const input = "min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-night-700 dark:bg-night-800";
   return (
-    <div className="space-y-2">
-      <div>
-        <div className="text-sm font-medium">{title}</div>
-        <div className="text-xs text-gray-500 dark:text-zinc-400">{hint}</div>
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-xs text-gray-500 dark:text-zinc-400">{hint}</span>
       </div>
       {rows.map((row, i) => (
         <div key={i} className="flex items-center gap-2">
@@ -44,12 +44,12 @@ function OptionList({ title, hint, rows, onChange }: {
             onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, days: e.target.value } : r)))}
           />
           <span className="text-xs text-gray-500 dark:text-zinc-400">days</span>
-          <button type="button" aria-label="Remove" className="p-1 text-gray-400 dark:text-zinc-500 hover:text-red-500" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+          <button type="button" aria-label="Remove" className="grid h-9 w-8 shrink-0 place-items-center text-gray-400 dark:text-zinc-500 hover:text-red-500" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <X size={16} />
           </button>
         </div>
       ))}
-      <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 dark:text-brand-400" onClick={() => onChange([...rows, { label: "", days: "0" }])}>
+      <button type="button" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10" onClick={() => onChange([...rows, { label: "", days: "0" }])}>
         <Plus size={14} />Add option
       </button>
     </div>
@@ -101,15 +101,12 @@ export function WarrantySettingsCard() {
 
   return (
     <Card>
-      <CardTitle icon={ShieldCheck} title="Phone warranty" className="mb-3" hint={<>
-        Offered at the till when a phone is sold. A category with &quot;New&quot; (e.g. Phone New) uses the first list;
-        one with &quot;Second&quot; or &quot;Used&quot; (e.g. Phone Second) uses the second. The first option is picked by default.
-      </>} />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <CardTitle icon={ShieldCheck} title="Phone warranty" className="mb-2" />
+      <div className="grid gap-3 sm:grid-cols-2">
         <OptionList title="New phone" hint="Category: Phone New" rows={newRows} onChange={setNewRows} />
         <OptionList title="Second-hand phone" hint="Category: Phone Second" rows={secondRows} onChange={setSecondRows} />
       </div>
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {([
           ["Warranty card text — new phone", newTerms, setNewTerms],
           ["Warranty card text — second-hand phone", secondTerms, setSecondTerms],
@@ -117,7 +114,7 @@ export function WarrantySettingsCard() {
           <label key={label} className="block">
             <span className="mb-1 block text-sm font-medium">{label}</span>
             <textarea
-              rows={10}
+              rows={6}
               value={value}
               onChange={(e) => set(e.target.value)}
               className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-night-700 dark:bg-night-800"
@@ -126,10 +123,16 @@ export function WarrantySettingsCard() {
           </label>
         ))}
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={busy} onClick={save}>Save warranty options</Button>
         <Button variant="secondary" disabled={busy} onClick={() => fill(DEFAULT_WARRANTY)}>Reset to default</Button>
       </div>
+      <DetailsToggle className="mt-1">
+        <p>
+          Offered at the till when a phone is sold. A category with &quot;New&quot; (e.g. Phone New) uses the first list;
+          one with &quot;Second&quot; or &quot;Used&quot; (e.g. Phone Second) uses the second. The first option is picked by default.
+        </p>
+      </DetailsToggle>
     </Card>
   );
 }

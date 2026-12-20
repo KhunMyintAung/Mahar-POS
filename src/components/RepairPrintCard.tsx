@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
-import { Button, Card, CardTitle, Switch, cn, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { printRepairVoucher } from "@/lib/slipPrint";
 import { cloudPrintActive } from "@/lib/cloudPrintSend";
@@ -66,13 +66,10 @@ export function RepairPrintCard() {
   }
 
   return (
-    <Card className="space-y-3">
-      <CardTitle icon={Printer} title="Repair print" hint="The slip printed when a phone is taken in. It still uses the roll printer above." />
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 p-3 dark:border-night-700">
-        <div>
-          <div className="text-sm font-semibold">Auto print</div>
-          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">After a repair is taken in, print the slip on its own.</p>
-        </div>
+    <Card className="space-y-2.5">
+      <CardTitle icon={Printer} title="Repair print" />
+      <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-gray-200 px-2.5 py-2 dark:border-night-700">
+        <div className="text-sm font-semibold">Auto print</div>
         <Switch on={auto} onChange={toggle} label="Auto print" />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -91,6 +88,10 @@ export function RepairPrintCard() {
           <Printer size={16} className="mr-1 inline" />Test print
         </Button>
       </div>
+      <DetailsToggle>
+        <p>The slip printed when a phone is taken in. It still uses the roll printer above.</p>
+        <p>After a repair is taken in, print the slip on its own.</p>
+      </DetailsToggle>
     </Card>
   );
 }

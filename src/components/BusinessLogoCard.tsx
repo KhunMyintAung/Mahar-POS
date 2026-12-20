@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
-import { Button, Card, CardTitle, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, DetailsToggle, useToast } from "@/components/ui";
 
 /** Largest stored logo. Wide word-mark logos keep their full width; plenty for an 80mm slip
  *  and small enough to live in the database and travel with every print. */
@@ -106,9 +106,9 @@ export function BusinessLogoCard({ initial, onSaved }: { initial: string | null;
 
   return (
     <Card>
-      <CardTitle icon={ImagePlus} title="Business logo" className="mb-3" hint={<><span>Printed at the top of every voucher and receipt.</span> <span>Square or wide logos both work (PNG, JPG, WebP, GIF, SVG).</span></>} />
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex h-24 w-48 max-w-full items-center justify-center p-2 overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white dark:bg-night-850 dark:border-night-700">
+      <CardTitle icon={ImagePlus} title="Business logo" className="mb-2" />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex h-20 w-40 max-w-full items-center justify-center p-2 overflow-hidden rounded-lg border border-dashed border-gray-300 bg-white dark:bg-night-850 dark:border-night-700">
           {logo ? (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
             <img src={logo} alt="Business logo" className="max-h-full max-w-full object-contain" />
@@ -134,6 +134,9 @@ export function BusinessLogoCard({ initial, onSaved }: { initial: string | null;
           )}
         </div>
       </div>
+      <DetailsToggle className="mt-1">
+        <p><span>Printed at the top of every voucher and receipt.</span> <span>Square or wide logos both work (PNG, JPG, WebP, GIF, SVG).</span></p>
+      </DetailsToggle>
     </Card>
   );
 }

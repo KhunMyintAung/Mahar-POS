@@ -29,14 +29,14 @@ export function PartnerShopSettingsCard() {
   }
 
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-2">
       <CardTitle icon={Store} title="Partner Shops" />
-      <div className="flex items-center justify-between gap-3 text-sm">
+      <div className="flex min-h-8 items-center justify-between gap-3 text-sm">
         <span>Partner Shops ဖွင့်မည်</span>
         <Switch on={draft.enabled} disabled={busy} label="Partner Shops ဖွင့်မည်"
           onChange={(enabled) => setDraft({ ...draft, enabled })} />
       </div>
-      {draft.enabled && <div className="flex items-center justify-between gap-3 text-sm">
+      {draft.enabled && <div className="flex min-h-8 items-center justify-between gap-3 text-sm">
         <span>အလုပ်အသစ်တိုင်း အတည်ပြုချက် တောင်းမည်</span>
         <Switch on={draft.approvalRequired} disabled={busy} label="အလုပ်အသစ်တိုင်း အတည်ပြုချက် တောင်းမည်"
           onChange={(approvalRequired) => setDraft({ ...draft, approvalRequired })} />
