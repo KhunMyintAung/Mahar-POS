@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { correctProductName } from "@/lib/autoCorrect";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { ActionsMenu } from "@/components/ActionsMenu";
 import { api } from "@/lib/client";
 import { getNetMode, isNetworkError } from "@/lib/netMode";
@@ -117,6 +117,9 @@ export default function ItemsPage() {
   /** The third category level stays hidden behind a small + (rarely needed, and a second
    *  "Sub-category" box confuses people). Holds the sub-category id it was opened for. */
   const [thirdOpenFor, setThirdOpenFor] = useState<string | null>(null);
+  /** Sticker name / compatible models / extra barcodes: rarely touched, so they stay
+   *  behind one toggle. null = not touched yet (open only when a value exists). */
+  const [stickerOpen, setStickerOpen] = useState<boolean | null>(null);
   const [addingCat, setAddingCat] = useState(false);
   const [q, setQ] = useState("");
   const [showNew, setShowNew] = useNewModal();
@@ -330,7 +333,7 @@ export default function ItemsPage() {
         }
         push("Item created");
       }
-      setShowNew(false); setEditItem(null); setVariantOf(null); setForm(empty); setThirdOpenFor(null);
+      setShowNew(false); setEditItem(null); setVariantOf(null); setForm(empty); setThirdOpenFor(null); setStickerOpen(null);
       load();
     } catch (e) {
       push(e instanceof Error ? e.message : "Failed", "error");
@@ -445,7 +448,7 @@ export default function ItemsPage() {
           }} />
         )}
         {view === "items" && hasPerm("item.manage") && (
-          <Button onClick={() => { setForm(empty); setEditItem(null); setShowNew(true); }}>
+          <Button onClick={() => { setForm(empty); setEditItem(null); setStickerOpen(null); setShowNew(true); }}>
             <Plus size={16} className="mr-1 inline" />New item
           </Button>
         )}
@@ -552,7 +555,7 @@ export default function ItemsPage() {
       )}
 
       {shownItems.length === 0 ? (
-        <Card><Empty message="No items found" actionLabel={q.trim() || category !== "ALL" || lowOnly || expiringOnly ? "Clear filters" : hasPerm("item.manage") ? "New item" : undefined} onAction={() => { if (q.trim() || category !== "ALL" || lowOnly || expiringOnly) { setQ(""); setCategory("ALL"); setLowOnly(false); setExpiringOnly(false); } else { setForm(empty); setEditItem(null); setShowNew(true); } }} /></Card>
+        <Card><Empty message="No items found" actionLabel={q.trim() || category !== "ALL" || lowOnly || expiringOnly ? "Clear filters" : hasPerm("item.manage") ? "New item" : undefined} onAction={() => { if (q.trim() || category !== "ALL" || lowOnly || expiringOnly) { setQ(""); setCategory("ALL"); setLowOnly(false); setExpiringOnly(false); } else { setForm(empty); setEditItem(null); setStickerOpen(null); setShowNew(true); } }} /></Card>
       ) : (
         <Paginated rows={groupByModel(shownItems, { groupSecondHand: true })} resetKey={[category, q]}>{(pageGroups) => (
         <Table grid dense headers={["", "Item", "Stock", "Category", "Unit", "Last purchase price", "Price", "SKU", ""]} rightAlign={[2, 5, 6]} csv={false}>
@@ -671,6 +674,7 @@ export default function ItemsPage() {
                           batteryHealth: it.batteryHealth != null ? String(it.batteryHealth) : "",
                         });
                         setEditItem(it);
+                        setStickerOpen(null);
                         setShowNew(true);
                         break;
                       }
@@ -688,6 +692,7 @@ export default function ItemsPage() {
                         });
                         setEditItem(null);
                         setVariantOf(it);
+                        setStickerOpen(null);
                         setShowNew(true);
                         break;
                       }
@@ -736,8 +741,8 @@ export default function ItemsPage() {
         />
       )}
 
-      <Modal open={showNew} onClose={() => { setShowNew(false); setEditItem(null); setVariantOf(null); setNewCat(null); setThirdOpenFor(null); }} title={editItem ? `Edit ${editItem.name}` : variantOf ? `New variant of ${form.model}` : "New item"} footer={<>
-          <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); setThirdOpenFor(null); }}>Cancel</Button>
+      <Modal open={showNew} onClose={() => { setShowNew(false); setEditItem(null); setVariantOf(null); setNewCat(null); setThirdOpenFor(null); setStickerOpen(null); }} title={editItem ? `Edit ${editItem.name}` : variantOf ? `New variant of ${form.model}` : "New item"} footer={<>
+          <Button variant="secondary" onClick={() => { setShowNew(false); setEditItem(null); setThirdOpenFor(null); setStickerOpen(null); }}>Cancel</Button>
           <Button onClick={save} disabled={busy || !form.name}>{editItem ? "Save changes" : "Create item"}</Button>
         </>}>
         <div className="space-y-2">
@@ -989,31 +994,54 @@ export default function ItemsPage() {
                 onChange={(barcode) => setForm({ ...form, barcode })}
               />
             </div>
-            {!miniMart && isStickerCategory(catLabel(form.categoryId)) && (
-              <>
-                <Input
-                  label="Label name"
-                  value={form.labelName}
-                  placeholder="Oppo F19 / Reno 4 (TL BLACK TFT)"
-                  onChange={(e) => setForm({ ...form, labelName: e.target.value })}
-                />
-                <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">Printed on the barcode sticker instead of the long name.</p>
-                <Input
-                  label="Compatible models"
-                  value={form.compatibleModels}
-                  placeholder="Oppo F19, F19S, F21 Pro 5G, Reno 4, Realme 8 Pro"
-                  onChange={(e) => setForm({ ...form, compatibleModels: e.target.value })}
-                />
-                <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">Search for any of these and this item comes up, with its stock.</p>
-                <Input
-                  label="More barcodes"
-                  value={form.extraBarcodes}
-                  placeholder="Old sticker barcodes, separated by commas"
-                  onChange={(e) => setForm({ ...form, extraBarcodes: e.target.value })}
-                />
-                <p className="-mt-1 text-xs text-gray-500 dark:text-zinc-400">Other barcodes that belong to this same item. Scanning any of them takes this stock.</p>
-              </>
-            )}
+            {!miniMart && isStickerCategory(catLabel(form.categoryId)) && (() => {
+              const hasStickerValue = Boolean(form.labelName.trim() || form.compatibleModels.trim() || form.extraBarcodes.trim());
+              const open = stickerOpen ?? hasStickerValue;
+              return (
+                <div className="rounded-lg border border-gray-200 dark:border-night-700">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setStickerOpen(!open)}
+                    className="flex min-h-10 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-zinc-200"
+                  >
+                    <span>Sticker / models / barcodes</span>
+                    <ChevronDown size={16} className={cn("shrink-0 text-gray-400 transition-transform", open && "rotate-180")} />
+                  </button>
+                  {open && (
+                    <div className="space-y-2 border-t border-gray-200 px-3 py-2.5 dark:border-night-700">
+                      <div>
+                        <Input
+                          label="Label name"
+                          value={form.labelName}
+                          placeholder="Oppo F19 / Reno 4 (TL BLACK TFT)"
+                          onChange={(e) => setForm({ ...form, labelName: e.target.value })}
+                        />
+                        <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">Printed on the sticker instead of the long name.</p>
+                      </div>
+                      <div>
+                        <Input
+                          label="Compatible models"
+                          value={form.compatibleModels}
+                          placeholder="Oppo F19, F19S, F21 Pro 5G, Reno 4, Realme 8 Pro"
+                          onChange={(e) => setForm({ ...form, compatibleModels: e.target.value })}
+                        />
+                        <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">Searchable by any of these models.</p>
+                      </div>
+                      <div>
+                        <Input
+                          label="More barcodes"
+                          value={form.extraBarcodes}
+                          placeholder="Old barcodes, comma-separated"
+                          onChange={(e) => setForm({ ...form, extraBarcodes: e.target.value })}
+                        />
+                        <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">Scanning any of them takes this stock.</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </Modal>
