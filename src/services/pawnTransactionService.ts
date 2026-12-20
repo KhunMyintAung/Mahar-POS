@@ -27,20 +27,23 @@ export function toPawnTransaction(entry: TransactionAudit, settlement?: Settleme
   const data = snapshot(entry.after);
   const action = entry.action as PawnTransactionAction;
   const walletId = label(data.walletId) ?? settlement?.walletId ?? null;
-  const principal = action === "REDEEM" ? (amount(data.principalReceived) ?? settlement?.principal ?? 0n) : 0n;
+  const principal = action === "REDEEM" ? (amount(data.principalReceived) ?? settlement?.principal ?? 0n)
+    : action === "TOP_UP" ? amount(data.amount) ?? 0n : 0n;
   const interestByAction = {
     PAY_INTEREST: amount(data.applied),
     RENEW_PAID: walletId ? amount(data.interest) : 0n,
     RENEW_UNPAID: 0n,
     REDEEM: amount(data.interestReceived) ?? settlement?.interest,
     FORFEIT: 0n,
+    TOP_UP: 0n,
   };
   const interest = interestByAction[action] ?? 0n;
   const prepaid = action === "PAY_INTEREST" ? amount(data.credit) ?? 0n : 0n;
   const refund = (amount(data.refundCredit) ?? 0n) + (amount(data.refundInterest) ?? 0n);
   return {
     id: entry.id, action, createdAt: entry.createdAt.toISOString(),
-    received: (principal + interest + prepaid).toString(), interest: interest.toString(), prepaid: prepaid.toString(),
+    // A top-up pays money out, so it reads as a negative receipt.
+    received: (action === "TOP_UP" ? -principal : principal + interest + prepaid).toString(), interest: interest.toString(), prepaid: prepaid.toString(),
     prepaidApplied: (amount(data.creditApplied) ?? 0n).toString(), principal: principal.toString(), refund: refund.toString(),
     remainingInterest: amount(data.remainingInterest)?.toString() ?? null,
     prepaidBalance: amount(data.interestCredit)?.toString() ?? null,

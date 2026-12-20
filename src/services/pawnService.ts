@@ -3,12 +3,14 @@ import { audit } from "@/lib/audit";
 import { branchScope, type AuthUser } from "@/lib/auth";
 import { todayBusinessDate } from "@/lib/dates";
 import { toMinor } from "@/lib/money";
-import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, PAWN_INTEREST_LABEL, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
+import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, pawnTopUpHeadroom, PAWN_INTEREST_LABEL, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
 import { prisma, type Tx } from "@/lib/prisma";
 import { nextNumber } from "@/lib/sequence";
 import { assertDateOpen } from "./closeGuard";
 import { postLedger } from "./walletService";
 import { toPawnTransaction } from "./pawnTransactionService";
+
+export interface PawnPayout { walletId: string; amount: string }
 
 interface Intake {
   id: string;
@@ -19,8 +21,21 @@ interface Intake {
   condition: string;
   marketValue: string;
   principal: string;
-  walletId: string;
+  walletId?: string;
+  /** Split the advance across up to two wallets; amounts must total the principal. */
+  payouts?: PawnPayout[];
   dueDate?: string;
+}
+
+export interface PawnEdit {
+  customerName?: string;
+  customerPhone?: string;
+  itemName?: string;
+  serial?: string;
+  condition?: string;
+  marketValue?: string;
+  dueDate?: string;
+  quotedVersion: number;
 }
 
 type RenewalQuote = { quotedDeadline: string; quotedInterest: string };
@@ -28,7 +43,8 @@ export type PawnAction = ({ action: "REDEEM"; walletId: string; quotedInterest: 
   | ({ action: "RENEW_PAID"; walletId?: string } & RenewalQuote)
   | ({ action: "RENEW_UNPAID" } & RenewalQuote)
   | { action: "FORFEIT"; reason: string; walletId?: string }
-  | { action: "PAY_INTEREST"; walletId: string; amount: string; quotedVersion: number })
+  | { action: "PAY_INTEREST"; walletId: string; amount: string; quotedVersion: number }
+  | { action: "TOP_UP"; amount: string; payouts: PawnPayout[]; quotedVersion: number })
   & { quotedVersion?: number };
 
 async function pawnWallet(tx: Tx, user: AuthUser, walletId: string, pawn?: { branchId: string; currency: string }) {
@@ -45,6 +61,28 @@ async function pawnWallet(tx: Tx, user: AuthUser, walletId: string, pawn?: { bra
   return { ...wallet, branchId: branch.id };
 }
 
+/** Validate a one/two-wallet payout split: distinct wallets, each positive,
+ * same branch and currency, totalling the amount paid out. */
+async function resolvePayouts(tx: Tx, user: AuthUser, payouts: PawnPayout[], total: bigint, pawn?: { branchId: string; currency: string }) {
+  if (!payouts.length || payouts.length > 2) throw new ApiError(422, "Pay out from one or two wallets");
+  if (new Set(payouts.map((entry) => entry.walletId)).size !== payouts.length) {
+    throw new ApiError(422, "Choose two different wallets for a split payout");
+  }
+  const amounts = payouts.map((entry) => toMinor(entry.amount));
+  if (amounts.some((amount) => amount <= 0n) || amounts.reduce((sum, amount) => sum + amount, 0n) !== total) {
+    throw new ApiError(422, "The wallet amounts must add up to the amount paid out");
+  }
+  const wallets = [];
+  for (const [index, entry] of payouts.entries()) {
+    const wallet = await pawnWallet(tx, user, entry.walletId, pawn);
+    if (wallets.length && (wallet.branchId !== wallets[0].branchId || wallet.currency !== wallets[0].currency)) {
+      throw new ApiError(422, "Choose wallets in the same branch and currency");
+    }
+    wallets.push({ ...wallet, amount: amounts[index] });
+  }
+  return wallets;
+}
+
 export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms = DEFAULT_PAWN_TERMS) {
   const marketValue = toMinor(input.marketValue);
   const principal = toMinor(input.principal);
@@ -52,10 +90,13 @@ export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms
     throw new ApiError(422, "Enter a positive advance within the allowed limit");
   }
   const date = todayBusinessDate();
+  const payoutInput = input.payouts?.length ? input.payouts
+    : input.walletId ? [{ walletId: input.walletId, amount: input.principal }] : [];
+  if (!payoutInput.length) throw new ApiError(422, "Choose a payout wallet");
   const details = {
     customerName: input.customerName, customerPhone: input.customerPhone || null,
     itemName: input.itemName, serial: input.serial?.toUpperCase() || null, condition: input.condition,
-    marketValue, principal, payoutWalletId: input.walletId,
+    marketValue, principal, payoutWalletId: payoutInput[0].walletId,
     ...(input.dueDate ? { dueDate: input.dueDate } : {}),
   };
   async function findRetry() {
@@ -69,7 +110,8 @@ export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms
   }
   try {
     return await prisma.$transaction(async (tx) => {
-      const wallet = await pawnWallet(tx, user, input.walletId);
+      const payouts = await resolvePayouts(tx, user, payoutInput, principal);
+      const wallet = payouts[0];
       await assertDateOpen(tx, wallet.branchId, date);
       const pawn = await tx.pawn.create({
         data: {
@@ -78,14 +120,15 @@ export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms
           currency: wallet.currency, ...details, ...terms,
         },
       });
-      await postLedger(tx, {
-        businessId: user.businessId, createdById: user.id, walletId: wallet.id,
-        direction: "CREDIT", amount: principal, refType: "PAWN_ADVANCE", refId: pawn.id, description: pawn.txnNo,
+      for (const payout of payouts) await postLedger(tx, {
+        businessId: user.businessId, createdById: user.id, walletId: payout.id,
+        direction: "CREDIT", amount: payout.amount, refType: "PAWN_ADVANCE", refId: pawn.id, description: pawn.txnNo,
       });
       await audit(tx, {
         businessId: user.businessId, userId: user.id, branchId: pawn.branchId,
         action: "CREATE", module: "pawn", resourceType: "Pawn", resourceId: pawn.id,
-        after: { txnNo: pawn.txnNo, principal, currency: pawn.currency, dueDate: pawn.dueDate },
+        after: { txnNo: pawn.txnNo, principal, currency: pawn.currency, dueDate: pawn.dueDate,
+          payouts: payouts.map((payout) => ({ walletId: payout.id, walletName: payout.name, amount: payout.amount })) },
       });
       return pawn;
     });
@@ -98,7 +141,7 @@ export async function acceptPawn(user: AuthUser, input: Intake, terms: PawnTerms
 }
 
 export async function changePawn(user: AuthUser, id: string, input: PawnAction) {
-  if (input.action !== "REDEEM" && input.action !== "PAY_INTEREST" && user.roleName !== "Owner") {
+  if (input.action !== "REDEEM" && input.action !== "PAY_INTEREST" && input.action !== "TOP_UP" && user.roleName !== "Owner") {
     throw new ApiError(403, "Only the owner can extend or close an overdue pawn");
   }
   const date = todayBusinessDate();
@@ -120,6 +163,39 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       const entry = await audit(tx, { ...auditContext, before, after, reason });
       const updated = await tx.pawn.findUniqueOrThrow({ where: { id } });
       return { ...updated, transaction: toPawnTransaction(entry) };
+    }
+
+    if (input.action === "TOP_UP") {
+      // The customer takes more of the allowed advance before the term ends.
+      // Interest is flat per period on the balance, so raising the principal
+      // raises this period's interest on the new total; interest already paid
+      // this period stays credited against it.
+      if (date > effectiveDue) throw new ApiError(422, "The deadline has passed. Extend the pawn before a top-up.");
+      const amount = toMinor(input.amount);
+      if (amount <= 0n) throw new ApiError(422, "Enter a top-up greater than zero");
+      if (amount > pawnTopUpHeadroom(pawn)) {
+        throw new ApiError(422, "That exceeds the maximum advance for this item");
+      }
+      const payouts = await resolvePayouts(tx, user, input.payouts, amount, pawn);
+      await assertDateOpen(tx, pawn.branchId, date);
+      const result = await tx.pawn.updateMany({
+        where: unchanged,
+        data: { principal: { increment: amount }, version: { increment: 1 } },
+      });
+      if (result.count !== 1) throw new ApiError(409, "Pawn changed. Please refresh and try again.");
+      for (const payout of payouts) await postLedger(tx, {
+        businessId: user.businessId, createdById: user.id, walletId: payout.id,
+        direction: "CREDIT", amount: payout.amount, refType: "PAWN_ADVANCE", refId: id,
+        description: `${pawn.txnNo} · top-up`,
+      });
+      const updated = { ...pawn, principal: pawn.principal + amount };
+      return saveTransaction({
+        amount, principalBefore: pawn.principal, principalAfter: updated.principal,
+        payouts: payouts.map((payout) => ({ walletId: payout.id, walletName: payout.name, amount: payout.amount })),
+        walletId: payouts[0].id, walletName: payouts[0].name,
+        interestDue: pawnInterestDue(updated), remainingInterest: pawnInterestDue(updated),
+        interestCredit: pawn.interestCredit, due: effectiveDue,
+      }, { principal: pawn.principal });
     }
 
     if (input.action === "PAY_INTEREST") {
@@ -217,5 +293,60 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       principalReceived: redeem ? pawn.principal : 0n, interestReceived: interestToCollect,
       walletId: wallet?.id, walletName: wallet?.name,
     }, undefined, input.action === "FORFEIT" ? input.reason : undefined);
+  });
+}
+
+/** Fix pawn details. Principal and interest never change here: extra money
+ * goes through TOP_UP, and the market value / deadline are owner-only. */
+export async function editPawn(user: AuthUser, id: string, input: PawnEdit) {
+  const date = todayBusinessDate();
+  return prisma.$transaction(async (tx) => {
+    const pawn = await tx.pawn.findFirst({ where: { id, businessId: user.businessId, ...branchScope(user) } });
+    if (!pawn) throw new ApiError(404, "Pawn not found");
+    if (input.quotedVersion !== pawn.version) throw new ApiError(409, "Pawn changed. Please refresh and try again.");
+    const effectiveDue = pawn.graceUntil ?? pawn.dueDate;
+    const data: Record<string, unknown> = {};
+    const text = (key: "customerName" | "itemName" | "condition", value?: string) => {
+      if (value !== undefined && value.trim() && value.trim() !== pawn[key]) data[key] = value.trim();
+    };
+    text("customerName", input.customerName);
+    text("itemName", input.itemName);
+    text("condition", input.condition);
+    if (input.customerPhone !== undefined && (input.customerPhone.trim() || null) !== pawn.customerPhone) {
+      data.customerPhone = input.customerPhone.trim() || null;
+    }
+    if (input.serial !== undefined && (input.serial.trim().toUpperCase() || null) !== pawn.serial) {
+      data.serial = input.serial.trim().toUpperCase() || null;
+    }
+    if (input.marketValue !== undefined) {
+      const marketValue = toMinor(input.marketValue);
+      if (marketValue !== pawn.marketValue) {
+        if (user.roleName !== "Owner") throw new ApiError(403, "Only the owner can change the market value");
+        if (pawn.status !== "ACTIVE") throw new ApiError(409, "This pawn is already closed");
+        if (marketValue <= 0n || pawn.principal > maxPawnPrincipal(marketValue, pawn.advanceLimitBps)) {
+          throw new ApiError(422, "The advance already taken exceeds the limit for that value");
+        }
+        data.marketValue = marketValue;
+      }
+    }
+    if (input.dueDate !== undefined && input.dueDate !== effectiveDue) {
+      if (user.roleName !== "Owner") throw new ApiError(403, "Only the owner can change the redemption deadline");
+      if (pawn.status !== "ACTIVE") throw new ApiError(409, "This pawn is already closed");
+      if (input.dueDate < pawn.date) throw new ApiError(422, "The redemption deadline must be on or after the intake date");
+      if (input.dueDate < date && date <= effectiveDue) throw new ApiError(422, "The redemption deadline cannot move into the past");
+      data[pawn.graceUntil ? "graceUntil" : "dueDate"] = input.dueDate;
+    }
+    if (!Object.keys(data).length) return pawn;
+    const before = Object.fromEntries(Object.keys(data).map((key) => [key, pawn[key as keyof typeof pawn]]));
+    const result = await tx.pawn.updateMany({
+      where: { id, status: pawn.status, version: pawn.version },
+      data: { ...data, version: { increment: 1 } },
+    });
+    if (result.count !== 1) throw new ApiError(409, "Pawn changed. Please refresh and try again.");
+    await audit(tx, {
+      businessId: user.businessId, userId: user.id, branchId: pawn.branchId,
+      action: "EDIT", module: "pawn", resourceType: "Pawn", resourceId: id, before, after: data,
+    });
+    return tx.pawn.findUniqueOrThrow({ where: { id } });
   });
 }

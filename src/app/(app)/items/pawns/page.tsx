@@ -13,7 +13,7 @@ import { ApiClientError, api } from "@/lib/client";
 import { isDeviceShop } from "@/lib/device";
 import { fmtMoneyPlain } from "@/lib/format";
 import { minorToDecimalString, toMinor } from "@/lib/money";
-import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
+import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, pawnTopUpHeadroom, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
 import type { PawnTransaction } from "@/lib/pawnTransactions";
 import { printElement } from "@/lib/printReceipt";
 
@@ -21,8 +21,50 @@ interface Wallet { id: string; name: string; branchId: string; currency: string 
 interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string; terms: PawnTerms }
 
 const EMPTY_FORM = { customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", principal: "", dueDate: "", walletId: "" };
-const ACTION_TITLE = { PAY_INTEREST: "Collect interest", REDEEM: "Redeem pawn", RENEW: "Extend deadline", FORFEIT: "Forfeit pawn" } as const;
+const ACTION_TITLE = { PAY_INTEREST: "Collect interest", REDEEM: "Redeem pawn", RENEW: "Extend deadline", FORFEIT: "Forfeit pawn", TOP_UP: "Top up advance" } as const;
 const decimal = /^\d{1,13}(?:\.\d{1,2})?$/;
+
+/** One wallet, or split across two: first amount typed, second takes the rest. */
+function PayoutSplit({ wallets, total, split, setSplit, walletId, setWalletId, wallet2Id, setWallet2Id, amount1, setAmount1, branchName }: {
+  wallets: Wallet[]; total: bigint; split: boolean; setSplit: (value: boolean) => void;
+  walletId: string; setWalletId: (value: string) => void; wallet2Id: string; setWallet2Id: (value: string) => void;
+  amount1: string; setAmount1: (value: string) => void; branchName?: (wallet: Wallet) => string | undefined;
+}) {
+  const first = decimal.test(amount1) ? toMinor(amount1) : 0n;
+  const second = total - first;
+  const firstWallet = wallets.find((wallet) => wallet.id === walletId);
+  const options = (exclude: string) => wallets.filter((wallet) => wallet.id !== exclude
+    && (!exclude || !firstWallet || (wallet.branchId === firstWallet.branchId && wallet.currency === firstWallet.currency)))
+    .map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {wallet.currency}{branchName?.(wallet) ? ` · ${branchName(wallet)}` : ""}</option>);
+  return <div className="space-y-2">
+    <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm leading-snug">
+      <input type="checkbox" checked={split} onChange={(event) => setSplit(event.target.checked)} />
+      <span>Split across two wallets</span>
+    </label>
+    {!split ? (
+      <Select label="Payout wallet" required value={walletId} onChange={(e) => setWalletId(e.target.value)}>
+        <option value="">Choose wallet</option>{options("")}
+      </Select>
+    ) : <div className="grid gap-2 sm:grid-cols-2">
+      <Select label="First payout wallet" required value={walletId} onChange={(e) => setWalletId(e.target.value)}>
+        <option value="">Choose wallet</option>{options(wallet2Id)}
+      </Select>
+      <Input label="Amount from first wallet" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={amount1} onChange={(e) => setAmount1(e.target.value)} />
+      <Select label="Second payout wallet" required value={wallet2Id} onChange={(e) => setWallet2Id(e.target.value)}>
+        <option value="">Choose wallet</option>{options(walletId)}
+      </Select>
+      <Input label="Amount from second wallet" readOnly value={second > 0n ? minorToDecimalString(second) : ""} />
+    </div>}
+  </div>;
+}
+
+function splitPayouts(total: bigint, split: boolean, walletId: string, wallet2Id: string, amount1: string) {
+  if (!split) return walletId && total > 0n ? [{ walletId, amount: minorToDecimalString(total) }] : null;
+  if (!walletId || !wallet2Id || walletId === wallet2Id || !decimal.test(amount1)) return null;
+  const first = toMinor(amount1);
+  if (first <= 0n || first >= total) return null;
+  return [{ walletId, amount: amount1 }, { walletId: wallet2Id, amount: minorToDecimalString(total - first) }];
+}
 
 export default function PawnsPage() {
   const router = useRouter();
@@ -48,6 +90,15 @@ export default function PawnsPage() {
   const [payInterest, setPayInterest] = useState(true);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [intakeSplit, setIntakeSplit] = useState(false);
+  const [intakeWallet2, setIntakeWallet2] = useState("");
+  const [intakeAmount1, setIntakeAmount1] = useState("");
+  const [topUpAmount, setTopUpAmount] = useState("");
+  const [topUpSplit, setTopUpSplit] = useState(false);
+  const [topUpWallet2, setTopUpWallet2] = useState("");
+  const [topUpAmount1, setTopUpAmount1] = useState("");
+  const [editing, setEditing] = useState<Pawn | null>(null);
+  const [editForm, setEditForm] = useState({ customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", dueDate: "" });
   const intakeId = useRef<string | null>(null);
   const printable = useRef<HTMLDivElement>(null);
 
@@ -89,6 +140,10 @@ export default function PawnsPage() {
   const payment = collectingInterest && received > 0n ? splitPawnInterestPayment(received, interestDue) : null;
   const chooseWallet = action?.kind === "REDEEM" || Boolean(collectingInterest)
     || (action?.kind === "FORFEIT" && advanceCredit > 0n) || Boolean(renewal && payInterest && renewal.interest > 0n);
+  const topUp = selected && action?.kind === "TOP_UP" ? selected : null;
+  const topUpHeadroom = topUp ? pawnTopUpHeadroom(topUp) : 0n;
+  const topUpMinor = decimal.test(topUpAmount) ? toMinor(topUpAmount) : 0n;
+  const topUpPayouts = topUp ? splitPayouts(topUpMinor, topUpSplit, receiveWallet, topUpWallet2, topUpAmount1) : null;
   const eligibleWallets = selected
     ? wallets.filter((wallet) => wallet.branchId === selected.branchId && wallet.currency === selected.currency)
     : [];
@@ -103,20 +158,59 @@ export default function PawnsPage() {
     setReason("");
     setPayInterest(true);
     setPaymentAmount("");
+    setTopUpAmount("");
+    setTopUpSplit(false);
+    setTopUpWallet2("");
+    setTopUpAmount1("");
     setAction({ pawn, kind });
+  }
+
+  function openEdit(pawn: Pawn) {
+    setSavingError("");
+    setEditForm({
+      customerName: pawn.customerName, customerPhone: pawn.customerPhone ?? "", itemName: pawn.itemName,
+      serial: pawn.serial ?? "", condition: pawn.condition,
+      marketValue: minorToDecimalString(BigInt(pawn.marketValue)), dueDate: pawn.graceUntil ?? pawn.dueDate,
+    });
+    setEditing(pawn);
+  }
+
+  async function submitEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!editing || busy) return;
+    setBusy(true);
+    setSavingError("");
+    try {
+      const { pawn } = await api<{ pawn: Pawn }>(`/api/v1/pawns/${editing.id}`, {
+        method: "PATCH", body: { action: "EDIT", quotedVersion: editing.version ?? 0, ...editForm },
+      });
+      setEditing(null);
+      setVoucher(pawn);
+      setReload((value) => value + 1);
+    } catch (error) {
+      setSavingError(error instanceof Error ? error.message : "Could not save the pawn.");
+      if (error instanceof ApiClientError && error.status === 409) setReload((value) => value + 1);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function recordIntake(event: FormEvent) {
     event.preventDefault();
-    if (!list || busy || tooHigh) return;
+    const payouts = decimal.test(form.principal)
+      ? splitPayouts(toMinor(form.principal), intakeSplit, form.walletId, intakeWallet2, intakeAmount1) : null;
+    if (!list || busy || tooHigh || !payouts) return;
     intakeId.current ??= crypto.randomUUID();
     setBusy(true);
     setSavingError("");
     try {
       const saved = await api<Pawn>("/api/v1/pawns", {
-        method: "POST", body: { ...form, dueDate: form.dueDate || undefined, id: intakeId.current, quotedTerms: JSON.stringify(list.terms) },
+        method: "POST", body: { ...form, payouts, dueDate: form.dueDate || undefined, id: intakeId.current, quotedTerms: JSON.stringify(list.terms) },
       });
       setForm(EMPTY_FORM);
+      setIntakeSplit(false);
+      setIntakeWallet2("");
+      setIntakeAmount1("");
       intakeId.current = null;
       setIntakeOpen(false);
       setVoucher(saved);
@@ -135,7 +229,7 @@ export default function PawnsPage() {
 
   async function submitAction(event: FormEvent) {
     event.preventDefault();
-    if (!action || busy || (collectingInterest && !payment)) return;
+    if (!action || busy || (collectingInterest && !payment) || (topUp && (!topUpPayouts || topUpMinor > topUpHeadroom))) return;
     setBusy(true);
     setSavingError("");
     try {
@@ -146,7 +240,8 @@ export default function PawnsPage() {
         quotedDeadline: deadline,
         quotedInterest: renewal ? renewal.interest.toString() : redemption?.interestToCollect.toString(),
         reason,
-        amount: paymentAmount,
+        amount: topUp ? topUpAmount : paymentAmount,
+        payouts: topUp ? topUpPayouts : undefined,
       };
       const { pawn, transaction } = await api<{ pawn: Pawn; transaction: PawnTransaction }>(`/api/v1/pawns/${action.pawn.id}`, {
         method: "PATCH",
@@ -216,11 +311,14 @@ export default function PawnsPage() {
                 <Select className="h-9! min-h-9! w-28 px-1.5 py-0 text-xs! sm:text-xs!" aria-label="Actions" value="" onChange={(event) => {
                   const kind = event.target.value;
                   if (kind === "VOUCHER") setVoucher(pawn);
+                  else if (kind === "EDIT") openEdit(pawn);
                   else if (kind === "TRANSACTIONS") router.push(`/items/pawns/${encodeURIComponent(pawn.id)}/transactions`);
                   else if (Object.hasOwn(ACTION_TITLE, kind)) openAction(pawn, kind as keyof typeof ACTION_TITLE);
                 }}>
                   <option value="" disabled>Actions</option>
                   <option value="VOUCHER">Voucher</option>
+                  <option value="EDIT">Edit</option>
+                  {pawn.status === "ACTIVE" && !overdue && pawnTopUpHeadroom(pawn) > 0n && <option value="TOP_UP">Top up advance</option>}
                   <option value="TRANSACTIONS">Transaction history</option>
                   {pawn.status === "ACTIVE" && <option value="PAY_INTEREST">Collect interest</option>}
                   {pawn.status === "ACTIVE" && !overdue && <option value="REDEEM">Redeem pawn</option>}
@@ -258,10 +356,10 @@ export default function PawnsPage() {
             <span>Condition and faults found</span>
             <textarea required maxLength={1500} rows={3} value={form.condition} onChange={(e) => edit("condition", e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm leading-snug outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:focus:ring-brand-500/25" />
           </label>
-          <Select label="Payout wallet" required value={form.walletId} onChange={(e) => edit("walletId", e.target.value)}>
-            <option value="">Choose wallet</option>
-            {wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {wallet.currency} · {me?.branches.find((branch) => branch.id === wallet.branchId)?.name}</option>)}
-          </Select>
+          <PayoutSplit wallets={wallets} total={decimal.test(form.principal) ? toMinor(form.principal) : 0n}
+            split={intakeSplit} setSplit={setIntakeSplit} walletId={form.walletId} setWalletId={(value) => edit("walletId", value)}
+            wallet2Id={intakeWallet2} setWallet2Id={setIntakeWallet2} amount1={intakeAmount1} setAmount1={setIntakeAmount1}
+            branchName={(wallet) => me?.branches.find((branch) => branch.id === wallet.branchId)?.name} />
           {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
           <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy || tooHigh}>Accept pawn</Button></div>
         </form>
@@ -324,6 +422,23 @@ export default function PawnsPage() {
               </>}
             </dl>
           </>}
+          {topUp && <>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
+              <dt>Principal</dt><dd>{fmtMoneyPlain(topUp.principal, topUp.currency)}</dd>
+              <dt>Maximum advance</dt><dd>{fmtMoneyPlain(maxPawnPrincipal(BigInt(topUp.marketValue), topUp.advanceLimitBps), topUp.currency)}</dd>
+              <dt>Can still take</dt><dd className="font-semibold">{fmtMoneyPlain(topUpHeadroom, topUp.currency)}</dd>
+              <dt>Redemption deadline</dt><dd>{deadline}</dd>
+            </dl>
+            <Input label="Top-up amount" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={topUpAmount} onChange={(event) => setTopUpAmount(event.target.value)} />
+            {topUpMinor > topUpHeadroom && <p className="text-sm text-red-600 dark:text-red-400">That exceeds the maximum advance for this item</p>}
+            {topUpMinor > 0n && topUpMinor <= topUpHeadroom && <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
+              <dt>New principal</dt><dd className="font-semibold">{fmtMoneyPlain(BigInt(topUp.principal) + topUpMinor, topUp.currency)}</dd>
+              <dt>Monthly interest</dt><dd>{fmtMoneyPlain(pawnMonthlyInterest(pawnBalance(topUp) + topUpMinor, topUp.monthlyRateBps), topUp.currency)}</dd>
+            </dl>}
+            <PayoutSplit wallets={eligibleWallets} total={topUpMinor}
+              split={topUpSplit} setSplit={setTopUpSplit} walletId={receiveWallet} setWalletId={setReceiveWallet}
+              wallet2Id={topUpWallet2} setWallet2Id={setTopUpWallet2} amount1={topUpAmount1} setAmount1={setTopUpAmount1} />
+          </>}
           {chooseWallet && (
             <Select label={action.kind === "FORFEIT" ? "Refund wallet" : "Receiving wallet"} required value={receiveWallet} onChange={(e) => setReceiveWallet(e.target.value)}>
               <option value="">Choose wallet</option>
@@ -336,7 +451,28 @@ export default function PawnsPage() {
             <Input label="Reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </>}
           {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
-          <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy || Boolean(collectingInterest && !payment)} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
+          <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy || Boolean(collectingInterest && !payment) || Boolean(topUp && (!topUpPayouts || topUpMinor > topUpHeadroom))} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
+        </form>}
+      </Modal>
+
+      <Modal open={Boolean(editing)} onClose={() => { if (!busy) setEditing(null); }} title="Edit pawn" wide>
+        {editing && <form className="space-y-2" onSubmit={submitEdit}>
+          <p className="font-medium">{editing.txnNo} · <span>Principal</span> {fmtMoneyPlain(editing.principal, editing.currency)}</p>
+          <p className="text-sm text-gray-500 dark:text-zinc-400">Principal changes only through a top-up.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input label="Customer name" required maxLength={120} value={editForm.customerName} onChange={(e) => setEditForm({ ...editForm, customerName: e.target.value })} />
+            <Input label="Customer phone" type="tel" maxLength={40} value={editForm.customerPhone} onChange={(e) => setEditForm({ ...editForm, customerPhone: e.target.value })} />
+            <Input label="Item description" required maxLength={140} value={editForm.itemName} onChange={(e) => setEditForm({ ...editForm, itemName: e.target.value })} />
+            <Input label="IMEI or serial number" maxLength={80} value={editForm.serial} onChange={(e) => setEditForm({ ...editForm, serial: e.target.value })} />
+            <Input label="Market value" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" disabled={!owner || editing.status !== "ACTIVE"} value={editForm.marketValue} onChange={(e) => setEditForm({ ...editForm, marketValue: e.target.value })} />
+            <Input type="date" label="Redemption deadline" required disabled={!owner || editing.status !== "ACTIVE"} value={editForm.dueDate} onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })} />
+          </div>
+          <label className="block text-xs font-medium text-gray-700 dark:text-zinc-300">
+            <span>Condition and faults found</span>
+            <textarea required maxLength={1500} rows={3} value={editForm.condition} onChange={(e) => setEditForm({ ...editForm, condition: e.target.value })} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm leading-snug outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:focus:ring-brand-500/25" />
+          </label>
+          {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
+          <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy}>Edit</Button></div>
         </form>}
       </Modal>
 

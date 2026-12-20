@@ -103,3 +103,11 @@ export function pawnRedemption(pawn: PawnBalance, redeemDate: string) {
     interestToCollect: balance - BigInt(pawn.principal) + currentInterest,
   };
 }
+
+/** How much more principal a top-up may add before hitting the advance limit
+ * for the item's market value. Interest is flat per period on the balance, so
+ * a top-up raises the period interest on the new principal automatically. */
+export function pawnTopUpHeadroom(pawn: { marketValue: bigint | string; principal: bigint | string; advanceLimitBps?: number | null }): bigint {
+  const headroom = maxPawnPrincipal(BigInt(pawn.marketValue), pawn.advanceLimitBps ?? null) - BigInt(pawn.principal);
+  return headroom > 0n ? headroom : 0n;
+}

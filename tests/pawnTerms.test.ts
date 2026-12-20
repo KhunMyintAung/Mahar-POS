@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, parsePawnSettings, pawnDueDate, pawnInterest, pawnSettingsSchema } from "@/lib/pawnTerms";
+import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, parsePawnSettings, pawnDueDate, pawnInterest, pawnSettingsSchema, pawnInterestDue, pawnTopUpHeadroom } from "@/lib/pawnTerms";
 
 describe("pawn terms", () => {
   it.each([
@@ -35,5 +35,15 @@ describe("pawn terms", () => {
     ["2027-01-20", 20_000_00n],
   ])("applies the agreed interest on %s", (redeemDate, interest) => {
     expect(pawnInterest(200_000_00n, "2026-12-13", redeemDate)).toBe(interest);
+  });
+
+  it("computes top-up headroom and interest on the topped-up principal", () => {
+    const pawn = { marketValue: 500_000_00n, principal: 100_000_00n, advanceLimitBps: null };
+    expect(pawnTopUpHeadroom(pawn)).toBe(23_333_333n);
+    expect(pawnTopUpHeadroom({ ...pawn, principal: 400_000_00n })).toBe(0n);
+    const topped = { ...DEFAULT_PAWN_TERMS, principal: 250_000_00n, date: "2026-12-13", periodInterestPaid: 10_000_00n };
+    // 10% of 250,000 less the 10,000 already paid on the original advance.
+    expect(pawnInterestDue(topped)).toBe(15_000_00n);
+    expect(pawnInterest(250_000_00n, "2026-12-13", "2026-12-20")).toBe(12_500_00n);
   });
 });

@@ -17,7 +17,8 @@ const intake = z.object({
   marketValue: amount,
   principal: amount,
   dueDate: z.string().refine((date) => isValidBusinessDate(date) && addDays(date, 0) === date, "Enter a valid date").optional(),
-  walletId: z.string().trim().min(1),
+  walletId: z.string().trim().min(1).optional(),
+  payouts: z.array(z.object({ walletId: z.string().trim().min(1), amount })).min(1).max(2).optional(),
   quotedTerms: z.string().max(6500),
 });
 

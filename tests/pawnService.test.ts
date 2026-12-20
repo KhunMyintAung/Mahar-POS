@@ -15,7 +15,7 @@ const test = vi.hoisted(() => ({ client: null as unknown as PrismaClient, today:
 vi.mock("@/lib/prisma", () => ({ get prisma() { return test.client; } }));
 vi.mock("@/lib/dates", async (original) => ({ ...await original<typeof import("@/lib/dates")>(), todayBusinessDate: () => test.today }));
 
-import { acceptPawn, changePawn } from "@/services/pawnService";
+import { acceptPawn, changePawn, editPawn } from "@/services/pawnService";
 import { buildPawnReport } from "@/services/pawnReportService";
 import { importPawnOpenings } from "@/services/pawnImportService";
 import { loadPawnSettings, requireEnabledPawnTerms } from "@/services/pawnSettingsService";
@@ -389,5 +389,50 @@ describe("pawn transactions with an isolated in-memory database", () => {
     test.today = "2026-12-23";
     await changePawn(actor, pawn.id, { action: "REDEEM", walletId: "cash", quotedInterest: "510000" });
     expect(await test.client.pawn.findUnique({ where: { id: pawn.id } })).toMatchObject({ status: "REDEEMED", interestPaid: 5_100_00n, earlyRateBps: 425 });
+  });
+
+  it("splits the advance across two wallets, tops up within the limit, and edits details", async () => {
+    await test.client.wallet.upsert({
+      where: { id: "kbz" },
+      create: { id: "kbz", businessId: actor.businessId, branchId: "counter", name: "KBZ", code: "KBZ", currentBalance: 500_000_00n },
+      update: { currentBalance: 500_000_00n },
+    });
+    // Phone worth 500,000: shop rule allows 333,333; customer takes 100,000 first.
+    const pawn = await acceptPawn(actor, {
+      ...input(), marketValue: "500000", principal: "100000", walletId: undefined,
+      payouts: [{ walletId: "cash", amount: "60000" }, { walletId: "kbz", amount: "40000" }],
+    });
+    expect(await test.client.walletLedgerEntry.findMany({ orderBy: { amount: "desc" } }))
+      .toMatchObject([{ walletId: "cash", amount: 60_000_00n }, { walletId: "kbz", amount: 40_000_00n }]);
+    await expect(acceptPawn(actor, {
+      ...input(), payouts: [{ walletId: "cash", amount: "1" }, { walletId: "kbz", amount: "1" }],
+    })).rejects.toMatchObject({ status: 422 });
+
+    // Evening top-up of 150,000, split again; total 250,000 stays under the limit.
+    const topped = await changePawn(actor, pawn.id, {
+      action: "TOP_UP", amount: "150000", quotedVersion: pawn.version,
+      payouts: [{ walletId: "cash", amount: "100000" }, { walletId: "kbz", amount: "50000" }],
+    });
+    expect(topped.principal).toBe(250_000_00n);
+    expect(topped.transaction).toMatchObject({ action: "TOP_UP", received: "-15000000", principal: "15000000" });
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(340_000_00n);
+    // Interest is flat per period on the new principal: 10% of 250,000.
+    const history = await listPawnTransactions(actor, pawn.id, 1, 10);
+    expect(history.rows[0]).toMatchObject({ action: "TOP_UP", remainingInterest: "2500000" });
+    // One more kyat past the remaining headroom (83,333.33) is refused.
+    await expect(changePawn(actor, pawn.id, {
+      action: "TOP_UP", amount: "83333.34", quotedVersion: topped.version,
+      payouts: [{ walletId: "cash", amount: "83333.34" }],
+    })).rejects.toMatchObject({ status: 422 });
+
+    const edited = await editPawn(actor, pawn.id, {
+      customerName: "Corrected name", customerPhone: "0912345678", serial: "imei-9",
+      quotedVersion: topped.version,
+    });
+    expect(edited).toMatchObject({ customerName: "Corrected name", serial: "IMEI-9", principal: 250_000_00n });
+    await expect(editPawn({ ...actor, roleName: "Cashier" }, pawn.id, {
+      marketValue: "600000", quotedVersion: edited.version,
+    })).rejects.toMatchObject({ status: 403 });
+    expect(await test.client.auditLog.count({ where: { resourceId: pawn.id, action: "EDIT" } })).toBe(1);
   });
 });
