@@ -1,6 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "../prisma";
-import { extractMcpToken, MCP_SCOPES, type McpContext, type McpScope } from "./types";
+import {
+  extractMcpToken,
+  isMcpScope,
+  MCP_ALL_SCOPES,
+  type McpAnyScope,
+  type McpContext,
+} from "./types";
+
+export { MCP_ALL_SCOPES };
 
 export { extractMcpToken };
 
@@ -18,10 +26,12 @@ export function generateMcpToken(): { token: string; tokenHash: string } {
   return { token, tokenHash: hashMcpToken(token) };
 }
 
-/** scopes / branchIds are Json columns; read them defensively. */
-export function parseScopes(value: unknown): McpScope[] {
+/** scopes / branchIds are Json columns; read them defensively. Both coarse
+ *  scopes (read, write, …) and fine scopes (finance:read, …) are kept;
+ *  anything unrecognized is dropped rather than trusted. */
+export function parseScopes(value: unknown): McpAnyScope[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((s): s is McpScope => (MCP_SCOPES as readonly string[]).includes(s as string));
+  return value.filter(isMcpScope);
 }
 
 export function parseBranchIds(value: unknown): string[] {
@@ -60,12 +70,39 @@ export const MCP_RATE_LIMIT = 120; // requests
 export const MCP_RATE_WINDOW_MS = 60_000; // per minute
 const hits = new Map<string, number[]>();
 
-/** True when this token may make another request now (and records the request). */
-export function checkMcpRateLimit(tokenId: string, now = Date.now()): boolean {
+/** Rate-limit state for the RateLimit-* response headers. `resetSeconds` is
+ *  seconds until the oldest hit leaves the window (the draft header's delta
+ *  form), `retryAfterSeconds` the same value when limited, else 0. */
+export interface McpRateLimitStatus {
+  limit: number;
+  remaining: number;
+  resetSeconds: number;
+  retryAfterSeconds: number;
+  allowed: boolean;
+}
+
+function rateStatus(recent: number[], now: number, allowed: boolean): McpRateLimitStatus {
+  const oldest = recent[0];
+  const resetSeconds =
+    oldest === undefined
+      ? Math.ceil(MCP_RATE_WINDOW_MS / 1000)
+      : Math.max(1, Math.ceil((oldest + MCP_RATE_WINDOW_MS - now) / 1000));
+  return {
+    limit: MCP_RATE_LIMIT,
+    remaining: Math.max(0, MCP_RATE_LIMIT - recent.length),
+    resetSeconds,
+    retryAfterSeconds: allowed ? 0 : resetSeconds,
+    allowed,
+  };
+}
+
+/** Record a request for this token if the limit allows, and report the state
+ *  for response headers either way. */
+export function consumeMcpRateLimit(tokenId: string, now = Date.now()): McpRateLimitStatus {
   const recent = (hits.get(tokenId) ?? []).filter((t) => now - t < MCP_RATE_WINDOW_MS);
   if (recent.length >= MCP_RATE_LIMIT) {
     hits.set(tokenId, recent);
-    return false;
+    return rateStatus(recent, now, false);
   }
   recent.push(now);
   hits.set(tokenId, recent);
@@ -75,12 +112,26 @@ export function checkMcpRateLimit(tokenId: string, now = Date.now()): boolean {
       if (!times.some((t) => now - t < MCP_RATE_WINDOW_MS)) hits.delete(id);
     }
   }
-  return true;
+  return rateStatus(recent, now, true);
+}
+
+/** True when this token may make another request now (and records the request). */
+export function checkMcpRateLimit(tokenId: string, now = Date.now()): boolean {
+  return consumeMcpRateLimit(tokenId, now).allowed;
+}
+
+/** RateLimit-Limit / -Remaining / -Reset header values for a status. */
+export function rateLimitHeaders(status: McpRateLimitStatus): Record<string, string> {
+  return {
+    "ratelimit-limit": String(status.limit),
+    "ratelimit-remaining": String(status.remaining),
+    "ratelimit-reset": String(status.resetSeconds),
+  };
 }
 
 export type McpAuthResult =
-  | { ok: true; ctx: McpContext }
-  | { ok: false; status: 401 | 429; message: string };
+  | { ok: true; ctx: McpContext; rateLimit: McpRateLimitStatus }
+  | { ok: false; status: 401 | 429; message: string; rateLimit?: McpRateLimitStatus };
 
 /** Authenticate an MCP request from its Authorization header. No session cookie: the
  *  bearer token alone decides the business, scopes and branches. Pass a full
@@ -104,8 +155,14 @@ export async function authenticateMcp(
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
     return { ok: false, status: 401, message: "This MCP token has expired" };
   }
-  if (!checkMcpRateLimit(row.id)) {
-    return { ok: false, status: 429, message: `Rate limit: at most ${MCP_RATE_LIMIT} MCP requests per minute per token` };
+  const rateLimit = consumeMcpRateLimit(row.id);
+  if (!rateLimit.allowed) {
+    return {
+      ok: false,
+      status: 429,
+      message: `Rate limit: at most ${MCP_RATE_LIMIT} MCP requests per minute per token`,
+      rateLimit,
+    };
   }
   // Note the use, at most once a minute per token, without slowing the request down.
   if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) {
@@ -115,6 +172,7 @@ export async function authenticateMcp(
   }
   return {
     ok: true,
+    rateLimit,
     ctx: {
       businessId: row.businessId,
       tokenId: row.id,

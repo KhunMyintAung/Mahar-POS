@@ -40,6 +40,104 @@ const iso = (d: Date | null | undefined): string | null => d?.toISOString() ?? n
 
 type BranchFilter = { branchId?: string | { in: string[] } };
 
+// ---------- branch argument validation ----------
+
+/** Branch ids are uuid()s in production; legacy/manual ids may be slugs, so
+ *  the format check accepts letters/digits/-/_ only (no spaces or symbols). */
+const BRANCH_ID_FORMAT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+
+export function isValidBranchIdFormat(branchId: unknown): branchId is string {
+  return typeof branchId === "string" && BRANCH_ID_FORMAT.test(branchId);
+}
+
+export type BranchArgCheck =
+  | { ok: true }
+  | { ok: false; code: "BRANCH_NOT_FOUND" | "BRANCH_FORBIDDEN"; message: string };
+
+/**
+ * Pure branch-argument decision, given whether the branch exists in the
+ * caller's business and the token's allowed branches (empty = all branches).
+ * No branchId requested is always fine (the token scope then applies).
+ * A malformed or unknown id is BRANCH_NOT_FOUND; a real branch of this
+ * business that the token may not touch is BRANCH_FORBIDDEN. Existence is
+ * decided before scope, per the audit contract.
+ */
+export function checkBranchArg(
+  requested: string | null | undefined,
+  existsInBusiness: boolean,
+  allowedBranchIds: readonly string[],
+): BranchArgCheck {
+  if (requested === undefined || requested === null) return { ok: true };
+  if (!isValidBranchIdFormat(requested) || !existsInBusiness) {
+    return {
+      ok: false,
+      code: "BRANCH_NOT_FOUND",
+      message: `BRANCH_NOT_FOUND: branchId "${requested}" does not exist in this shop; call the branches tool for valid branch ids`,
+    };
+  }
+  if (allowedBranchIds.length && !allowedBranchIds.includes(requested)) {
+    return {
+      ok: false,
+      code: "BRANCH_FORBIDDEN",
+      message: `BRANCH_FORBIDDEN: branchId "${requested}" exists but is outside this token's allowed branches`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Validate a tool's branchId argument against the database and the token's
+ * branch scope, throwing an McpToolError whose message carries
+ * BRANCH_NOT_FOUND / BRANCH_FORBIDDEN. Applied centrally by tool() below to
+ * every read tool that takes a branchId (dashboard, items, stock, sales,
+ * purchases, repairs, wallets, credit, reports, exports' read counterparts,
+ * audit logs, …) and imported by extraReadTools.ts for its tools.
+ */
+export async function validateBranchArg(
+  ctx: McpContext,
+  requested?: string | null,
+): Promise<void> {
+  if (requested === undefined || requested === null) return;
+  // Malformed ids never reach the database.
+  const exists = isValidBranchIdFormat(requested)
+    ? (await prisma.branch.findFirst({
+        where: { id: requested, businessId: ctx.businessId },
+        select: { id: true },
+      })) !== null
+    : false;
+  const check = checkBranchArg(requested, exists, ctx.branchIds);
+  if (!check.ok) throw new McpToolError(check.message);
+}
+
+// ---------- alias conflict validation ----------
+
+/** Argument pairs where the second name is an alias of the first. */
+export const READ_ARG_ALIASES: readonly (readonly [string, string])[] = [
+  ["include_inactive", "includeInactive"],
+  ["customer_id", "customerId"],
+  ["item_id", "itemId"],
+  ["supplier_id", "supplierId"],
+  ["payment_status", "paymentStatus"],
+  ["imei", "serial"],
+];
+
+/**
+ * Reject a call that passes both spellings of an aliased argument with
+ * different values — silently preferring one spelling hides caller bugs.
+ * Passing both with the same value, or only one, is fine.
+ */
+export function assertNoAliasConflict(args: Record<string, unknown>): void {
+  for (const [canonical, alias] of READ_ARG_ALIASES) {
+    const a = args[canonical];
+    const b = args[alias];
+    if (a !== undefined && b !== undefined && a !== b) {
+      throw new McpToolError(
+        `ALIAS_CONFLICT: ${canonical} and ${alias} are the same argument but were given different values; pass only one`,
+      );
+    }
+  }
+}
+
 /** Branch where-clause honouring the token scope; throws for a branch outside it. */
 function branchFilter(ctx: McpContext, requested?: string | null): BranchFilter {
   const resolved = resolveBranchId(ctx, requested);
@@ -148,7 +246,7 @@ const jLimit = {
   default: 50,
   description: `Maximum rows to return (default 50, max ${MAX_LIST})`,
 };
-const jBranch = jStr("Branch id to limit to (must be within this token's branches)");
+const jBranch = jStr("Branch id to limit to (must exist in this shop and be within this token's branches; otherwise BRANCH_NOT_FOUND / BRANCH_FORBIDDEN)");
 const jOffset = {
   type: "integer",
   minimum: 0,
@@ -196,7 +294,21 @@ function tool<S extends z.ZodType>(def: {
   schema: S;
   run: (ctx: McpContext, args: z.infer<S>) => Promise<unknown>;
 }): McpToolDef {
-  return { ...def, scope: def.scope ?? "read" } as McpToolDef;
+  const { run, ...rest } = def;
+  return {
+    ...rest,
+    scope: def.scope ?? "read",
+    // Every tool here is read-only and safe to retry. The server derives
+    // readOnlyHint from scope and idempotentHint from this flag; export
+    // tools live in writeTools.ts and must set the same hints there.
+    idempotent: true,
+    run: async (ctx: McpContext, args: z.infer<S>) => {
+      const a = (args ?? {}) as Record<string, unknown>;
+      assertNoAliasConflict(a);
+      if (typeof a.branchId === "string") await validateBranchArg(ctx, a.branchId);
+      return run(ctx, args);
+    },
+  } as McpToolDef;
 }
 
 async function branchNames(businessId: string): Promise<Map<string, string>> {

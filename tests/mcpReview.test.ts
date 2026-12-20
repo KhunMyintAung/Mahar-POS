@@ -194,16 +194,16 @@ describe("extra read tools registry", () => {
       { jsonrpc: "2.0", id: 1, method: "tools/list" },
       extraReadTools
     )) as Rpc;
-    expect(read.result?.tools?.map((t) => t.name)).toEqual(expected);
+    expect(read.result?.tools?.map((t) => t.name)).toEqual(["whoami", ...expected]);
     // Specific output schemas are advertised, not the generic one.
-    expect(read.result?.tools?.[0].outputSchema?.properties).toBeDefined();
+    expect(read.result?.tools?.[1].outputSchema?.properties).toBeDefined();
 
     const write = (await handleMcpRequest(
       ctx(["write"]),
       { jsonrpc: "2.0", id: 1, method: "tools/list" },
       extraReadTools
     )) as Rpc;
-    expect(write.result?.tools).toEqual([]);
+    expect(write.result?.tools?.map((t) => t.name)).toEqual(["whoami"]);
   });
 
   it("tools without an outputSchema still advertise the generic schema", async () => {
@@ -221,7 +221,7 @@ describe("extra read tools registry", () => {
       { jsonrpc: "2.0", id: 1, method: "tools/list" },
       [plain]
     )) as Rpc;
-    expect(res.result?.tools?.[0].outputSchema).toEqual({
+    expect(res.result?.tools?.[1].outputSchema).toEqual({
       type: "object",
       additionalProperties: true,
     });

@@ -40,9 +40,37 @@ a reporting assistant needs only `read`; reserve `admin` for your own machine.
 | `admin`  | Everything above, and destructive tools without confirmation  |
 
 `tools/list` only advertises the tools the token's scopes allow, and `tools/call`
-enforces the same check. Destructive tools additionally require the caller to pass
-`"confirm": true` (after explaining the change to the user), unless the token has
-`admin`. A token limited to some branches cannot read or change other branches.
+enforces the same check. Destructive tools additionally require the
+preview/confirm flow below (after explaining the change to the user) — for
+every token, `admin` included. A token limited to some branches cannot read or change other
+branches (see "Branch errors").
+
+### Fine-grained scopes
+
+Alongside the coarse scopes above, a token can carry fine-grained,
+area-scoped permissions. A fine scope grants **only its own area** — e.g. a
+`finance:read` token can read wallets and reports but not customers or stock.
+Coarse `read`/`write`/`sale` keep working exactly as before and cover their
+areas broadly; `admin` implies everything. Fine and coarse scopes can be
+mixed on one token; the effective permission is the union.
+
+| Fine scope        | Area it opens                                                        |
+| ----------------- | -------------------------------------------------------------------- |
+| `finance:read`    | Wallets, biller balances/audit, income/expense, payables, reports, dashboard money figures |
+| `hr:read`         | Staff list, attendance and payroll **aggregates**                    |
+| `customers:read`  | Customers, suppliers, credit balances/records                        |
+| `inventory:read`  | Items, categories, stock levels, stock counts/transfers, IMEI lookup |
+| `pos:read`        | Sales and purchase history/detail, best sellers                      |
+| `repairs:read`    | Repair jobs, partner jobs                                            |
+| `pos:write`       | Create/cancel sales, collect credit, record purchases               |
+| `finance:write`   | Record income/expense, wallet transfer/adjust, biller top-up, pay supplier/repair |
+| `inventory:write` | Create/update items, adjust stock                                    |
+
+In Settings → Account the MCP Token card offers the fine scopes as their own
+checkbox group under the coarse scopes, so a token can be limited to, say,
+`inventory:read` + `pos:read` for a stock-and-sales reporting assistant with
+no access to money or customers. Call the `whoami` tool (below) to see which
+scopes and branches the connected token actually has.
 
 ## Connect
 
@@ -160,7 +188,17 @@ always shows exactly what that token can do. Tools may also declare an
 `outputSchema` describing their result; tools without one advertise a generic
 object schema. In categories, the server offers:
 
-65 tools in total:
+65 tools in total, plus `whoami`:
+
+- **`whoami`** — who this token is: business/shop name, token name, its
+  scopes (coarse and fine-grained) and the branches it may touch (all
+  branches, or the specific branch ids/names). Any valid token may call it;
+  use it first when a call fails with a scope or branch error, to see what
+  the token actually allows instead of guessing.
+- **Annotations:** every read tool and every export tool is advertised with
+  `readOnlyHint: true` and `idempotentHint: true` — safe to retry and safe
+  to call without asking the user first. Write tools advertise
+  `readOnlyHint: false`; destructive ones also `destructiveHint: true`.
 
 - **Read (37)** — `dashboard_summary`, `list_items`, `get_item`, `stock_levels`,
   `list_customers`, `list_suppliers`, `sales_history`, `sale_detail`,
@@ -222,9 +260,14 @@ object schema. In categories, the server offers:
     `taxName` and `taxMode`; `sales_history` totals add `taxCollected`, and
     `export_sales_csv` has `tax_amount`/`tax_rate`/`tax_name`/`tax_mode`
     columns. Tax collected is never counted as income or profit.
-- **Import (2)** — `import_items_csv`, `import_customers_csv` (per-row report,
-  1,000-row cap). `dry_run` **defaults to true**: a call with no `dry_run`
-  only reports what would happen; pass `dry_run: false` explicitly to write.
+- **Import (2)** — `import_items_csv`, `import_customers_csv` (per-row report).
+  **Limits:** at most **1,000 rows** are processed per call; extra rows are
+  not imported and the result flags the truncation with a note — split a
+  larger file into chunks of 1,000 rows and import each chunk. Each call is
+  also subject to the per-token rate limit below, so pace large imports.
+  `dry_run` **defaults to true**: a call with no `dry_run`
+  only reports what would happen; pass `dry_run: false` explicitly to write
+  (writing imports go through the destructive preview/confirm flow).
   Note item import **sets** stock to the file's count rather than adding to it.
   The item `unit` column (`unit`/`uom`/`ယူနစ်`) is saved — matched
   case-insensitively and created if new; an empty cell keeps an existing
@@ -259,31 +302,94 @@ CUSTOMER ones, so people who owe credit are findable there.
 
 The flag for including inactive rows is `include_inactive` (default false)
 everywhere; the camelCase `includeInactive` is accepted as an alias where it
-was used before (e.g. `export_items_csv`, whose default is still true).
+was used before (e.g. `export_items_csv`, whose default is still true). The
+same aliasing applies to `customer_id`/`customerId`, `item_id`/`itemId`,
+`supplier_id`/`supplierId`, `payment_status`/`paymentStatus` and
+`imei`/`serial`. Passing **both** spellings with **different** values is an
+error (`ALIAS_CONFLICT`) rather than silently preferring one — pass only one
+spelling. Both spellings with the same value is accepted.
+
+Money-amount arguments that must be positive declare
+`"exclusiveMinimum": 0` in their JSON Schema (and reject `0`/negative values
+server-side), so clients can validate before calling.
 
 ### Write safety: idempotency and confirmation
 
-- **Idempotency:** `create_sale` requires `clientRef`. Other writes accept an
-  optional `clientRef`: repeating a call with the same `clientRef` returns
-  the original result with `idempotent: true` instead of writing twice. Use a
-  fresh `clientRef` (e.g. a UUID) per distinct operation — reusing one for a
-  different operation returns the first operation's result.
-- **Confirmation gates:** destructive tools (`wallet_adjust`, `cancel_sale`,
-  `wallet_transfer`, `adjust_stock`, and the imports when they actually
-  write) require `"confirm": true` after explaining the change to the user,
-  unless the token has `admin`.
-- Every write is audit-logged as `mcp.<tool>` and can be read back with
-  `list_audit_logs`.
+- **Idempotency (all writes):** every write tool accepts a `clientRef`
+  idempotency key (`create_sale` requires one). Repeating a call with the
+  same `clientRef` returns the original result with `idempotent: true`
+  instead of writing twice, so a retry after a timeout or network drop is
+  always safe. Use a fresh `clientRef` (e.g. a UUID) per distinct operation —
+  reusing one for a different operation returns the first operation's result.
+  Send `clientRef` on **every** write, not just sales.
+- **Destructive preview + confirm:** destructive tools (`wallet_adjust`,
+  `cancel_sale`, `wallet_transfer`, `adjust_stock`) require confirmation for
+  **every** token, `admin` included. The safe flow is two steps:
+  1. **Preview:** call the tool with its normal arguments plus
+     `"preview": true`. Nothing is written; the result describes exactly
+     what would change and carries a `confirmToken` bound to that tool,
+     business and argument set, valid for **5 minutes**.
+  2. **Confirm:** after explaining the preview to the user and getting their
+     go-ahead, repeat the same call with the same arguments (without
+     `preview`) plus `"confirmToken": "<token from the preview>"`. Where the
+     tool requires a `"reason"` (`adjust_stock`, `wallet_adjust`,
+     `cancel_sale`), include the human-readable reason in both calls — it is
+     written to the audit log / stock movement. The change is applied only
+     then. (Passing `"confirm": true` instead of a `confirmToken` also
+     executes, for clients that already confirmed with the user out of band;
+     the preview flow is preferred because it shows the exact effect first.)
+  A `confirmToken` does not work with different arguments or after it
+  expires — if it is rejected, start again from the preview step. Never
+  confirm a destructive change the user has not seen.
+- Every write is audit-logged as `mcp.<tool>` (with the `reason` for
+  destructive ones) and can be read back with `list_audit_logs`.
 
 ### Errors
 
-A tool that fails for a known reason returns a plain message (e.g. "Give id
-or code (SKU/barcode)"). An unexpected failure returns the error name, a
-Prisma error code when there is one (e.g. `[P2022]`), and the message with
-secrets/tokens/passwords redacted and stack traces removed — enough to see
-*why* it failed without leaking credentials. The full error is logged
-server-side. The Bot API returns the same sanitized detail in its
+Tool failures are **structured**: the result has `isError: true`, a text
+message a model can read and act on, and a machine-readable error object in
+`structuredContent` of the shape:
+
+```json
+{ "error": { "code": "NOT_FOUND", "message": "BRANCH_NOT_FOUND: branchId \"…\" does not exist in this shop; call the branches tool for valid branch ids", "retryable": false, "requestId": "…" } }
+```
+
+`code` is stable — branch on it, not on the message text. `field` names the
+offending argument when there is one, `retryable` says whether repeating the
+same call later may succeed, and `requestId` correlates with the
+`x-request-id` response header and server logs. Some messages also start
+with a more specific marker (e.g. `BRANCH_NOT_FOUND`, `ALIAS_CONFLICT`) for
+clients that only read text. Codes include:
+
+| Code                | Meaning / what to do                                             |
+| ------------------- | ---------------------------------------------------------------- |
+| `NOT_FOUND` (message `BRANCH_NOT_FOUND: …`) | `branchId` is malformed or no such branch in this shop — call `branches` for valid ids |
+| `BRANCH_NOT_ALLOWED` (message `BRANCH_FORBIDDEN: …`) | The branch exists but is outside this token's allowed branches — call `whoami` to see the allowed set |
+| `CONFLICT` (message `ALIAS_CONFLICT: …`) | Both spellings of an aliased argument were passed with different values — pass one |
+| `VALIDATION_ERROR`  | Arguments failed schema validation (missing/invalid fields)      |
+| `SCOPE_REQUIRED`    | Token lacks the scope this tool needs (details name the accepted scopes) |
+| `CONFIRMATION_REQUIRED` | Destructive tool called without confirmation — do the preview step first |
+| `RATE_LIMITED`      | Too many requests for this token — wait for `Retry-After`        |
+
+A tool that fails for another known reason returns a plain message (e.g.
+"Give id or code (SKU/barcode)"). An unexpected failure returns the error
+name, a Prisma error code when there is one (e.g. `[P2022]`), and the
+message with secrets/tokens/passwords redacted and stack traces removed —
+enough to see *why* it failed without leaking credentials. The full error is
+logged server-side. The Bot API returns the same sanitized detail in its
 `error.message` with status 500.
+
+### Branch errors
+
+Every tool that takes a `branchId` argument validates it the same way,
+before running: a malformed id, or an id that is not a branch of this shop,
+fails with a `BRANCH_NOT_FOUND` message (structured code `NOT_FOUND`); a
+real branch of the shop that the token is not allowed to touch fails with a
+`BRANCH_FORBIDDEN` message (structured code `BRANCH_NOT_ALLOWED`). (Previously an unknown
+`branchId` silently returned empty results.) Omitting `branchId` is always
+fine — the token's branch scope then applies (all branches when the token
+has none picked). Contacts and other branch-null records remain visible to
+branch-limited tokens, as described under "Contacts and branches".
 
 Money amounts in tool arguments and results are in **currency units** (e.g. MMK kyat), not minor units, unless a tool's description
 says otherwise — e.g. `1500` is 1,500 kyat.
@@ -332,6 +438,10 @@ token; only give `sale` to a bot that really rings up sales.
 - Revoke instantly in Settings; the card also shows when each token was last used,
   so a token used when you did not expect it stands out.
 - Rate limit: 120 requests per minute per token (`429` beyond that).
+  Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and
+  `RateLimit-Reset` (seconds until the window resets) headers so clients can
+  pace themselves; a `429` also carries `Retry-After` (seconds to wait
+  before retrying).
 - Every token is bound to one business; there is no cross-shop access. Token
   creation and revocation are written to the audit log.
 - Prefer an expiry (30/90/365 days) for tokens you hand to other people or tools,
@@ -348,9 +458,22 @@ token; only give `sale` to a bot that really rings up sales.
   `prisma/schema.prisma`.
 - Protocol versions negotiated: `2025-11-25`, `2025-06-18`, `2025-03-26`,
   `2024-11-05`. Methods: `initialize`, `ping`, `tools/list` (cursor pagination),
-  `tools/call`, `prompts/list` (empty), `resources/list` (empty); notifications get
-  `202` with no body; batches are accepted; `Mcp-Session-Id` is issued on
-  `initialize` and accepted statelessly thereafter.
+  `tools/call`, `prompts/list`, `prompts/get`, `resources/list`,
+  `resources/templates/list`, `resources/read`; notifications get `202` with
+  no body; batches are accepted. **Prompts and resources** are advertised
+  through those list methods (filtered by the token's scopes, like tools) —
+  clients should discover them at connect time rather than hard-coding names.
+- **Stateless sessions:** the server keeps no per-session state. `initialize`
+  issues an `Mcp-Session-Id` for clients that track one, and any session id a
+  client sends back is accepted as-is; calls also work with no session id at
+  all (e.g. Grok/xAI remote MCP). `DELETE` ends a session and always answers
+  `204` once authenticated — there is nothing server-side to tear down, and
+  the token itself stays valid until it expires or is revoked.
+- **SSE heartbeat:** `GET` with `Accept: text/event-stream` opens a
+  server-sent-events stream. The server sends no notifications of its own, so
+  the stream carries only a `: connected` comment followed by `: heartbeat`
+  comments every 15 seconds to keep strict clients and proxies from timing
+  the connection out. POST answers are always plain JSON, never SSE-only.
 - OAuth: discovery at `/.well-known/oauth-protected-resource[/api/mcp]` and
   `/.well-known/oauth-authorization-server`; dynamic client registration
   `/oauth/register`; authorization code + PKCE (S256) at `/oauth/authorize`
@@ -359,4 +482,6 @@ token; only give `sale` to a bot that really rings up sales.
   either. Codes are single-use (5 min); only SHA-256 hashes are stored; grants
   are audit-logged. Models: `McpOAuthClient`, `McpOAuthCode`, `McpOAuthRefresh`.
 - Tests: `tests/mcpServer.test.ts`, `tests/mcpOauth.test.ts`,
-  `tests/mcpReview.test.ts` (error sanitization, extra tools, pagination).
+  `tests/mcpReview.test.ts` (error sanitization, extra tools, pagination),
+  `tests/mcpAuditC.test.ts` (branch validation, alias conflicts, read-tool
+  annotations).

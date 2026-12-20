@@ -80,20 +80,20 @@ describe("mcp server dispatch", () => {
     expect(newer?.result?.protocolVersion).toBe("2025-11-25");
   });
 
-  it("answers ping, empty prompts/resources, and stays silent on notifications", async () => {
+  it("answers ping, prompts/resources, and stays silent on notifications", async () => {
     expect((await call(ctx(["read"]), { jsonrpc: "2.0", id: 1, method: "ping" }))?.result).toEqual({});
-    expect((await call(ctx(["read"]), { jsonrpc: "2.0", id: 2, method: "prompts/list" }))?.result?.prompts).toEqual([]);
-    expect((await call(ctx(["read"]), { jsonrpc: "2.0", id: 3, method: "resources/list" }))?.result?.resources).toEqual([]);
+    expect((await call(ctx(["read"]), { jsonrpc: "2.0", id: 2, method: "prompts/list" }))?.result?.prompts?.length).toBeGreaterThan(0);
+    expect((await call(ctx(["read"]), { jsonrpc: "2.0", id: 3, method: "resources/list" }))?.result?.resources?.length).toBeGreaterThan(0);
     expect(await call(ctx(["read"]), { jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull();
   });
 
   it("lists only the tools the token's scopes allow", async () => {
     const read = await call(ctx(["read"]), { jsonrpc: "2.0", id: 1, method: "tools/list" });
-    expect(read?.result?.tools?.map((t) => t.name)).toEqual(["list_items"]);
-    expect(read?.result?.tools?.[0].inputSchema.type).toBe("object");
+    expect(read?.result?.tools?.map((t) => t.name)).toEqual(["whoami", "list_items"]);
+    expect(read?.result?.tools?.[1].inputSchema.type).toBe("object");
 
     const admin = await call(ctx(["admin"]), { jsonrpc: "2.0", id: 1, method: "tools/list" });
-    expect(admin?.result?.tools).toHaveLength(3);
+    expect(admin?.result?.tools).toHaveLength(4);
   });
 
   it("runs a tool and returns text plus structuredContent, BigInt as string", async () => {
@@ -116,7 +116,7 @@ describe("mcp server dispatch", () => {
     expect(res?.result?.content?.[0]?.text ?? "").toContain('"sale" scope');
   });
 
-  it("gates destructive tools behind confirm or admin", async () => {
+  it("gates destructive tools behind confirm, admin included", async () => {
     const denied = await call(ctx(["write"]), {
       jsonrpc: "2.0", id: 1, method: "tools/call",
       params: { name: "delete_item", arguments: { id: "i1" } },
@@ -134,13 +134,13 @@ describe("mcp server dispatch", () => {
       jsonrpc: "2.0", id: 3, method: "tools/call",
       params: { name: "delete_item", arguments: { id: "i2" } },
     });
-    expect(admin?.result?.structuredContent).toEqual({ deleted: "i2" });
+    expect(admin?.result?.isError).toBe(true);
   });
 
   it("turns McpToolError and bad arguments into isError results", async () => {
     const notFound = await call(ctx(["admin"]), {
       jsonrpc: "2.0", id: 1, method: "tools/call",
-      params: { name: "delete_item", arguments: { id: "missing" } },
+      params: { name: "delete_item", arguments: { id: "missing", confirm: true } },
     });
     expect(notFound?.result?.isError).toBe(true);
     expect(notFound?.result?.content?.[0]?.text ?? "").toBe("Item not found");

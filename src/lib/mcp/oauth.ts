@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { MCP_SCOPES, type McpScope } from "./types";
+import { MCP_ALL_SCOPES, MCP_SCOPES, type McpAnyScope, type McpScope } from "./types";
 
 /**
  * OAuth 2.1 authorization-server helpers for the MCP endpoint (/api/mcp).
@@ -24,7 +24,7 @@ export type OAuthTokenEndpointAuthMethod =
   (typeof OAUTH_TOKEN_ENDPOINT_AUTH_METHODS)[number];
 
 /** Every MCP scope, as advertised in the discovery metadata. */
-export const OAUTH_SCOPES_SUPPORTED: McpScope[] = [...MCP_SCOPES];
+export const OAUTH_SCOPES_SUPPORTED: McpAnyScope[] = [...MCP_ALL_SCOPES];
 
 function stripTrailingSlashes(origin: string): string {
   return origin.replace(/\/+$/, "");
@@ -66,13 +66,13 @@ export function authorizationServerMetadata(origin: string) {
  */
 export function parseOAuthScopes(
   value: string | null | undefined
-): McpScope[] | null {
+): McpAnyScope[] | null {
   if (value === null || value === undefined) return [];
   const tokens = value.split(/\s+/).filter(Boolean);
-  const scopes: McpScope[] = [];
+  const scopes: McpAnyScope[] = [];
   for (const token of tokens) {
-    if (!(MCP_SCOPES as readonly string[]).includes(token)) return null;
-    if (!scopes.includes(token as McpScope)) scopes.push(token as McpScope);
+    if (!(MCP_ALL_SCOPES as readonly string[]).includes(token)) return null;
+    if (!scopes.includes(token as McpAnyScope)) scopes.push(token as McpAnyScope);
   }
   return scopes;
 }

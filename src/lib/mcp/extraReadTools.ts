@@ -10,6 +10,7 @@ import {
   type McpContext,
   type McpToolDef,
 } from "./types";
+import { assertNoAliasConflict, validateBranchArg } from "./readTools";
 
 /**
  * Extra read-only MCP tools for app areas the original registry did not cover:
@@ -99,7 +100,7 @@ const jOffset = {
   default: 0,
   description: "Rows to skip; pass the previous result's nextOffset to page through",
 };
-const jBranch = jStr("Branch id to limit to (must be within this token's branches)");
+const jBranch = jStr("Branch id to limit to (must exist in this shop and be within this token's branches; otherwise BRANCH_NOT_FOUND / BRANCH_FORBIDDEN)");
 const jDate = (description: string) => ({
   type: "string",
   pattern: "^\\d{4}-\\d{2}-\\d{2}$",
@@ -143,7 +144,21 @@ function tool<S extends z.ZodType>(def: {
   schema: S;
   run: (ctx: McpContext, args: z.infer<S>) => Promise<unknown>;
 }): McpToolDef {
-  return { ...def, scope: "read" } as McpToolDef;
+  const { run, ...rest } = def;
+  return {
+    ...rest,
+    scope: "read",
+    // Read-only and safe to retry (server maps this to idempotentHint).
+    idempotent: true,
+    run: async (ctx: McpContext, args: z.infer<S>) => {
+      const a = (args ?? {}) as Record<string, unknown>;
+      assertNoAliasConflict(a);
+      // Same branch validation as readTools: BRANCH_NOT_FOUND for a
+      // malformed/unknown branchId, BRANCH_FORBIDDEN outside token scope.
+      if (typeof a.branchId === "string") await validateBranchArg(ctx, a.branchId);
+      return run(ctx, args);
+    },
+  } as McpToolDef;
 }
 
 async function branchNames(businessId: string): Promise<Map<string, string>> {

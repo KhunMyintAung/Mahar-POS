@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateMcp } from "@/lib/mcp/auth";
-import { handleMcpRequest, MCP_SERVER_INFO } from "@/lib/mcp/server";
+import { authenticateMcp, MCP_RATE_LIMIT, rateLimitHeaders, type McpRateLimitStatus } from "@/lib/mcp/auth";
+import { handleMcpRequest, isSupportedProtocolVersion, MCP_PROTOCOL_VERSIONS, MCP_SERVER_INFO } from "@/lib/mcp/server";
+import { structuredError, type McpErrorCode } from "@/lib/mcp/errors";
 import type { McpContext } from "@/lib/mcp/types";
 import { inShopZone } from "@/lib/shopZone";
 import { clientIp } from "@/lib/client-ip";
@@ -9,17 +10,45 @@ import { clientIp } from "@/lib/client-ip";
  *  token created in Settings. No session cookie is read here — the token alone
  *  decides the business, scopes and branches. The server itself is stateless:
  *  initialize issues an Mcp-Session-Id for clients that track one, and any
- *  session id a client sends back is accepted as-is. GET with an SSE Accept
- *  opens a heartbeat stream; DELETE ends a session. See docs/MCP.md. */
+ *  session id a client sends back (or none) is accepted as-is. GET with an SSE
+ *  Accept opens a heartbeat stream; DELETE ends a session. Every response is
+ *  Cache-Control: no-store, carries x-request-id, and (once a token is known)
+ *  RateLimit-Limit/-Remaining/-Reset. See docs/MCP.md. */
 
 export const dynamic = "force-dynamic";
 
 const ALLOW = "POST, GET, DELETE";
 
-function rpcErrorResponse(status: number, code: number, message: string, headers?: Record<string, string>) {
+/** Headers every MCP response carries, whatever the outcome. */
+function baseHeaders(requestId: string, rateLimit?: McpRateLimitStatus): Record<string, string> {
+  return {
+    "cache-control": "no-store",
+    "x-request-id": requestId,
+    // Before auth there is no per-token state; still advertise the limit.
+    ...(rateLimit ? rateLimitHeaders(rateLimit) : { "ratelimit-limit": String(MCP_RATE_LIMIT) }),
+  };
+}
+
+function rpcErrorResponse(
+  status: number,
+  code: number,
+  message: string,
+  requestId: string,
+  options?: {
+    errorCode?: McpErrorCode;
+    headers?: Record<string, string>;
+    rateLimit?: McpRateLimitStatus;
+    retryable?: boolean;
+    details?: Record<string, unknown>;
+  }
+) {
+  const error = structuredError(options?.errorCode ?? "INVALID_REQUEST", message, requestId, {
+    retryable: options?.retryable,
+    details: options?.details,
+  });
   return NextResponse.json(
-    { jsonrpc: "2.0", id: null, error: { code, message } },
-    { status, headers }
+    { jsonrpc: "2.0", id: null, error: { code, message, data: { error } } },
+    { status, headers: { ...baseHeaders(requestId, options?.rateLimit), ...options?.headers } }
   );
 }
 
@@ -41,29 +70,53 @@ function firstHeaderValue(value: string | null): string | null {
 
 /** DNS-rebinding guard: a browser Origin, when present, must name this host.
  *  Non-browser MCP clients send no Origin and pass through. */
-function checkOrigin(req: NextRequest): NextResponse | null {
+function checkOrigin(req: NextRequest, requestId: string): NextResponse | null {
   const origin = req.headers.get("origin");
   if (!origin) return null;
   let originHost: string;
   try {
     originHost = new URL(origin).host.toLowerCase();
   } catch {
-    return rpcErrorResponse(403, -32000, "Forbidden: unrecognized Origin header");
+    return rpcErrorResponse(403, -32000, "Forbidden: unrecognized Origin header", requestId, {
+      errorCode: "FORBIDDEN",
+    });
   }
   const hosts = [req.headers.get("host"), firstHeaderValue(req.headers.get("x-forwarded-host"))]
     .filter((h): h is string => Boolean(h))
     .map((h) => h.trim().toLowerCase());
   if (!hosts.length) hosts.push(req.nextUrl.host.toLowerCase());
   if (!hosts.includes(originHost)) {
-    return rpcErrorResponse(403, -32000, "Forbidden: Origin does not match Host");
+    return rpcErrorResponse(403, -32000, "Forbidden: Origin does not match Host", requestId, {
+      errorCode: "FORBIDDEN",
+    });
   }
   return null;
 }
 
-/** MCP-Protocol-Version headers are accepted whatever the revision: this
- *  server is stateless JSON-RPC, initialize negotiates down to a supported
- *  version, and rejecting unknown future revisions would break new clients
- *  (Grok/xAI, Muse, …) before we list their version. */
+/** MCP-Protocol-Version, when sent, must name a revision this server speaks;
+ *  anything else is a 400 JSON-RPC error (per the Streamable HTTP spec) rather
+ *  than silently answering in a dialect the client did not ask for. Clients
+ *  that send no header (older/simple ones) pass through — initialize still
+ *  negotiates the version in-band. */
+function checkProtocolVersion(req: NextRequest, requestId: string): NextResponse | null {
+  const version = req.headers.get("mcp-protocol-version")?.trim();
+  if (!version || isSupportedProtocolVersion(version)) return null;
+  return rpcErrorResponse(
+    400,
+    -32600,
+    `Unsupported MCP-Protocol-Version: ${version}. Supported: ${MCP_PROTOCOL_VERSIONS.join(", ")}`,
+    requestId,
+    {
+      errorCode: "INVALID_REQUEST",
+      details: { protocolVersion: version, supported: [...MCP_PROTOCOL_VERSIONS] },
+    }
+  );
+}
+
+/** Guards that run before auth, in order. */
+function checkPreAuth(req: NextRequest, requestId: string): NextResponse | null {
+  return checkOrigin(req, requestId) ?? checkProtocolVersion(req, requestId);
+}
 
 /** Media types the Accept header allows, or null when it is absent (simple
  *  clients that send no Accept are let through). q=0 means "not acceptable". */
@@ -88,33 +141,46 @@ function accepts(types: string[], target: string): boolean {
 /** POST answers are plain JSON (never SSE-only), so a client that accepts
  *  JSON alone — Grok/xAI remote MCP tools do — works; the spec's
  *  json+SSE Accept works too. Only an Accept that allows neither is a 406. */
-function checkPostAccept(req: NextRequest): NextResponse | null {
+function checkPostAccept(req: NextRequest, requestId: string): NextResponse | null {
   const types = acceptedTypes(req);
   if (!types) return null;
   if (accepts(types, "application/json") || accepts(types, "text/event-stream")) return null;
   return rpcErrorResponse(
     406,
     -32000,
-    "Not Acceptable: Accept must include application/json (answers are JSON) or text/event-stream"
+    "Not Acceptable: Accept must include application/json (answers are JSON) or text/event-stream",
+    requestId
   );
 }
 
-type AuthOutcome = { ctx: McpContext } | { response: NextResponse };
+type AuthOutcome =
+  | { ctx: McpContext; rateLimit: McpRateLimitStatus }
+  | { response: NextResponse };
 
 /** Bearer mcp_ token auth, including the per-token rate limit in authenticateMcp. */
-async function authenticate(req: NextRequest): Promise<AuthOutcome> {
+async function authenticate(req: NextRequest, requestId: string): Promise<AuthOutcome> {
   const auth = await authenticateMcp(req.headers, {
     ip: clientIp(req.headers),
     userAgent: req.headers.get("user-agent") ?? undefined,
   });
-  if (auth.ok) return { ctx: auth.ctx };
+  if (auth.ok) return { ctx: auth.ctx, rateLimit: auth.rateLimit };
   if (auth.status === 429) {
-    return { response: rpcErrorResponse(429, -32002, auth.message, { "retry-after": "60" }) };
+    return {
+      response: rpcErrorResponse(429, -32002, auth.message, requestId, {
+        errorCode: "RATE_LIMITED",
+        retryable: true,
+        rateLimit: auth.rateLimit,
+        headers: { "retry-after": String(auth.rateLimit?.retryAfterSeconds ?? 60) },
+      }),
+    };
   }
   return {
-    response: rpcErrorResponse(401, -32001, auth.message, {
-      "www-authenticate":
-        `Bearer resource_metadata="${publicOrigin(req)}/.well-known/oauth-protected-resource/api/mcp", scope="read"`,
+    response: rpcErrorResponse(401, -32001, auth.message, requestId, {
+      errorCode: "AUTHENTICATION_REQUIRED",
+      headers: {
+        "www-authenticate":
+          `Bearer resource_metadata="${publicOrigin(req)}/.well-known/oauth-protected-resource/api/mcp", scope="read"`,
+      },
     }),
   };
 }
@@ -132,26 +198,40 @@ function containsInitialize(body: unknown): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  const rejected = checkOrigin(req) ?? checkPostAccept(req);
+  const requestId = crypto.randomUUID();
+  const rejected = checkPreAuth(req, requestId) ?? checkPostAccept(req, requestId);
   if (rejected) return rejected;
-  const auth = await authenticate(req);
+  const auth = await authenticate(req, requestId);
   if ("response" in auth) return auth.response;
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return rpcErrorResponse(400, -32700, "Parse error: body must be JSON");
+    return rpcErrorResponse(400, -32700, "Parse error: body must be JSON", requestId, {
+      rateLimit: auth.rateLimit,
+    });
   }
   try {
     // In the shop's own time zone, like withAuth, so "today" is that shop's today.
-    const response = await inShopZone(auth.ctx.businessId, () => handleMcpRequest(auth.ctx, body));
-    const headers: Record<string, string> = {};
+    const response = await inShopZone(auth.ctx.businessId, () =>
+      handleMcpRequest(auth.ctx, body, undefined, { requestId })
+    );
+    const headers = baseHeaders(requestId, auth.rateLimit);
+    // Stateless, but issue a session id on initialize for clients that track
+    // one, and echo the client's own id back when it sends one.
     if (containsInitialize(body)) headers["mcp-session-id"] = crypto.randomUUID();
+    else {
+      const sessionId = req.headers.get("mcp-session-id");
+      if (sessionId) headers["mcp-session-id"] = sessionId;
+    }
     if (response === null) return new NextResponse(null, { status: 202, headers });
     return NextResponse.json(response, { headers });
   } catch (e) {
     console.error("[mcp]", e);
-    return rpcErrorResponse(500, -32603, "Internal error");
+    return rpcErrorResponse(500, -32603, "Internal error", requestId, {
+      errorCode: "INTERNAL_ERROR",
+      rateLimit: auth.rateLimit,
+    });
   }
 }
 
@@ -159,7 +239,8 @@ export async function POST(req: NextRequest) {
  *  the stream is heartbeats only, keeping strict clients that open it happy.
  *  A plain GET (browser, health check) gets a 405 explaining the endpoint. */
 export async function GET(req: NextRequest) {
-  const rejected = checkOrigin(req);
+  const requestId = crypto.randomUUID();
+  const rejected = checkPreAuth(req, requestId);
   if (rejected) return rejected;
   const types = acceptedTypes(req);
   if (!types || !accepts(types, "text/event-stream")) {
@@ -167,10 +248,11 @@ export async function GET(req: NextRequest) {
       405,
       -32000,
       `${MCP_SERVER_INFO.title} MCP server: POST JSON-RPC 2.0 with Authorization: Bearer mcp_... (create a token in Settings)`,
-      { allow: ALLOW }
+      requestId,
+      { headers: { allow: ALLOW } }
     );
   }
-  const auth = await authenticate(req);
+  const auth = await authenticate(req, requestId);
   if ("response" in auth) return auth.response;
 
   const encoder = new TextEncoder();
@@ -204,8 +286,8 @@ export async function GET(req: NextRequest) {
     },
   });
   const headers: Record<string, string> = {
+    ...baseHeaders(requestId, auth.rateLimit),
     "content-type": "text/event-stream",
-    "cache-control": "no-cache, no-transform",
     connection: "keep-alive",
     "x-accel-buffering": "no",
   };
@@ -218,9 +300,10 @@ export async function GET(req: NextRequest) {
 /** Session termination. Stateless, so there is nothing to tear down; any
  *  Mcp-Session-Id is accepted and the answer is always 204 once authed. */
 export async function DELETE(req: NextRequest) {
-  const rejected = checkOrigin(req);
+  const requestId = crypto.randomUUID();
+  const rejected = checkPreAuth(req, requestId);
   if (rejected) return rejected;
-  const auth = await authenticate(req);
+  const auth = await authenticate(req, requestId);
   if ("response" in auth) return auth.response;
-  return new NextResponse(null, { status: 204 });
+  return new NextResponse(null, { status: 204, headers: baseHeaders(requestId, auth.rateLimit) });
 }

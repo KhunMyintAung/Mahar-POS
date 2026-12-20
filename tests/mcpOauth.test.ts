@@ -85,7 +85,7 @@ describe("mcp protocol compatibility", () => {
     const page2 = (await handleMcpRequest(ctx, {
       jsonrpc: "2.0", id: 2, method: "tools/list", params: { cursor: page1.result.nextCursor },
     }, many)) as { result: { tools: unknown[]; nextCursor?: string } };
-    expect(page2.result.tools).toHaveLength(10);
+    expect(page2.result.tools).toHaveLength(11);
     expect(page2.result.nextCursor).toBeUndefined();
     const bad = (await handleMcpRequest(ctx, {
       jsonrpc: "2.0", id: 3, method: "tools/list", params: { cursor: "!!bogus!!" },

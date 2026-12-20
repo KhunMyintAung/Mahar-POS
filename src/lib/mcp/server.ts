@@ -1,15 +1,48 @@
+import { randomUUID } from "node:crypto";
 import { ZodError } from "zod";
-import { hasScope, McpToolError, safeErrorDetail, type McpContext, type McpToolDef } from "./types";
+import {
+  effectiveFineScopes,
+  hasScope,
+  hasToolScope,
+  McpToolError,
+  type McpContext,
+  type McpFineScope,
+  type McpToolDef,
+} from "./types";
+import {
+  classifyMcpError,
+  confirmationRequiredError,
+  scopeRequiredError,
+  structuredError,
+  toolErrorResult,
+  validationError,
+  type McpStructuredError,
+} from "./errors";
+import { getMcpPrompt, listMcpPrompts, MCP_PROMPTS, MCP_RESOURCES, readMcpResource } from "./prompts";
+
+export { MCP_PROMPTS, MCP_RESOURCES } from "./prompts";
+export type { McpStructuredError } from "./errors";
 
 /** The MCP server core: JSON-RPC 2.0 dispatch for the Streamable HTTP transport at
  *  POST /api/mcp. Pure apart from running the tools, so tests pass their own registry.
  *  The real registry (readTools + writeTools) is loaded lazily so importing this file
- *  never pulls in the whole service layer. */
+ *  never pulls in the whole service layer.
+ *
+ *  Stateless sessions: initialize issues an Mcp-Session-Id at the route layer,
+ *  but dispatch keeps no session state and accepts any or no session id.
+ *  Every tool failure is an isError result with structuredContent.error
+ *  { code, message, field?, retryable, requestId } (see errors.ts), and every
+ *  JSON-RPC error carries the same object in error.data.error. */
 
 /** Supported protocol revisions, newest first. initialize echoes the client's
- *  version when it is one of these and otherwise answers with the latest. */
+ *  version when it is one of these and otherwise answers with the latest. The
+ *  route rejects an MCP-Protocol-Version header outside this list with 400. */
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 export const MCP_SERVER_INFO = { name: "mahar-pos", title: "Mahar POS", version: "1.0.0" };
+
+export function isSupportedProtocolVersion(value: string): boolean {
+  return (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(value);
+}
 
 let registry: Promise<McpToolDef[]> | null = null;
 
@@ -22,6 +55,175 @@ export function getMcpTools(): Promise<McpToolDef[]> {
   ]).then(([read, extra, write]) => [...read.readTools, ...extra.extraReadTools, ...write.writeTools]);
   return registry;
 }
+
+// --- Fine-scope mapping ----------------------------------------------------
+
+/** Explicit fine scope per tool name, for names whose category is ambiguous.
+ *  Everything else is mapped by category patterns in fineScopeForTool. */
+export const TOOL_FINE_SCOPES: Record<string, McpFineScope> = {
+  branches: "pos:read",
+  dashboard_summary: "reports:read",
+  reports_summary: "reports:read",
+  daily_close_status: "reports:read",
+  export_report_csv: "reports:read",
+  best_selling_items: "pos:read",
+  sale_detail: "pos:read",
+  sales_history: "pos:read",
+  export_sales_csv: "pos:read",
+  list_trade_ins: "pos:read",
+  credit_balances: "customers:read",
+  list_credit_records: "customers:read",
+  collect_credit: "customers:write",
+  list_audit_logs: "audit:read",
+  lookup_imei: "inventory:read",
+  purchase_detail: "inventory:read",
+  list_purchases: "inventory:read",
+  purchase_create: "inventory:write",
+  pay_supplier: "finance:write",
+  list_payables: "finance:read",
+  list_pawns: "finance:read",
+  money_service_summary: "finance:read",
+  biller_balances: "finance:read",
+  biller_audit: "finance:read",
+  biller_topup: "finance:write",
+  partner_jobs: "partners:read",
+  partner_job_update: "partners:write",
+  payroll_summary: "hr:read",
+  attendance_summary: "hr:read",
+  staff_list: "hr:read",
+};
+
+const CATEGORY_PATTERNS: [RegExp, string][] = [
+  [/customer|credit/, "customers"],
+  [/repair|part_order/, "repairs"],
+  [/supplier/, "suppliers"],
+  [/staff|payroll|attendance|employee/, "hr"],
+  [/wallet|income|expense|biller|pawn|payable|money/, "finance"],
+  [/item|stock|categor|purchase|imei/, "inventory"],
+  [/sale|trade_in|branch/, "pos"],
+  [/report|dashboard|daily_close/, "reports"],
+  [/partner/, "partners"],
+  [/audit/, "audit"],
+];
+
+/** The fine scope that, on its own, also unlocks this tool: the tool's own
+ *  `fineScope` when declared (null = coarse/admin only), else TOOL_FINE_SCOPES,
+ *  else a category pattern over the name with :read for read/export tools and
+ *  :write for write/sale/import tools. Undefined when no category matches —
+ *  such tools stay coarse-scope only rather than guessing a grant. */
+export function fineScopeForTool(tool: {
+  name: string;
+  scope: McpToolDef["scope"];
+  fineScope?: McpFineScope | null;
+}): McpFineScope | undefined {
+  if (tool.fineScope !== undefined) return tool.fineScope ?? undefined;
+  const explicit = TOOL_FINE_SCOPES[tool.name];
+  if (explicit) return explicit;
+  const category = CATEGORY_PATTERNS.find(([re]) => re.test(tool.name))?.[1];
+  if (!category) return undefined;
+  const action = tool.scope === "read" || tool.scope === "export" ? "read" : "write";
+  const candidate = `${category}:${action}`;
+  // reports/audit have no :write fine scope; a write tool in those categories
+  // (none today) stays coarse-only instead of inventing a scope string.
+  return candidate === "reports:write" || candidate === "audit:write"
+    ? undefined
+    : (candidate as McpFineScope);
+}
+
+/** May this token run this tool (coarse scope OR mapped fine scope OR admin)? */
+export function canRunTool(ctx: McpContext, tool: McpToolDef): boolean {
+  return hasToolScope(ctx.scopes, { scope: tool.scope, fineScope: fineScopeForTool(tool) });
+}
+
+// --- Annotations -----------------------------------------------------------
+
+const READ_ONLY_NAME =
+  /^(list_|get_|search_|lookup_|check_)|(_summary|_history|_balances|_levels|_detail|_status)$|^(dashboard_|reports_|branches$|whoami$|partner_jobs$|best_selling_|stock_levels$|credit_balances$|daily_close_status$)/;
+
+/** tools/list annotations. Read-only when the scope is read/export or the name
+ *  is a read shape (list_*, *_summary, …) — export tools only read, despite
+ *  their distinct scope. Idempotent defaults to read-only; a tool may declare
+ *  `idempotent` itself (e.g. clientRef-keyed writes) to override either way. */
+export function toolAnnotations(tool: {
+  name: string;
+  title: string;
+  scope: McpToolDef["scope"];
+  destructive?: boolean;
+  idempotent?: boolean;
+}) {
+  const readOnlyHint =
+    tool.scope === "read" || tool.scope === "export" || READ_ONLY_NAME.test(tool.name);
+  return {
+    title: tool.title,
+    readOnlyHint,
+    destructiveHint: Boolean(tool.destructive),
+    idempotentHint: tool.idempotent ?? readOnlyHint,
+    openWorldHint: false,
+  };
+}
+
+// --- whoami (built-in tool) -------------------------------------------------
+
+/** Built-in identity tool: handled in dispatch, always listed, needs no scope
+ *  (any authenticated token may ask who it is). Exported so docs/UI can show
+ *  the same definition the server advertises. */
+export const whoamiTool = {
+  name: "whoami",
+  title: "Who am I",
+  description:
+    "Identify this MCP token: business, token name, scopes (coarse, fine and effective), " +
+    "allowed branches, server and protocol versions. Call this first when unsure what " +
+    "the token may access. Needs no scope.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  outputSchema: {
+    type: "object",
+    properties: {
+      businessId: { type: "string" },
+      tokenId: { type: "string" },
+      tokenName: { type: "string" },
+      scopes: { type: "array", items: { type: "string" } },
+      coarseScopes: { type: "array", items: { type: "string" } },
+      fineScopes: { type: "array", items: { type: "string" } },
+      effectiveFineScopes: { type: "array", items: { type: "string" } },
+      branchIds: { type: "array", items: { type: "string" } },
+      branchScope: { type: "string", enum: ["all", "restricted"] },
+      server: { type: "object" },
+      protocolVersions: { type: "array", items: { type: "string" } },
+      prompts: { type: "array", items: { type: "string" } },
+      resources: { type: "array", items: { type: "string" } },
+      requestId: { type: "string" },
+    },
+    required: ["businessId", "tokenName", "scopes", "branchIds", "branchScope"],
+  },
+  annotations: {
+    title: "Who am I",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+} as const;
+
+function whoamiResult(ctx: McpContext, requestId: string) {
+  return {
+    businessId: ctx.businessId,
+    tokenId: ctx.tokenId,
+    tokenName: ctx.tokenName,
+    scopes: [...ctx.scopes],
+    coarseScopes: ctx.scopes.filter((s) => !s.includes(":")),
+    fineScopes: ctx.scopes.filter((s) => s.includes(":")),
+    effectiveFineScopes: effectiveFineScopes(ctx.scopes),
+    branchIds: [...ctx.branchIds],
+    branchScope: ctx.branchIds.length ? "restricted" : "all",
+    server: MCP_SERVER_INFO,
+    protocolVersions: [...MCP_PROTOCOL_VERSIONS],
+    prompts: MCP_PROMPTS.map((p) => p.name),
+    resources: MCP_RESOURCES.map((r) => r.uri),
+    requestId,
+  };
+}
+
+// --- JSON-RPC plumbing ------------------------------------------------------
 
 type JsonRpcId = string | number | null;
 
@@ -36,14 +238,8 @@ function result(id: JsonRpcId, value: unknown) {
   return { jsonrpc: "2.0", id, result: value };
 }
 
-function rpcError(id: JsonRpcId, code: number, message: string) {
-  return { jsonrpc: "2.0", id, error: { code, message } };
-}
-
-/** A tool-level failure the model can read and recover from (MCP isError content),
- *  as opposed to a protocol error. */
-function toolError(message: string) {
-  return { content: [{ type: "text", text: message }], isError: true };
+function rpcError(id: JsonRpcId, code: number, error: McpStructuredError) {
+  return { jsonrpc: "2.0", id, error: { code, message: error.message, data: { error } } };
 }
 
 /** Money is BigInt minor units in the database; tools may return it raw. */
@@ -80,65 +276,118 @@ function decodeCursor(cursor: unknown): number | null {
   return Number.isSafeInteger(offset) ? offset : null;
 }
 
-async function callTool(ctx: McpContext, tools: McpToolDef[], params: Record<string, unknown>) {
+async function callTool(
+  ctx: McpContext,
+  tools: McpToolDef[],
+  params: Record<string, unknown>,
+  requestId: string
+) {
   const name = typeof params.name === "string" ? params.name : "";
+  if (name === whoamiTool.name) return toolResult(whoamiResult(ctx, requestId));
   const tool = tools.find((t) => t.name === name);
   if (!tool) return null; // caller turns this into a protocol error
-  if (!hasScope(ctx.scopes, tool.scope)) {
-    return toolError(
-      `This token does not have the "${tool.scope}" scope, which ${tool.name} needs. ` +
-        `Its scopes are: ${ctx.scopes.join(", ") || "(none)"}. Ask the shop owner for a token with that scope.`
+  const fineScope = fineScopeForTool(tool);
+  if (!hasToolScope(ctx.scopes, { scope: tool.scope, fineScope })) {
+    return toolErrorResult(
+      scopeRequiredError({
+        toolName: tool.name,
+        requiredScope: tool.scope,
+        fineScope,
+        currentScopes: ctx.scopes,
+        requestId,
+      })
     );
   }
   const args = (params.arguments ?? {}) as Record<string, unknown>;
-  if (tool.destructive && !hasScope(ctx.scopes, "admin") && args.confirm !== true) {
-    return toolError(
-      `${tool.name} is destructive. Explain to the user what will change, get their agreement, ` +
-        `then call it again with "confirm": true.`
-    );
+  if (tool.destructive && args.confirm !== true && args.preview !== true && typeof args.confirmToken !== "string") {
+    return toolErrorResult(confirmationRequiredError(tool.name, requestId));
   }
   let parsed: unknown;
   try {
     parsed = tool.schema.parse(args);
   } catch (e) {
-    if (e instanceof ZodError) {
-      const issues = e.issues.map((i) => `${i.path.join(".") || "(arguments)"}: ${i.message}`).join("; ");
-      return toolError(`Invalid arguments for ${tool.name}: ${issues}`);
-    }
+    if (e instanceof ZodError) return toolErrorResult(validationError(e, requestId, tool.name));
     console.error(`[mcp] tool ${tool.name} argument validation failed`, e);
-    return toolError(`${tool.name} failed: ${safeErrorDetail(e)}`);
+    return toolErrorResult(classifyMcpError(e, requestId, { toolName: tool.name }));
   }
   try {
     return toolResult(await tool.run(ctx, parsed as never));
   } catch (e) {
-    if (e instanceof McpToolError) return toolError(e.message);
-    console.error(`[mcp] tool ${tool.name} failed`, e);
-    return toolError(`${tool.name} failed: ${safeErrorDetail(e)}`);
+    if (!(e instanceof McpToolError)) console.error(`[mcp] tool ${tool.name} failed`, e);
+    return toolErrorResult(classifyMcpError(e, requestId, { toolName: tool.name }));
   }
+}
+
+function listTools(ctx: McpContext, tools: McpToolDef[], params: Record<string, unknown>, requestId: string, id: JsonRpcId) {
+  const offset = decodeCursor(params.cursor);
+  if (offset === null) {
+    return rpcError(
+      id,
+      -32602,
+      structuredError("VALIDATION_ERROR", "Invalid params: unrecognized cursor", requestId, {
+        field: "cursor",
+      })
+    );
+  }
+  // whoami first, always visible; a registry tool of the same name is shadowed.
+  const visible: Record<string, unknown>[] = [{ ...whoamiTool }];
+  for (const t of tools) {
+    if (t.name === whoamiTool.name || !canRunTool(ctx, t)) continue;
+    const fineScope = fineScopeForTool(t);
+    visible.push({
+      name: t.name,
+      title: t.title,
+      description: t.description,
+      inputSchema: t.inputSchema,
+      // A tool's own outputSchema when it declares one; otherwise the
+      // generic object schema (structuredContent is always a plain
+      // object when present).
+      outputSchema: t.outputSchema ?? { type: "object", additionalProperties: true },
+      annotations: toolAnnotations(t),
+      _meta: { scope: t.scope, ...(fineScope ? { fineScope } : {}) },
+    });
+  }
+  const page = visible.slice(offset, offset + TOOLS_PAGE_SIZE);
+  const out: Record<string, unknown> = { tools: page };
+  if (offset + TOOLS_PAGE_SIZE < visible.length) {
+    out.nextCursor = encodeCursor(offset + TOOLS_PAGE_SIZE);
+  }
+  return result(id, out);
 }
 
 async function handleOne(
   ctx: McpContext,
   tools: McpToolDef[],
-  body: unknown
+  body: unknown,
+  requestId: string
 ): Promise<Record<string, unknown> | null> {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return rpcError(null, -32600, "Invalid Request: expected a JSON-RPC 2.0 object");
+    return rpcError(
+      null,
+      -32600,
+      structuredError("INVALID_REQUEST", "Invalid Request: expected a JSON-RPC 2.0 object", requestId)
+    );
   }
   const req = body as JsonRpcRequest;
   const isNotification = !("id" in req) || req.id === undefined;
   const id: JsonRpcId = isNotification ? null : (req.id ?? null);
   if (typeof req.method !== "string" || !req.method) {
-    return isNotification ? null : rpcError(id, -32600, "Invalid Request: method is required");
+    return isNotification
+      ? null
+      : rpcError(
+          id,
+          -32600,
+          structuredError("INVALID_REQUEST", "Invalid Request: method is required", requestId, {
+            field: "method",
+          })
+        );
   }
   const params = (req.params ?? {}) as Record<string, unknown>;
 
   switch (req.method) {
     case "initialize": {
       const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
-      const protocolVersion = (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(asked)
-        ? asked
-        : MCP_PROTOCOL_VERSIONS[0];
+      const protocolVersion = isSupportedProtocolVersion(asked) ? asked : MCP_PROTOCOL_VERSIONS[0];
       return result(id, {
         protocolVersion,
         capabilities: {
@@ -150,58 +399,102 @@ async function handleOne(
         instructions:
           "Mahar POS shop data. Money amounts in tool arguments and results are in currency units (e.g. MMK kyat), not minor units. " +
           "Tools are limited by this token's scopes and branches; destructive tools need confirm: true. " +
-          "List tools paginate with limit/offset and report total, hasMore and nextOffset.",
+          "List tools paginate with limit/offset and report total, hasMore and nextOffset. " +
+          "This server is stateless: any Mcp-Session-Id (or none) is accepted after initialize; there is no session to resume. " +
+          "Call whoami to see this token's scopes and branches. Tool errors carry structuredContent.error {code, message, field?, retryable, requestId}. " +
+          "Reusable task prompts are available via prompts/list, and the maharpos://guide and maharpos://scopes resources explain the server and its scopes.",
       });
     }
     case "ping":
       return result(id, {});
-    case "tools/list": {
-      const visible = tools.filter((t) => hasScope(ctx.scopes, t.scope));
-      const offset = decodeCursor(params.cursor);
-      if (offset === null) return rpcError(id, -32602, "Invalid params: unrecognized cursor");
-      const page = visible.slice(offset, offset + TOOLS_PAGE_SIZE);
-      const out: Record<string, unknown> = {
-        tools: page.map((t) => ({
-          name: t.name,
-          title: t.title,
-          description: t.description,
-          inputSchema: t.inputSchema,
-          // A tool's own outputSchema when it declares one; otherwise the
-          // generic object schema (structuredContent is always a plain
-          // object when present).
-          outputSchema: t.outputSchema ?? { type: "object", additionalProperties: true },
-          annotations: {
-            title: t.title,
-            readOnlyHint: t.scope === "read",
-            destructiveHint: Boolean(t.destructive),
-            idempotentHint: t.idempotent ?? t.scope === "read",
-            openWorldHint: false,
-          },
-        })),
-      };
-      if (offset + TOOLS_PAGE_SIZE < visible.length) {
-        out.nextCursor = encodeCursor(offset + TOOLS_PAGE_SIZE);
-      }
-      return result(id, out);
-    }
+    case "tools/list":
+      return listTools(ctx, tools, params, requestId, id);
     case "tools/call": {
-      const out = await callTool(ctx, tools, params);
+      const out = await callTool(ctx, tools, params, requestId);
       if (out === null) {
-        return rpcError(id, -32602, `Unknown tool: ${typeof params.name === "string" ? params.name : "(missing name)"}`);
+        const name = typeof params.name === "string" ? params.name : "(missing name)";
+        return rpcError(
+          id,
+          -32602,
+          structuredError("UNKNOWN_TOOL", `Unknown tool: ${name}`, requestId, {
+            field: "name",
+            details: { tool: name },
+          })
+        );
       }
       return result(id, out);
     }
     case "prompts/list":
-      return result(id, { prompts: [] });
+      return result(id, { prompts: listMcpPrompts() });
+    case "prompts/get": {
+      const name = typeof params.name === "string" ? params.name : "";
+      const rawArgs = (params.arguments ?? {}) as Record<string, unknown>;
+      const args: Record<string, string> = {};
+      for (const [key, value] of Object.entries(rawArgs)) {
+        if (typeof value !== "string") {
+          return rpcError(
+            id,
+            -32602,
+            structuredError(
+              "VALIDATION_ERROR",
+              `Invalid params: prompt argument "${key}" must be a string`,
+              requestId,
+              { field: key }
+            )
+          );
+        }
+        args[key] = value;
+      }
+      const prompt = getMcpPrompt(name, args);
+      if (!prompt) {
+        return rpcError(
+          id,
+          -32602,
+          structuredError("NOT_FOUND", `Unknown prompt: ${name || "(missing name)"}`, requestId, {
+            field: "name",
+            details: { prompt: name, available: MCP_PROMPTS.map((p) => p.name) },
+          })
+        );
+      }
+      return result(id, prompt);
+    }
     case "resources/list":
-      return result(id, { resources: [] });
+      return result(id, { resources: MCP_RESOURCES });
+    case "resources/read": {
+      const uri = typeof params.uri === "string" ? params.uri : "";
+      const resource = readMcpResource(uri, ctx);
+      if (!resource) {
+        return rpcError(
+          id,
+          -32602,
+          structuredError("NOT_FOUND", `Unknown resource: ${uri || "(missing uri)"}`, requestId, {
+            field: "uri",
+            details: { uri, available: MCP_RESOURCES.map((r) => r.uri) },
+          })
+        );
+      }
+      return result(id, resource);
+    }
     case "resources/templates/list":
       return result(id, { resourceTemplates: [] });
     default:
       // notifications/initialized and friends need no answer.
       if (isNotification || req.method.startsWith("notifications/")) return null;
-      return rpcError(id, -32601, `Method not found: ${req.method}`);
+      return rpcError(
+        id,
+        -32601,
+        structuredError("METHOD_NOT_FOUND", `Method not found: ${req.method}`, requestId, {
+          field: "method",
+          details: { method: req.method },
+        })
+      );
   }
+}
+
+export interface HandleMcpRequestOptions {
+  /** Correlates structured errors with the HTTP response (x-request-id).
+   *  Generated when omitted; one id covers a whole batch. */
+  requestId?: string;
 }
 
 /** Handle one MCP request body (a single JSON-RPC message or a batch array).
@@ -210,15 +503,23 @@ async function handleOne(
 export async function handleMcpRequest(
   ctx: McpContext,
   body: unknown,
-  tools?: McpToolDef[]
+  tools?: McpToolDef[],
+  options?: HandleMcpRequestOptions
 ): Promise<unknown> {
+  const requestId = options?.requestId || randomUUID();
   const registryTools = tools ?? (await getMcpTools());
   if (Array.isArray(body)) {
-    if (body.length === 0) return rpcError(null, -32600, "Invalid Request: empty batch");
-    const responses = (await Promise.all(body.map((b) => handleOne(ctx, registryTools, b)))).filter(
-      (r) => r !== null
-    );
+    if (body.length === 0) {
+      return rpcError(
+        null,
+        -32600,
+        structuredError("INVALID_REQUEST", "Invalid Request: empty batch", requestId)
+      );
+    }
+    const responses = (
+      await Promise.all(body.map((b) => handleOne(ctx, registryTools, b, requestId)))
+    ).filter((r) => r !== null);
     return responses.length ? responses : null;
   }
-  return handleOne(ctx, registryTools, body);
+  return handleOne(ctx, registryTools, body, requestId);
 }

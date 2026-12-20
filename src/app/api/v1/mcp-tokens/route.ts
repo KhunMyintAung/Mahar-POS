@@ -3,7 +3,7 @@ import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { generateMcpToken, publicMcpToken } from "@/lib/mcp/auth";
-import { MCP_SCOPES } from "@/lib/mcp/types";
+import { MCP_ALL_SCOPES } from "@/lib/mcp/types";
 
 /** MCP tokens for AI assistants, managed in Settings (docs/MCP.md). The token itself is
  *  returned once, by POST; only its hash is stored, so GET can never show it again. */
@@ -18,7 +18,7 @@ export const GET = withAuth("settings.manage", async ({ user }) => {
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  scopes: z.array(z.enum(MCP_SCOPES)).min(1),
+  scopes: z.array(z.enum(MCP_ALL_SCOPES)).min(1),
   /** Empty or omitted = every branch of the business. */
   branchIds: z.array(z.string().min(1)).max(100).optional(),
   expiresInDays: z.number().int().min(1).max(3650).nullish(),

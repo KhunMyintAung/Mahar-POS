@@ -1,3 +1,4 @@
+import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/prisma";
 import { ApiError } from "@/lib/api";
@@ -45,9 +46,9 @@ import {
  *   (partner workspace) and exports audit afterwards, best-effort, so an
  *   audit failure never hides a result that already happened.
  * - Idempotency: create_sale has its own required clientRef (unique on Sale).
- *   purchase_create, record_expense, record_income, collect_credit,
- *   wallet_transfer, biller_topup, pay_supplier and pay_repair accept an
- *   optional clientRef. It is recorded in the existing ClientOp table
+ *   Every other write tool accepts an optional clientRef (CSV imports only
+ *   on a real import, dry_run:false; a dry run writes nothing to dedupe).
+ *   It is recorded in the existing ClientOp table
  *   (kind "mcp.<tool>", key namespaced by tool+business) inside the same
  *   transaction as the write and its audit row, and the result summary is
  *   stored in that audit row's `after`. A repeat with the same clientRef
@@ -55,12 +56,21 @@ import {
  *   Race safety: two concurrent calls with the same clientRef both run, but
  *   only one can insert the ClientOp row; the loser's whole transaction
  *   (money, stock, audit) rolls back on that unique key and it then returns
- *   the winner's result. Limits: without clientRef there is no dedupe, the
- *   same clientRef must only ever name the same operation (a repeat returns
- *   the first result even if other arguments differ), and a clientRef whose
- *   audit summary was redacted/lost replays as a bare idempotent marker.
- * - wallet_transfer and adjust_stock are destructive (confirm:true required
- *   unless the token has admin scope, enforced by the server). CSV imports
+ *   the winner's result. The audit row also stores a hash of the payload
+ *   (alias spellings normalised, confirm/preview fields excluded): the same
+ *   clientRef with a different payload is an IDEMPOTENCY_CONFLICT error, not
+ *   a silent replay. Limits: without clientRef there is no dedupe, a legacy
+ *   clientRef recorded before payload hashes existed replays unchecked, and
+ *   a clientRef whose audit summary was redacted/lost replays as a bare
+ *   idempotent marker. partner_job_update and the CSV imports run outside a
+ *   single transaction (service-owned / per-row), so their ClientOp claim is
+ *   recorded after the write; a crash in between can re-run on retry.
+ * - Destructive tools (adjust_stock, wallet_transfer, wallet_adjust,
+ *   cancel_sale) require confirm:true or a confirmToken for EVERY token,
+ *   admin included (enforced in define() below, not just by the server).
+ *   preview:true writes nothing and returns a confirmToken (HMAC, bound to
+ *   tool + business + argument hash, 5 minutes) to execute with. A reason is
+ *   required for adjust_stock, wallet_adjust and cancel_sale. CSV imports
  *   default to dry_run:true; a real import needs dry_run:false explicitly.
  * - Services require a real user id as author (their own audit rows have a
  *   foreign key to User). The token's createdById is used when set; when the
@@ -155,12 +165,69 @@ async function auditBestEffort(
 // carries { clientRef, result } in `after`, which is what a replay returns.
 // ---------------------------------------------------------------------------
 
+/** Alias spellings that mean the same argument (canonical name first). Both
+ *  present with different values is an error (see define()); for payload
+ *  hashing they collapse to the canonical name, so price:5 and
+ *  sellingPrice:5 are the same payload. */
+const ALIAS_PAIRS: [string, string][] = [
+  ["sellingPrice", "price"], ["costPrice", "cost"],
+  ["problem", "issue"], ["estimatedCost", "estimate"],
+  ["technician_id", "technicianId"], ["technician_name", "technicianName"],
+  ["promised_date", "promisedDate"],
+  ["fromWalletId", "from"], ["toWalletId", "to"],
+  ["note", "notes"], ["saleId", "id"],
+  ["include_inactive", "includeInactive"],
+];
+
+function aliasConflict(args: Record<string, unknown>): string | null {
+  for (const [canonical, alias] of ALIAS_PAIRS) {
+    const a = args[canonical], b = args[alias];
+    if (a !== undefined && b !== undefined && stableStringify(a) !== stableStringify(b)) {
+      return `Conflicting arguments: ${canonical} and ${alias} are aliases but have different values; pass only one`;
+    }
+  }
+  return null;
+}
+
+/** Deterministic JSON (sorted keys, undefined dropped) for hashing/compare. */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
+}
+
+/** The payload a clientRef / confirmToken is bound to: the arguments with
+ *  alias spellings normalised and the confirmation machinery itself
+ *  (clientRef, confirm, confirmToken, preview) removed, so preview ->
+ *  confirm and confirm:true -> confirmToken retries hash the same. */
+function canonicalArgs(args: Record<string, unknown>): Record<string, unknown> {
+  const outArgs: Record<string, unknown> = { ...args };
+  for (const [canonical, alias] of ALIAS_PAIRS) {
+    if (outArgs[canonical] === undefined && outArgs[alias] !== undefined) {
+      outArgs[canonical] = outArgs[alias];
+    }
+    delete outArgs[alias];
+  }
+  delete outArgs.clientRef;
+  delete outArgs.confirm;
+  delete outArgs.confirmToken;
+  delete outArgs.preview;
+  return outArgs;
+}
+
+const payloadHash = (args: Record<string, unknown>): string =>
+  createHash("sha256").update(stableStringify(canonicalArgs(args))).digest("hex");
+
 const idemKey = (ctx: McpContext, tool: string, clientRef: string) =>
   `mcp:${tool}:${ctx.businessId}:${clientRef}`;
 
 /** The stored result of an earlier call with this clientRef, or null. */
 async function idemReplay(
   db: Db, ctx: McpContext, tool: string, clientRef?: string,
+  args?: Record<string, unknown>,
 ): Promise<Record<string, unknown> | null> {
   if (!clientRef) return null;
   const row = await db.clientOp.findUnique({ where: { clientRef: idemKey(ctx, tool, clientRef) } });
@@ -181,10 +248,20 @@ async function idemReplay(
   let result: Record<string, unknown> | undefined;
   try {
     const after = auditRow?.after ? JSON.parse(auditRow.after) as Record<string, unknown> : undefined;
+    // Same key, different payload: never silently replay the first result.
+    // (Rows recorded before payload hashes existed have none and replay
+    // unchecked, as they always did.)
+    if (args && typeof after?.payloadHash === "string" && after.payloadHash !== payloadHash(args)) {
+      throw new McpToolError(
+        `IDEMPOTENCY_CONFLICT: clientRef ${clientRef} was already used for ${tool} with different arguments; use a fresh clientRef for a different operation`);
+    }
     if (after && typeof after.result === "object" && after.result !== null) {
       result = after.result as Record<string, unknown>;
     }
-  } catch { /* summary unreadable: replay as a bare marker below */ }
+  } catch (e) {
+    if (e instanceof McpToolError) throw e;
+    /* summary unreadable: replay as a bare marker below */
+  }
   return result
     ? { ...result, idempotent: true, clientRef }
     : {
@@ -202,8 +279,10 @@ async function idemRecord(tx: Tx, ctx: McpContext, tool: string, clientRef: stri
 }
 
 /** Audit `after` fragment storing the replayable result summary. */
-const idemAfter = (clientRef: string | undefined, result: Record<string, unknown>) =>
-  clientRef ? { clientRef, result } : {};
+const idemAfter = (
+  clientRef: string | undefined, result: Record<string, unknown>,
+  args?: Record<string, unknown>,
+) => clientRef ? { clientRef, result, ...(args ? { payloadHash: payloadHash(args) } : {}) } : {};
 
 /** First-call return shape: flag that this call (not a replay) did the write. */
 const idemReturn = (clientRef: string | undefined, result: Record<string, unknown>) =>
@@ -216,21 +295,56 @@ const idemReturn = (clientRef: string | undefined, result: Record<string, unknow
  */
 async function idempotentTx(
   ctx: McpContext, tool: string, clientRef: string | undefined,
+  args: Record<string, unknown>,
   run: (tx: Tx) => Promise<unknown>,
 ): Promise<unknown> {
   try {
     return await prisma.$transaction(async (tx) => {
-      const replay = await idemReplay(tx, ctx, tool, clientRef);
+      const replay = await idemReplay(tx, ctx, tool, clientRef, args);
       if (replay) return replay;
       return run(tx);
     });
   } catch (e) {
     if (clientRef && e && typeof e === "object" && (e as { code?: string }).code === "P2002") {
-      const replay = await idemReplay(prisma, ctx, tool, clientRef);
+      // Lost the race: replay the winner, or IDEMPOTENCY_CONFLICT if the
+      // winner's payload was not this call's payload.
+      const replay = await idemReplay(prisma, ctx, tool, clientRef, args);
       if (replay) return replay;
     }
     throw e;
   }
+}
+
+/**
+ * Idempotency for tools that cannot claim the ClientOp inside the write
+ * transaction (partner workspace, per-row CSV imports): check for a replay
+ * before writing, then claim + audit the result afterwards. A concurrent
+ * duplicate that loses the claim returns the winner's result.
+ */
+async function idemClaimAfter(
+  ctx: McpContext, tool: string, clientRef: string | undefined,
+  args: Record<string, unknown>, refId: string,
+  result: Record<string, unknown>,
+  auditOpts: { branchId?: string | null; resourceType: string },
+  storedResult?: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (!clientRef) return result;
+  try {
+    await prisma.$transaction(async (tx) => {
+      await idemRecord(tx, ctx, tool, clientRef, refId);
+      await auditMcp(tx, ctx, tool, {
+        ...auditOpts, resourceId: refId,
+        after: { ...idemAfter(clientRef, storedResult ?? result, args) },
+      });
+    });
+  } catch (e) {
+    if (e && typeof e === "object" && (e as { code?: string }).code === "P2002") {
+      const replay = await idemReplay(prisma, ctx, tool, clientRef, args);
+      if (replay) return replay;
+    }
+    throw e;
+  }
+  return idemReturn(clientRef, result);
 }
 
 /** Throw if a branch (of a wallet/job/record) is outside the token's scope. */
@@ -417,6 +531,8 @@ const money = z.number().finite().min(0).max(1e12);
 const posMoney = z.number().finite().positive().max(1e12);
 const dateArg = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidBusinessDate, "Invalid date (YYYY-MM-DD)");
 const confirmArg = z.boolean().optional();
+const previewArg = z.boolean().optional();
+const confirmTokenArg = text(500).min(1).optional();
 const clientRefArg = text(200).min(1).optional();
 
 const jStr = (description?: string) => ({ type: "string", ...(description ? { description } : {}) });
@@ -428,8 +544,105 @@ const jDate = (description?: string) => ({ type: "string", pattern: "^\\d{4}-\\d
 const jObj = (properties: Record<string, unknown>, required: string[] = []) => ({
   type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false,
 });
-const jConfirm = jBool("Required true for destructive tools unless the token has admin scope");
-const jClientRef = jStr("Optional idempotency key (e.g. a UUID): repeating the same clientRef returns the original result with idempotent:true instead of writing twice. Use a fresh clientRef per distinct operation");
+const jConfirm = jBool("Required true to execute a destructive tool (every token, admin included), unless a valid confirmToken from a preview is passed instead");
+const jPreview = jBool("Destructive tools only: true = write nothing, return a preview plus a confirmToken (valid 5 minutes) to execute with");
+const jConfirmToken = jStr("Token from a preview:true call; executes only with the exact same arguments, within 5 minutes");
+const jClientRef = jStr("Optional idempotency key (e.g. a UUID): repeating the same clientRef with the same arguments returns the original result with idempotent:true instead of writing twice; the same clientRef with different arguments is an IDEMPOTENCY_CONFLICT error. Use a fresh clientRef per distinct operation");
+
+// ---------------------------------------------------------------------------
+// Destructive confirmation: confirm:true, or preview -> confirmToken.
+// No scope (admin included) bypasses this; it is enforced in define() for
+// every destructive tool, on top of whatever gate the server applies.
+// ---------------------------------------------------------------------------
+
+const CONFIRM_TOKEN_TTL_MS = 5 * 60_000;
+/** Destructive tools that must say why (schema-required and runtime-checked). */
+const REASON_REQUIRED = new Set(["adjust_stock", "wallet_adjust", "cancel_sale"]);
+
+function confirmSecret(ctx: McpContext): string {
+  // AUTH_SECRET when set. The fallback is only as strong as the token id,
+  // but confirm:true alone also executes, so the token is a guard against
+  // executing something other than what was previewed, not an auth boundary
+  // against the token holder.
+  return process.env.AUTH_SECRET
+    || createHash("sha256").update(`mcp-confirm-fallback:${ctx.businessId}:${ctx.tokenId}`).digest("hex");
+}
+
+function confirmSignature(
+  ctx: McpContext, tool: string, args: Record<string, unknown>, expiresAtMs: number,
+): string {
+  return createHmac("sha256", confirmSecret(ctx))
+    .update(`mcp-confirm:v1:${tool}:${ctx.businessId}:${payloadHash(args)}:${expiresAtMs}`)
+    .digest("base64url");
+}
+
+function issueConfirmToken(ctx: McpContext, tool: string, args: Record<string, unknown>) {
+  const expiresAtMs = Date.now() + CONFIRM_TOKEN_TTL_MS;
+  return {
+    confirmToken: `v1.${expiresAtMs}.${confirmSignature(ctx, tool, args, expiresAtMs)}`,
+    expiresAt: new Date(expiresAtMs).toISOString(),
+  };
+}
+
+function verifyConfirmToken(
+  ctx: McpContext, tool: string, args: Record<string, unknown>, token: string,
+): void {
+  const fail = (why: string) => {
+    throw new McpToolError(
+      `Invalid confirmToken for ${tool} (${why}); call with preview:true again and confirm with the fresh token, or pass confirm:true`);
+  };
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") fail("malformed");
+  const expiresAtMs = Number(parts[1]);
+  if (!Number.isFinite(expiresAtMs)) fail("malformed");
+  if (expiresAtMs <= Date.now()) fail("expired");
+  if (expiresAtMs > Date.now() + CONFIRM_TOKEN_TTL_MS + 60_000) fail("expiry too far ahead");
+  const expected = Buffer.from(confirmSignature(ctx, tool, args, expiresAtMs));
+  const given = Buffer.from(parts[2]);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
+    fail("does not match this tool, business and arguments");
+  }
+}
+
+/**
+ * Gate a destructive call. Returns the preview result when preview:true
+ * (nothing executes), otherwise returns null to proceed: confirm:true, or a
+ * confirmToken bound to this exact tool + business + arguments.
+ */
+function destructiveGate(
+  ctx: McpContext, tool: string, args: Record<string, unknown>,
+): Record<string, unknown> | null {
+  if (REASON_REQUIRED.has(tool) && !(typeof args.reason === "string" && args.reason.trim())) {
+    throw new McpToolError(`${tool} requires a non-empty reason`);
+  }
+  if (args.preview === true) {
+    if (args.confirmToken !== undefined) {
+      throw new McpToolError("Pass either preview:true (to get a confirmToken) or confirmToken (to execute), not both");
+    }
+    const { confirmToken, expiresAt } = issueConfirmToken(ctx, tool, args);
+    const shown: Record<string, unknown> = { ...args };
+    delete shown.preview;
+    delete shown.confirm;
+    delete shown.confirmToken;
+    return {
+      preview: {
+        tool, destructive: true, arguments: shown,
+        summary: `${tool} would execute with the arguments shown; nothing has been written yet`,
+      },
+      confirmToken, expiresAt,
+      note: "Call again within 5 minutes with the exact same arguments plus this confirmToken to execute (or pass confirm:true instead)",
+    };
+  }
+  if (args.confirmToken !== undefined) {
+    verifyConfirmToken(ctx, tool, args, String(args.confirmToken));
+    return null;
+  }
+  if (args.confirm === true) return null;
+  throw new McpToolError(
+    `${tool} is destructive and needs confirmation for every token (admin included): ` +
+    `explain to the user what will change, then call again with "confirm": true, ` +
+    `or call with "preview": true first and execute with the returned confirmToken`);
+}
 
 function define<S extends z.ZodType>(def: {
   name: string; title: string; description: string; scope: McpScope;
@@ -438,8 +651,23 @@ function define<S extends z.ZodType>(def: {
 }): McpToolDef {
   return {
     ...def,
+    // Alias pairs present with different values fail validation, before run.
+    schema: def.schema.superRefine((value: unknown, refineCtx) => {
+      if (value && typeof value === "object") {
+        const conflict = aliasConflict(value as Record<string, unknown>);
+        if (conflict) refineCtx.addIssue({ code: "custom", message: conflict });
+      }
+    }),
     run: async (ctx: McpContext, args: never) => {
       try {
+        const raw = (args ?? {}) as Record<string, unknown>;
+        // Also checked here so a direct run() cannot skip the schema.
+        const conflict = aliasConflict(raw);
+        if (conflict) throw new McpToolError(conflict);
+        if (def.destructive) {
+          const preview = destructiveGate(ctx, def.name, raw);
+          if (preview) return preview;
+        }
         return await def.run(ctx, args as z.infer<S>);
       } catch (e) {
         if (e instanceof McpToolError) throw e;
@@ -506,7 +734,7 @@ function saleOut(s: {
 const createItem = define({
   name: "create_item",
   title: "Create item",
-  description: "Create a stock item. Prices are in currency units. Category is a name (created if new; 'Phone › Second' makes a path) or pass categoryId. Unit is a name such as pcs, box, kg or ခု (created if new, matched case-insensitively) or pass unitId. SKU is generated from the name when omitted. openingStock is put on the shelf in branchId (required only when the branch is ambiguous).",
+  description: "Create a stock item. Prices are in currency units. Category is a name (created if new; 'Phone › Second' makes a path) or pass categoryId. Unit is a name such as pcs, box, kg or ခု (created if new, matched case-insensitively) or pass unitId. SKU is generated from the name when omitted. openingStock is put on the shelf in branchId (required only when the branch is ambiguous). Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     name: jStr("Item name"), category: jStr("Category name, created if new"), categoryId: jStr(),
@@ -515,6 +743,7 @@ const createItem = define({
     barcode: jStr(), sku: jStr("Generated from the name when omitted"),
     openingStock: jInt("Units put on the shelf at creation"), branchId: jStr("Branch for openingStock"),
     description: jStr(), minStock: jInt(), trackStock: jBool("False = unlimited quantity, no stock counted"),
+    clientRef: jClientRef,
   }, ["name"]),
   schema: z.strictObject({
     name: text(200).min(1), category: text(200).optional(), categoryId: idArg.optional(),
@@ -523,13 +752,13 @@ const createItem = define({
     barcode: text(64).optional(), sku: text(64).optional(),
     openingStock: z.number().int().min(0).max(1_000_000).optional(), branchId: idArg.optional(),
     description: text(1000).optional(), minStock: z.number().int().min(0).max(1_000_000).optional(),
-    trackStock: z.boolean().optional(),
+    trackStock: z.boolean().optional(), clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const branchId = args.openingStock || args.branchId
       ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "create_item", args.clientRef, args, async (tx) => {
       const categoryId = await resolveCategory(tx, ctx.businessId, args.category, args.categoryId);
       const unit = await resolveUnit(tx, ctx.businessId, args.unit, args.unitId);
       const givenSku = args.sku?.trim();
@@ -560,13 +789,15 @@ const createItem = define({
         });
         stock = moved.qtyAfter;
       }
-      await auditMcp(tx, ctx, "create_item", {
-        branchId, resourceType: "Item", resourceId: item.id,
-        after: { name: item.name, sku: item.sku, unit: unit?.name ?? null, costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice), openingStock: args.openingStock ?? 0 },
-      });
       const category = categoryId
         ? await tx.itemCategory.findUnique({ where: { id: categoryId }, select: { name: true } }) : null;
-      return { ...itemOut(item, category?.name, unit?.name), ...(stock !== undefined ? { stock, branchId } : {}) };
+      const result = { ...itemOut(item, category?.name, unit?.name), ...(stock !== undefined ? { stock, branchId } : {}) };
+      await idemRecord(tx, ctx, "create_item", args.clientRef, item.id);
+      await auditMcp(tx, ctx, "create_item", {
+        branchId, resourceType: "Item", resourceId: item.id,
+        after: { name: item.name, sku: item.sku, unit: unit?.name ?? null, costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice), openingStock: args.openingStock ?? 0, ...idemAfter(args.clientRef, result, args) },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -574,7 +805,7 @@ const createItem = define({
 const updateItem = define({
   name: "update_item",
   title: "Update item",
-  description: "Update an item's name, prices (sellingPrice/price, costPrice/cost), barcode (null clears), SKU, category, unit (name such as pcs/box/kg/ခု, created if new; null clears) or unitId, active flag, description, minStock or trackStock. Only the fields passed change.",
+  description: "Update an item's name, prices (sellingPrice/price, costPrice/cost), barcode (null clears), SKU, category, unit (name such as pcs/box/kg/ခု, created if new; null clears) or unitId, active flag, description, minStock or trackStock. Only the fields passed change. Pass clientRef to make a retry safe (a repeat returns the original result instead of updating again).",
   scope: "write",
   inputSchema: jObj({
     id: jStr("Item id"), name: jStr(), category: jStr("Category name, created if new"),
@@ -585,7 +816,7 @@ const updateItem = define({
     sellingPrice: jMoney(), price: jMoney("Alias of sellingPrice"),
     barcode: { type: ["string", "null"], description: "Null clears the barcode" },
     sku: jStr(), active: jBool(), description: { type: ["string", "null"] },
-    minStock: jInt(), trackStock: jBool(),
+    minStock: jInt(), trackStock: jBool(), clientRef: jClientRef,
   }, ["id"]),
   schema: z.strictObject({
     id: idArg, name: text(200).min(1).optional(), category: text(200).optional(),
@@ -596,10 +827,11 @@ const updateItem = define({
     barcode: text(64).nullable().optional(), sku: text(64).min(1).optional(),
     active: z.boolean().optional(), description: text(1000).nullable().optional(),
     minStock: z.number().int().min(0).max(1_000_000).optional(), trackStock: z.boolean().optional(),
+    clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     await actorId(ctx);
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "update_item", args.clientRef, args, async (tx) => {
       const before = await requireItem(tx, ctx.businessId, args.id);
       const data: Record<string, unknown> = {};
       if (args.name !== undefined) data.name = args.name.trim();
@@ -635,18 +867,21 @@ const updateItem = define({
       if (args.trackStock !== undefined) data.trackStock = args.trackStock;
       if (Object.keys(data).length === 0) throw new McpToolError("Nothing to update: pass at least one field besides id");
       const item = await tx.item.update({ where: { id: before.id }, data });
+      const category = item.categoryId
+        ? await tx.itemCategory.findUnique({ where: { id: item.categoryId }, select: { name: true } }) : null;
+      const unit = unitName !== undefined ? unitName
+        : item.unitId ? (await tx.unit.findUnique({ where: { id: item.unitId }, select: { name: true } }))?.name : null;
+      const result = itemOut(item, category?.name, unit);
+      await idemRecord(tx, ctx, "update_item", args.clientRef, item.id);
       await auditMcp(tx, ctx, "update_item", {
         resourceType: "Item", resourceId: item.id,
         after: {
           name: item.name, sku: item.sku,
           changes: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "bigint" ? out(v) : v])),
+          ...idemAfter(args.clientRef, result, args),
         },
       });
-      const category = item.categoryId
-        ? await tx.itemCategory.findUnique({ where: { id: item.categoryId }, select: { name: true } }) : null;
-      const unit = unitName !== undefined ? unitName
-        : item.unitId ? (await tx.unit.findUnique({ where: { id: item.unitId }, select: { name: true } }))?.name : null;
-      return itemOut(item, category?.name, unit);
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -654,7 +889,7 @@ const updateItem = define({
 const adjustStock = define({
   name: "adjust_stock",
   title: "Adjust stock",
-  description: "DESTRUCTIVE (confirm:true required unless the token has admin scope): adjust an item's stock in a branch: pass quantity as a signed delta (e.g. -2 damaged, +10 found) OR setTo as the counted quantity on the shelf. A reason is required and is written on the stock movement. IMEI-tracked items can be adjusted only by naming the units: pass imeis with one IMEI/serial per unit added or removed (the count must match the size of the change); use lookup_imei to find a unit's item, branch and status first.",
+  description: "DESTRUCTIVE (confirm:true or a preview confirmToken required for every token, admin included; preview:true writes nothing and returns a confirmToken): adjust an item's stock in a branch: pass quantity as a signed delta (e.g. -2 damaged, +10 found) OR setTo as the counted quantity on the shelf. A reason is required and is written on the stock movement. IMEI-tracked items can be adjusted only by naming the units: pass imeis with one IMEI/serial per unit added or removed (the count must match the size of the change); use lookup_imei to find a unit's item, branch and status first. Pass clientRef to make a retry safe.",
   scope: "write",
   destructive: true,
   inputSchema: jObj({
@@ -662,8 +897,8 @@ const adjustStock = define({
     quantity: jInt("Signed delta; exactly one of quantity / setTo"),
     setTo: jInt("Counted quantity on the shelf; exactly one of quantity / setTo"),
     imeis: { type: "array", items: { type: "string" }, description: "IMEI-tracked items only: one IMEI/serial per unit added (new units) or removed (units in stock here)" },
-    reason: jStr("Why the stock changed"),
-    confirm: jConfirm,
+    reason: jStr("Why the stock changed (required)"),
+    confirm: jConfirm, preview: jPreview, confirmToken: jConfirmToken, clientRef: jClientRef,
   }, ["itemId", "reason"]),
   schema: z.strictObject({
     itemId: idArg, branchId: idArg.optional(),
@@ -671,12 +906,13 @@ const adjustStock = define({
     setTo: z.number().int().min(0).max(1_000_000).optional(),
     imeis: z.array(text(40).min(1)).max(1000).optional(),
     reason: text(300).min(1), confirm: confirmArg,
+    preview: previewArg, confirmToken: confirmTokenArg, clientRef: clientRefArg,
   }).refine((a) => (a.quantity === undefined) !== (a.setTo === undefined),
     "Pass exactly one of quantity (delta) or setTo (counted quantity)"),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const branchId = await requireBranchId(ctx, args.branchId);
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "adjust_stock", args.clientRef, args, async (tx) => {
       const item = await requireItem(tx, ctx.businessId, args.itemId);
       if (!item.trackStock) throw new McpToolError(`${item.name} has unlimited quantity, so there is no stock to adjust`);
       const level = await tx.stockLevel.findUnique({
@@ -710,11 +946,13 @@ const adjustStock = define({
         });
         after = moved.qtyAfter;
       }
+      const result = { itemId: item.id, name: item.name, branchId, before, delta, after, ...(imeis.length ? { imeis } : {}) };
+      await idemRecord(tx, ctx, "adjust_stock", args.clientRef, item.id);
       await auditMcp(tx, ctx, "adjust_stock", {
         branchId, resourceType: "Item", resourceId: item.id, reason: args.reason,
-        after: { item: item.name, sku: item.sku, before, delta, after, ...(imeis.length ? { imeis } : {}) },
+        after: { item: item.name, sku: item.sku, before, delta, after, ...(imeis.length ? { imeis } : {}), ...idemAfter(args.clientRef, result, args) },
       });
-      return { itemId: item.id, name: item.name, branchId, before, delta, after, ...(imeis.length ? { imeis } : {}) };
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -724,23 +962,25 @@ function contactCreateTool(name: "create_customer" | "create_supplier", type: "C
   return define({
     name,
     title: `Create ${label}`,
-    description: `Create a ${label} contact. creditLimit is in currency units.${type === "SUPPLIER" ? " supplier_type SALE (goods to sell) or SERVICE (repair parts) sets the report side purchases default to; leave it out if unknown and purchase_create will ask." : ""}`,
+    description: `Create a ${label} contact. creditLimit is in currency units. Pass clientRef to make a retry safe.${type === "SUPPLIER" ? " supplier_type SALE (goods to sell) or SERVICE (repair parts) sets the report side purchases default to; leave it out if unknown and purchase_create will ask." : ""}`,
     scope: "write",
     inputSchema: jObj({
       name: jStr(), phone: jStr(), address: jStr(), telegram: jStr(), notes: jStr(),
       creditLimit: jMoney(), branchId: jStr("Branch this contact belongs to, if any"),
       ...(type === "SUPPLIER" ? { supplier_type: { type: "string", enum: ["SALE", "SERVICE"], description: "SALE = goods to sell, SERVICE = repair parts; omit if unknown" } } : {}),
+      clientRef: jClientRef,
     }, ["name"]),
     schema: z.strictObject({
       name: text(200).min(1), phone: text(40).optional(), address: text(500).optional(),
       telegram: text(100).optional(), notes: text(1000).optional(),
       creditLimit: money.optional(), branchId: idArg.optional(),
       ...(type === "SUPPLIER" ? { supplier_type: z.enum(["SALE", "SERVICE"]).optional() } : {}),
+      clientRef: clientRefArg,
     }),
     run: async (ctx, args) => {
       await actorId(ctx);
       const branchId = args.branchId ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
-      return prisma.$transaction(async (tx) => {
+      return idempotentTx(ctx, name, args.clientRef, args, async (tx) => {
         const contact = await tx.contact.create({
           data: {
             businessId: ctx.businessId, branchId, name: args.name.trim(), type,
@@ -751,11 +991,13 @@ function contactCreateTool(name: "create_customer" | "create_supplier", type: "C
             currency: await businessCurrency(ctx.businessId, tx),
           },
         });
+        const result = contactOut(contact);
+        await idemRecord(tx, ctx, name, args.clientRef, contact.id);
         await auditMcp(tx, ctx, name, {
           branchId, resourceType: "Contact", resourceId: contact.id,
-          after: { name: contact.name, type, phone: contact.phone },
+          after: { name: contact.name, type, phone: contact.phone, ...idemAfter(args.clientRef, result, args) },
         });
-        return contactOut(contact);
+        return idemReturn(args.clientRef, result);
       });
     },
   });
@@ -765,7 +1007,7 @@ function contactUpdateTool(name: "update_customer" | "update_supplier", label: "
   return define({
     name,
     title: `Update ${label.toLowerCase()}`,
-    description: `Update a ${label.toLowerCase()} (or any contact) by id: name, phone/address/telegram/notes (null clears), creditLimit, active${label === "Supplier" ? ", supplier_type (SALE = goods to sell, SERVICE = repair parts, null clears back to unset)" : ""}. Only the fields passed change.`,
+    description: `Update a ${label.toLowerCase()} (or any contact) by id: name, phone/address/telegram/notes (null clears), creditLimit, active${label === "Supplier" ? ", supplier_type (SALE = goods to sell, SERVICE = repair parts, null clears back to unset)" : ""}. Only the fields passed change. Pass clientRef to make a retry safe.`,
     scope: "write",
     inputSchema: jObj({
       id: jStr("Contact id"), name: jStr(),
@@ -773,6 +1015,7 @@ function contactUpdateTool(name: "update_customer" | "update_supplier", label: "
       telegram: { type: ["string", "null"] }, notes: { type: ["string", "null"] },
       creditLimit: jMoney(), active: jBool(),
       ...(label === "Supplier" ? { supplier_type: { type: ["string", "null"], enum: ["SALE", "SERVICE", null], description: "SALE or SERVICE; null = unset (purchase_create will ask)" } } : {}),
+      clientRef: jClientRef,
     }, ["id"]),
     schema: z.strictObject({
       id: idArg, name: text(200).min(1).optional(),
@@ -780,10 +1023,11 @@ function contactUpdateTool(name: "update_customer" | "update_supplier", label: "
       telegram: text(100).nullable().optional(), notes: text(1000).nullable().optional(),
       creditLimit: money.optional(), active: z.boolean().optional(),
       ...(label === "Supplier" ? { supplier_type: z.enum(["SALE", "SERVICE"]).nullable().optional() } : {}),
+      clientRef: clientRefArg,
     }),
     run: async (ctx, args) => {
       await actorId(ctx);
-      return prisma.$transaction(async (tx) => {
+      return idempotentTx(ctx, name, args.clientRef, args, async (tx) => {
         const before = await requireContact(tx, ctx.businessId, args.id, label);
         assertBranchInScope(ctx, before.branchId, label);
         const data: Record<string, unknown> = {};
@@ -798,14 +1042,17 @@ function contactUpdateTool(name: "update_customer" | "update_supplier", label: "
         if (supplierType !== undefined) data.supplierType = supplierType;
         if (Object.keys(data).length === 0) throw new McpToolError("Nothing to update: pass at least one field besides id");
         const contact = await tx.contact.update({ where: { id: before.id }, data });
+        const result = contactOut(contact);
+        await idemRecord(tx, ctx, name, args.clientRef, contact.id);
         await auditMcp(tx, ctx, name, {
           branchId: contact.branchId, resourceType: "Contact", resourceId: contact.id,
           after: {
             name: contact.name, type: contact.type,
             changes: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "bigint" ? out(v) : v])),
+            ...idemAfter(args.clientRef, result, args),
           },
         });
-        return contactOut(contact);
+        return idemReturn(args.clientRef, result);
       });
     },
   });
@@ -837,7 +1084,7 @@ function incomeExpenseTool(name: "record_expense" | "record_income", type: "EXPE
     }) as z.ZodType<{ category: string; amount: number; walletId?: string; branchId?: string; note?: string; date?: string; supplierId?: string; clientRef?: string }>,
     run: async (ctx, args) => {
       const userId = await actorId(ctx);
-      return idempotentTx(ctx, name, args.clientRef, async (tx) => {
+      return idempotentTx(ctx, name, args.clientRef, args, async (tx) => {
         // Branch: explicit, else the named wallet's branch, else unambiguous.
         let branchId: string;
         if (args.branchId || !args.walletId) {
@@ -871,7 +1118,7 @@ function incomeExpenseTool(name: "record_expense" | "record_income", type: "EXPE
         await idemRecord(tx, ctx, name, args.clientRef, entry.id);
         await auditMcp(tx, ctx, name, {
           branchId, resourceType: "IncomeExpense", resourceId: entry.id,
-          after: { txnNo: entry.txnNo, type, category: entry.categoryName, amount: out(entry.amount), wallet: wallet.name, date: entry.date, ...idemAfter(args.clientRef, result) },
+          after: { txnNo: entry.txnNo, type, category: entry.categoryName, amount: out(entry.amount), wallet: wallet.name, date: entry.date, ...idemAfter(args.clientRef, result, args) },
         });
         return idemReturn(args.clientRef, result);
       });
@@ -882,7 +1129,7 @@ function incomeExpenseTool(name: "record_expense" | "record_income", type: "EXPE
 const createRepair = define({
   name: "create_repair",
   title: "Create repair job",
-  description: "Take in a repair job. Give customerId, or customerName/customerPhone for a walk-in. estimatedCost (alias estimate) and depositAmount are in currency units; a deposit needs depositWalletId unless the shop records repair money separately.",
+  description: "Take in a repair job. Give customerId, or customerName/customerPhone for a walk-in. estimatedCost (alias estimate) and depositAmount are in currency units; a deposit needs depositWalletId unless the shop records repair money separately. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     branchId: jStr(), customerId: jStr(), customerName: jStr(), customerPhone: jStr(),
@@ -891,7 +1138,7 @@ const createRepair = define({
     estimatedCost: jMoney("Quoted estimate"), estimate: jMoney("Alias of estimatedCost"),
     depositAmount: jMoney(), depositWalletId: jStr(),
     priority: { type: "string", enum: [...PRIORITIES] },
-    accessories: jStr("What came in with it"), notes: jStr(),
+    accessories: jStr("What came in with it"), notes: jStr(), clientRef: jClientRef,
   }, ["deviceModel"]),
   schema: z.strictObject({
     branchId: idArg.optional(), customerId: idArg.optional(),
@@ -901,11 +1148,12 @@ const createRepair = define({
     estimatedCost: money.optional(), estimate: money.optional(),
     depositAmount: money.optional(), depositWalletId: idArg.optional(),
     priority: z.enum(PRIORITIES).optional(), accessories: text(300).optional(), notes: text(1000).optional(),
+    clientRef: clientRefArg,
   }).refine((a) => Boolean(a.problem?.trim() || a.issue?.trim()), "problem (the fault) is required"),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const branchId = await requireBranchId(ctx, args.branchId);
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "create_repair", args.clientRef, args, async (tx) => {
       let customerName = args.customerName?.trim() || undefined;
       let customerPhone = args.customerPhone?.trim() || undefined;
       if (args.customerId) {
@@ -924,16 +1172,18 @@ const createRepair = define({
         depositAmount: minor(args.depositAmount ?? 0), depositWalletId: args.depositWalletId,
         notes: args.notes?.trim() || undefined,
       });
-      await auditMcp(tx, ctx, "create_repair", {
-        branchId, resourceType: "RepairJob", resourceId: job.id,
-        after: { jobNo: job.jobNo, customer: customerName, device: `${job.deviceBrand} ${job.deviceModel}`.trim(), estimatedCost: out(job.estimatedCost), deposit: out(job.depositAmount) },
-      });
-      return {
+      const result = {
         id: job.id, jobNo: job.jobNo, branchId, status: job.status,
         customerId: job.customerId, customerName: job.customerName, customerPhone: job.customerPhone,
         deviceBrand: job.deviceBrand, deviceModel: job.deviceModel, problem: job.problem,
         estimatedCost: out(job.estimatedCost), depositAmount: out(job.depositAmount), priority: job.priority,
       };
+      await idemRecord(tx, ctx, "create_repair", args.clientRef, job.id);
+      await auditMcp(tx, ctx, "create_repair", {
+        branchId, resourceType: "RepairJob", resourceId: job.id,
+        after: { jobNo: job.jobNo, customer: customerName, device: `${job.deviceBrand} ${job.deviceModel}`.trim(), estimatedCost: out(job.estimatedCost), deposit: out(job.depositAmount), ...idemAfter(args.clientRef, result, args) },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -948,7 +1198,7 @@ function promisedAtOf(date: string): Date {
 const updateRepairStatusTool = define({
   name: "update_repair_status",
   title: "Update repair status",
-  description: `Move a repair job to a new status (${REPAIR_STATUSES.join(", ")}); status may be omitted to only set the technician / promised date. technician_id is a staff user id (their name is recorded too, unless technician_name is also given); technician_name alone names a technician without a login (null clears it). promised_date is YYYY-MM-DD in shop time (null clears it). Delivering collects the outstanding balance: pass finalCost (the charge) and walletId for the balance unless already paid or the shop records repair money separately. partsCost records internal parts cost and moves no money. To collect money without delivering, use pay_repair.`,
+  description: `Move a repair job to a new status (${REPAIR_STATUSES.join(", ")}); status may be omitted to only set the technician / promised date. technician_id is a staff user id (their name is recorded too, unless technician_name is also given); technician_name alone names a technician without a login (null clears it). promised_date is YYYY-MM-DD in shop time (null clears it). Delivering collects the outstanding balance: pass finalCost (the charge) and walletId for the balance unless already paid or the shop records repair money separately. partsCost records internal parts cost and moves no money. To collect money without delivering, use pay_repair. Pass clientRef to make a retry safe.`,
   scope: "write",
   inputSchema: jObj({
     id: jStr("Repair job id"),
@@ -960,6 +1210,7 @@ const updateRepairStatusTool = define({
     technicianName: { type: ["string", "null"], description: "Alias of technician_name" },
     promised_date: { type: ["string", "null"], pattern: "^\d{4}-\d{2}-\d{2}$", description: "Promised ready date YYYY-MM-DD, shop time (null clears)" },
     promisedDate: { type: ["string", "null"], pattern: "^\d{4}-\d{2}-\d{2}$", description: "Alias of promised_date" },
+    clientRef: jClientRef,
   }, ["id"]),
   schema: z.strictObject({
     id: idArg, status: z.enum(REPAIR_STATUSES).optional(),
@@ -968,13 +1219,14 @@ const updateRepairStatusTool = define({
     technician_id: idArg.optional(), technicianId: idArg.optional(),
     technician_name: text(80).nullable().optional(), technicianName: text(80).nullable().optional(),
     promised_date: dateArg.nullable().optional(), promisedDate: dateArg.nullable().optional(),
+    clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const technicianId = args.technician_id ?? args.technicianId;
     const technicianName = args.technician_name !== undefined ? args.technician_name : args.technicianName;
     const promisedDate = args.promised_date !== undefined ? args.promised_date : args.promisedDate;
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "update_repair_status", args.clientRef, args, async (tx) => {
       const before = await tx.repairJob.findFirst({
         where: { id: args.id, businessId: ctx.businessId, deletedAt: null },
         select: { id: true, jobNo: true, branchId: true, status: true, finalCost: true, paidAmount: true },
@@ -1028,16 +1280,7 @@ const updateRepairStatusTool = define({
           },
         });
       }
-      await auditMcp(tx, ctx, "update_repair_status", {
-        branchId: job.branchId, resourceType: "RepairJob", resourceId: job.id,
-        after: {
-          jobNo: job.jobNo, from: before.status, to: job.status,
-          finalCost: out(job.finalCost), paidAmount: out(job.paidAmount),
-          technicianId: job.technicianId, technicianName: job.technicianName,
-          promisedAt: job.promisedAt?.toISOString() ?? null,
-        },
-      });
-      return {
+      const result = {
         id: job.id, jobNo: job.jobNo, branchId: job.branchId, status: job.status,
         estimatedCost: out(job.estimatedCost), finalCost: out(job.finalCost),
         partsCost: out(job.partsCost), paidAmount: out(job.paidAmount),
@@ -1045,6 +1288,18 @@ const updateRepairStatusTool = define({
         technicianId: job.technicianId, technicianName: job.technicianName,
         promisedAt: job.promisedAt?.toISOString() ?? null,
       };
+      await idemRecord(tx, ctx, "update_repair_status", args.clientRef, job.id);
+      await auditMcp(tx, ctx, "update_repair_status", {
+        branchId: job.branchId, resourceType: "RepairJob", resourceId: job.id,
+        after: {
+          jobNo: job.jobNo, from: before.status, to: job.status,
+          finalCost: out(job.finalCost), paidAmount: out(job.paidAmount),
+          technicianId: job.technicianId, technicianName: job.technicianName,
+          promisedAt: job.promisedAt?.toISOString() ?? null,
+          ...idemAfter(args.clientRef, result, args),
+        },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -1068,7 +1323,7 @@ const payRepair = define({
   }).refine((a) => Boolean(a.id) !== Boolean(a.jobNo), "Pass exactly one of id, jobNo"),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
-    return idempotentTx(ctx, "pay_repair", args.clientRef, async (tx) => {
+    return idempotentTx(ctx, "pay_repair", args.clientRef, args, async (tx) => {
       const job = await tx.repairJob.findFirst({
         where: {
           businessId: ctx.businessId, deletedAt: null,
@@ -1139,7 +1394,7 @@ const payRepair = define({
       await idemRecord(tx, ctx, "pay_repair", args.clientRef, updated.id);
       await auditMcp(tx, ctx, "pay_repair", {
         branchId: updated.branchId, resourceType: "RepairJob", resourceId: updated.id,
-        after: { jobNo: updated.jobNo, collected: out(collect), finalCost: out(updated.finalCost), paidAmount: out(updated.paidAmount), wallet: wallet?.name ?? null, note: args.note?.trim() || null, ...idemAfter(args.clientRef, result) },
+        after: { jobNo: updated.jobNo, collected: out(collect), finalCost: out(updated.finalCost), paidAmount: out(updated.paidAmount), wallet: wallet?.name ?? null, note: args.note?.trim() || null, ...idemAfter(args.clientRef, result, args) },
       });
       return idemReturn(args.clientRef, result);
     });
@@ -1151,7 +1406,7 @@ const PARTNER_STAGES = ["REQUESTED", "CHECKING", "WAITING", "APPROVED", "READY_T
 const partnerJobUpdate = define({
   name: "partner_job_update",
   title: "Update partner repair job",
-  description: "Update one partner-shop repair job in the partner workspace (the sheet workflow): status stage, collected (handed back to the partner), cost (the quote charged to the partner, currency units), customerPrice, or notes. Identify the job by partner name and voucher (job no). Settled (paid) jobs are locked. This does not record settlement payment.",
+  description: "Update one partner-shop repair job in the partner workspace (the sheet workflow): status stage, collected (handed back to the partner), cost (the quote charged to the partner, currency units), customerPrice, or notes. Identify the job by partner name and voucher (job no). Settled (paid) jobs are locked. This does not record settlement payment. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     branchId: jStr("Branch whose partner workspace holds the job"),
@@ -1159,13 +1414,14 @@ const partnerJobUpdate = define({
     status: { type: "string", enum: [...PARTNER_STAGES] },
     collected: jBool("True = handed back to the partner now; false = not collected"),
     cost: jMoney("Quote charged to the partner"), customerPrice: jMoney(),
-    notes: jStr(), approvalRequired: jBool(),
+    notes: jStr(), approvalRequired: jBool(), clientRef: jClientRef,
   }, ["partner", "voucher"]),
   schema: z.strictObject({
     branchId: idArg.optional(), partner: text(160).min(1), voucher: text(160).min(1),
     status: z.enum(PARTNER_STAGES).optional(), collected: z.boolean().optional(),
     cost: money.optional(), customerPrice: money.optional(),
     notes: text(1000).optional(), approvalRequired: z.boolean().optional(),
+    clientRef: clientRefArg,
   }).refine((a) => a.status !== undefined || a.collected !== undefined || a.cost !== undefined
     || a.customerPrice !== undefined || a.notes !== undefined || a.approvalRequired !== undefined,
     "Pass at least one of status, collected, cost, customerPrice, notes, approvalRequired"),
@@ -1177,6 +1433,10 @@ const partnerJobUpdate = define({
       roleName: "MCP", permissions: [], allBranches: ctx.branchIds.length === 0,
       branchIds: ctx.branchIds, commissionRate: "0",
     };
+    // Replay/conflict check first: the workspace save owns its transaction,
+    // so the ClientOp claim is recorded after it (idemClaimAfter).
+    const replay = await idemReplay(prisma, ctx, "partner_job_update", args.clientRef, args);
+    if (replay) return replay;
     // Read-modify-write with the workspace revision; retry on a concurrent edit.
     let lastError: unknown;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -1207,6 +1467,18 @@ const partnerJobUpdate = define({
           jobs: workspace.jobs.map((j) => (j.no === job.no ? updatedJob : j)),
         });
         const after = saved.jobs.find((j) => j.no === job.no)!;
+        const result: Record<string, unknown> = {
+          partner: job.shop, voucher: job.no, branchId, status: after.status,
+          collected: Boolean(after.deliveredAt), deliveredAt: after.deliveredAt ?? null,
+          cost: after.quote ? out(toMinor(after.quote)) : 0,
+          customerPrice: after.customerPrice ? out(toMinor(after.customerPrice)) : null,
+          model: after.model, owner: after.owner, revision: saved.revision,
+        };
+        if (args.clientRef) {
+          // Claim + audit (with the replayable result) in one transaction.
+          return idemClaimAfter(ctx, "partner_job_update", args.clientRef, args, job.no, result,
+            { branchId, resourceType: "PartnerJob" });
+        }
         const auditWarning = await auditBestEffort(ctx, "partner_job_update", {
           branchId, resourceType: "PartnerJob", resourceId: job.no,
           after: {
@@ -1215,14 +1487,7 @@ const partnerJobUpdate = define({
             quote: after.quote ? out(toMinor(after.quote)) : 0, revision: saved.revision,
           },
         });
-        return {
-          partner: job.shop, voucher: job.no, branchId, status: after.status,
-          collected: Boolean(after.deliveredAt), deliveredAt: after.deliveredAt ?? null,
-          cost: after.quote ? out(toMinor(after.quote)) : 0,
-          customerPrice: after.customerPrice ? out(toMinor(after.customerPrice)) : null,
-          model: after.model, owner: after.owner, revision: saved.revision,
-          ...(auditWarning ? { auditWarning } : {}),
-        };
+        return { ...result, ...(auditWarning ? { auditWarning } : {}) };
       } catch (e) {
         lastError = e;
         if (e instanceof ApiError && e.status === 409 && attempt < 2) continue;
@@ -1240,7 +1505,7 @@ const partnerJobUpdate = define({
 const walletTransfer = define({
   name: "wallet_transfer",
   title: "Transfer between wallets",
-  description: "DESTRUCTIVE (confirm:true required unless the token has admin scope): move money from one wallet to another. Amount (and fee, charged on top to the source wallet) are in currency units. Cross-currency transfers need rate (dest units per 1 source unit). Pass clientRef to make a retry safe (same clientRef returns the original transfer, idempotent:true).",
+  description: "DESTRUCTIVE (confirm:true or a preview confirmToken required for every token, admin included; preview:true writes nothing and returns a confirmToken): move money from one wallet to another. Amount (and fee, charged on top to the source wallet) are in currency units. Cross-currency transfers need rate (dest units per 1 source unit). Pass clientRef to make a retry safe (same clientRef returns the original transfer, idempotent:true).",
   scope: "write",
   destructive: true,
   inputSchema: jObj({
@@ -1248,21 +1513,21 @@ const walletTransfer = define({
     toWalletId: jStr("Destination wallet id"), to: jStr("Alias of toWalletId"),
     amount: jPosMoney(), fee: jMoney("Fee taken from the source on top of the amount"),
     rate: jStr("Exchange rate for cross-currency transfers"), reference: jStr(), notes: jStr(),
-    confirm: jConfirm, clientRef: jClientRef,
+    confirm: jConfirm, preview: jPreview, confirmToken: jConfirmToken, clientRef: jClientRef,
   }, ["amount"]),
   schema: z.strictObject({
     fromWalletId: idArg.optional(), from: idArg.optional(),
     toWalletId: idArg.optional(), to: idArg.optional(),
     amount: posMoney, fee: money.optional(), rate: text(40).optional(),
     reference: text(200).optional(), notes: text(500).optional(),
-    confirm: confirmArg, clientRef: clientRefArg,
+    confirm: confirmArg, preview: previewArg, confirmToken: confirmTokenArg, clientRef: clientRefArg,
   }).refine((a) => Boolean(a.fromWalletId ?? a.from) && Boolean(a.toWalletId ?? a.to),
     "fromWalletId and toWalletId are required"),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const fromWalletId = (args.fromWalletId ?? args.from)!;
     const toWalletId = (args.toWalletId ?? args.to)!;
-    return idempotentTx(ctx, "wallet_transfer", args.clientRef, async (tx) => {
+    return idempotentTx(ctx, "wallet_transfer", args.clientRef, args, async (tx) => {
       const source = await pickWallet(ctx, tx, { walletId: fromWalletId });
       const dest = await pickWallet(ctx, tx, { walletId: toWalletId });
       const transfer = await createTransfer(tx, {
@@ -1289,7 +1554,7 @@ const walletTransfer = define({
         after: {
           txnNo: transfer.txnNo, from: source.name, to: dest.name,
           amount: args.amount, fee: args.fee ?? 0, destAmount: out(transfer.destAmount),
-          ...idemAfter(args.clientRef, result),
+          ...idemAfter(args.clientRef, result, args),
         },
       });
       return idemReturn(args.clientRef, result);
@@ -1300,21 +1565,23 @@ const walletTransfer = define({
 const walletAdjust = define({
   name: "wallet_adjust",
   title: "Adjust wallet balance",
-  description: "DESTRUCTIVE: post a signed balance adjustment to a wallet (positive adds money, negative removes it) with a required reason. Use only to correct the wallet to a counted balance; ordinary money in/out belongs in record_income / record_expense / wallet_transfer.",
+  description: "DESTRUCTIVE (confirm:true or a preview confirmToken required for every token, admin included; preview:true writes nothing and returns a confirmToken): post a signed balance adjustment to a wallet (positive adds money, negative removes it) with a required reason. Pass clientRef to make a retry safe. Use only to correct the wallet to a counted balance; ordinary money in/out belongs in record_income / record_expense / wallet_transfer.",
   scope: "write",
   destructive: true,
   inputSchema: jObj({
     walletId: jStr(), amount: { type: "number", description: "Signed delta in currency units, non-zero" },
-    reason: jStr(), confirm: jConfirm,
+    reason: jStr("Why the balance is being adjusted (required)"),
+    confirm: jConfirm, preview: jPreview, confirmToken: jConfirmToken, clientRef: jClientRef,
   }, ["walletId", "amount", "reason"]),
   schema: z.strictObject({
     walletId: idArg,
     amount: z.number().finite().refine((n) => n !== 0, "amount cannot be zero").refine((n) => Math.abs(n) <= 1e12),
     reason: text(300).min(3), confirm: confirmArg,
+    preview: previewArg, confirmToken: confirmTokenArg, clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "wallet_adjust", args.clientRef, args, async (tx) => {
       const wallet = await pickWallet(ctx, tx, { walletId: args.walletId });
       const delta = minor(args.amount);
       const { entry, wallet: after } = await postLedger(tx, {
@@ -1324,14 +1591,16 @@ const walletAdjust = define({
         refType: "ADJUSTMENT", description: args.reason.trim(),
         createdById: userId, allowNegative: true,
       });
-      await auditMcp(tx, ctx, "wallet_adjust", {
-        branchId: wallet.branchId, resourceType: "Wallet", resourceId: wallet.id, reason: args.reason.trim(),
-        after: { wallet: wallet.name, delta: args.amount, balanceAfter: out(after.currentBalance), ledgerEntryId: entry.id },
-      });
-      return {
+      const result = {
         walletId: wallet.id, wallet: wallet.name, delta: args.amount,
         balanceAfter: out(after.currentBalance), ledgerEntryId: entry.id,
       };
+      await idemRecord(tx, ctx, "wallet_adjust", args.clientRef, wallet.id);
+      await auditMcp(tx, ctx, "wallet_adjust", {
+        branchId: wallet.branchId, resourceType: "Wallet", resourceId: wallet.id, reason: args.reason.trim(),
+        after: { wallet: wallet.name, delta: args.amount, balanceAfter: out(after.currentBalance), ledgerEntryId: entry.id, ...idemAfter(args.clientRef, result, args) },
+      });
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -1354,7 +1623,7 @@ const billerTopup = define({
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
-    return idempotentTx(ctx, "biller_topup", args.clientRef, async (tx) => {
+    return idempotentTx(ctx, "biller_topup", args.clientRef, args, async (tx) => {
       const biller = await tx.biller.findFirst({
         where: { id: args.billerId, businessId: ctx.businessId, deletedAt: null },
       });
@@ -1392,7 +1661,7 @@ const billerTopup = define({
       await idemRecord(tx, ctx, "biller_topup", args.clientRef, record.id);
       await auditMcp(tx, ctx, "biller_topup", {
         branchId: record.branchId, resourceType: "BillerTxn", resourceId: record.id,
-        after: { txnNo: record.txnNo, biller: biller.name, face: out(face), cash: out(cash), profit: out(record.profit), balanceAfter: out(record.balanceAfter), wallet: wallet?.name, ...idemAfter(args.clientRef, result) },
+        after: { txnNo: record.txnNo, biller: biller.name, face: out(face), cash: out(cash), profit: out(record.profit), balanceAfter: out(record.balanceAfter), wallet: wallet?.name, ...idemAfter(args.clientRef, result, args) },
       });
       return idemReturn(args.clientRef, result);
     });
@@ -1438,7 +1707,7 @@ const purchaseCreate = define({
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const branchId = await requireBranchId(ctx, args.branchId);
-    return idempotentTx(ctx, "purchase_create", args.clientRef, async (tx) => {
+    return idempotentTx(ctx, "purchase_create", args.clientRef, args, async (tx) => {
       if (args.supplierId) {
         const supplier = await requireContact(tx, ctx.businessId, args.supplierId, "Supplier");
         if (supplier.type !== "SUPPLIER") throw new McpToolError("supplierId is not a supplier contact");
@@ -1480,7 +1749,7 @@ const purchaseCreate = define({
       await idemRecord(tx, ctx, "purchase_create", args.clientRef, purchase.id);
       await auditMcp(tx, ctx, "purchase_create", {
         branchId, resourceType: "Purchase", resourceId: purchase.id,
-        after: { txnNo: purchase.txnNo, total: out(purchase.total), paidAmount: out(purchase.paidAmount), lines: lines.length, supplierId: args.supplierId ?? null, ...idemAfter(args.clientRef, result) },
+        after: { txnNo: purchase.txnNo, total: out(purchase.total), paidAmount: out(purchase.paidAmount), lines: lines.length, supplierId: args.supplierId ?? null, ...idemAfter(args.clientRef, result, args) },
       });
       return idemReturn(args.clientRef, result);
     });
@@ -1510,7 +1779,7 @@ const paySupplier = define({
     const userId = await actorId(ctx);
     const date = args.date ?? todayBusinessDate();
     const note = (args.note ?? args.notes)?.trim() || undefined;
-    return idempotentTx(ctx, "pay_supplier", args.clientRef, async (tx) => {
+    return idempotentTx(ctx, "pay_supplier", args.clientRef, args, async (tx) => {
       type Open = { id: string; txnNo: string; branchId: string; supplierId: string; remainingAmount: bigint };
       let payables: Open[];
       let supplierName: string | undefined;
@@ -1582,7 +1851,7 @@ const paySupplier = define({
       await idemRecord(tx, ctx, "pay_supplier", args.clientRef, payments[0].paymentId);
       await auditMcp(tx, ctx, "pay_supplier", {
         branchId: payables[0].branchId, resourceType: "PayablePayment", resourceId: payments[0].paymentId,
-        after: { amount: out(amount), supplier: supplierName, wallet: wallet.name, date, payments, ...idemAfter(args.clientRef, result) },
+        after: { amount: out(amount), supplier: supplierName, wallet: wallet.name, date, payments, ...idemAfter(args.clientRef, result, args) },
       });
       return idemReturn(args.clientRef, result);
     });
@@ -1592,6 +1861,31 @@ const paySupplier = define({
 // ---------------------------------------------------------------------------
 // Sale tools
 // ---------------------------------------------------------------------------
+
+/** create_sale keeps its own clientRef on Sale; the payload hash in the MCP
+ *  audit row gives it the same same-key/different-payload conflict as the
+ *  ClientOp tools. Sales recorded outside MCP (no such audit row) and sales
+ *  from before payload hashes replay unchecked, as they always did. */
+async function assertSalePayload(
+  db: Db, ctx: McpContext, args: Record<string, unknown>,
+): Promise<void> {
+  const auditRow = await db.auditLog.findFirst({
+    where: {
+      businessId: ctx.businessId, action: "mcp.create_sale",
+      after: { contains: `"clientRef":${JSON.stringify(args.clientRef)}` },
+    },
+    orderBy: { createdAt: "desc" }, select: { after: true },
+  });
+  try {
+    const after = auditRow?.after ? JSON.parse(auditRow.after) as Record<string, unknown> : undefined;
+    if (typeof after?.payloadHash === "string" && after.payloadHash !== payloadHash(args)) {
+      throw new McpToolError(
+        `IDEMPOTENCY_CONFLICT: clientRef ${String(args.clientRef)} was already used for create_sale with different arguments; use a fresh clientRef for a different sale`);
+    }
+  } catch (e) {
+    if (e instanceof McpToolError) throw e;
+  }
+}
 
 const createSaleTool = define({
   name: "create_sale",
@@ -1612,7 +1906,7 @@ const createSaleTool = define({
       required: ["mode"], additionalProperties: false,
     },
     apply_tax: jBool("Take tax on this sale; omit to follow the shop's tax setting"),
-    clientRef: jStr("Unique idempotency key for this sale, e.g. a UUID"),
+    clientRef: jStr("Unique idempotency key for this sale, e.g. a UUID: repeating it with the same arguments returns the original sale; with different arguments it is an IDEMPOTENCY_CONFLICT error"),
     date: jDate("YYYY-MM-DD, defaults to today"), dueDate: jDate("Credit due date"),
     reference: jStr(), notes: jStr(),
   }, ["items", "clientRef"]),
@@ -1636,6 +1930,7 @@ const createSaleTool = define({
     });
     if (existing) {
       assertBranchInScope(ctx, existing.branchId, "Sale");
+      await assertSalePayload(prisma, ctx, args);
       return { ...saleOut(existing), idempotent: true };
     }
     const branchId = await requireBranchId(ctx, args.branchId);
@@ -1645,7 +1940,10 @@ const createSaleTool = define({
         const raced = await tx.sale.findFirst({
           where: { businessId: ctx.businessId, clientRef: args.clientRef },
         });
-        if (raced) return { ...saleOut(raced), idempotent: true };
+        if (raced) {
+          await assertSalePayload(tx, ctx, args);
+          return { ...saleOut(raced), idempotent: true };
+        }
         if (args.customerId) await requireContact(tx, ctx.businessId, args.customerId, "Customer");
         const items = await tx.item.findMany({
           where: { businessId: ctx.businessId, deletedAt: null, id: { in: args.items.map((l) => l.itemId) } },
@@ -1705,6 +2003,7 @@ const createSaleTool = define({
             total: out(sale.total), paidAmount: out(sale.paidAmount),
             taxAmount: out(sale.taxAmount), taxRate: sale.taxRate, taxName: sale.taxName, taxMode: sale.taxMode,
             lines: lines.length, customerId: args.customerId ?? null,
+            payloadHash: payloadHash(args),
           },
         });
         return {
@@ -1719,7 +2018,10 @@ const createSaleTool = define({
         const winner = await prisma.sale.findFirst({
           where: { businessId: ctx.businessId, clientRef: args.clientRef },
         });
-        if (winner) return { ...saleOut(winner), idempotent: true };
+        if (winner) {
+          await assertSalePayload(prisma, ctx, args);
+          return { ...saleOut(winner), idempotent: true };
+        }
       }
       throw e;
     }
@@ -1729,19 +2031,21 @@ const createSaleTool = define({
 const cancelSale = define({
   name: "cancel_sale",
   title: "Cancel sale",
-  description: "DESTRUCTIVE: cancel a sale, reversing its stock and wallet movements. Fails if credit payments were already collected on it. A reason is required.",
+  description: "DESTRUCTIVE (confirm:true or a preview confirmToken required for every token, admin included; preview:true writes nothing and returns a confirmToken): cancel a sale, reversing its stock and wallet movements. Fails if credit payments were already collected on it. A reason is required. Pass clientRef to make a retry safe.",
   scope: "sale",
   destructive: true,
   inputSchema: jObj({
-    saleId: jStr(), id: jStr("Alias of saleId"), reason: jStr(), confirm: jConfirm,
+    saleId: jStr(), id: jStr("Alias of saleId"), reason: jStr("Why the sale is being cancelled (required)"),
+    confirm: jConfirm, preview: jPreview, confirmToken: jConfirmToken, clientRef: jClientRef,
   }, ["reason"]),
   schema: z.strictObject({
     saleId: idArg.optional(), id: idArg.optional(), reason: text(300).min(1), confirm: confirmArg,
+    preview: previewArg, confirmToken: confirmTokenArg, clientRef: clientRefArg,
   }).refine((a) => Boolean(a.saleId ?? a.id), "saleId is required"),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const saleId = (args.saleId ?? args.id)!;
-    return prisma.$transaction(async (tx) => {
+    return idempotentTx(ctx, "cancel_sale", args.clientRef, args, async (tx) => {
       const sale = await tx.sale.findFirst({
         where: { id: saleId, businessId: ctx.businessId },
         select: { id: true, txnNo: true, branchId: true, total: true, status: true },
@@ -1751,11 +2055,13 @@ const cancelSale = define({
       await cancelSaleOrPurchase(tx, "sale", {
         id: sale.id, reason: args.reason.trim(), userId, businessId: ctx.businessId,
       });
+      const result = { id: sale.id, txnNo: sale.txnNo, branchId: sale.branchId, total: out(sale.total), status: "CANCELLED" };
+      await idemRecord(tx, ctx, "cancel_sale", args.clientRef, sale.id);
       await auditMcp(tx, ctx, "cancel_sale", {
         branchId: sale.branchId, resourceType: "Sale", resourceId: sale.id, reason: args.reason.trim(),
-        after: { txnNo: sale.txnNo, total: out(sale.total), status: "CANCELLED" },
+        after: { txnNo: sale.txnNo, total: out(sale.total), status: "CANCELLED", ...idemAfter(args.clientRef, result, args) },
       });
-      return { id: sale.id, txnNo: sale.txnNo, branchId: sale.branchId, total: out(sale.total), status: "CANCELLED" };
+      return idemReturn(args.clientRef, result);
     });
   },
 });
@@ -1780,7 +2086,7 @@ const collectCredit = define({
     const userId = await actorId(ctx);
     const amount = minor(args.amount);
     const date = args.date ?? todayBusinessDate();
-    return idempotentTx(ctx, "collect_credit", args.clientRef, async (tx) => {
+    return idempotentTx(ctx, "collect_credit", args.clientRef, args, async (tx) => {
       let receivables: { id: string; txnNo: string; branchId: string; customerId: string; remainingAmount: bigint }[];
       if (args.receivableId || args.saleId) {
         let receivableId = args.receivableId;
@@ -1842,7 +2148,7 @@ const collectCredit = define({
       await idemRecord(tx, ctx, "collect_credit", args.clientRef, receivables[0].id);
       await auditMcp(tx, ctx, "collect_credit", {
         branchId: receivables[0].branchId, resourceType: "Receivable", resourceId: receivables[0].id,
-        after: { amount: args.amount, wallet: wallet.name, payments, ...idemAfter(args.clientRef, result) },
+        after: { amount: args.amount, wallet: wallet.name, payments, ...idemAfter(args.clientRef, result, args) },
       });
       return idemReturn(args.clientRef, result);
     });
@@ -1855,24 +2161,31 @@ const collectCredit = define({
 // ---------------------------------------------------------------------------
 
 const MAX_IMPORT_ROWS = 1000;
+const MAX_IMPORT_CSV_CHARS = 2_000_000;
 
 const importItemsCsv = define({
   name: "import_items_csv",
   title: "Import items from CSV",
-  description: "Import items from CSV text with a header row. Recognised columns: name (required), category, sub category, cost, price, barcode, sku, stock, min stock, unit, expiry (aliases and Myanmar headers also work). Rows match existing items by SKU, then barcode, then exact name, and update them (only filled-in cost/price change; stock is SET to the file's count in the branch, not added). New rows are created, categories made as needed. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. At most 1000 rows are processed per call. Every row is reported.",
+  description: "Import items from CSV text with a header row. Recognised columns: name (required), category, sub category, cost, price, barcode, sku, stock, min stock, unit, expiry (aliases and Myanmar headers also work). Rows match existing items by SKU, then barcode, then exact name, and update them (only filled-in cost/price change; stock is SET to the file's count in the branch, not added). New rows are created, categories made as needed. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. Limits: at most 1000 rows are processed per call and the csv text is at most 2,000,000 characters (about 2 MB); split larger files. Every row is reported. Pass clientRef on a real import (dry_run:false) to make a retry safe; it is ignored on a dry run.",
   scope: "import",
   inputSchema: jObj({
-    csv: jStr("CSV text including the header row"),
+    csv: { type: "string", maxLength: MAX_IMPORT_CSV_CHARS, description: "CSV text including the header row (max 2,000,000 characters, about 2 MB; at most 1000 rows processed)" },
     dry_run: jBool("Default TRUE = report only, write nothing; pass false explicitly to really import"),
     branchId: jStr("Branch the stock counts belong to"),
+    clientRef: jClientRef,
   }, ["csv"]),
   schema: z.strictObject({
-    csv: z.string().min(1).max(2_000_000),
-    dry_run: z.boolean().optional(), branchId: idArg.optional(),
+    csv: z.string().min(1).max(MAX_IMPORT_CSV_CHARS),
+    dry_run: z.boolean().optional(), branchId: idArg.optional(), clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
     const dryRun = args.dry_run ?? true;
+    // clientRef dedupes a real import only; a dry run writes nothing.
+    if (!dryRun) {
+      const replay = await idemReplay(prisma, ctx, "import_items_csv", args.clientRef, args);
+      if (replay) return replay;
+    }
     const branchId = await requireBranchId(ctx, args.branchId);
     const { products, rejected, unknownColumns } = parseProductCsv(args.csv);
     const totalRows = products.length + rejected.length;
@@ -2026,33 +2339,47 @@ const importItemsCsv = define({
     }
 
     results.sort((a, b) => Number(a.row) - Number(b.row));
-    return {
+    const result: Record<string, unknown> = {
       dry_run: dryRun, branchId, totalRows, processed: batch.length + rejected.length,
       created, updated, failed, truncated,
       ...(truncated ? { note: `Only the first ${MAX_IMPORT_ROWS} item rows were processed; split the file and import the rest` } : {}),
       ...(unknownColumns.length ? { unknownColumns } : {}),
       results,
     };
+    if (dryRun || !args.clientRef) return result;
+    // Rows commit one by one, so the claim lands after the import; the
+    // stored replay is the summary (per-row results are not kept).
+    const summary: Record<string, unknown> = { ...result };
+    delete summary.results;
+    return idemClaimAfter(ctx, "import_items_csv", args.clientRef, args,
+      `import_items_csv:${args.clientRef}`, result,
+      { branchId, resourceType: "Import" },
+      { ...summary, note: "Original import already ran with this clientRef; per-row results are not stored, so this is its summary" });
   },
 });
 
 const importCustomersCsv = define({
   name: "import_customers_csv",
   title: "Import customers from CSV",
-  description: "Import customers (or suppliers, via a type column) from CSV text with a header row. Columns: name (required), phone, address, telegram, notes, type, credit limit. Rows match existing contacts by phone, then by name+type, and update filled-in fields; new rows are created. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. At most 1000 rows per call. Every row is reported.",
+  description: "Import customers (or suppliers, via a type column) from CSV text with a header row. Columns: name (required), phone, address, telegram, notes, type, credit limit. Rows match existing contacts by phone, then by name+type, and update filled-in fields; new rows are created. dry_run defaults to TRUE (report only, writes nothing); pass dry_run:false explicitly to really import. Limits: at most 1000 rows are processed per call and the csv text is at most 2,000,000 characters (about 2 MB); split larger files. Every row is reported. Pass clientRef on a real import (dry_run:false) to make a retry safe; it is ignored on a dry run.",
   scope: "import",
   inputSchema: jObj({
-    csv: jStr("CSV text including the header row"),
+    csv: { type: "string", maxLength: MAX_IMPORT_CSV_CHARS, description: "CSV text including the header row (max 2,000,000 characters, about 2 MB; at most 1000 rows processed)" },
     dry_run: jBool("Default TRUE = report only, write nothing; pass false explicitly to really import"),
     branchId: jStr("Branch new contacts belong to, if any"),
+    clientRef: jClientRef,
   }, ["csv"]),
   schema: z.strictObject({
-    csv: z.string().min(1).max(2_000_000),
-    dry_run: z.boolean().optional(), branchId: idArg.optional(),
+    csv: z.string().min(1).max(MAX_IMPORT_CSV_CHARS),
+    dry_run: z.boolean().optional(), branchId: idArg.optional(), clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     await actorId(ctx);
     const dryRun = args.dry_run ?? true;
+    if (!dryRun) {
+      const replay = await idemReplay(prisma, ctx, "import_customers_csv", args.clientRef, args);
+      if (replay) return replay;
+    }
     const branchId = args.branchId ? await requireBranchId(ctx, args.branchId) : resolveBranchId(ctx, undefined);
     const { contacts, rejected, unknownColumns } = parseContactCsv(args.csv, "CUSTOMER");
     const totalRows = contacts.length + rejected.length;
@@ -2143,13 +2470,20 @@ const importCustomersCsv = define({
     }
 
     results.sort((a, b) => Number(a.row) - Number(b.row));
-    return {
+    const result: Record<string, unknown> = {
       dry_run: dryRun, branchId: branchId ?? null, totalRows,
       processed: batch.length + rejected.length, created, updated, failed, truncated,
       ...(truncated ? { note: `Only the first ${MAX_IMPORT_ROWS} contact rows were processed; split the file and import the rest` } : {}),
       ...(unknownColumns.length ? { unknownColumns } : {}),
       results,
     };
+    if (dryRun || !args.clientRef) return result;
+    const summary: Record<string, unknown> = { ...result };
+    delete summary.results;
+    return idemClaimAfter(ctx, "import_customers_csv", args.clientRef, args,
+      `import_customers_csv:${args.clientRef}`, result,
+      { branchId, resourceType: "Import" },
+      { ...summary, note: "Original import already ran with this clientRef; per-row results are not stored, so this is its summary" });
   },
 });
 

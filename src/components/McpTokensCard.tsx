@@ -34,7 +34,22 @@ const SCOPES = [
   { key: "admin", label: "Admin", hint: "အကုန်လုံး လုပ်ခွင့်" },
 ] as const;
 
-type ScopeKey = (typeof SCOPES)[number]["key"];
+/** Fine-grained scopes, offered alongside the coarse ones above. A fine
+ *  scope grants only its own area (e.g. finance:read sees wallets/reports
+ *  but not customers); coarse read/write/sale keep working as before. */
+const FINE_SCOPES = [
+  { key: "finance:read", label: "ငွေကြေး ဖတ်", hint: "Wallet၊ အဝင်/အထွက်၊ အစီရင်ခံစာ" },
+  { key: "hr:read", label: "ဝန်ထမ်း ဖတ်", hint: "တက်ရောက်မှု၊ လစာ အကျဉ်း" },
+  { key: "customers:read", label: "ဖောက်သည် ဖတ်", hint: "ဖောက်သည်၊ အကြွေးစာရင်း" },
+  { key: "inventory:read", label: "ပစ္စည်း ဖတ်", hint: "ပစ္စည်း၊ လက်ကျန်" },
+  { key: "pos:read", label: "အရောင်း ဖတ်", hint: "အရောင်း၊ ဝယ်ယူ မှတ်တမ်း" },
+  { key: "repairs:read", label: "ပြင်ဆင် ဖတ်", hint: "ပြင်ဆင်မှု မှတ်တမ်း" },
+  { key: "pos:write", label: "အရောင်း ရေး", hint: "အရောင်း ဖန်တီး/ပြင်" },
+  { key: "finance:write", label: "ငွေကြေး ရေး", hint: "ငွေဝင်/ထွက် မှတ်တမ်း" },
+  { key: "inventory:write", label: "ပစ္စည်း ရေး", hint: "ပစ္စည်း၊ လက်ကျန် ပြင်" },
+] as const;
+
+type ScopeKey = (typeof SCOPES)[number]["key"] | (typeof FINE_SCOPES)[number]["key"];
 
 interface McpTokenRow {
   id: string;
@@ -48,7 +63,11 @@ interface McpTokenRow {
 }
 
 function scopeLabel(key: string) {
-  return SCOPES.find((s) => s.key === key)?.label ?? key;
+  return (
+    SCOPES.find((s) => s.key === key)?.label ??
+    FINE_SCOPES.find((s) => s.key === key)?.label ??
+    key
+  );
 }
 
 function when(iso: string | null) {
@@ -98,6 +117,34 @@ export function McpTokensCard() {
 
   function toggle<T extends string>(list: T[], value: T, set: (next: T[]) => void) {
     set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  }
+
+  function scopeCheckbox(
+    s: { key: ScopeKey; label: string; hint: string },
+    showKey = false,
+  ) {
+    return (
+      <label
+        key={s.key}
+        className="flex cursor-pointer items-start gap-2 rounded-lg border border-gray-200 px-2 py-1.5 text-sm dark:border-white/15"
+      >
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
+          checked={scopes.includes(s.key)}
+          onChange={() => toggle(scopes, s.key, setScopes)}
+        />
+        <span className="min-w-0">
+          <span className="block font-medium leading-tight">
+            {s.label}
+            {showKey && (
+              <code className="ml-1 text-[10px] font-normal text-gray-400 dark:text-zinc-500">{s.key}</code>
+            )}
+          </span>
+          <span className="block text-xs leading-tight text-gray-500 dark:text-zinc-400">{s.hint}</span>
+        </span>
+      </label>
+    );
   }
 
   function copy(text: string, what: string) {
@@ -180,23 +227,13 @@ export function McpTokensCard() {
         <div>
           <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-zinc-300">လုပ်ခွင့် (Scope)</span>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            {SCOPES.map((s) => (
-              <label
-                key={s.key}
-                className="flex cursor-pointer items-start gap-2 rounded-lg border border-gray-200 px-2 py-1.5 text-sm dark:border-white/15"
-              >
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
-                  checked={scopes.includes(s.key)}
-                  onChange={() => toggle(scopes, s.key, setScopes)}
-                />
-                <span className="min-w-0">
-                  <span className="block font-medium leading-tight">{s.label}</span>
-                  <span className="block text-xs leading-tight text-gray-500 dark:text-zinc-400">{s.hint}</span>
-                </span>
-              </label>
-            ))}
+            {SCOPES.map((s) => scopeCheckbox(s))}
+          </div>
+          <span className="mb-1 mt-2.5 block text-xs font-medium text-gray-500 dark:text-zinc-400">
+            အသေးစိတ် လုပ်ခွင့် (ကဏ္ဍအလိုက် ဖတ်/ရေး — လိုအပ်တဲ့ ကဏ္ဍပဲ ပေးရန်)
+          </span>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {FINE_SCOPES.map((s) => scopeCheckbox(s, true))}
           </div>
           {scopes.includes("admin") && (
             <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
