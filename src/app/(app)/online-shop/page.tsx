@@ -168,7 +168,7 @@ function ShopStatusStrip({ saved, dirty, onGoSettings }: { saved: ShopSettings; 
         {!saved.slug ? "ဆိုင် မစရသေးပါ" : live ? "ဆိုင် ဖွင့်ထားသည်" : "ဆိုင် ပိတ်ထားသည်"}
       </span>
       {dirty && <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium leading-tight text-amber-800 [word-break:keep-all] dark:bg-amber-500/10 dark:text-amber-300">မသိမ်းရသေး</span>}
-      {link ? (
+      {link && (
         <>
           <span className="min-w-0 flex-1 truncate font-mono text-xs text-gray-500 dark:text-zinc-400">{link}</span>
           <CopyLinkButton link={link} compact />
@@ -176,9 +176,10 @@ function ShopStatusStrip({ saved, dirty, onGoSettings }: { saved: ShopSettings; 
             <ExternalLink size={16} />
           </a>
         </>
-      ) : (
-        <button type="button" onClick={onGoSettings} className="ml-auto min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-500/10">
-          စတင် သတ်မှတ်မည်
+      )}
+      {!live && (
+        <button type="button" onClick={onGoSettings} className="ml-auto min-h-9 shrink-0 whitespace-nowrap rounded-full bg-brand-600 px-3 text-sm font-semibold text-white">
+          {saved.slug ? "ဆိုင် ဖွင့်ရန် ဆက်လုပ်မည်" : "စတင် သတ်မှတ်မည်"}
         </button>
       )}
     </div>
@@ -585,17 +586,8 @@ function CoverPhoto({ cover, canEdit, onChange }: { cover: string; canEdit: bool
   );
 }
 
-function Section({ step, title, children }: { step: number; title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-2.5 border-t border-gray-100 pt-3 first:border-t-0 first:pt-0 dark:border-night-750">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-600 dark:text-brand-300 dark:bg-brand-500/10">{step}</span>
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
+const SLUG_OK = /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/;
+const WIZARD = ["ဆိုင် အချက်အလက်", "ပစ္စည်း ပြရန်", "ပို့ဆောင်မှုနှင့် ငွေချေ", "ဆိုင် ဖွင့်ရန်"] as const;
 
 function SettingsTab({ cfg, setCfg, saved, setSaved, dirty, onGoProducts }: {
   cfg: ShopSettings;
@@ -606,177 +598,191 @@ function SettingsTab({ cfg, setCfg, saved, setSaved, dirty, onGoProducts }: {
   onGoProducts: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
   const [visibleCount, setVisibleCount] = useState<number | null>(null);
+  const [error, setError] = useState("");
   const { push } = useToast();
   const { hasPerm } = useAuth();
   const canEdit = hasPerm("item.manage");
 
-  // စစ်ဆေးစာရင်းအတွက် ပြထားသော ပစ္စည်း အရေအတွက် — မရလျှင် အရေအတွက် မပြဘဲ ထားသည်။
-  useEffect(() => {
+  const loadVisible = useCallback(() => {
     api<{ items: Product[] }>("/api/v1/online-shop/products")
       .then((d) => setVisibleCount(d.items.filter((i) => i.onlineVisible).length))
       .catch(() => setVisibleCount(null));
   }, []);
+  useEffect(loadVisible, [loadVisible]);
 
   const link = shopLink(cfg.slug);
-  const slugUnsaved = cfg.slug !== saved.slug;
-  const enabledUnsaved = cfg.enabled !== saved.enabled;
+  const slugValid = SLUG_OK.test(cfg.slug);
+  const slugError = !cfg.slug ? "ဆိုင် လိပ်စာ ဖြည့်ပါ။ ဥပမာ — mahar-shwe-mobile" : !slugValid ? "အင်္ဂလိပ် စာလုံးအသေး၊ ဂဏန်းနှင့် - သာ သုံးပါ။ ၃–၄၀ လုံး ဖြစ်ရမည်။" : "";
 
-  async function save() {
-    setBusy(true);
+  // Progress reflects saved backend state only, never the draft.
+  const done = [
+    !!saved.slug,
+    (visibleCount ?? 0) > 0,
+    !!(saved.delivery.trim() && saved.payment.trim()),
+    saved.enabled && !!saved.slug,
+  ];
+  const doneCount = done.filter(Boolean).length;
+
+  async function save(next?: Partial<ShopSettings>): Promise<boolean> {
+    if (!slugValid) { setError(slugError); setStep(0); return false; }
+    setBusy(true); setError("");
+    const draft = { ...cfg, ...next };
     try {
-      const result = await api<Partial<ShopSettings>>("/api/v1/online-shop/settings", {
-        method: "PUT",
-        body: editable(cfg),
-      });
-      const next = { ...cfg, ...result };
-      setCfg(next);
-      setSaved(next);
-      push(cfg.enabled ? "သိမ်းပြီး။ ဆိုင် ဖွင့်ထားသည်။" : "သိမ်းပြီး။ ဆိုင် စာမျက်နှာ ပိတ်ထားသည်။");
+      const result = await api<Partial<ShopSettings>>("/api/v1/online-shop/settings", { method: "PUT", body: editable(draft) });
+      const merged = { ...draft, ...result };
+      setCfg(merged); setSaved(merged);
+      push(merged.enabled ? "သိမ်းပြီး။ ဆိုင် ဖွင့်ထားသည်။" : "သိမ်းပြီး။");
+      return true;
     } catch (e) {
-      push(e instanceof Error ? e.message : "မအောင်မြင်ပါ", "error");
-    } finally {
-      setBusy(false);
-    }
+      const msg = e instanceof Error ? e.message : "မအောင်မြင်ပါ";
+      setError(msg); push(msg, "error");
+      return false;
+    } finally { setBusy(false); }
   }
 
-  const steps: { done: boolean; label: string; hint: string; action?: { label: string; onClick: () => void } }[] = [
-    {
-      done: !!saved.slug,
-      label: "ဆိုင် လိပ်စာ သတ်မှတ်ရန်",
-      hint: saved.slug ? `/shop/${saved.slug}` : "အောက်တွင် ဖြည့်ပြီး သိမ်းပါ",
-    },
-    {
-      done: (visibleCount ?? 0) > 0,
-      label: "ပစ္စည်း ပြထားရန်",
-      hint: visibleCount === null ? "ပစ္စည်းများ tab တွင် ဖွင့်ပါ" : visibleCount > 0 ? `ပြထားသည် ${visibleCount} ခု` : "ပြထားသော ပစ္စည်း မရှိသေးပါ",
-      action: { label: "ပစ္စည်းများ သို့", onClick: onGoProducts },
-    },
-    {
-      done: saved.enabled && !!saved.slug,
-      label: "ဆိုင် ဖွင့်ရန်",
-      hint: saved.enabled && saved.slug ? "ဝယ်သူများ မြင်ရသည်" : enabledUnsaved && cfg.enabled ? "သိမ်းမှ ဖွင့်မည်" : "ဖွင့်ပြီး သိမ်းမှ ဝယ်သူ မြင်ရမည်",
-    },
-  ];
+  async function nextStep() {
+    if (step === 1) { loadVisible(); setStep(2); return; }
+    if (await save()) setStep(Math.min(3, step + 1));
+  }
+
+  const pill = (active: boolean, isDone: boolean) => cn(
+    "flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-medium",
+    active ? "border-brand-600 bg-brand-600 text-white" : isDone ? "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300" : "border-[#DCE3D8] bg-white text-gray-600 dark:border-night-750 dark:bg-night-850 dark:text-zinc-300",
+  );
 
   return (
     <>
       {canEdit && (
         <PageActions>
-          <Button disabled={busy || !cfg.slug || !dirty} onClick={save}>
-            {busy ? "သိမ်းနေသည်…" : "သိမ်းမည်"}
-          </Button>
+          <Button disabled={busy || !slugValid} onClick={() => save()}>{busy ? "သိမ်းနေသည်…" : dirty ? "သိမ်းမည်" : "သိမ်းပြီး"}</Button>
         </PageActions>
       )}
-      <Card className="space-y-3">
-      {/* စတင်ရန် စစ်ဆေးစာရင်း — သိမ်းပြီးသား အခြေအနေကိုသာ အခြေခံသည်။ */}
-      <div className="rounded-lg bg-gray-50 p-2.5 dark:bg-night-800/60">
-        <div className="mb-2 text-sm font-semibold">ဆိုင် စတင်ရန်</div>
-        <ol className="space-y-1.5">
-          {steps.map((s, i) => (
-            <li key={s.label} className="flex min-h-9 items-center gap-2 text-sm">
-              {s.done
-                ? <CheckCircle2 size={18} className="shrink-0 text-brand-600 dark:text-brand-300" aria-label="ပြီးပြီး" />
-                : <span aria-hidden className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-gray-300 text-[11px] font-medium text-gray-500 dark:text-zinc-400 dark:border-night-750">{i + 1}</span>}
-              <span className={cn("min-w-0 flex-1", s.done ? "text-gray-500 dark:text-zinc-400" : "font-medium")}>
-                {s.label}
-                <span className="block truncate text-xs font-normal text-gray-500 dark:text-zinc-400">{s.hint}</span>
-              </span>
-              {s.action && !s.done && (
-                <button type="button" onClick={s.action.onClick} className="min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-500/10">{s.action.label}</button>
-              )}
-            </li>
+      <div className="space-y-2.5 rounded-[20px] border border-[#DCE3D8] bg-[#F4F6F0] p-2.5 dark:border-night-750 dark:bg-night-900 sm:p-3">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="text-sm font-bold">ဆိုင် စတင်ရန် အဆင့် {step + 1} / ၄</div>
+          <span className="whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-medium tabular-nums dark:bg-night-850">ပြီးပြီး {doneCount} / ၄</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-[#DCE3D8] dark:bg-night-800" role="progressbar" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={4}>
+          <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${doneCount * 25}%` }} />
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="ဆိုင် စတင်ရန် အဆင့်များ">
+          {WIZARD.map((label, i) => (
+            <button key={label} type="button" role="tab" aria-selected={step === i} onClick={() => setStep(i)} className={pill(step === i, done[i])}>
+              {done[i] && step !== i ? <Check size={14} /> : <span className="tabular-nums">{i + 1}</span>}{label}
+            </button>
           ))}
-        </ol>
-      </div>
-
-      <Section step={1} title="ဆိုင် ဖွင့်/ပိတ်နှင့် လိပ်စာ">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="font-semibold">ဆိုင် စာမျက်နှာ</div>
-            <p className="text-xs text-gray-500 dark:text-zinc-400">ဖွင့်ထားစဉ်သာ ဝယ်သူများ မြင်ရသည်။{enabledUnsaved && <span className="font-medium text-amber-700 dark:text-amber-400"> သိမ်းမှ အကျိုးသက်ရောက်မည်။</span>}</p>
-          </div>
-          <button type="button" role="switch" aria-checked={cfg.enabled} aria-label="ဆိုင် စာမျက်နှာ ဖွင့်/ပိတ်" disabled={!canEdit} onClick={() => setCfg({ ...cfg, enabled: !cfg.enabled })} className="flex min-h-9 shrink-0 items-center gap-2 px-1 text-sm font-medium">
-            <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition", cfg.enabled ? "bg-brand-600" : "bg-gray-300 dark:bg-night-700")}>
-              <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", cfg.enabled ? "left-5" : "left-0.5")} />
-            </span>
-            {cfg.enabled ? "ဖွင့်ထား" : "ပိတ်ထား"}
-          </button>
         </div>
 
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ဆိုင် လိပ်စာ</span>
-          <div className="flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-night-750">
-            <span className="flex min-h-9 shrink-0 items-center whitespace-nowrap bg-gray-50 px-2 text-xs text-gray-500 dark:bg-night-800 dark:text-zinc-400">…/shop/</span>
-            <input
-              value={cfg.slug}
-              disabled={!canEdit}
-              onChange={(e) => setCfg({ ...cfg, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
-              placeholder="mahar-shwe-mobile"
-              className="min-h-9 min-w-0 flex-1 bg-white px-2 text-base outline-none dark:bg-night-850 dark:text-zinc-100 sm:text-sm"
-            />
-          </div>
-          <span className="mt-1 block text-xs text-gray-500 dark:text-zinc-400">အင်္ဂလိပ် စာလုံးအသေး၊ ဂဏန်းနှင့် - သာ ရသည်။ လိပ်စာ ပြောင်းလျှင် link အသစ်ကို ပြန်မျှဝေရမည်။</span>
-        </label>
-        {cfg.slug && (
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-brand-50 px-2.5 py-1.5 text-sm dark:bg-brand-500/10">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-brand-700 dark:text-brand-300">{link}</span>
-              <CopyLinkButton link={link} />
-              <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-xs font-medium text-brand-600 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-500/10"><ExternalLink size={14} className="mr-1" />ဖွင့်ကြည့်မည်</a>
+        <Card className="space-y-3 rounded-[20px] border-[#DCE3D8] shadow-none dark:border-night-750">
+          {error && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+
+          {step === 0 && (
+            <>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ဆိုင် လိပ်စာ (link)</span>
+                <div className={cn("flex items-center overflow-hidden rounded-full border bg-white dark:bg-night-850", slugError && cfg.slug ? "border-red-400" : "border-[#DCE3D8] dark:border-night-750")}>
+                  <span className="flex min-h-11 shrink-0 items-center whitespace-nowrap bg-[#F4F6F0] px-3 text-xs text-gray-500 dark:bg-night-800 dark:text-zinc-400">…/shop/</span>
+                  <input value={cfg.slug} disabled={!canEdit} onChange={(e) => { setCfg({ ...cfg, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); setError(""); }} placeholder="mahar-shwe-mobile" className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none dark:text-zinc-100 sm:text-sm" />
+                </div>
+                {slugError
+                  ? <span className="mt-1 block text-xs font-medium text-amber-700 dark:text-amber-400">{slugError}</span>
+                  : <span className="mt-1 block truncate font-mono text-xs text-brand-700 dark:text-brand-300">{link}</span>}
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ဆိုင်အကြောင်း တစ်ကြောင်း</span>
+                <textarea value={cfg.intro} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, intro: e.target.value })} rows={2} maxLength={300} placeholder="ဖုန်းအသစ်/အဟောင်း၊ Accessories အစုံ ရနိုင်ပါသည်" className={field} />
+              </label>
+              <Input label="ဝယ်သူ ဆက်သွယ်ရန် ဖုန်း" value={cfg.phone} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, phone: e.target.value })} placeholder={cfg.shopPhone || "09…"} inputMode="tel" />
+              <CoverPhoto cover={cfg.cover} canEdit={canEdit} onChange={(cover) => { setCfg({ ...cfg, cover }); setSaved({ ...saved, cover }); }} />
+            </>
+          )}
+
+          {step === 1 && (
+            <div className="space-y-2.5">
+              <p className="text-sm text-gray-600 dark:text-zinc-300">ဝယ်သူ မြင်ပြီး မှာနိုင်သော ပစ္စည်းများကို ဖွင့်ပါ။ အနည်းဆုံး ၁ ခု ပြထားမှ ဆိုင် အလုပ်လုပ်မည်။</p>
+              <div className="rounded-2xl bg-[#F4F6F0] px-3 py-2.5 text-sm dark:bg-night-800/60">
+                ပြထားသော ပစ္စည်း — <b className="tabular-nums">{visibleCount === null ? "စစ်၍ မရပါ" : `${visibleCount} ခု`}</b>
+                {visibleCount === 0 && <span className="block text-xs font-medium text-amber-700 dark:text-amber-400">ပြထားသော ပစ္စည်း မရှိသေးပါ။ ပစ္စည်းများ tab တွင် ဖွင့်ပါ။</span>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={onGoProducts}>ပစ္စည်းများ သို့ သွားမည်</Button>
+                <Button size="sm" variant="secondary" onClick={loadVisible}>အရေအတွက် ပြန်စစ်မည်</Button>
+              </div>
             </div>
-            {(slugUnsaved || !cfg.enabled) && (
-              <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                {slugUnsaved ? "ဒီ link က မသိမ်းရသေးပါ — သိမ်းပြီးမှ မျှဝေပါ။" : "ဆိုင် ပိတ်ထားစဉ် ဒီ link ကို ဝယ်သူ မမြင်ရပါ။"}
-              </p>
-            )}
-          </div>
-        )}
-      </Section>
+          )}
 
-      <Section step={2} title="ဆိုင်အကြောင်း">
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ဆိုင်အကြောင်း တစ်ကြောင်း</span>
-          <textarea value={cfg.intro} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, intro: e.target.value })} rows={2} maxLength={300} placeholder="ဖုန်းအသစ်/အဟောင်း၊ Accessories အစုံ ရနိုင်ပါသည်" className={field} />
-        </label>
-        <CoverPhoto cover={cfg.cover} canEdit={canEdit} onChange={(cover) => { setCfg({ ...cfg, cover }); setSaved({ ...saved, cover }); }} />
-        <Input label="ဝယ်သူ ဆက်သွယ်ရန် ဖုန်း" value={cfg.phone} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, phone: e.target.value })} placeholder={cfg.shopPhone || "09…"} inputMode="tel" />
-      </Section>
+          {step === 2 && (
+            <>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ပို့ဆောင်မှု</span>
+                <textarea value={cfg.delivery} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, delivery: e.target.value })} rows={2} maxLength={300} placeholder="ဥပမာ — မြို့တွင်း ပို့ခ ၂,၀၀၀ ကျပ်၊ ၁–၂ ရက် အတွင်း ရောက်မည်" className={field} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ငွေပေးချေမှု</span>
+                <textarea value={cfg.payment} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, payment: e.target.value })} rows={2} maxLength={300} placeholder="ဥပမာ — KPay / WavePay လက်ခံသည်၊ အိမ်ရောက်မှ ငွေချေ ရသည်" className={field} />
+              </label>
+              <div>
+                <Input label="Google Maps link" value={cfg.mapUrl} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, mapUrl: e.target.value })} placeholder="https://maps.app.goo.gl/…" inputMode="url" />
+                <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{cfg.hasLocation ? "အလွတ်ထားလျှင် သိမ်းထားသော တည်နေရာကို သုံးမည်။" : cfg.hasAddress ? "အလွတ်ထားလျှင် ဆိုင် လိပ်စာကို ရှာမည်။" : "Google Maps → Share မှ link ကို ကူးထည့်ပါ။"}</p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {LINK_FIELDS.map(([kind, label, placeholder]) => (
+                  <Input key={kind} label={label} value={cfg.links[kind]} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, links: { ...cfg.links, [kind]: e.target.value } })} placeholder={placeholder} />
+                ))}
+              </div>
+              <Input label="Game Top-up link" value={cfg.gameTopupUrl} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, gameTopupUrl: e.target.value })} placeholder="https://maharpos.shop/digital/game/?shop=…" inputMode="url" />
+            </>
+          )}
 
-      <Section step={3} title="ပို့ဆောင်မှုနှင့် ငွေပေးချေမှု">
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ပို့ဆောင်မှု</span>
-          <textarea value={cfg.delivery} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, delivery: e.target.value })} rows={2} maxLength={300} placeholder="ဥပမာ — မြို့တွင်း ပို့ခ ၂,၀၀၀ ကျပ်၊ ၁–၂ ရက် အတွင်း ရောက်မည်" className={field} />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">ငွေပေးချေမှု</span>
-          <textarea value={cfg.payment} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, payment: e.target.value })} rows={2} maxLength={300} placeholder="ဥပမာ — KPay / WavePay လက်ခံသည်၊ အိမ်ရောက်မှ ငွေချေ ရသည်" className={field} />
-        </label>
-      </Section>
+          {step === 3 && (
+            <div className="space-y-3">
+              <ol className="space-y-1.5 text-sm">
+                {WIZARD.slice(0, 3).map((label, i) => (
+                  <li key={label} className="flex min-h-9 items-center gap-2">
+                    {done[i] ? <CheckCircle2 size={18} className="shrink-0 text-brand-600 dark:text-brand-300" /> : <span aria-hidden className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-gray-300 text-[11px] dark:border-night-750">{i + 1}</span>}
+                    <span className="flex-1">{label}</span>
+                    {!done[i] && <button type="button" onClick={() => setStep(i)} className="min-h-9 rounded-full px-2.5 font-medium text-brand-600 dark:text-brand-300">သွားမည်</button>}
+                  </li>
+                ))}
+              </ol>
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F4F6F0] px-3 py-2.5 dark:bg-night-800/60">
+                <div className="min-w-0">
+                  <div className="font-semibold">ဆိုင် စာမျက်နှာ</div>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400">{saved.enabled ? "ဖွင့်ထားသည် — ဝယ်သူများ မြင်ရသည်" : "ပိတ်ထားသည် — ဖွင့်ပြီး သိမ်းမှ ဝယ်သူ မြင်ရမည်"}</p>
+                </div>
+                <button type="button" role="switch" aria-checked={cfg.enabled} aria-label="ဆိုင် စာမျက်နှာ ဖွင့်/ပိတ်" disabled={!canEdit} onClick={() => setCfg({ ...cfg, enabled: !cfg.enabled })} className="flex min-h-11 shrink-0 items-center gap-2 px-1 text-sm font-medium">
+                  <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition", cfg.enabled ? "bg-brand-600" : "bg-gray-300 dark:bg-night-700")}>
+                    <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", cfg.enabled ? "left-5" : "left-0.5")} />
+                  </span>
+                  {cfg.enabled ? "ဖွင့်ထား" : "ပိတ်ထား"}
+                </button>
+              </div>
+              {saved.slug && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-full bg-brand-50 py-1 pl-3 pr-1.5 text-sm dark:bg-brand-500/10">
+                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-brand-700 dark:text-brand-300">{shopLink(saved.slug)}</span>
+                  <CopyLinkButton link={shopLink(saved.slug)} compact />
+                  <a href={shopLink(saved.slug)} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-semibold text-brand-700 dark:text-brand-300"><ExternalLink size={14} className="mr-1" />ဆိုင် ကြည့်မည်</a>
+                </div>
+              )}
+              {!saved.enabled && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">ဆိုင် ပိတ်ထားစဉ် link ကို ဝယ်သူ မမြင်ရပါ။ အောက်က ခလုတ်က ဖွင့်ပြီး သိမ်းပေးမည်။</p>}
+            </div>
+          )}
 
-      <Section step={4} title="ဆက်သွယ်ရန် link များ">
-        <div>
-          <Input label="Google Maps link" value={cfg.mapUrl} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, mapUrl: e.target.value })} placeholder="https://maps.app.goo.gl/…" inputMode="url" />
-          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
-            {cfg.hasLocation ? "အလွတ်ထားလျှင် မြေပုံခလုတ်က ဆက်တင်တွင် သိမ်းထားသော တည်နေရာကို သုံးမည်။" : cfg.hasAddress ? "အလွတ်ထားလျှင် မြေပုံခလုတ်က ဆိုင် လိပ်စာကို ရှာမည်။" : "ဝယ်သူများ ဆိုင်ကို ရှာနိုင်ရန် Google Maps → Share မှ link ကို ကူးထည့်ပါ။"}
-          </p>
-        </div>
-        <div className="space-y-2">
-          <div className="text-xs font-medium text-gray-700 dark:text-zinc-300">ဆိုင် စာမျက်နှာရှိ link များ</div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {LINK_FIELDS.map(([kind, label, placeholder]) => (
-              <Input key={kind} label={label} value={cfg.links[kind]} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, links: { ...cfg.links, [kind]: e.target.value } })} placeholder={placeholder} />
-            ))}
-          </div>
-          <p className="text-xs text-gray-500 dark:text-zinc-400">အလွတ်ထားသော link ကို မပြပါ။</p>
-        </div>
-        <div>
-          <Input label="Game Top-up link" value={cfg.gameTopupUrl} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, gameTopupUrl: e.target.value })} placeholder="https://maharpos.shop/digital/game/?shop=…" inputMode="url" />
-          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">ဆိုင် စာမျက်နှာတွင် ဒီ link ကို ဖွင့်သော Game Top-up ခလုတ် ပြမည်။ အလွတ်ထားလျှင် ခလုတ် မပြပါ။</p>
-        </div>
-      </Section>
-
-      </Card>
+          {canEdit && (
+            <div className="sticky bottom-2 flex gap-2 border-t border-[#DCE3D8] bg-white pt-2.5 dark:border-night-750 dark:bg-night-850">
+              {step > 0 && <Button variant="secondary" disabled={busy} onClick={() => setStep(step - 1)}>နောက်သို့</Button>}
+              {step < 3
+                ? <Button className="flex-1" disabled={busy || (step === 0 && !slugValid)} onClick={nextStep}>{busy ? "သိမ်းနေသည်…" : step === 1 ? "နောက်တစ်ဆင့်" : "သိမ်းပြီး နောက်တစ်ဆင့်"}</Button>
+                : cfg.enabled
+                  ? <Button className="flex-1" disabled={busy || !slugValid} onClick={() => save({ enabled: true })}>{busy ? "သိမ်းနေသည်…" : saved.enabled ? "သိမ်းမည်" : "သိမ်းပြီး ဆိုင် ဖွင့်မည်"}</Button>
+                  : <Button className="flex-1" disabled={busy || !slugValid} onClick={() => save()}>{busy ? "သိမ်းနေသည်…" : "ပိတ်ထားပြီး သိမ်းမည်"}</Button>}
+            </div>
+          )}
+          {!canEdit && <p className="text-sm text-gray-500 dark:text-zinc-400">ဆိုင် ဆက်တင် ပြင်ရန် ခွင့်ပြုချက် မရှိပါ။ ဆိုင်ရှင်ကို ပြောပါ။</p>}
+        </Card>
+      </div>
     </>
   );
 }

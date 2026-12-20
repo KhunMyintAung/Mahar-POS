@@ -41,7 +41,7 @@ export const PUT = withAuth("item.manage", async ({ req, user }) => {
   const problem = slugProblem(body.slug);
   if (problem) throw new ApiError(422, problem);
   const taken = await prisma.business.findFirst({ where: { shopSlug: body.slug, id: { not: user.businessId } }, select: { id: true } });
-  if (taken) throw new ApiError(409, "Another shop already has that address. Try another.");
+  if (taken) throw new ApiError(409, "ဒီ ဆိုင် လိပ်စာကို အခြားဆိုင် သုံးထားပြီးပါပြီ။ အခြား လိပ်စာ ရွေးပါ။");
   const before = await loadOnlineShop(user.businessId);
   // parseOnlineShop keeps only real web links, so the shop page never carries a bad one.
   const cfg = parseOnlineShop({

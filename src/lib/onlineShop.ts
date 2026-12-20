@@ -18,8 +18,8 @@ export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/;
 const RESERVED = new Set(["admin", "api", "app", "login", "shop", "shops", "mahar", "maharpos", "support", "help", "new"]);
 
 export function slugProblem(slug: string): string | null {
-  if (!SLUG_PATTERN.test(slug)) return "Use 3–40 small letters, numbers or dashes, e.g. mahar-shwe-mobile";
-  if (RESERVED.has(slug)) return "That address is taken. Try another.";
+  if (!SLUG_PATTERN.test(slug)) return "ဆိုင် လိပ်စာတွင် အင်္ဂလိပ် စာလုံးအသေး၊ ဂဏန်းနှင့် - သာ သုံးပါ။ ၃–၄၀ လုံး ဖြစ်ရမည်။ ဥပမာ — mahar-shwe-mobile";
+  if (RESERVED.has(slug)) return "ဒီ ဆိုင် လိပ်စာကို သုံး၍ မရပါ။ အခြား လိပ်စာ ရွေးပါ။";
   return null;
 }
 
