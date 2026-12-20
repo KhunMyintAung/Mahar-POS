@@ -21,6 +21,7 @@ vi.mock("@/services/serialService", () => ({
 }));
 
 import { createPurchase } from "@/services/posService";
+import { todayBusinessDate } from "@/lib/dates";
 import { receiveSerials } from "@/services/serialService";
 
 function fakeTx(uncounted: { name: string } | null = null) {
@@ -57,6 +58,10 @@ describe("a purchase writes the ledger and the price history", () => {
     ];
     await createPurchase(tx as unknown as Tx, { ...base, lines, paidAmount: 10n * 150000n + 2n * 180000n });
 
+    // Entered today, recorded today — the caller's 2026-11-02 never lands.
+    expect(tx.purchase.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ date: todayBusinessDate() }),
+    }));
     expect(moveStock).toHaveBeenCalledTimes(2);
     expect(moveStock.mock.calls[0][1]).toMatchObject({
       itemId: "i1", branchId: "br", type: "PURCHASE", quantity: 10, refType: "PURCHASE", refId: "p1", createdById: "u",

@@ -77,6 +77,8 @@ const lineSchema = z.object({
 const schema = z.object({
   branchId: z.string().min(1),
   supplierId: z.string().optional(),
+  // Accepted for compatibility but never stored as-is: createPurchase records
+  // the purchase on today (shop time), so it cannot land on a previous day.
   date: z.string().refine(isValidBusinessDate).default(todayBusinessDate),
   lines: z.array(lineSchema),
   newTradeInPhone: z.object({

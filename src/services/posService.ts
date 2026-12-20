@@ -12,6 +12,7 @@ import { todayBusinessDate } from "@/lib/dates";
 import { canSellOnTill, posSaleNote, topupSaleName } from "@/lib/posTopup";
 import { recordBillerTxn, voidBillerTxn } from "@/services/billerService";
 import { purchaseLineDefault } from "@/lib/purchasePurpose";
+import { resolvePurchaseDate } from "@/lib/purchaseDate";
 
 // Purchases and sales tie inventory to the money system:
 // - purchase: stock in; paid part leaves a wallet, unpaid part becomes a Payable
@@ -124,7 +125,11 @@ export async function createPurchase(
   }
 ) {
   if (opts.lines.length === 0) throw new ApiError(422, "A purchase needs at least one line");
-  await assertDateOpen(tx, opts.branchId, opts.date);
+  // Recorded on the entry day (shop time), never the day the goods were
+  // bought: a past or future caller date is clamped to today.
+  const entry = resolvePurchaseDate(opts.date);
+  const date = entry.date;
+  await assertDateOpen(tx, opts.branchId, date);
   const branch = await tx.branch.findFirst({
     where: { id: opts.branchId, businessId: opts.businessId, active: true },
     select: { id: true },
@@ -173,7 +178,7 @@ export async function createPurchase(
       paidAmount: opts.paidAmount,
       paymentStatus: unpaid === 0n ? "PAID" : opts.paidAmount > 0n ? "PARTIAL" : "UNPAID",
       walletId: opts.walletId,
-      date: opts.date,
+      date,
       reference: opts.reference,
       notes: opts.notes,
       line,
@@ -257,7 +262,7 @@ export async function createPurchase(
         supplierId: opts.supplierId,
         originalAmount: unpaid,
         remainingAmount: unpaid,
-        payableDate: opts.date,
+        payableDate: date,
         dueDate: opts.dueDate,
         category: "Purchase",
         reference: txnNo,
@@ -275,7 +280,7 @@ export async function createPurchase(
     after: { txnNo, total, paidAmount: opts.paidAmount, lines: opts.lines.length, tradeIn: opts.tradeIn ?? false },
   });
 
-  return { ...purchase, payableId };
+  return { ...purchase, date, payableId, requestedDate: entry.requestedDate, dateAdjusted: entry.dateAdjusted };
 }
 
 export async function createSale(

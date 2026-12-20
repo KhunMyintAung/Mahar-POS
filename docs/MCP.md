@@ -202,7 +202,9 @@ object schema. In categories, the server offers:
   `biller_topup`, `purchase_create` (its `purpose` SALE/SERVICE is the report
   side: omit it and the supplier's `supplier_type` decides; a supplier with no
   type set returns an error asking Sale or Service — ask the user, pass
-  `purpose`, and save it via `update_supplier`), plus:
+  `purpose`, and save it via `update_supplier`; a purchase is always recorded
+  on today, shop time — a past/future `date` is ignored and reported back
+  as `dateNote`), plus:
   - `pay_supplier` — pay a supplier, reducing the payable (unlike
     `record_expense` with `supplierId`, which only tags an expense). By
     `payableId`, or by `supplierId` + amount applied to the oldest open

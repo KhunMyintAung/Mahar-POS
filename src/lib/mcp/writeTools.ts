@@ -8,6 +8,7 @@ import { parseProductCsv } from "@/lib/productCsv";
 import { parseContactCsv } from "@/lib/contactCsv";
 import { generateSku } from "@/lib/sku";
 import { todayBusinessDate, isValidBusinessDate, shopZone, zoneOffsetMinutes } from "@/lib/dates";
+import { purchaseDateNote } from "@/lib/purchaseDate";
 import { REPAIR_STATUSES, PRIORITIES, type RepairStatus } from "@/lib/repairStatus";
 import { assertBarcodeFree } from "@/services/itemAliasService";
 import { moveStock } from "@/services/stockService";
@@ -1412,14 +1413,14 @@ const jLine = (priceField: string, priceDesc: string) => ({
 const purchaseCreate = define({
   name: "purchase_create",
   title: "Create purchase",
-  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). purpose SALE (goods to sell) or SERVICE (repair parts) is the report side: omit it and the supplier's supplier_type decides silently; if the supplier has no type set, this returns an error asking Sale or Service — ask the user, pass purpose, and save it with update_supplier. Amounts in currency units. Pass clientRef to make a retry safe (same clientRef returns the original purchase, idempotent:true).",
+  description: "Buy stock in: stock rises, the paid part leaves a wallet, the unpaid part becomes a payable to the supplier. Line cost defaults to the item's cost price. paidAmount defaults to the full total when walletId is given, else 0 (all on credit, supplier required). purpose SALE (goods to sell) or SERVICE (repair parts) is the report side: omit it and the supplier's supplier_type decides silently; if the supplier has no type set, this returns an error asking Sale or Service — ask the user, pass purpose, and save it with update_supplier. Amounts in currency units. The purchase is always recorded on today (shop time) even if the goods were bought earlier — a past or future date is ignored and reported back as dateNote. Pass clientRef to make a retry safe (same clientRef returns the original purchase, idempotent:true).",
   scope: "write",
   inputSchema: jObj({
     supplierId: jStr(), branchId: jStr(),
     items: { type: "array", minItems: 1, items: jLine("cost", "Unit cost; defaults to the item's cost price") },
     discount: jMoney(), paidAmount: jMoney(), walletId: jStr(),
     purpose: { type: "string", enum: ["SALE", "SERVICE"], description: "Report side; omit to use the supplier's supplier_type" },
-    date: jDate("YYYY-MM-DD, defaults to today"), dueDate: jDate("Payable due date"),
+    date: jDate("Ignored: a purchase is always recorded today (shop time), never backdated to the day the goods were bought"), dueDate: jDate("Payable due date"),
     reference: jStr(), notes: jStr(), clientRef: jClientRef,
   }, ["items"]),
   schema: z.strictObject({
@@ -1470,6 +1471,7 @@ const purchaseCreate = define({
         paidAmount: out(purchase.paidAmount), unpaidAmount: out(purchase.total - purchase.paidAmount),
         paymentStatus: purchase.paymentStatus, walletId: wallet?.id ?? null,
         payableId: purchase.payableId ?? null, date: purchase.date, purpose: purchase.line,
+        ...(purchase.dateAdjusted ? { dateNote: purchaseDateNote(purchase.requestedDate, purchase.date) } : {}),
       };
       await idemRecord(tx, ctx, "purchase_create", args.clientRef, purchase.id);
       await auditMcp(tx, ctx, "purchase_create", {
