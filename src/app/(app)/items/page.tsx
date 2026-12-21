@@ -186,7 +186,7 @@ export default function ItemsPage() {
   };
   const ruleProblem = rule.value.trim() === "" ? "Enter a number" : validRule(parsedRule);
 
-  const empty = { name: "", sku: "", barcode: "", categoryId: "", unitId: "", costPrice: "", sellingPrice: "", minStock: "", trackSerial: false, trackStock: true, model: "", variant: "", expiresAt: "", condition: "", batteryHealth: "", fitsModel: "", profitPct: "", labelName: "", compatibleModels: "", extraBarcodes: "" };
+  const empty = { name: "", sku: "", barcode: "", categoryId: "", unitId: "", costPrice: "", sellingPrice: "", minStock: "", trackSerial: false, trackStock: true, openingStock: "", model: "", variant: "", expiresAt: "", condition: "", batteryHealth: "", fitsModel: "", profitPct: "", labelName: "", compatibleModels: "", extraBarcodes: "" };
   // The item a new variant is copied from, so it can be put under the same model too.
   const [variantOf, setVariantOf] = useState<Item | null>(null);
   // Models whose variants are shown in the list (closed by default).
@@ -308,6 +308,7 @@ export default function ItemsPage() {
             sellingPrice: form.sellingPrice || "0",
             minStock: minStockValue(form.minStock),
             trackStock: form.trackStock,
+            openingStock: form.trackStock && !form.trackSerial ? Math.max(0, parseInt(form.openingStock) || 0) : 0,
             expiresAt: form.expiresAt,
             barcode: form.barcode || undefined,
             categoryId: form.categoryId || undefined,
@@ -661,8 +662,8 @@ export default function ItemsPage() {
                           costPrice: moneyBox(it.costPrice),
                           sellingPrice: moneyBox(it.sellingPrice),
                           minStock: minStockBox(it.minStock),
-                          trackSerial: Boolean(it.trackSerial),
-                          trackStock: it.trackStock !== false,
+                          trackSerial: false,
+                          trackStock: it.trackStock !== false, openingStock: "",
                           model: it.model ?? "", variant: it.variant ?? "",
                           expiresAt: it.expiresAt?.slice(0, 10) ?? "",
                           condition: it.condition ?? "",
@@ -686,7 +687,7 @@ export default function ItemsPage() {
                           sellingPrice: moneyBox(it.sellingPrice),
                           profitPct: marginPctOf(it.costPrice, it.sellingPrice),
                           minStock: minStockBox(it.minStock),
-                          trackSerial: Boolean(it.trackSerial),
+                          trackSerial: false,
                           trackStock: it.trackStock !== false,
                           model: it.model || it.name,
                         });
@@ -768,12 +769,8 @@ export default function ItemsPage() {
             const subs = rootId ? childrenOf(rootId) : [];
             const thirds = level2 ? childrenOf(level2.id) : [];
             const choose = (id: string) => {
-              const name = catLabel(id);
-              setForm({
-                ...form,
-                categoryId: id,
-                ...(editItem || !phoneShop ? {} : { trackSerial: isPhoneCategory(name) }),
-              });
+              // IMEI tracking is never auto-checked: only the user ticks it.
+              setForm({ ...form, categoryId: id });
             };
             const canAdd = hasPerm("item.manage");
             // The sub-category picker shows once a main is picked: to choose one, or add the first.
@@ -800,12 +797,8 @@ export default function ItemsPage() {
                   const parentId = cur.parentId;
                   cur = parentId ? fresh.categories.find((c) => c.id === parentId) : undefined;
                 }
-                const name = pathNames.reverse().join(CATEGORY_SEP);
-                setForm((f) => ({
-                  ...f,
-                  categoryId: made.id,
-                  ...(editItem || !phoneShop ? {} : { trackSerial: isPhoneCategory(name) }),
-                }));
+                void pathNames;
+                setForm((f) => ({ ...f, categoryId: made.id }));
                 push(newCat.parentId ? "Sub-category added" : "Category added");
                 setNewCat(null);
               } catch (e) {
@@ -953,6 +946,9 @@ export default function ItemsPage() {
               <Input label="Selling price" value={form.sellingPrice} placeholder="0" onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} inputMode="decimal" />
               {form.trackStock && <Input label="Min stock" type="number" min={0} inputMode="numeric" value={form.minStock} placeholder="0" onChange={(e) => setForm({ ...form, minStock: e.target.value })} />}
             </div>
+          )}
+          {!editItem && form.trackStock && !form.trackSerial && (
+            <Input label="အစလက်ကျန် (ရောင်းရန် အသင့်)" type="number" min={0} inputMode="numeric" value={form.openingStock} placeholder="0" onChange={(e) => setForm({ ...form, openingStock: e.target.value })} />
           )}
           {/* Best before: a mini mart's food, drinks and medicine. */}
           {(!phoneShop || form.expiresAt) && (

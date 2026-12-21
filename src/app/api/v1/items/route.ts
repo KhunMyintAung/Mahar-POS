@@ -7,13 +7,13 @@ import { toMinor } from "@/lib/money";
 import { generateSku } from "@/lib/sku";
 import { audit } from "@/lib/audit";
 import { correctProductName } from "@/lib/autoCorrect";
-import { isPhoneCategory } from "@/lib/itemCategoryPresets";
 import { ancestorPath, type CategoryNode } from "@/lib/categoryTree";
 import { loadModuleAccess } from "@/lib/moduleAccess";
 import { isPhoneShop } from "@/lib/modules";
 import { EXPIRY_FORMAT_ERROR, EXPIRY_PATTERN, expiryDate } from "@/lib/expiry";
 import { itemTextSearch } from "@/lib/itemMaster";
 import { assertBarcodeFree, setExtraBarcodes, setModelTags, withAliases } from "@/services/itemAliasService";
+import { moveStock } from "@/services/stockService";
 
 export const GET = withAuth("item.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -87,8 +87,10 @@ const schema = z.object({
   /** Variants: the model it belongs to ("iPhone 13") and what sets it apart ("128GB · Blue"). */
   model: z.string().trim().max(120).optional(),
   variant: z.string().trim().max(80).optional(),
-  /** Keep an IMEI per unit. Left out, it is on for a phone shop's phones (Phone New / Phone Second). */
+  /** Keep an IMEI per unit. Default off: only on when the user ticks it. */
   trackSerial: z.boolean().optional(),
+  /** Units on the shelf at creation, so the item can be sold straight away. */
+  openingStock: z.number().int().min(0).max(1_000_000).default(0),
   /** False: unlimited quantity, no stock is counted. */
   trackStock: z.boolean().default(true),
   /** Best before (YYYY-MM-DD), for food and medicine; empty for none. */
@@ -136,7 +138,6 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
   }
 
   const item = await prisma.$transaction(async (tx) => {
-    let categoryName = "";
     if (body.categoryId) {
       const category = await tx.itemCategory.findFirst({
         where: { id: body.categoryId, businessId: user.businessId, active: true },
@@ -149,8 +150,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         select: { id: true, name: true, parentId: true },
       });
       const byId = new Map<string, CategoryNode>(tree.map((c) => [c.id, c]));
-      const parent = ancestorPath(category.parentId, byId);
-      categoryName = parent ? `${parent} ${category.name}` : category.name;
+      void ancestorPath(category.parentId, byId);
     }
     if (body.unitId) {
       const unit = await tx.unit.findFirst({
@@ -175,7 +175,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         description: body.description,
         model: body.model || null,
         variant: body.model ? body.variant || null : null,
-        trackSerial: body.trackStock && (body.trackSerial ?? (phoneShop && isPhoneCategory(categoryName))),
+        trackSerial: body.trackStock && Boolean(body.trackSerial),
         trackStock: body.trackStock,
         expiresAt,
         condition: body.condition || null,
@@ -183,6 +183,20 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
         batteryHealth: body.batteryHealth ?? null,
       },
     });
+    if (body.openingStock > 0) {
+      if (!body.trackStock) throw new ApiError(422, "လက်ကျန် မမှတ်သော ပစ္စည်းတွင် အစလက်ကျန် ထည့်၍ မရပါ");
+      if (it.trackSerial) throw new ApiError(422, "IMEI မှတ်သော ပစ္စည်းတွင် IMEI တစ်ခုချင်း ထည့်ရပါမည်");
+      const branch = await tx.branch.findFirst({
+        where: { businessId: user.businessId, active: true, ...(user.allBranches ? {} : { id: { in: user.branchIds } }) },
+        orderBy: { createdAt: "asc" }, select: { id: true },
+      });
+      if (!branch) throw new ApiError(422, "ဆိုင်ခွဲ မရှိသေးပါ");
+      await moveStock(tx, {
+        businessId: user.businessId, itemId: it.id, branchId: branch.id,
+        type: "ADJUSTMENT", quantity: body.openingStock,
+        notes: "အစလက်ကျန်", createdById: user.id,
+      });
+    }
     if (body.extraBarcodes?.length) {
       await setExtraBarcodes(tx, { businessId: user.businessId, itemId: it.id, codes: body.extraBarcodes, primary: it.barcode });
     }
@@ -192,7 +206,7 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
     await audit(tx, {
       businessId: user.businessId, userId: user.id,
       action: "CREATE", module: "item", resourceType: "Item", resourceId: it.id,
-      after: { name: it.name, sku: it.sku },
+      after: { name: it.name, sku: it.sku, openingStock: body.openingStock },
     });
     return it;
   });

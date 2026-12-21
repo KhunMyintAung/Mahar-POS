@@ -245,7 +245,7 @@ export const MANUAL_EN: Record<string, ManualText> = {
     title: "Tracking each phone by IMEI",
     description: "Buy, sell and search new and used phones one IMEI at a time, linked to their repair history.",
     steps: [
-      { t: "Switch on IMEI tracking", d: "When editing an item, switch on Track IMEI / serial. It is already on for a phone shop's Phone New / Phone Second items." },
+      { t: "Switch on IMEI tracking", d: "When editing an item, switch on Track IMEI / serial. It is off by default; tick it only for phones you track one by one." },
       { t: "Enter IMEIs when buying", d: "In a new purchase, scan or type one IMEI per line for each phone. The quantity is counted from the number of IMEIs." },
       { t: "Choose the IMEI when selling", d: "When a phone is added in the POS you choose from the IMEIs in stock; scanning an IMEI directly also puts that phone in the cart." },
       { t: "Search by IMEI", d: "Type an IMEI (its last digits) in the Items search box. In Repairs too, an IMEI finds everything done to that phone." },

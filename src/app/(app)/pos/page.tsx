@@ -258,6 +258,9 @@ export default function PosPage() {
   const [draftReady, setDraftReady] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);
+  const [restockFor, setRestockFor] = useState<Item | null>(null);
+  const [restockQty, setRestockQty] = useState("1");
+  const [restockBusy, setRestockBusy] = useState(false);
   // A repair voucher scanned into the till, to hand the phone back.
   const [handBack, setHandBack] = useState<HandBackJob | null>(null);
   const [canScan, setCanScan] = useState(false);
@@ -411,7 +414,7 @@ export default function PosPage() {
       .filter((level) => !defaultBranchId || level.branchId === defaultBranchId)
       .reduce((total, level) => total + level.quantity, 0) > 0;
     return items.filter((item) =>
-      inStock(item) &&
+      (inStock(item) || Boolean(needle)) &&
       inCategoryChoice(item, category) &&
       (!needle || itemMatchesQuery(needle, item))
     );
@@ -442,7 +445,8 @@ export default function PosPage() {
       return;
     }
     if (inCart(item.id) >= stockOf(item)) {
-      push(`No more stock for ${item.name}`, "error");
+      if (hasPerm("item.manage") && hasPerm("stock.adjust") && defaultBranchId) { setRestockQty("1"); setRestockFor(item); }
+      else push(`No more stock for ${item.name}`, "error");
       return;
     }
     setCart((current) => {
@@ -1039,7 +1043,7 @@ export default function PosPage() {
                 <button
                   key={flashing ? `${item.id}-flash` : item.id}
                   onClick={() => addToCart(item)}
-                  disabled={available <= 0}
+                  disabled={available <= 0 && !(hasPerm("item.manage") && hasPerm("stock.adjust"))}
                   // Full name on hover / long-press; the tile itself shows two lines so a row
                   // of parts with long compatibility lists stays the height of a short one.
                   title={`${item.name}\n${item.sku}`}
@@ -1430,6 +1434,27 @@ export default function PosPage() {
         </div>
       </div>
 
+      <Modal open={Boolean(restockFor)} onClose={() => setRestockFor(null)} title="လက်ကျန် ထည့်မည်" footer={restockFor && <>
+          <Button variant="secondary" onClick={() => setRestockFor(null)}>မလုပ်တော့ပါ</Button>
+          <Button disabled={restockBusy || !(parseInt(restockQty) > 0)} onClick={async () => {
+            const qty = parseInt(restockQty) || 0;
+            if (!qty || !defaultBranchId) return;
+            setRestockBusy(true);
+            try {
+              await api("/api/v1/stock", { method: "POST", body: { itemId: restockFor.id, branchId: defaultBranchId, quantity: qty, reasonType: "CORRECTION", reason: "POS မှ လက်ကျန် ထည့်ခြင်း" } });
+              setItems((cur) => (cur ?? []).map((it) => it.id === restockFor.id ? { ...it, stockLevels: it.stockLevels.some((l) => l.branchId === defaultBranchId) ? it.stockLevels.map((l) => l.branchId === defaultBranchId ? { ...l, quantity: l.quantity + qty } : l) : [...it.stockLevels, { branchId: defaultBranchId, quantity: qty }] } : it));
+              const item = restockFor; setRestockFor(null);
+              push("လက်ကျန် ထည့်ပြီးပါပြီ");
+              setTimeout(() => addToCart({ ...item, stockLevels: [...item.stockLevels, { branchId: defaultBranchId, quantity: qty }] }), 0);
+            } catch (e) { push(e instanceof Error ? e.message : "Failed", "error"); }
+            finally { setRestockBusy(false); }
+          }}>ထည့်ပြီး ရောင်းမည်</Button>
+        </>}>
+        {restockFor && <div className="space-y-2">
+          <p className="text-sm">{restockFor.name} — လက်ကျန် ကုန်နေပါတယ်။</p>
+          <Input label="ထည့်မည့် အရေအတွက်" type="number" min={1} inputMode="numeric" value={restockQty} onChange={(e) => setRestockQty(e.target.value)} autoFocus />
+        </div>}
+      </Modal>
       <Modal open={Boolean(outsideForm)} onClose={() => setOutsideForm(null)} title="Outside item" footer={outsideForm && <>
           <Button variant="secondary" onClick={() => setOutsideForm(null)}>Cancel</Button>
           <Button onClick={addOutside} disabled={!outsideForm.name.trim() || readAmount(outsideForm.price) <= 0 || readAmount(outsideForm.cost) < 0}>Add to cart</Button>
