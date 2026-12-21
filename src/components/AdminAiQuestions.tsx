@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bot, MessageCircleQuestion } from "lucide-react";
 import { fmtDateTime } from "@/lib/format";
+import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, pageSlice } from "@/components/AdminUi";
 import type { AiProvider } from "@/lib/aiKey";
 
 // Not imported from aiKey: that module pulls in Prisma and node crypto, which a client component can't.
@@ -24,6 +25,8 @@ interface Recent {
 export function AdminAiQuestions() {
   const [data, setData] = useState<{ total: number; profiles: Profile[]; recent: Recent[] } | null>(null);
   const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     fetch("/api/admin/ai-questions", { cache: "no-store" })
@@ -32,71 +35,74 @@ export function AdminAiQuestions() {
       .catch(() => setError("Failed"));
   }, []);
 
-  if (error) return <p className="p-4 text-sm text-red-600 dark:text-red-400">{error}</p>;
-  if (!data) return <p className="p-4 text-sm text-gray-500 dark:text-zinc-400">Loading…</p>;
+  if (error) return <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>;
+  if (!data) return <p className="p-4 text-sm text-gray-500 dark:text-zinc-400">တင်နေသည်…</p>;
+
+  const needle = q.trim().toLowerCase();
+  const profiles = data.profiles.filter((p) => !needle || [p.name, p.username, p.shop, p.persona].some((v) => v.toLowerCase().includes(needle)));
+  const recent = data.recent.filter((r) => !needle || [r.question, r.name, r.username, r.shop, r.topic].some((v) => v.toLowerCase().includes(needle)));
+  const paging = pageSlice(recent, page, 20);
 
   return (
-    <div className="space-y-4">
-      <section className="border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
-        <h2 className="flex items-center gap-2 font-semibold"><Bot className="size-4" /> Users who ask the AI</h2>
-        <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{data.total} questions from {data.profiles.length} users. Users are told in /ai that their questions are kept; answers are not.</p>
-        {data.profiles.length === 0 ? (
-          <p className="mt-4 text-sm text-gray-500 dark:text-zinc-400">No questions yet.</p>
+    <div className="space-y-3 sm:space-y-4">
+      <AdminSection icon={Bot} title="AI ကို မေးသော အသုံးပြုသူများ"
+        hint={`မေးခွန်း ${data.total} ခု · အသုံးပြုသူ ${data.profiles.length} ဦး။ မေးခွန်းများသာ သိမ်းပြီး အဖြေများ မသိမ်းပါ။`}
+        actions={<AdminSearch value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="အမည်, ဆိုင်, မေးခွန်း ရှာမည်" className="sm:w-64" />}>
+        {profiles.length === 0 ? (
+          <AdminEmpty title={needle ? "မတွေ့ပါ" : "မေးခွန်း မရှိသေးပါ"} hint={needle ? "ရှာထားသော စာလုံးကို ပြောင်းကြည့်ပါ။" : undefined} />
         ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {data.profiles.map((p) => (
-              <article key={p.userId} className="rounded-lg border border-gray-200 p-3 dark:border-night-750">
+          <div className="grid gap-3 md:grid-cols-2">
+            {profiles.map((p) => (
+              <article key={p.userId} className="rounded-xl border border-gray-200 p-3 dark:border-night-750">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{p.name} <span className="text-xs font-normal text-gray-500 dark:text-zinc-400">@{p.username}</span></p>
+                    <p className="truncate text-sm font-semibold">{p.name} <span className="text-xs font-normal text-gray-500 dark:text-zinc-400">@{p.username}</span></p>
                     <p className="truncate text-xs text-gray-500 dark:text-zinc-400">{p.shop} · {PROVIDER_NAME[p.provider as AiProvider] ?? p.provider}</p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">{p.count} questions</span>
+                  <AdminPill tone="brand">{p.count} မေးခွန်း</AdminPill>
                 </div>
-                <p className="mt-2 text-sm font-medium text-teal-700 dark:text-teal-300">{p.persona}</p>
+                <p className="mt-2 text-sm font-medium text-brand-700 dark:text-brand-300">{p.persona}</p>
                 <div className="mt-2 space-y-1">
                   {p.topics.map((t) => (
                     <div key={t.topic} className="flex items-center gap-2 text-xs">
                       <span className="w-24 shrink-0 truncate">{t.label}</span>
-                      <span className="h-2 flex-1 overflow-hidden rounded bg-gray-100 dark:bg-night-800">
-                        <span className="block h-full bg-teal-500" style={{ width: `${t.percent}%` }} />
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-night-800">
+                        <span className="block h-full rounded-full bg-brand-500" style={{ width: `${t.percent}%` }} />
                       </span>
                       <span className="w-14 shrink-0 text-right tabular-nums text-gray-500 dark:text-zinc-400">{t.count} · {t.percent}%</span>
                     </div>
                   ))}
                 </div>
                 <ul className="mt-2 space-y-0.5 text-xs text-gray-600 dark:text-zinc-300">
-                  {p.latest.map((q, i) => <li key={i} className="truncate">• {q}</li>)}
+                  {p.latest.map((question, i) => <li key={i} className="truncate">• {question}</li>)}
                 </ul>
-                <p className="mt-2 text-[11px] text-gray-400 dark:text-zinc-500">
-                  First {fmtDateTime(p.firstAt)} · Last {fmtDateTime(p.lastAt)}{p.unanswered ? ` · ${p.unanswered} unanswered` : ""}
+                <p className="mt-2 text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">
+                  ပထမ {fmtDateTime(p.firstAt)} · နောက်ဆုံး {fmtDateTime(p.lastAt)}{p.unanswered ? ` · မဖြေရသေး ${p.unanswered}` : ""}
                 </p>
               </article>
             ))}
           </div>
         )}
-      </section>
+      </AdminSection>
 
-      <section className="border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
-        <h2 className="flex items-center gap-2 border-b border-gray-200 p-4 font-semibold dark:border-night-750"><MessageCircleQuestion className="size-4" /> Latest questions</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-xs text-gray-500 dark:text-zinc-400 dark:bg-night-800/60">
-              <tr><th className="px-3 py-2">When</th><th className="px-3 py-2">User</th><th className="px-3 py-2">Topic</th><th className="px-3 py-2">Question</th></tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-night-800">
-              {data.recent.map((q) => (
-                <tr key={q.id}>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(q.createdAt)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">{q.name}<br /><span className="text-gray-500 dark:text-zinc-400">{q.shop}</span></td>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">{q.topic}</td>
-                  <td className="px-3 py-2">{q.question}{q.answered ? "" : <span className="ml-1 text-xs text-red-500">(no answer)</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <AdminSection icon={MessageCircleQuestion} pad={false} title="နောက်ဆုံး မေးခွန်းများ">
+        {recent.length === 0 ? <AdminEmpty title="မေးခွန်း မတွေ့ပါ" /> : (<>
+          <div className="divide-y divide-gray-100 dark:divide-night-800">
+            {paging.rows.map((r) => (
+              <article key={r.id} className="space-y-1 px-3 py-2.5 sm:px-4">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <AdminPill tone="gray">{r.topic}</AdminPill>
+                  {!r.answered && <AdminPill tone="red">မဖြေရသေး</AdminPill>}
+                  <span className="ml-auto text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{fmtDateTime(r.createdAt)}</span>
+                </div>
+                <p className="break-words text-sm">{r.question}</p>
+                <p className="truncate text-xs text-gray-500 dark:text-zinc-400">{r.name} · {r.shop}</p>
+              </article>
+            ))}
+          </div>
+          <AdminPager page={paging.page} pages={paging.pages} total={recent.length} onPage={setPage} />
+        </>)}
+      </AdminSection>
     </div>
   );
 }

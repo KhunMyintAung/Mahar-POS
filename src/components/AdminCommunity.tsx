@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { HeartHandshake, MessageSquareHeart, Trash2 } from "lucide-react";
-import { Button, cn } from "@/components/ui";
+import { Button, ConfirmDialog, cn } from "@/components/ui";
+import { AdminEmpty, AdminPill, AdminSection, adminInput } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
 import type { Donation } from "@/lib/community";
 
-const input = "min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm";
+const input = adminInput;
 
 interface FeedbackRow {
   id: string; shopName: string; userName: string; rating: number | null; message: string; shown: boolean; createdAt: string;
@@ -22,6 +23,8 @@ export function AdminCommunity() {
   const [feedback, setFeedback] = useState<FeedbackRow[] | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [removeDonation, setRemoveDonation] = useState<Donation | null>(null);
+  const [removeRow, setRemoveRow] = useState<FeedbackRow | null>(null);
 
   useEffect(() => {
     fetch("/api/admin/donations", { cache: "no-store" }).then((r) => r.json()).then((b) => b.ok && setDonations(b.data)).catch(() => {});
@@ -49,7 +52,7 @@ export function AdminCommunity() {
   async function addDonation() {
     const amount = Number(form.amount.replace(/[,\s]/g, ""));
     const item: Donation = { id: Date.now().toString(36), name: form.name.trim(), amount: Math.round(amount), method: form.method.trim(), date: form.date, note: form.note.trim() || undefined };
-    if (await saveDonations([...donations, item], "Donation added")) setForm(blank);
+    if (await saveDonations([...donations, item], "အလှူ ထည့်ပြီးပါပြီ")) setForm(blank);
   }
 
   async function setShown(row: FeedbackRow, shown: boolean) {
@@ -58,7 +61,6 @@ export function AdminCommunity() {
   }
 
   async function removeFeedback(row: FeedbackRow) {
-    if (!window.confirm("Delete this feedback?")) return;
     const res = await fetch(`/api/admin/feedback?id=${encodeURIComponent(row.id)}`, { method: "DELETE" });
     if (res.ok) setFeedback((list) => list?.filter((f) => f.id !== row.id) ?? null);
   }
@@ -66,72 +68,86 @@ export function AdminCommunity() {
   const sorted = [...donations].sort((a, b) => b.amount - a.amount);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
-        <div className="flex items-center gap-2">
-          <HeartHandshake size={18} className="text-teal-600 dark:text-teal-400" />
-          <h2 className="text-sm font-semibold">Top donations</h2>
-          <span className="ml-auto text-xs text-gray-500 dark:text-zinc-400">{`${donations.length} on the About page`}</span>
-        </div>
-        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-750">
-          {sorted.length === 0 && <p className="p-3 text-sm text-gray-500 dark:text-zinc-400">No donations yet.</p>}
-          {sorted.map((d) => (
-            <div key={d.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{d.name}</div>
-                <div className="text-xs text-gray-500 dark:text-zinc-400">{[d.method, d.date, d.note].filter(Boolean).join(" · ")}</div>
+    <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
+      <AdminSection icon={HeartHandshake} title="အလှူရှင်များ"
+        hint={`About page မှာ ${donations.length} ခု ပြထားသည်။ ငွေက app အပြင်မှ ဝင်သဖြင့် လက်ဖြင့် ထည့်ရသည်။`}>
+        <div className="space-y-3">
+          <div className="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-night-800 dark:border-night-750">
+            {sorted.length === 0 && <AdminEmpty title="အလှူ မရှိသေးပါ" hint="အောက်က form ဖြင့် ပထမဆုံး အလှူ ထည့်ပါ။" />}
+            {sorted.map((d) => (
+              <div key={d.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{d.name}</div>
+                  <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{[d.method, d.date, d.note].filter(Boolean).join(" · ")}</div>
+                </div>
+                <b className="whitespace-nowrap tabular-nums">{`${d.amount.toLocaleString("en-US")} Ks`}</b>
+                <button type="button" aria-label="ဖယ်မည်" disabled={busy} onClick={() => setRemoveDonation(d)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 dark:text-zinc-500 dark:hover:bg-red-500/10 dark:hover:text-red-400">
+                  <Trash2 size={16} />
+                </button>
               </div>
-              <b className="whitespace-nowrap tabular-nums">{`${d.amount.toLocaleString("en-US")} Ks`}</b>
-              <button type="button" aria-label="Remove" disabled={busy} onClick={() => window.confirm(`Remove ${d.name}?`) && saveDonations(donations.filter((x) => x.id !== d.id), "Donation removed")} className="text-gray-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400">
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="အလှူရှင် / ဆိုင် အမည်" className={input} />
+            <input value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="numeric" placeholder="ပမာဏ (Ks)" className={input} />
+            <input value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })} placeholder="KPay / Wave / PromptPay" className={input} />
+            <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={input} />
+            <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="မှတ်ချက် (မထည့်လည်း ရသည်)" className={cn(input, "sm:col-span-2")} />
+          </div>
+          <div className="flex items-center gap-3">
+            <Button size="sm" disabled={busy || !form.name.trim() || !(Number(form.amount.replace(/[,\s]/g, "")) > 0)} onClick={addDonation}>အလှူ ထည့်မည်</Button>
+            {msg && <span className="text-xs text-gray-500 dark:text-zinc-400">{msg}</span>}
+          </div>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Donor / shop name" className={input} />
-          <input value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="numeric" placeholder="Amount (Ks)" className={input} />
-          <input value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })} placeholder="KPay / Wave / PromptPay" className={input} />
-          <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={input} />
-          <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Note (optional)" className={cn(input, "sm:col-span-2")} />
-        </div>
-        <div className="flex items-center gap-3">
-          <Button size="sm" disabled={busy || !form.name.trim() || !(Number(form.amount.replace(/[,\s]/g, "")) > 0)} onClick={addDonation}>Add donation</Button>
-          {msg && <span className="text-xs text-gray-500 dark:text-zinc-400">{msg}</span>}
-        </div>
-      </section>
+      </AdminSection>
 
-      <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
-        <div className="flex items-center gap-2">
-          <MessageSquareHeart size={18} className="text-brand-600 dark:text-brand-400" />
-          <h2 className="text-sm font-semibold">User feedback</h2>
-          <span className="ml-auto text-xs text-gray-500 dark:text-zinc-400">Tick &quot;Show&quot; to put one on the About page</span>
-        </div>
-        {feedback === null ? <p className="text-sm text-gray-500 dark:text-zinc-400">Loading…</p> : feedback.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-zinc-400">No feedback yet.</p>
+      <AdminSection icon={MessageSquareHeart} title="အသုံးပြုသူ အကြံပြုချက်များ"
+        hint="About page မှာ ပြလိုလျှင် ပြမည်ကို အမှန်ခြစ်ပါ။">
+        {feedback === null ? <p className="text-sm text-gray-500 dark:text-zinc-400">တင်နေသည်…</p> : feedback.length === 0 ? (
+          <AdminEmpty title="အကြံပြုချက် မရှိသေးပါ" />
         ) : (
-          <div className="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-night-800 dark:border-night-750">
+          <div className="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 dark:divide-night-800 dark:border-night-750">
             {feedback.map((f) => (
-              <div key={f.id} className="space-y-1 px-3 py-2 text-sm">
+              <div key={f.id} className="space-y-1.5 px-3 py-2.5 text-sm">
                 <div className="flex items-center gap-2">
                   <b className="min-w-0 truncate">{f.shopName}</b>
                   <span className="truncate text-xs text-gray-500 dark:text-zinc-400">{f.userName}</span>
-                  {f.rating && <span className="text-xs text-amber-500">{"★".repeat(f.rating)}</span>}
-                  <span className="ml-auto whitespace-nowrap text-[11px] text-gray-400 dark:text-zinc-500">{fmtDateTime(f.createdAt)}</span>
+                  {f.rating && <span className="shrink-0 text-xs text-amber-500">{"★".repeat(f.rating)}</span>}
+                  {f.shown && <AdminPill tone="green">ပြထား</AdminPill>}
+                  <span className="ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{fmtDateTime(f.createdAt)}</span>
                 </div>
                 <p className="whitespace-pre-wrap break-words text-gray-700 dark:text-zinc-300">{f.message}</p>
                 <div className="flex items-center gap-3 text-xs">
-                  <label className="flex items-center gap-1.5">
-                    <input type="checkbox" checked={f.shown} onChange={(e) => setShown(f, e.target.checked)} className="h-4 w-4" />
-                    Show on About page
+                  <label className="flex min-h-9 items-center gap-1.5">
+                    <input type="checkbox" checked={f.shown} onChange={(e) => setShown(f, e.target.checked)} className="h-4 w-4 accent-brand-600" />
+                    About page မှာ ပြမည်
                   </label>
-                  <button type="button" onClick={() => removeFeedback(f)} className="ml-auto text-gray-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400">Delete</button>
+                  <button type="button" onClick={() => setRemoveRow(f)} className="ml-auto min-h-9 rounded-lg px-2 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:text-zinc-500 dark:hover:bg-red-500/10 dark:hover:text-red-400">ဖျက်မည်</button>
                 </div>
               </div>
             ))}
           </div>
         )}
-      </section>
+      </AdminSection>
+
+      <ConfirmDialog
+        open={Boolean(removeDonation)}
+        onClose={() => setRemoveDonation(null)}
+        onConfirm={() => removeDonation && void saveDonations(donations.filter((x) => x.id !== removeDonation.id), "အလှူ ဖယ်ပြီးပါပြီ")}
+        title="အလှူ ဖယ်မည်"
+        message={removeDonation ? `"${removeDonation.name}" ကို About page မှ ဖယ်မလား။` : ""}
+        confirmLabel="ဖယ်မည်"
+        danger
+      />
+      <ConfirmDialog
+        open={Boolean(removeRow)}
+        onClose={() => setRemoveRow(null)}
+        onConfirm={() => removeRow && void removeFeedback(removeRow)}
+        title="အကြံပြုချက် ဖျက်မည်"
+        message="ဒီအကြံပြုချက်ကို အပြီးတိုင် ဖျက်မလား။ ပြန်မရနိုင်ပါ။"
+        confirmLabel="ဖျက်မည်"
+        danger
+      />
     </div>
   );
 }

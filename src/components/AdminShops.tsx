@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Lock, LockOpen, Search } from "lucide-react";
-import { Button, ConfirmDialog, cn } from "@/components/ui";
+import { Building2, Lock, LockOpen } from "lucide-react";
+import { Button, ConfirmDialog, Segmented, cn } from "@/components/ui";
+import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, pageSlice } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
 import { extendProUntil } from "@/lib/plan";
 
@@ -23,6 +24,8 @@ export function AdminShops() {
   const [extendConfirm, setExtendConfirm] = useState<{ shop: Shop; months: number } | null>(null);
   const [cancelConfirm, setCancelConfirm] = useState<Shop | null>(null);
   const [busy, setBusy] = useState(false);
+  const [planFilter, setPlanFilter] = useState<"all" | "PRO" | "FREE" | "locked">("all");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/shops", { cache: "no-store" });
@@ -74,100 +77,125 @@ export function AdminShops() {
   const resultingProUntil = (shop: Shop, months: number) => extendProUntil(shop.proUntil, months);
 
   const needle = q.trim().toLowerCase();
-  const shown = (shops ?? []).filter((s) => !needle || [s.name, s.owner?.email, s.owner?.username, s.owner?.name, s.phone, s.city, s.address, s.country].some((v) => v?.toLowerCase().includes(needle)));
+  const shown = (shops ?? []).filter((s) =>
+    (planFilter === "all" || (planFilter === "locked" ? s.locked : s.plan === planFilter)) &&
+    (!needle || [s.name, s.owner?.email, s.owner?.username, s.owner?.name, s.phone, s.city, s.address, s.country].some((v) => v?.toLowerCase().includes(needle))));
+  const paging = pageSlice(shown, page, 20);
+  const planPill = (s: Shop) => (
+    <AdminPill tone={s.plan === "PRO" ? "brand" : "gray"}>{s.plan === "PRO" && s.tier === "FULL" ? "FULL" : s.plan}{s.plan === "PRO" ? ` · ${s.proDaysLeft} ရက်` : ""}</AdminPill>
+  );
+  const shopActions = (s: Shop) => (
+    <div className="flex flex-wrap gap-1.5">
+      <Button size="sm" variant="secondary" disabled={busy} title="Add 1 month of Pro" onClick={() => setExtendConfirm({ shop: s, months: 1 })}>+1 လ</Button>
+      <Button size="sm" variant="secondary" disabled={busy} title="Add 12 months of Pro" onClick={() => setExtendConfirm({ shop: s, months: 12 })}>+1 နှစ်</Button>
+      {s.plan === "PRO" && <Button size="sm" variant="ghost" disabled={busy} title="End this shop's Pro now" onClick={() => setCancelConfirm(s)}>Plan ရပ်မည်</Button>}
+      <Button size="sm" variant={s.locked ? "secondary" : "danger"} disabled={busy} onClick={() => setConfirm(s)}>
+        {s.locked ? <><LockOpen size={14} className="mr-1" />ပြန်ဖွင့်မည်</> : <><Lock size={14} className="mr-1" />ပိတ်မည်</>}
+      </Button>
+    </div>
+  );
 
   return (
-    <section className="border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4 dark:border-night-750">
-        <div>
-          <h2 className="text-sm font-semibold">Shops ({shops?.length ?? "…"})</h2>
-          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">Every business, newest first. Locking a shop switches off all its accounts and signs them out; nothing is deleted.</p>
+    <AdminSection icon={Building2} pad={false} title={`ဆိုင်များ (${shops?.length ?? "…"})`}
+      hint="အသစ်ဆုံးမှ အရင်ပြထားသည်။ ဆိုင်ပိတ်လျှင် အကောင့်အားလုံး ပိတ်ပြီး ထွက်သွားမည်၊ data မပျက်ပါ။"
+      actions={
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Segmented value={planFilter} ariaLabel="Plan filter"
+            options={[{ value: "all", label: "အားလုံး" }, { value: "PRO", label: "Pro" }, { value: "FREE", label: "Free" }, { value: "locked", label: "ပိတ်ထား" }]}
+            onChange={(v) => { setPlanFilter(v); setPage(1); }} />
+          <AdminSearch value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="ဆိုင်, မြို့, ပိုင်ရှင်, email, ဖုန်း" className="sm:w-64" />
         </div>
-        <div className="relative w-full sm:w-72">
-          <Search size={15} className="pointer-events-none absolute left-3 top-3 text-gray-400 dark:text-zinc-500" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Shop, city, owner, email, phone" className="min-h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm" />
+      }>
+      {error && <p className="border-b border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-night-800 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
+      {!shops ? <p className="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">တင်နေသည်…</p>
+      : shown.length === 0 ? <AdminEmpty title="ဆိုင် မတွေ့ပါ" hint="ရှာထားသော စာလုံး သို့မဟုတ် filter ကို ပြောင်းကြည့်ပါ။" />
+      : (<>
+        <div className="divide-y divide-gray-100 dark:divide-night-800 lg:hidden">
+          {paging.rows.map((s) => (
+            <article key={s.id} className={cn("space-y-2 px-3 py-3", s.locked && "bg-red-50/60 dark:bg-red-500/5")}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{s.name}</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-zinc-400">{[s.city, s.phone].filter(Boolean).join(" · ") || "မြို့ မထည့်ရသေး"}</p>
+                </div>
+                <span className="flex shrink-0 flex-col items-end gap-1">{planPill(s)}{s.locked && <AdminPill tone="red">ပိတ်ထား</AdminPill>}</span>
+              </div>
+              <p className="truncate text-xs text-gray-500 dark:text-zinc-400">{s.owner?.name ?? "—"} · {s.owner?.email ?? s.owner?.username ?? ""}</p>
+              <p className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">
+                အသုံးပြုသူ {s.users} · အရောင်း {s.sales} · repair {s.repairs} · နောက်ဆုံး ဝင် {s.lastLoginAt ? fmtDateTime(s.lastLoginAt) : "—"}
+              </p>
+              {shopActions(s)}
+            </article>
+          ))}
         </div>
-      </header>
-      {error && <p className="px-4 py-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <div className="max-w-full overflow-x-auto">
-        <table className="w-full min-w-max text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-zinc-400 dark:bg-night-850/60">
-            <tr>{["Shop", "Plan", "City", "Owner", "Users", "Sales", "Repairs", "Registered", "Last login", ""].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-night-800">
-            {shown.map((s) => (
-              <tr key={s.id} className={cn(s.locked && "bg-red-50/60 dark:bg-red-950/20")}>
-                <td className="px-3 py-2">
-                  <div className="font-medium">{s.name}</div>
-                  <div className="text-xs text-gray-500 dark:text-zinc-400">{s.phone}</div>
-                </td>
-                <td className="px-3 py-2">
-                  <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-semibold", s.plan === "PRO" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>{s.plan === "PRO" && s.tier === "FULL" ? "FULL" : s.plan}</span>
-                  {s.plan === "PRO" && <div className="text-[11px] text-gray-500 dark:text-zinc-400">{s.proDaysLeft}d left</div>}
-                </td>
-                <td className="px-3 py-2">
-                  <div className={s.city ? "" : "text-gray-400 dark:text-zinc-500"}>{s.city || "Not given yet"}</div>
-                  <div className="text-xs text-gray-500 dark:text-zinc-400">{[s.address, s.country].filter(Boolean).join(" · ")}</div>
-                </td>
-                <td className="px-3 py-2">
-                  <div>{s.owner?.name ?? "—"}</div>
-                  <div className="text-xs text-gray-500 dark:text-zinc-400">{s.owner?.email ?? s.owner?.username ?? ""}</div>
-                </td>
-                <td className="px-3 py-2 tabular-nums">{s.users}</td>
-                <td className="px-3 py-2 tabular-nums">{s.sales}</td>
-                <td className="px-3 py-2 tabular-nums">{s.repairs}</td>
-                <td className="px-3 py-2 text-xs">{fmtDateTime(s.createdAt)}</td>
-                <td className="px-3 py-2 text-xs">{s.lastLoginAt ? fmtDateTime(s.lastLoginAt) : "—"}</td>
-                <td className="px-3 py-2 text-right">
-                  <div className="flex justify-end gap-1">
-                  <Button size="sm" variant="secondary" disabled={busy} title="Add 1 month of Pro" onClick={() => setExtendConfirm({ shop: s, months: 1 })}>+1 mo</Button>
-                  <Button size="sm" variant="secondary" disabled={busy} title="Add 12 months of Pro" onClick={() => setExtendConfirm({ shop: s, months: 12 })}>+1 yr</Button>
-                  {s.plan === "PRO" && <Button size="sm" variant="ghost" disabled={busy} title="End this shop's Pro now" onClick={() => setCancelConfirm(s)}>Cancel plan</Button>}
-                  <Button size="sm" variant={s.locked ? "secondary" : "danger"} disabled={busy} onClick={() => setConfirm(s)}>
-                    {s.locked ? <><LockOpen size={14} className="mr-1 inline" />Unlock</> : <><Lock size={14} className="mr-1 inline" />Lock</>}
-                  </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {shops && shown.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-gray-400 dark:text-zinc-500">No shops</td></tr>}
-          </tbody>
-        </table>
-      </div>
+        <div className="hidden overflow-x-auto lg:block">
+          <table className="w-full min-w-[980px] text-sm">
+            <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
+              <tr>{["ဆိုင်", "Plan", "မြို့", "ပိုင်ရှင်", "အသုံးပြုသူ", "အရောင်း", "Repair", "မှတ်ပုံတင်", "နောက်ဆုံး ဝင်", "လုပ်ဆောင်ချက်"].map((h, i) => <th key={i} className="px-3 py-2.5 font-medium first:px-4 last:px-4">{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-night-800">
+              {paging.rows.map((s) => (
+                <tr key={s.id} className={cn("hover:bg-gray-50/70 dark:hover:bg-night-800/50", s.locked && "bg-red-50/60 dark:bg-red-500/5")}>
+                  <td className="px-4 py-2.5">
+                    <div className="font-medium">{s.name}</div>
+                    <div className="text-xs text-gray-500 dark:text-zinc-400">{s.phone}</div>
+                  </td>
+                  <td className="px-3 py-2.5">{planPill(s)}{s.locked && <div className="mt-1"><AdminPill tone="red">ပိတ်ထား</AdminPill></div>}</td>
+                  <td className="px-3 py-2.5">
+                    <div className={s.city ? "" : "text-gray-400 dark:text-zinc-500"}>{s.city || "မထည့်ရသေး"}</div>
+                    <div className="max-w-44 truncate text-xs text-gray-500 dark:text-zinc-400">{[s.address, s.country].filter(Boolean).join(" · ")}</div>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <div>{s.owner?.name ?? "—"}</div>
+                    <div className="max-w-48 truncate text-xs text-gray-500 dark:text-zinc-400">{s.owner?.email ?? s.owner?.username ?? ""}</div>
+                  </td>
+                  <td className="px-3 py-2.5 tabular-nums">{s.users}</td>
+                  <td className="px-3 py-2.5 tabular-nums">{s.sales}</td>
+                  <td className="px-3 py-2.5 tabular-nums">{s.repairs}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(s.createdAt)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{s.lastLoginAt ? fmtDateTime(s.lastLoginAt) : "—"}</td>
+                  <td className="px-4 py-2">{shopActions(s)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <AdminPager page={paging.page} pages={paging.pages} total={shown.length} onPage={setPage} />
+      </>)}
       <ConfirmDialog
         open={Boolean(confirm)}
         onClose={() => setConfirm(null)}
         onConfirm={() => confirm && toggle(confirm)}
-        title={confirm?.locked ? "Unlock shop" : "Lock shop"}
+        title={confirm?.locked ? "ဆိုင် ပြန်ဖွင့်မည်" : "ဆိုင် ပိတ်မည်"}
         message={confirm ? (confirm.locked
           ? `Switch "${confirm.name}" back on? Its ${confirm.users} account(s) can sign in again.`
           : `Lock "${confirm.name}"? Its ${confirm.users} account(s) are switched off and signed out. No data is deleted.`) : ""}
-        confirmLabel={confirm?.locked ? "Unlock" : "Lock"}
+        confirmLabel={confirm?.locked ? "ပြန်ဖွင့်မည်" : "ပိတ်မည်"}
         danger={!confirm?.locked}
       />
       <ConfirmDialog
         open={Boolean(extendConfirm)}
         onClose={() => setExtendConfirm(null)}
         onConfirm={() => extendConfirm && extend(extendConfirm.shop, extendConfirm.months)}
-        title="Extend Pro"
+        title="Pro တိုးမည်"
         message={extendConfirm
           ? `Add ${extendConfirm.months === 12 ? "1 year" : `${extendConfirm.months} month`} of Pro to "${extendConfirm.shop.name}"? `
             + `It is now ${extendConfirm.shop.plan === "PRO" ? `Pro with ${extendConfirm.shop.proDaysLeft} day(s) left` : "Free"}. `
             + `Pro will run to ${fmtDateTime(resultingProUntil(extendConfirm.shop, extendConfirm.months).toISOString())}. Do this only after the shop has paid.`
           : ""}
-        confirmLabel={extendConfirm?.months === 12 ? "Add 1 year" : "Add 1 month"}
+        confirmLabel={extendConfirm?.months === 12 ? "1 နှစ် တိုးမည်" : "1 လ တိုးမည်"}
       />
       <ConfirmDialog
         open={Boolean(cancelConfirm)}
         onClose={() => setCancelConfirm(null)}
         onConfirm={() => cancelConfirm && extend(cancelConfirm, 0)}
-        title="Cancel Pro plan"
+        title="Pro plan ရပ်မည်"
         message={cancelConfirm
           ? `End "${cancelConfirm.name}" Pro now? It goes back to Free immediately and the Pro features are hidden. No data is deleted, and you can add Pro again later.`
           : ""}
-        confirmLabel="Cancel plan"
+        confirmLabel="Plan ရပ်မည်"
         danger
       />
-    </section>
+    </AdminSection>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Clock, RotateCcw } from "lucide-react";
-import { Button, Modal, Input, cn } from "@/components/ui";
+import { BadgeCheck, Clock, History, RotateCcw } from "lucide-react";
+import { Button, ConfirmDialog, Modal, Input } from "@/components/ui";
+import { AdminEmpty, AdminPill, AdminSection } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
 
 interface Pending {
@@ -26,6 +27,8 @@ export function AdminProPayments() {
   const [rejectNote, setRejectNote] = useState("");
   const [voidTarget, setVoidTarget] = useState<Recent | null>(null);
   const [voidNote, setVoidNote] = useState("");
+  const [approveTarget, setApproveTarget] = useState<Pending | null>(null);
+  const [recentShown, setRecentShown] = useState(20);
 
   const load = useCallback(async () => {
     try {
@@ -71,80 +74,79 @@ export function AdminProPayments() {
   const methodName = (m: string) => (m === "PROMPAY" ? "PromptPay" : "KBZ Pay");
 
   return (
-    <section className="space-y-4">
-      <div className="border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
-        <header className="flex items-center gap-2 border-b border-gray-200 p-4 dark:border-night-750">
-          <Clock size={16} className="text-amber-500" />
-          <h2 className="text-sm font-semibold">Pro payments to review ({pending.length})</h2>
-        </header>
-        {error && <p className="px-4 py-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+    <div className="space-y-3 sm:space-y-4">
+      <AdminSection icon={Clock} pad={false} title={`စစ်ဆေးရန် Pro ငွေပေးချေမှုများ (${pending.length})`}
+        hint="Slip ကို ဖွင့်ကြည့်ပြီး မှန်မှ အတည်ပြုပါ။ အတည်ပြုလျှင် ဆိုင်၏ Pro သက်တမ်း တိုးသွားမည်။">
+        {error && <p className="border-b border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-night-800 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
         {pending.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">Nothing waiting. New payments appear here.</p>
+          <AdminEmpty title="စစ်ဆေးရန် မရှိပါ" hint="ငွေပေးချေမှု အသစ်များ ရောက်လာလျှင် ဒီမှာ ပေါ်ပါမည်။" />
         ) : (
           <div className="divide-y divide-gray-100 dark:divide-night-800">
             {pending.map((p) => (
-              <div key={p.id} className="flex flex-wrap items-center gap-4 p-4">
-                <button type="button" onClick={() => setSlip(p.slipUrl)} className="shrink-0" aria-label="View payment slip">
+              <div key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
+                <button type="button" onClick={() => setSlip(p.slipUrl)} className="shrink-0" aria-label="ငွေပေးချေမှု slip ကြည့်မည်">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a data URL slip */}
-                  <img src={p.slipUrl} alt="Payment slip" className="h-20 w-20 rounded-lg border border-gray-200 object-cover dark:border-night-700" />
+                  <img src={p.slipUrl} alt="Payment slip" className="h-16 w-16 rounded-xl border border-gray-200 object-cover dark:border-night-700 sm:h-20 sm:w-20" />
                 </button>
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium">{p.business.name}</div>
-                  <div className="text-xs text-gray-500 dark:text-zinc-400">{p.business.phone || "no phone"} · {fmtDateTime(p.createdAt)}</div>
-                  <div className="mt-1 text-sm">{levelName(p.tier)} · {p.months} month{p.months === 1 ? "" : "s"} · <b>{asked(p)}</b> · {methodName(p.method)}</div>
+                  <div className="truncate font-semibold">{p.business.name}</div>
+                  <div className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{p.business.phone || "ဖုန်း မရှိ"} · {fmtDateTime(p.createdAt)}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
+                    <AdminPill tone="brand">{levelName(p.tier)}</AdminPill>
+                    <span>{p.months} လ · <b className="tabular-nums">{asked(p)}</b> · {methodName(p.method)}</span>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button size="sm" disabled={busy === p.id} onClick={() => review(p.id, "approve")}>
-                    <BadgeCheck size={14} className="mr-1 inline" />Approve
+                <div className="flex w-full gap-2 sm:w-auto">
+                  <Button size="sm" className="flex-1 sm:flex-none" disabled={busy === p.id} onClick={() => setApproveTarget(p)}>
+                    <BadgeCheck size={14} className="mr-1" />အတည်ပြုမည်
                   </Button>
-                  <Button size="sm" variant="secondary" disabled={busy === p.id} onClick={() => { setReject(p); setRejectNote(""); }}>Reject</Button>
+                  <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" disabled={busy === p.id} onClick={() => { setReject(p); setRejectNote(""); }}>ငြင်းမည်</Button>
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </AdminSection>
 
-      <div className="border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
-        <header className="border-b border-gray-200 p-4 dark:border-night-750"><h2 className="text-sm font-semibold">Recently reviewed</h2></header>
+      <AdminSection icon={History} pad={false} title="မကြာသေးမီ စစ်ဆေးပြီးမှုများ">
         {recent.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-gray-400 dark:text-zinc-500">None yet.</p>
-        ) : (
+          <AdminEmpty title="မှတ်တမ်း မရှိသေးပါ" />
+        ) : (<>
           <div className="divide-y divide-gray-100 dark:divide-night-800">
-            {recent.map((r) => (
-              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-                <span className="font-medium">{r.business.name}</span>
-                <span className="text-gray-500 dark:text-zinc-400">{levelName(r.tier)} · {r.months} mo · {asked(r)} · {r.reviewedAt ? fmtDateTime(r.reviewedAt) : ""}</span>
-                <span className="flex items-center gap-2">
-                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold",
-                    r.status === "APPROVED" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"
-                    : r.status === "VOIDED" ? "bg-gray-100 text-gray-500 dark:bg-night-800 dark:text-zinc-400"
-                    : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300")}>
-                    {r.status === "APPROVED" ? "Approved" : r.status === "VOIDED" ? "Voided" : "Rejected"}{r.note ? ` · ${r.note}` : ""}
-                  </span>
-                  {r.status === "APPROVED" && (
-                    <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={() => { setVoidTarget(r); setVoidNote(""); }}>
-                      <RotateCcw size={13} className="mr-1 inline" />Void
-                    </Button>
-                  )}
-                </span>
+            {recent.slice(0, recentShown).map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm sm:px-4">
+                <span className="min-w-0 flex-1 truncate font-medium">{r.business.name}</span>
+                <span className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{levelName(r.tier)} · {r.months} လ · {asked(r)} · {r.reviewedAt ? fmtDateTime(r.reviewedAt) : ""}</span>
+                <AdminPill tone={r.status === "APPROVED" ? "green" : r.status === "VOIDED" ? "gray" : "red"}>
+                  {r.status === "APPROVED" ? "အတည်ပြုပြီး" : r.status === "VOIDED" ? "ပယ်ဖျက်ပြီး" : "ငြင်းပြီး"}{r.note ? ` · ${r.note}` : ""}
+                </AdminPill>
+                {r.status === "APPROVED" && (
+                  <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={() => { setVoidTarget(r); setVoidNote(""); }}>
+                    <RotateCcw size={13} className="mr-1" />ပြန်ဖျက်မည်
+                  </Button>
+                )}
               </div>
             ))}
           </div>
-        )}
-      </div>
+          {recent.length > recentShown && (
+            <div className="border-t border-gray-100 px-4 py-2 text-center dark:border-night-800">
+              <Button size="sm" variant="ghost" onClick={() => setRecentShown((n) => n + 20)}>နောက်ထပ် ပြမည် ({recent.length - recentShown})</Button>
+            </div>
+          )}
+        </>)}
+      </AdminSection>
 
-      <Modal open={Boolean(slip)} onClose={() => setSlip(null)} title="Payment slip" wide>
+      <Modal open={Boolean(slip)} onClose={() => setSlip(null)} title="ငွေပေးချေမှု slip" wide>
         {slip && (
           // eslint-disable-next-line @next/next/no-img-element -- a data URL slip
           <img src={slip} alt="Payment slip" className="mx-auto max-h-[70vh] rounded-lg" />
         )}
       </Modal>
 
-      <Modal open={Boolean(reject)} onClose={() => setReject(null)} title={`Reject payment · ${reject?.business.name ?? ""}`}
+      <Modal open={Boolean(reject)} onClose={() => setReject(null)} title={`ငွေပေးချေမှု ငြင်းမည် · ${reject?.business.name ?? ""}`}
         footer={<>
           <Button variant="secondary" onClick={() => setReject(null)}>Cancel</Button>
-          <Button variant="danger" disabled={busy === reject?.id} onClick={() => reject && review(reject.id, "reject", rejectNote.trim() || undefined)}>Reject payment</Button>
+          <Button variant="danger" disabled={busy === reject?.id} onClick={() => reject && review(reject.id, "reject", rejectNote.trim() || undefined)}>ငြင်းမည်</Button>
         </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">The shop is told it was not confirmed and can submit again. Give a short reason so they know what to fix.</p>
@@ -152,10 +154,10 @@ export function AdminProPayments() {
         </div>
       </Modal>
 
-      <Modal open={Boolean(voidTarget)} onClose={() => setVoidTarget(null)} title={`Void payment · ${voidTarget?.business.name ?? ""}`}
+      <Modal open={Boolean(voidTarget)} onClose={() => setVoidTarget(null)} title={`အတည်ပြုမှု ပြန်ဖျက်မည် · ${voidTarget?.business.name ?? ""}`}
         footer={<>
           <Button variant="secondary" onClick={() => setVoidTarget(null)}>Cancel</Button>
-          <Button variant="danger" disabled={busy === voidTarget?.id} onClick={() => voidTarget && review(voidTarget.id, "void", voidNote.trim() || undefined)}>Void payment</Button>
+          <Button variant="danger" disabled={busy === voidTarget?.id} onClick={() => voidTarget && review(voidTarget.id, "void", voidNote.trim() || undefined)}>ပြန်ဖျက်မည်</Button>
         </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">
@@ -164,6 +166,14 @@ export function AdminProPayments() {
           <Input label="Reason (optional)" value={voidNote} onChange={(e) => setVoidNote(e.target.value)} placeholder="e.g. approved the wrong shop" />
         </div>
       </Modal>
-    </section>
+      <ConfirmDialog
+        open={Boolean(approveTarget)}
+        onClose={() => setApproveTarget(null)}
+        onConfirm={() => approveTarget && void review(approveTarget.id, "approve")}
+        title="ငွေပေးချေမှု အတည်ပြုမည်"
+        message={approveTarget ? `"${approveTarget.business.name}" ၏ ${levelName(approveTarget.tier)} ${approveTarget.months} လ (${asked(approveTarget)}) ကို အတည်ပြုမလား။ Pro သက်တမ်း ချက်ချင်း တိုးသွားမည်။ Slip မှန်ကြောင်း စစ်ပြီးမှ လုပ်ပါ။` : ""}
+        confirmLabel="အတည်ပြုမည်"
+      />
+    </div>
   );
 }

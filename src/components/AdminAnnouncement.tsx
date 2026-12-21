@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { Megaphone } from "lucide-react";
-import { Button, cn } from "@/components/ui";
+import { Button, ConfirmDialog, Segmented, cn } from "@/components/ui";
+import { AdminPill, AdminSection, adminInput } from "@/components/AdminUi";
 import { AnnouncementBar, type AnnouncementView } from "@/components/AnnouncementBanner";
 
-const input = "min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm";
+const input = adminInput;
 
 /** Edits the notice every shop sees at the top of the app. */
 export function AdminAnnouncement() {
   const [a, setA] = useState<Omit<AnnouncementView, "version">>({ enabled: false, text: "", tone: "info", link: "", linkLabel: "" });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmEnabled, setConfirmEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
     fetch("/api/admin/announcement", { cache: "no-store" }).then((r) => r.json()).then((b) => {
@@ -27,7 +29,7 @@ export function AdminAnnouncement() {
       const body = await res.json();
       if (!res.ok || !body.ok) throw new Error(body.error || "Failed");
       setA((x) => ({ ...x, enabled }));
-      setMsg(enabled ? "Announcement is live for every shop" : "Announcement is hidden");
+      setMsg(enabled ? "ကြေညာချက် ဆိုင်အားလုံးထံ ရောက်ပါပြီ" : "ကြေညာချက် ဖျောက်ပြီးပါပြီ");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -36,34 +38,52 @@ export function AdminAnnouncement() {
   }
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
-      <div className="flex items-center gap-2">
-        <Megaphone size={18} className="text-brand-600 dark:text-brand-400" />
-        <h2 className="text-sm font-semibold">Announcement banner</h2>
-        <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold", a.enabled ? "bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300" : "bg-gray-100 dark:bg-night-800 text-gray-600 dark:text-zinc-300")}>{a.enabled ? "Live" : "Off"}</span>
-      </div>
-      <p className="text-xs text-gray-500 dark:text-zinc-400">Shown at the top of the app for every signed-in shop, for news, maintenance or offers. People can close it; it comes back when you change it.</p>
-      <textarea value={a.text} onChange={(e) => setA({ ...a, text: e.target.value })} rows={3} maxLength={500} placeholder="ဥပမာ — ယနေ့ ည ၁၀ နာရီ ၁၀ မိနစ်ခန့် System Update လုပ်ပါမည်။" className={cn(input, "py-2")} />
-      <div className="grid gap-3 sm:grid-cols-3">
-        <select value={a.tone} onChange={(e) => setA({ ...a, tone: e.target.value as AnnouncementView["tone"] })} className={input}>
-          <option value="info">Blue — news</option>
-          <option value="success">Green — good news</option>
-          <option value="warning">Amber — warning</option>
-        </select>
-        <input value={a.link ?? ""} onChange={(e) => setA({ ...a, link: e.target.value })} placeholder="Link (optional) https://…" className={input} />
-        <input value={a.linkLabel ?? ""} onChange={(e) => setA({ ...a, linkLabel: e.target.value })} placeholder="Link text, e.g. Read more" className={input} />
-      </div>
-      {a.text.trim() && (
+    <AdminSection icon={Megaphone} title="ကြေညာချက် banner" className="max-w-3xl"
+      hint="ဝင်ရောက်ထားသော ဆိုင်အားလုံး၏ app ထိပ်မှာ ပြသည်။ ပိတ်ထားသူက ပိတ်နိုင်ပြီး စာပြောင်းလျှင် ပြန်ပေါ်မည်။"
+      actions={<AdminPill tone={a.enabled ? "green" : "gray"}>{a.enabled ? "ပြသထား" : "ပိတ်ထား"}</AdminPill>}>
+      <div className="space-y-3">
         <div>
-          <div className="mb-1 text-xs font-medium text-gray-500 dark:text-zinc-400">Preview</div>
-          <AnnouncementBar a={{ ...a, version: "preview" }} />
+          <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">ကြေညာချက် စာသား</label>
+          <textarea value={a.text} onChange={(e) => setA({ ...a, text: e.target.value })} rows={3} maxLength={500} placeholder="ဥပမာ — ယနေ့ ည ၁၀ နာရီ ၁၀ မိနစ်ခန့် System Update လုပ်ပါမည်။" className={cn(input, "h-auto py-2")} />
+          <p className="mt-1 text-right text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{a.text.length} / 500</p>
         </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={busy || !a.text.trim()} onClick={() => save(true)}>{a.enabled ? "Update" : "Publish"}</Button>
-        {a.enabled && <Button variant="secondary" disabled={busy} onClick={() => save(false)}>Hide</Button>}
-        {msg && <span className="text-sm text-gray-600 dark:text-zinc-300">{msg}</span>}
+        <div>
+          <span className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">အရောင်</span>
+          <Segmented value={a.tone} ariaLabel="အရောင်"
+            options={[{ value: "info", label: "အပြာ — သတင်း" }, { value: "success", label: "အစိမ်း — သတင်းကောင်း" }, { value: "warning", label: "အဝါ — သတိပေးချက်" }]}
+            onChange={(tone) => setA({ ...a, tone })} />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">Link (မထည့်လည်း ရသည်)</label>
+            <input value={a.link ?? ""} onChange={(e) => setA({ ...a, link: e.target.value })} placeholder="https://…" className={input} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">Link စာသား</label>
+            <input value={a.linkLabel ?? ""} onChange={(e) => setA({ ...a, linkLabel: e.target.value })} placeholder="ဥပမာ — ဆက်ဖတ်မည်" className={input} />
+          </div>
+        </div>
+        {a.text.trim() && (
+          <div>
+            <div className="mb-1 text-xs font-medium text-gray-500 dark:text-zinc-400">နမူနာ</div>
+            <AnnouncementBar a={{ ...a, version: "preview" }} />
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-night-800">
+          <Button disabled={busy || !a.text.trim()} onClick={() => setConfirmEnabled(true)}>{a.enabled ? "ပြင်ဆင် ထုတ်ပြန်မည်" : "ထုတ်ပြန်မည်"}</Button>
+          {a.enabled && <Button variant="secondary" disabled={busy} onClick={() => setConfirmEnabled(false)}>ဖျောက်မည်</Button>}
+          {msg && <span className="text-sm text-gray-600 dark:text-zinc-300">{msg}</span>}
+        </div>
       </div>
-    </section>
+      <ConfirmDialog
+        open={confirmEnabled !== null}
+        onClose={() => setConfirmEnabled(null)}
+        onConfirm={() => confirmEnabled !== null && void save(confirmEnabled)}
+        title={confirmEnabled ? "ကြေညာချက် ထုတ်ပြန်မည်" : "ကြေညာချက် ဖျောက်မည်"}
+        message={confirmEnabled ? "ဆိုင်အားလုံး၏ app ထိပ်မှာ ချက်ချင်း ပေါ်လာမည်။ ဆက်လုပ်မလား။" : "ဆိုင်အားလုံးထံမှ ချက်ချင်း ပျောက်သွားမည်။ ဆက်လုပ်မလား။"}
+        confirmLabel={confirmEnabled ? "ထုတ်ပြန်မည်" : "ဖျောက်မည်"}
+        danger={confirmEnabled === false}
+      />
+    </AdminSection>
   );
 }

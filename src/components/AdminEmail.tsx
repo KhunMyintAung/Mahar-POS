@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, RefreshCw, Send, TestTube2 } from "lucide-react";
-import { Button, ConfirmDialog, cn } from "@/components/ui";
+import { Eye, History, Mail, PenLine, RefreshCw, Send, TestTube2 } from "lucide-react";
+import { Button, ConfirmDialog, ProgressBar, Segmented, cn } from "@/components/ui";
+import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, adminInput } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
 
 interface Log { id: string; to: string; subject: string; kind: string; status: string; error: string | null; createdAt: string }
@@ -29,7 +30,7 @@ const STATUS_TONE: Record<string, string> = {
 };
 const KIND_LABEL: Record<string, string> = { WELCOME: "Welcome", RESET: "Password reset", SIGNUP_ALERT: "Sign-up alert", BROADCAST: "Broadcast", TEST: "Test" };
 
-const input = "min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-night-700 dark:bg-night-800 sm:text-sm";
+const input = adminInput;
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: "no-store", ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
@@ -40,9 +41,10 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-night-750 dark:bg-night-850">
-      <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">{label}</div>
-      <div className={cn("mt-2 text-2xl font-bold tabular-nums", tone)}>{value}</div>
+    <div className="relative overflow-hidden rounded-xl border border-gray-200/80 bg-white p-3 pl-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none">
+      <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-brand-500" />
+      <div className="text-[11px] font-semibold leading-snug text-gray-500 dark:text-zinc-400">{label}</div>
+      <div className={cn("mt-1 text-xl font-bold leading-tight tabular-nums", tone)}>{value}</div>
     </div>
   );
 }
@@ -136,146 +138,156 @@ export function AdminEmail() {
   const pages = data ? Math.max(1, Math.ceil(data.logs.total / data.logs.pageSize)) : 1;
 
   return (
-    <div className="space-y-4">
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
-      {note && <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300">{note}</div>}
+    <div className="space-y-3 sm:space-y-4">
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+      {note && <div className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">{note}</div>}
 
-      {/* Setup */}
-      <section className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm dark:border-night-750 dark:bg-night-850">
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", data?.configured ? "bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300" : "bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300")}>{data?.configured ? "Resend connected" : "Email not set up"}</span>
-        {data?.from && <span className="text-gray-600 dark:text-zinc-300">From: <b>{data.from}</b></span>}
+      {/* Setup + counts */}
+      <section className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-gray-200/80 bg-white px-3 py-2.5 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none sm:px-4">
+        <AdminPill tone={data?.configured ? "green" : "red"}>{data?.configured ? "Resend ချိတ်ပြီး" : "Email မသတ်မှတ်ရသေး"}</AdminPill>
+        {data?.from && <span className="min-w-0 truncate text-gray-600 dark:text-zinc-300">From: <b>{data.from}</b></span>}
         {data?.domains.map((d) => (
-          <span key={d.name} className="text-gray-600 dark:text-zinc-300">{d.name}: <b className={d.status === "verified" ? "text-green-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}>{d.status}</b></span>
+          <span key={d.name} className="text-gray-600 dark:text-zinc-300">{d.name}: <b className={d.status === "verified" ? "text-brand-700 dark:text-brand-300" : "text-amber-700 dark:text-amber-300"}>{d.status}</b></span>
         ))}
       </section>
-
-      {/* Counts */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Sent today" value={data?.counts.today ?? "-"} />
-        <Stat label="Last 7 days" value={data?.counts.week ?? "-"} />
-        <Stat label="Delivered (30d)" value={last30.delivered ?? 0} tone="text-green-600 dark:text-emerald-400" />
-        <Stat label="Opened (30d)" value={(last30.opened ?? 0) + (last30.clicked ?? 0)} tone="text-brand-600 dark:text-brand-400" />
-        <Stat label="Bounced (30d)" value={(last30.bounced ?? 0) + (last30.complained ?? 0)} tone="text-red-600 dark:text-red-400" />
-        <Stat label="Failed (30d)" value={last30.FAILED ?? 0} tone="text-red-600 dark:text-red-400" />
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <Stat label="ယနေ့ ပို့ပြီး" value={data?.counts.today ?? "-"} />
+        <Stat label="နောက်ဆုံး ၇ ရက်" value={data?.counts.week ?? "-"} />
+        <Stat label="ရောက်ရှိ (ရက် ၃၀)" value={last30.delivered ?? 0} tone="text-brand-700 dark:text-brand-300" />
+        <Stat label="ဖွင့်ဖတ် (ရက် ၃၀)" value={(last30.opened ?? 0) + (last30.clicked ?? 0)} tone="text-brand-600 dark:text-brand-400" />
+        <Stat label="ပြန်လာ (ရက် ၃၀)" value={(last30.bounced ?? 0) + (last30.complained ?? 0)} tone="text-red-600 dark:text-red-400" />
+        <Stat label="မအောင်မြင် (ရက် ၃၀)" value={last30.FAILED ?? 0} tone="text-red-600 dark:text-red-400" />
       </section>
 
-      {/* Composer */}
-      <section className="rounded-lg border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
-        <header className="border-b border-gray-200 p-4 dark:border-night-750">
-          <h2 className="text-sm font-semibold">New broadcast</h2>
-          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">Write plainly: a blank line starts a paragraph, “- ” a bullet, **bold**, links become clickable, and <code>[button: Open app](https://app.maharpos.shop)</code> makes a button.</p>
-        </header>
-        <div className="grid gap-4 p-4 lg:grid-cols-2">
+      {/* Composer: write, preview, test, then send — in that order */}
+      <AdminSection icon={PenLine} title="Broadcast အသစ်"
+        hint={<>စာကြောင်းလွတ်က အပိုဒ်အသစ်၊ “- ” က bullet၊ **bold**၊ link များ နှိပ်နိုင်ပြီး <code>[button: Open app](https://app.maharpos.shop)</code> က ခလုတ် ဖြစ်မည်။</>}>
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">Send to</label>
-              <div className="flex flex-wrap gap-2">
-                {([["owners", `Shop owners (${data?.audiences.owners ?? 0})`], ["users", `All users (${data?.audiences.users ?? 0})`], ["custom", "My own list"]] as const).map(([k, label]) => (
-                  <button key={k} type="button" onClick={() => setAudience(k)} className={cn("rounded-full border px-3 py-1.5 text-sm", audience === k ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 dark:border-night-700")}>{label}</button>
-                ))}
-              </div>
+              <span className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">ပို့မည့်သူ</span>
+              <Segmented value={audience} ariaLabel="ပို့မည့်သူ"
+                options={[
+                  { value: "owners", label: `ဆိုင်ပိုင်ရှင်များ (${data?.audiences.owners ?? 0})` },
+                  { value: "users", label: `အသုံးပြုသူအားလုံး (${data?.audiences.users ?? 0})` },
+                  { value: "custom", label: "ကိုယ်ပိုင် စာရင်း" },
+                ]}
+                onChange={setAudience} />
             </div>
             {audience === "custom" && (
-              <textarea value={custom} onChange={(e) => setCustom(e.target.value)} rows={3} placeholder="Emails, one per line or separated by commas" className={cn(input, "py-2")} />
+              <textarea value={custom} onChange={(e) => setCustom(e.target.value)} rows={3} placeholder="Email များ — တစ်ကြောင်းတစ်ခု သို့မဟုတ် ကော်မာဖြင့် ခွဲပါ" className={cn(input, "h-auto py-2")} />
             )}
-            <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className={input} />
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} placeholder={"မင်္ဂလာပါ…\n\n- Feature one\n- Feature two\n\n[button: App ဖွင့်မည်](https://app.maharpos.shop)"} className={cn(input, "py-2 font-mono text-sm")} />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" disabled={!ready || busy} onClick={showPreview}><Eye size={15} className="mr-1 inline" />Preview</Button>
-              <Button variant="secondary" disabled={!ready || busy} onClick={() => send(true)}><TestTube2 size={15} className="mr-1 inline" />Send test to me</Button>
-              <Button disabled={!ready || busy || count === 0 || !data?.configured} onClick={() => setConfirm(true)}><Send size={15} className="mr-1 inline" />Send to {count}</Button>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">ခေါင်းစဉ်</label>
+              <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className={input} />
             </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-zinc-400">စာကိုယ်</label>
+              <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} placeholder={"မင်္ဂလာပါ…\n\n- Feature one\n- Feature two\n\n[button: App ဖွင့်မည်](https://app.maharpos.shop)"} className={cn(input, "h-auto py-2 font-mono text-sm")} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" disabled={!ready || busy} onClick={showPreview}><Eye size={15} className="mr-1.5" />နမူနာ ကြည့်မည်</Button>
+              <Button variant="secondary" disabled={!ready || busy} onClick={() => send(true)}><TestTube2 size={15} className="mr-1.5" />ကိုယ့်ထံ စမ်းပို့မည်</Button>
+              <Button disabled={!ready || busy || count === 0 || !data?.configured} onClick={() => setConfirm(true)}><Send size={15} className="mr-1.5" />{count} ဦးထံ ပို့မည်</Button>
+            </div>
+            {!ready && <p className="text-xs text-gray-400 dark:text-zinc-500">ခေါင်းစဉ် အနည်းဆုံး ၃ လုံးနှင့် စာကိုယ် အနည်းဆုံး ၅ လုံး လိုအပ်သည်။</p>}
           </div>
-          <div className="min-h-64 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-night-750 dark:bg-night-950">
+          <div className="min-h-64 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-night-750 dark:bg-night-950">
             {preview ? (
               <iframe title="Email preview" sandbox="" srcDoc={preview} className="h-[28rem] w-full bg-white" />
             ) : (
-              <div className="grid h-full min-h-64 place-items-center p-6 text-center text-sm text-gray-400 dark:text-zinc-500">Press Preview to see the email as people will get it.</div>
+              <div className="grid h-full min-h-64 place-items-center p-6 text-center text-sm text-gray-400 dark:text-zinc-500">နမူနာ ကြည့်မည်ကို နှိပ်လျှင် လက်ခံသူ မြင်ရမည့်ပုံစံ ပေါ်မည်။</div>
             )}
           </div>
         </div>
-      </section>
+      </AdminSection>
 
       {/* Broadcast history */}
       {data && data.broadcasts.length > 0 && (
-        <section className="rounded-lg border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
-          <header className="border-b border-gray-200 p-4 text-sm font-semibold dark:border-night-750">Broadcasts</header>
+        <AdminSection icon={History} pad={false} title="ပို့ပြီးသော broadcast များ">
           <div className="divide-y divide-gray-100 dark:divide-night-800">
             {data.broadcasts.map((b) => {
               const pct = b.recipients ? Math.round(((b.sent + b.failed) / b.recipients) * 100) : 0;
               return (
-                <div key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                <div key={b.id} className="flex flex-wrap items-center gap-3 px-3 py-3 text-sm sm:px-4">
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{b.subject}</div>
-                    <div className="text-xs text-gray-500 dark:text-zinc-400">{fmtDateTime(b.createdAt)} · {b.audience} · by {b.createdBy ?? "admin"}</div>
+                    <div className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(b.createdAt)} · {b.audience} · {b.createdBy ?? "admin"}</div>
                   </div>
-                  <div className="w-40">
-                    <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-night-800"><div className="h-full bg-brand-600" style={{ width: `${pct}%` }} /></div>
-                    <div className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{b.sent} sent · {b.failed} failed · {b.recipients} total</div>
+                  <div className="w-full sm:w-44">
+                    <ProgressBar value={pct / 100} label={`${b.sent} ပို့ပြီး · ${b.failed} မအောင်မြင် · စုစုပေါင်း ${b.recipients}`} />
                   </div>
-                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", b.status === "DONE" ? "bg-green-100 dark:bg-emerald-500/15 text-green-800 dark:text-emerald-300" : b.status === "STOPPED" ? "bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300" : "bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300")}>{b.status === "STOPPED" ? "Stopped (quota)" : b.status}</span>
+                  <AdminPill tone={b.status === "DONE" ? "green" : b.status === "STOPPED" ? "amber" : "brand"}>
+                    {b.status === "STOPPED" ? "ရပ်ထား (quota)" : b.status === "DONE" ? "ပြီးပြီ" : b.status}
+                  </AdminPill>
                 </div>
               );
             })}
           </div>
-        </section>
+        </AdminSection>
       )}
 
       {/* Log */}
-      <section className="rounded-lg border border-gray-200 bg-white dark:border-night-750 dark:bg-night-850">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4 dark:border-night-750">
-          <div>
-            <h2 className="text-sm font-semibold">Emails ({data?.logs.total ?? 0})</h2>
-            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">Every email the app sent. Statuses come from Resend; press Refresh to update them.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="To or subject" className={cn(input, "w-48")} />
-            <select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }} className={cn(input, "w-auto")}>
-              <option value="">All kinds</option>
+      <AdminSection icon={Mail} pad={false} title={`Email မှတ်တမ်း (${data?.logs.total ?? 0})`}
+        hint="App မှ ပို့သော email အားလုံး။ အခြေအနေများကို Resend မှ ရယူပြီး ပြန်တင်မည်ဖြင့် အသစ်ပြင်နိုင်သည်။"
+        actions={
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <AdminSearch value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="လက်ခံသူ သို့မဟုတ် ခေါင်းစဉ်" className="sm:w-52" />
+            <select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }} aria-label="အမျိုးအစား" className={cn(input, "w-auto")}>
+              <option value="">အမျိုးအစား အားလုံး</option>
               {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={cn(input, "w-auto")}>
-              <option value="">All statuses</option>
-              {["SENT", "delivered", "opened", "clicked", "bounced", "complained", "FAILED"].map((s) => <option key={s} value={s}>{s}</option>)}
+            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="အခြေအနေ" className={cn(input, "w-auto")}>
+              <option value="">အခြေအနေ အားလုံး</option>
+              {["SENT", "delivered", "opened", "clicked", "bounced", "complained", "FAILED"].map((st) => <option key={st} value={st}>{st}</option>)}
             </select>
-            <Button variant="secondary" disabled={refreshing} onClick={refreshStatuses}><RefreshCw size={15} className={cn("mr-1 inline", refreshing && "animate-spin")} />Refresh</Button>
+            <Button variant="secondary" disabled={refreshing} onClick={refreshStatuses}><RefreshCw size={15} className={cn("mr-1.5", refreshing && "animate-spin")} />ပြန်တင်မည်</Button>
           </div>
-        </header>
-        <div className="max-w-full overflow-x-auto">
-          <table className="w-full min-w-max text-sm">
-            <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-zinc-400 dark:bg-night-850/60">
-              <tr>{["Time", "To", "Subject", "Kind", "Status"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-night-800">
-              {data?.logs.items.map((l) => (
-                <tr key={l.id}>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">{fmtDateTime(l.createdAt)}</td>
-                  <td className="max-w-[16rem] truncate px-3 py-2">{l.to}</td>
-                  <td className="max-w-[22rem] truncate px-3 py-2" title={l.error ?? l.subject}>{l.subject}</td>
-                  <td className="px-3 py-2 text-xs">{KIND_LABEL[l.kind] ?? l.kind}</td>
-                  <td className="px-3 py-2"><span title={l.error ?? ""} className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[l.status] ?? STATUS_TONE.SENT)}>{l.status}</span></td>
-                </tr>
-              ))}
-              {data && data.logs.items.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-gray-400 dark:text-zinc-500">No emails yet</td></tr>}
-            </tbody>
-          </table>
-        </div>
-        {pages > 1 && (
-          <div className="flex items-center justify-end gap-2 border-t border-gray-200 p-3 text-sm dark:border-night-750">
-            <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</Button>
-            <span>{page} / {pages}</span>
-            <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>›</Button>
+        }>
+        {!data ? <p className="px-4 py-8 text-center text-sm text-gray-400 dark:text-zinc-500">တင်နေသည်…</p>
+        : data.logs.items.length === 0 ? <AdminEmpty title="Email မတွေ့ပါ" hint="Filter ကို ပြောင်းကြည့်ပါ။" />
+        : (<>
+          <div className="divide-y divide-gray-100 dark:divide-night-800 md:hidden">
+            {data.logs.items.map((l) => (
+              <article key={l.id} className="space-y-1 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-medium">{l.to}</span>
+                  <span title={l.error ?? ""} className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[l.status] ?? STATUS_TONE.SENT)}>{l.status}</span>
+                </div>
+                <p className="truncate text-xs text-gray-600 dark:text-zinc-300" title={l.error ?? l.subject}>{l.subject}</p>
+                <p className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{KIND_LABEL[l.kind] ?? l.kind} · {fmtDateTime(l.createdAt)}</p>
+              </article>
+            ))}
           </div>
-        )}
-      </section>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[760px] text-sm">
+              <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
+                <tr>{["အချိန်", "လက်ခံသူ", "ခေါင်းစဉ်", "အမျိုးအစား", "အခြေအနေ"].map((h) => <th key={h} className="px-3 py-2.5 font-medium first:px-4 last:px-4">{h}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-night-800">
+                {data.logs.items.map((l) => (
+                  <tr key={l.id} className="hover:bg-gray-50/70 dark:hover:bg-night-800/50">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(l.createdAt)}</td>
+                    <td className="max-w-[16rem] truncate px-3 py-2.5">{l.to}</td>
+                    <td className="max-w-[22rem] truncate px-3 py-2.5" title={l.error ?? l.subject}>{l.subject}</td>
+                    <td className="px-3 py-2.5 text-xs">{KIND_LABEL[l.kind] ?? l.kind}</td>
+                    <td className="px-4 py-2.5"><span title={l.error ?? ""} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[l.status] ?? STATUS_TONE.SENT)}>{l.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <AdminPager page={page} pages={pages} total={data.logs.total} onPage={setPage} />
+        </>)}
+      </AdminSection>
 
       <ConfirmDialog
         open={confirm}
         onClose={() => setConfirm(false)}
         onConfirm={() => send(false)}
-        title="Send broadcast"
-        message={`Send “${subject}” to ${count} ${audience === "owners" ? "shop owners" : audience === "users" ? "users" : "addresses"}? Each person gets their own copy.`}
-        confirmLabel={`Send to ${count}`}
+        title="Broadcast ပို့မည်"
+        message={`"${subject}" ကို ${audience === "owners" ? "ဆိုင်ပိုင်ရှင်" : audience === "users" ? "အသုံးပြုသူ" : "လိပ်စာ"} ${count} ဦးထံ ပို့မလား။ တစ်ဦးချင်း သီးခြား ရရှိမည်။`}
+        confirmLabel={`${count} ဦးထံ ပို့မည်`}
       />
     </div>
   );

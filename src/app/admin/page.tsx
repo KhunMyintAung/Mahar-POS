@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MaharLogo } from "@/components/MaharLogo";
-import { Activity, BarChart3, Bot, Building2, CreditCard, HeartHandshake, Mail, Megaphone, RefreshCw, Search, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
-import { Button, Card, Input, Modal, Select, Spinner } from "@/components/ui";
+import { Activity, BarChart3, Bot, Building2, CreditCard, HeartHandshake, Lock, Mail, Megaphone, RefreshCw, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
+import { Button, Card, ConfirmDialog, Input, Modal, Segmented, Select, Spinner, cn } from "@/components/ui";
+import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, pageSlice } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
 import dynamic from "next/dynamic";
 
@@ -19,17 +20,27 @@ const AdminCommunity = dynamic(() => import("@/components/AdminCommunity").then(
 const AdminAiQuestions = dynamic(() => import("@/components/AdminAiQuestions").then((m) => m.AdminAiQuestions));
 
 type Tab = "overview" | "shops" | "payments" | "users" | "activity" | "email" | "announcement" | "community" | "ai";
-const TABS: { key: Tab; label: string; icon: typeof Users }[] = [
-  { key: "overview", label: "Overview", icon: BarChart3 },
-  { key: "shops", label: "Shops", icon: Building2 },
-  { key: "payments", label: "Payments", icon: CreditCard },
-  { key: "users", label: "Users", icon: Users },
-  { key: "activity", label: "Activity", icon: Activity },
-  { key: "email", label: "Email", icon: Mail },
-  { key: "announcement", label: "Announcement", icon: Megaphone },
-  { key: "community", label: "Donations & Feedback", icon: HeartHandshake },
-  { key: "ai", label: "AI Questions", icon: Bot },
+
+/** Workflow order: look at the whole service, run the shops and their people,
+ *  take the money, watch what happens, then talk to everyone. */
+const NAV: { group: string; tabs: { key: Tab; label: string; en: string; icon: typeof Users }[] }[] = [
+  { group: "စီမံခန့်ခွဲမှု", tabs: [
+    { key: "overview", label: "ခြုံငုံသုံးသပ်ချက်", en: "Overview", icon: BarChart3 },
+    { key: "shops", label: "ဆိုင်များ", en: "Shops", icon: Building2 },
+    { key: "users", label: "အသုံးပြုသူများ", en: "Users", icon: Users },
+    { key: "payments", label: "ငွေပေးချေမှုများ", en: "Payments", icon: CreditCard },
+  ] },
+  { group: "စောင့်ကြည့်မှု", tabs: [
+    { key: "activity", label: "လုပ်ဆောင်ချက် မှတ်တမ်း", en: "Activity", icon: Activity },
+    { key: "ai", label: "AI မေးခွန်းများ", en: "AI Questions", icon: Bot },
+  ] },
+  { group: "ဆက်သွယ်ရန်", tabs: [
+    { key: "email", label: "အီးမေးလ်", en: "Email", icon: Mail },
+    { key: "announcement", label: "ကြေညာချက်", en: "Announcement", icon: Megaphone },
+    { key: "community", label: "အလှူနှင့် အကြံပြုချက်", en: "Donations & Feedback", icon: HeartHandshake },
+  ] },
 ];
+const ALL_TABS = NAV.flatMap((g) => g.tabs);
 
 interface AdminStats {
   registeredAccounts: number;
@@ -67,13 +78,15 @@ interface AdminStats {
 }
 
 const stats = [
-  { key: "registeredAccounts", label: "Registered Accounts", icon: Building2, tone: "text-brand-600 dark:text-brand-400" },
-  { key: "registeredUsers", label: "Registered Users", icon: Users, tone: "text-gray-700 dark:text-gray-200" },
-  { key: "activeUsers", label: "Valid Login Sessions", icon: ShieldCheck, tone: "text-green-600 dark:text-green-400" },
-  { key: "enabledUsers", label: "Enabled Users", icon: UserCheck, tone: "text-teal-600 dark:text-teal-400" },
-  { key: "registeredToday", label: "Registered Today", icon: UserPlus, tone: "text-amber-600 dark:text-amber-400" },
-  { key: "registrationAuditRecords", label: "Registration Audit Records", icon: UserPlus, tone: "text-violet-600 dark:text-violet-400" },
+  { key: "registeredAccounts", label: "မှတ်ပုံတင်ထားသော ဆိုင်များ", icon: Building2, go: "users-all" },
+  { key: "registeredUsers", label: "မှတ်ပုံတင်ထားသော အသုံးပြုသူများ", icon: Users, go: null },
+  { key: "activeUsers", label: "ဝင်ရောက်ထားသော session များ", icon: ShieldCheck, go: null },
+  { key: "enabledUsers", label: "ဖွင့်ထားသော အကောင့်များ", icon: UserCheck, go: null },
+  { key: "registeredToday", label: "ယနေ့ မှတ်ပုံတင်မှုများ", icon: UserPlus, go: "users-today" },
+  { key: "registrationAuditRecords", label: "မှတ်ပုံတင် မှတ်တမ်းများ", icon: Activity, go: "activity" },
 ] as const;
+
+type UserAction = "enable" | "disable" | "signout" | "reset";
 
 export default function AdminPage() {
   // null until the first response arrives, so the page does not flash empty figures.
@@ -86,13 +99,14 @@ export default function AdminPage() {
   const [unlockError, setUnlockError] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [userScope, setUserScope] = useState<"all" | "today">("all");
+  const [userPage, setUserPage] = useState(1);
   const [activityQuery, setActivityQuery] = useState("");
   const [activityAction, setActivityAction] = useState("");
-  const userAuditRef = useRef<HTMLElement>(null);
+  const [activityPage, setActivityPage] = useState(1);
   const [tab, setTab] = useState<Tab>("overview");
   const [userBusy, setUserBusy] = useState<string | null>(null);
   const [userNote, setUserNote] = useState("");
-  const activityAuditRef = useRef<HTMLElement>(null);
+  const [confirmAction, setConfirmAction] = useState<{ id: string; action: UserAction; label: string } | null>(null);
 
   // Access follows from the signed-in account alone. Nothing is typed to get in.
   const load = useCallback(async () => {
@@ -132,8 +146,6 @@ export default function AdminPage() {
     }
   }, [passcode, load]);
 
-  // Load on mount and keep it fresh. Deferred so the fetch does not set state during the
-  // effect body.
   useEffect(() => {
     const firstLoad = window.setTimeout(() => load(), 0);
     const timer = window.setInterval(() => load(), 30_000);
@@ -174,8 +186,7 @@ export default function AdminPage() {
   };
 
   /** Switch an account on or off, sign it out everywhere, or email it a reset link. */
-  const userAction = async (id: string, action: "enable" | "disable" | "signout" | "reset", label: string) => {
-    if (action !== "enable" && !window.confirm(`${label}?`)) return;
+  const runUserAction = async (id: string, action: UserAction) => {
     setUserBusy(id);
     setUserNote("");
     try {
@@ -190,20 +201,9 @@ export default function AdminPage() {
       setUserBusy(null);
     }
   };
-
-  const openUserAudit = (scope: "all" | "today") => {
-    setTab("users");
-    setUserScope(scope);
-    window.requestAnimationFrame(() => {
-      userAuditRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  };
-
-  const openActivityAudit = () => {
-    setTab("activity");
-    window.requestAnimationFrame(() => {
-      activityAuditRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+  const userAction = (id: string, action: UserAction, label: string) => {
+    if (action === "enable") void runUserAction(id, action);
+    else setConfirmAction({ id, action, label });
   };
 
   const needle = query.trim().toLowerCase();
@@ -214,6 +214,7 @@ export default function AdminPage() {
     user.name.toLowerCase().includes(needle) ||
     user.businessName.toLowerCase().includes(needle)
   );
+  const userPaging = pageSlice(visibleUsers, userPage, 20);
   const named = data?.detailed ?? false;
   const activityNeedle = activityQuery.trim().toLowerCase();
   const activityActions = [...new Set((data?.activityLogs ?? []).map((log) => log.action))].sort();
@@ -226,11 +227,13 @@ export default function AdminPage() {
       log.module.toLowerCase().includes(activityNeedle) ||
       log.resourceType?.toLowerCase().includes(activityNeedle))
   );
+  const activityPaging = pageSlice(visibleActivity, activityPage, 30);
+  const current = ALL_TABS.find((t) => t.key === tab) ?? ALL_TABS[0];
 
   // Wait for the first response rather than flashing zeroes.
   if (!loadedOnce) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
+      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-night-950">
         <Spinner />
       </main>
     );
@@ -240,14 +243,15 @@ export default function AdminPage() {
   // platform types the passcode once and the page fills in.
   if (!named) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
+      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-8 dark:bg-night-950">
         <Card className="w-full max-w-sm space-y-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-white p-1 ring-1 ring-gray-100"><MaharLogo size={28} /></div>
-            <div>
-              <h1 className="font-bold">Grand Admin Portal</h1>
-              <p className="text-xs text-gray-500">Enter the passcode to continue</p>
+            <div className="rounded-xl bg-brand-50 p-1.5 dark:bg-brand-500/15"><MaharLogo size={30} /></div>
+            <div className="min-w-0">
+              <h1 className="font-bold leading-snug">Mahar POS Admin</h1>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">Grand Admin Portal · ဆက်ရန် passcode ထည့်ပါ</p>
             </div>
+            <Lock size={16} className="ml-auto shrink-0 text-brand-600 dark:text-brand-400" />
           </div>
           <form
             className="space-y-3"
@@ -256,18 +260,18 @@ export default function AdminPage() {
               unlock();
             }}
           >
-            <input
+            <Input
+              label="Passcode"
               type="password"
               value={passcode}
               onChange={(e) => setPasscode(e.target.value)}
               autoFocus
               autoComplete="current-password"
               placeholder="Passcode"
-              className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-800"
             />
-            {unlockError && <p className="text-sm text-red-600">{unlockError}</p>}
+            {unlockError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{unlockError}</p>}
             <Button type="submit" className="w-full" disabled={unlocking || !passcode}>
-              {unlocking ? "Checking…" : "Unlock"}
+              {unlocking ? "စစ်ဆေးနေသည်…" : "ဖွင့်မည်"}
             </Button>
           </form>
         </Card>
@@ -275,291 +279,284 @@ export default function AdminPage() {
     );
   }
 
+  const userButtons = (user: AdminStats["users"][number]) => (
+    <div className="flex flex-wrap gap-1.5">
+      {user.active
+        ? <Button size="sm" variant="secondary" disabled={userBusy === user.id} onClick={() => userAction(user.id, "disable", `${user.username} အကောင့်ကို ပိတ်ပြီး device အားလုံးမှ ထွက်စေမလား`)}>ပိတ်မည်</Button>
+        : <Button size="sm" disabled={userBusy === user.id} onClick={() => userAction(user.id, "enable", "")}>ဖွင့်မည်</Button>}
+      <Button size="sm" variant="ghost" disabled={userBusy === user.id || !user.hasValidSession} onClick={() => userAction(user.id, "signout", `${user.username} ကို device အားလုံးမှ ထွက်စေမလား`)}>ထွက်စေမည်</Button>
+      <Button size="sm" variant="ghost" disabled={userBusy === user.id} onClick={() => userAction(user.id, "reset", `${user.username} ထံ စကားဝှက် ပြန်သတ်မှတ်ရန် link ပို့မလား`)}>Reset link</Button>
+      <Button size="sm" variant="ghost" disabled={userBusy === user.id} onClick={() => { setPwFor({ id: user.id, username: user.username }); setNewPw(""); setPwShown(false); }}>စကားဝှက် သတ်မှတ်မည်</Button>
+    </div>
+  );
+
   return (
-    <main className="min-h-screen bg-gray-50 px-3 py-4 dark:bg-gray-950 sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-[1600px] space-y-4">
-        <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4 dark:border-gray-800">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="rounded-lg bg-white p-1 ring-1 ring-gray-100">
-              <MaharLogo size={28} />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-lg font-bold">Mahar Mini POS Admin</h1>
-              <p className="text-xs text-gray-500">Grand Admin Portal</p>
-            </div>
+    <main className="min-h-screen bg-gray-50 dark:bg-night-950">
+      {/* Sticky header: brand, where you are, refresh — always within thumb reach. */}
+      <header className="sticky top-0 z-30 border-b border-gray-200/80 bg-white/95 backdrop-blur dark:border-night-800 dark:bg-night-900/95">
+        <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-2.5 px-3 sm:px-4">
+          <div className="rounded-lg bg-brand-50 p-1 dark:bg-brand-500/15"><MaharLogo size={24} /></div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <h1 className="truncate text-sm font-bold">Mahar POS Admin</h1>
+            <p className="truncate text-[11px] text-gray-500 dark:text-zinc-400">{current.label} · {current.en}</p>
           </div>
+          <span className="hidden text-[11px] text-gray-400 dark:text-zinc-500 md:block">
+            {data ? `Updated ${fmtDateTime(data.updatedAt)} · 30s auto` : "Loading..."}
+          </span>
           <Button variant="secondary" size="sm" onClick={() => load()} disabled={loading}>
-            <RefreshCw size={15} className={`mr-1.5 inline ${loading ? "animate-spin" : ""}`} />
-            Refresh
+            <RefreshCw size={14} className={cn("mr-1.5", loading && "animate-spin")} />
+            ပြန်တင်မည်
           </Button>
-        </header>
-
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-            {error}
-          </div>
-        )}
-
-        <nav className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
-          {TABS.map((t) => (
-            <button key={t.key} type="button" onClick={() => setTab(t.key)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${tab === t.key ? "bg-white text-brand-600 shadow dark:bg-gray-900" : "text-gray-600 hover:text-gray-900 dark:text-gray-300"}`}>
-              <t.icon size={16} />{t.label}
+        </div>
+        {/* Phone workflow nav: one swipeable row, grouped in order. */}
+        <nav aria-label="Admin" className="flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden">
+          {ALL_TABS.map((t) => (
+            <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-current={tab === t.key || undefined}
+              className={cn("flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition",
+                tab === t.key ? "bg-brand-600 text-white dark:bg-brand-500" : "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-300")}>
+              <t.icon size={15} />{t.label}
             </button>
           ))}
         </nav>
+      </header>
 
-        {tab === "overview" && <>
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {stats.map((item) => {
-            const Icon = item.icon;
-            const content = (
-              <Card className="min-h-28">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-medium text-gray-500">{item.label}</span>
-                  <Icon size={18} className={item.tone} />
+      <div className="mx-auto grid max-w-[1600px] gap-4 px-3 py-3 sm:px-4 sm:py-4 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+        {/* Desktop workflow sidebar */}
+        <aside className="hidden lg:block">
+          <nav aria-label="Admin" className="sticky top-[4.25rem] space-y-4 rounded-xl border border-gray-200/80 bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none">
+            {NAV.map((g) => (
+              <div key={g.group}>
+                <p className="px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-zinc-500">{g.group}</p>
+                <div className="space-y-0.5">
+                  {g.tabs.map((t) => (
+                    <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-current={tab === t.key || undefined}
+                      className={cn("flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] font-medium transition",
+                        tab === t.key ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50")}>
+                      <t.icon size={16} className={tab === t.key ? "text-brand-600 dark:text-brand-400" : "text-gray-400 dark:text-zinc-500"} />
+                      <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                      <span className="shrink-0 text-[10px] font-normal text-gray-400 dark:text-zinc-500">{t.en}</span>
+                    </button>
+                  ))}
                 </div>
-                <div className={`mt-4 text-3xl font-bold tabular-nums ${item.tone}`}>
-                  {data ? data[item.key].toLocaleString() : "-"}
-                </div>
-              </Card>
-            );
-
-            if (item.key === "registeredAccounts") {
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => openUserAudit("all")}
-                  aria-label="Show all registered user details"
-                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  {content}
-                </button>
-              );
-            }
-
-            if (item.key === "registeredToday") {
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => openUserAudit("today")}
-                  aria-label="Show users registered today"
-                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  {content}
-                </button>
-              );
-            }
-
-            if (item.key === "registrationAuditRecords") {
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={openActivityAudit}
-                  aria-label="Show activity audit logs"
-                  className="cursor-pointer text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  {content}
-                </button>
-              );
-            }
-
-            return <div key={item.key}>{content}</div>;
-          })}
-        </section>
-
-        <AdminOverview />
-        </>}
-
-        {tab === "shops" && <AdminShops />}
-        {tab === "payments" && <AdminProPayments />}
-        {tab === "email" && <AdminEmail />}
-        {tab === "announcement" && <AdminAnnouncement />}
-        {tab === "community" && <AdminCommunity />}
-        {tab === "ai" && <AdminAiQuestions />}
-
-        <div className="space-y-4">
-        {tab === "users" && <section ref={userAuditRef} className="scroll-mt-4 border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4 dark:border-gray-800">
-            <div>
-              <h2 className="text-sm font-semibold">
-                {userScope === "today" ? "Registered Today User Details" : "Registered User Audit"}
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                {userScope === "today"
-                  ? "Users registered since midnight today."
-                  : "PostgreSQL user records, newest first. A valid session does not necessarily mean the user is online now."}
-              </p>
-            </div>
-            <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-[auto_18rem]">
-              <div className="flex rounded-lg border border-gray-300 p-1 dark:border-gray-700">
-                <button
-                  type="button"
-                  onClick={() => setUserScope("all")}
-                  className={`min-h-8 px-3 text-xs font-semibold ${userScope === "all" ? "bg-brand-600 text-white" : "text-gray-600 dark:text-gray-300"}`}
-                >
-                  All users
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUserScope("today")}
-                  className={`min-h-8 px-3 text-xs font-semibold ${userScope === "today" ? "bg-brand-600 text-white" : "text-gray-600 dark:text-gray-300"}`}
-                >
-                  Today
-                </button>
               </div>
-              <label className="relative">
-                <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search username, owner, business"
-                  className="min-h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm dark:border-gray-700 dark:bg-gray-800"
-                />
-              </label>
-            </div>
-          </header>
-          {userNote && <div className="border-b border-gray-200 bg-brand-50 px-4 py-2 text-sm text-brand-800 dark:border-gray-800 dark:bg-brand-950/40 dark:text-brand-200">{userNote}</div>}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-950">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Business</th>
-                  <th className="px-4 py-3 font-medium">Owner name</th>
-                  <th className="px-4 py-3 font-medium">Username</th>
-                  <th className="px-4 py-3 font-medium">Account</th>
-                  <th className="px-4 py-3 font-medium">Login session</th>
-                  <th className="px-4 py-3 font-medium">Registered</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {visibleUsers.map((user) => (
-                  <tr key={user.id}>
-                    <td className="px-4 py-3 font-medium">{user.businessName}</td>
-                    <td className="px-4 py-3">{user.name}</td>
-                    <td className="px-4 py-3 font-mono font-semibold text-brand-700 dark:text-brand-400">{user.username}</td>
-                    <td className="px-4 py-3">
-                      <span className={user.active ? "text-green-700 dark:text-green-400" : "text-red-600"}>
-                        {user.active ? "Enabled" : "Disabled"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={user.hasValidSession ? "text-green-700 dark:text-green-400" : "text-gray-400"}>
-                        {user.hasValidSession ? "Valid" : "None"}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">{fmtDateTime(user.createdAt)}</td>
-                    <td className="whitespace-nowrap px-4 py-2">
-                      <div className="flex gap-1">
-                        {user.active
-                          ? <Button size="sm" variant="secondary" disabled={userBusy === user.id} onClick={() => userAction(user.id, "disable", `Switch off ${user.username} and sign them out`)}>Disable</Button>
-                          : <Button size="sm" variant="secondary" disabled={userBusy === user.id} onClick={() => userAction(user.id, "enable", "")}>Enable</Button>}
-                        <Button size="sm" variant="ghost" disabled={userBusy === user.id || !user.hasValidSession} onClick={() => userAction(user.id, "signout", `Sign ${user.username} out of every device`)}>Sign out</Button>
-                        <Button size="sm" variant="ghost" disabled={userBusy === user.id} onClick={() => userAction(user.id, "reset", `Email ${user.username} a password reset link`)}>Reset pw</Button>
-                        <Button size="sm" variant="ghost" disabled={userBusy === user.id} onClick={() => { setPwFor({ id: user.id, username: user.username }); setNewPw(""); setPwShown(false); }}>Set pw</Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {!loading && visibleUsers.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-500">No registered users found.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <footer className="border-t border-gray-200 px-4 py-3 text-xs text-gray-500 dark:border-gray-800">
-            Showing {visibleUsers.length.toLocaleString()} of {scopedUsers.length.toLocaleString()} {userScope === "today" ? "users registered today" : "loaded users"}
-          </footer>
-        </section>}
+            ))}
+          </nav>
+        </aside>
 
-        {tab === "activity" && <section ref={activityAuditRef} className="scroll-mt-4 border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <header className="flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 p-4 dark:border-gray-800">
-            <div>
-              <h2 className="text-sm font-semibold">Activity Audit Logs</h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Latest 500 activities across registered businesses.
-                {!named && " Sign in as an admin to see which business and who."}
-              </p>
+        <div className="min-w-0 space-y-3 sm:space-y-4">
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {error}
             </div>
-            <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-[18rem_12rem]">
-              <label className="relative">
-                <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
-                <input
-                  value={activityQuery}
-                  onChange={(event) => setActivityQuery(event.target.value)}
-                  placeholder="Search username, business, module"
-                  className="min-h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm dark:border-gray-700 dark:bg-gray-800"
-                />
-              </label>
-              <Select value={activityAction} onChange={(event) => setActivityAction(event.target.value)}>
-                <option value="">All actions</option>
-                {activityActions.map((action) => <option key={action} value={action}>{action}</option>)}
-              </Select>
-            </div>
-          </header>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-950">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Time</th>
-                  {named && <th className="px-4 py-3 font-medium">Business</th>}
-                  {named && <th className="px-4 py-3 font-medium">User</th>}
-                  {named && <th className="px-4 py-3 font-medium">Username</th>}
-                  <th className="px-4 py-3 font-medium">Action</th>
-                  <th className="px-4 py-3 font-medium">Module</th>
-                  <th className="px-4 py-3 font-medium">Resource</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {visibleActivity.map((log) => (
-                  <tr key={log.id}>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">{fmtDateTime(log.createdAt)}</td>
-                    {named && <td className="px-4 py-3 font-medium">{log.businessName}</td>}
-                    {named && <td className="px-4 py-3">{log.userDisplayName}</td>}
-                    {named && <td className="px-4 py-3 font-mono font-semibold text-brand-700 dark:text-brand-400">{log.username}</td>}
-                    <td className="px-4 py-3">
-                      <span className="rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold dark:bg-gray-800">{log.action}</span>
-                    </td>
-                    <td className="px-4 py-3">{log.module}</td>
-                    <td className="px-4 py-3 text-gray-500">{log.resourceType ?? "-"}</td>
-                  </tr>
-                ))}
-                {!loading && visibleActivity.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-500">No activity logs found.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <footer className="border-t border-gray-200 px-4 py-3 text-xs text-gray-500 dark:border-gray-800">
-            Showing {visibleActivity.length.toLocaleString()} of {(data?.activityLogs.length ?? 0).toLocaleString()} loaded activities
-          </footer>
-        </section>}
-        </div>
+          )}
 
-        <div className="flex items-center justify-between gap-3 text-xs text-gray-500">
-          <span>Auto refresh: 30 seconds</span>
-          <span>{data ? `Updated ${fmtDateTime(data.updatedAt)}` : "Loading..."}</span>
+          {tab === "overview" && <>
+            <section className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
+              {stats.map((item) => {
+                const Icon = item.icon;
+                const inner = (
+                  <>
+                    <span className="absolute inset-y-0 left-0 w-1 bg-brand-500" aria-hidden />
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="text-[11px] font-semibold leading-snug text-gray-500 dark:text-zinc-400">{item.label}</span>
+                      <Icon size={16} className="shrink-0 text-brand-600 dark:text-brand-400" />
+                    </span>
+                    <span className="mt-1.5 block text-2xl font-bold leading-tight tabular-nums">
+                      {data ? data[item.key].toLocaleString() : "-"}
+                    </span>
+                  </>
+                );
+                const cls = "relative w-full overflow-hidden rounded-xl border border-gray-200/80 bg-white p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none";
+                if (!item.go) return <div key={item.key} className={cls}>{inner}</div>;
+                return (
+                  <button key={item.key} type="button" className={cn(cls, "transition hover:border-brand-300 dark:hover:border-brand-500/50")}
+                    onClick={() => {
+                      if (item.go === "activity") setTab("activity");
+                      else { setUserScope(item.go === "users-today" ? "today" : "all"); setUserPage(1); setTab("users"); }
+                    }}>
+                    {inner}
+                  </button>
+                );
+              })}
+            </section>
+            <AdminOverview />
+          </>}
+
+          {tab === "shops" && <AdminShops />}
+          {tab === "payments" && <AdminProPayments />}
+          {tab === "email" && <AdminEmail />}
+          {tab === "announcement" && <AdminAnnouncement />}
+          {tab === "community" && <AdminCommunity />}
+          {tab === "ai" && <AdminAiQuestions />}
+
+          {tab === "users" && (
+            <AdminSection icon={Users} pad={false}
+              title={userScope === "today" ? "ယနေ့ မှတ်ပုံတင်သူများ" : "အသုံးပြုသူများ"}
+              hint="အသစ်ဆုံးမှ အရင်ပြထားသည်။ Session ရှိခြင်းသည် အခု online ဖြစ်နေသည်ဟု မဆိုလိုပါ။"
+              actions={
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  <Segmented value={userScope} ariaLabel="အသုံးပြုသူ အပိုင်းအခြား"
+                    options={[{ value: "all", label: "အားလုံး" }, { value: "today", label: "ယနေ့" }]}
+                    onChange={(v) => { setUserScope(v); setUserPage(1); }} />
+                  <AdminSearch value={query} onChange={(v) => { setQuery(v); setUserPage(1); }} placeholder="Username, ပိုင်ရှင်, ဆိုင် ရှာမည်" className="sm:w-64" />
+                </div>
+              }>
+              {userNote && <div className="border-b border-gray-100 bg-brand-50 px-4 py-2 text-sm text-brand-800 dark:border-night-800 dark:bg-brand-500/10 dark:text-brand-200">{userNote}</div>}
+              {visibleUsers.length === 0 && !loading ? (
+                <AdminEmpty title="အသုံးပြုသူ မတွေ့ပါ" hint="ရှာထားသော စာလုံး သို့မဟုတ် ယနေ့ အပိုင်းအခြားကို ပြောင်းကြည့်ပါ။" />
+              ) : (
+                <>
+                  {/* Phone: one card per user, actions underneath */}
+                  <div className="divide-y divide-gray-100 dark:divide-night-800 md:hidden">
+                    {userPaging.rows.map((user) => (
+                      <article key={user.id} className="space-y-2 px-3 py-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">{user.businessName}</p>
+                            <p className="truncate text-xs text-gray-500 dark:text-zinc-400">{user.name} · <span className="font-mono font-semibold text-brand-700 dark:text-brand-400">{user.username}</span></p>
+                          </div>
+                          <AdminPill tone={user.active ? "green" : "red"}>{user.active ? "ဖွင့်ထား" : "ပိတ်ထား"}</AdminPill>
+                        </div>
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-zinc-400">
+                          <span>Session: {user.hasValidSession ? "ရှိ" : "မရှိ"}</span>
+                          <span className="tabular-nums">မှတ်ပုံတင်: {fmtDateTime(user.createdAt)}</span>
+                        </p>
+                        {userButtons(user)}
+                      </article>
+                    ))}
+                  </div>
+                  {/* Wider screens: compact table */}
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[880px] text-sm">
+                      <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
+                        <tr>
+                          <th className="px-4 py-2.5 font-medium">ဆိုင်</th>
+                          <th className="px-3 py-2.5 font-medium">ပိုင်ရှင်</th>
+                          <th className="px-3 py-2.5 font-medium">Username</th>
+                          <th className="px-3 py-2.5 font-medium">အကောင့်</th>
+                          <th className="px-3 py-2.5 font-medium">Session</th>
+                          <th className="px-3 py-2.5 font-medium">မှတ်ပုံတင်</th>
+                          <th className="px-4 py-2.5 font-medium">လုပ်ဆောင်ချက်</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 dark:divide-night-800">
+                        {userPaging.rows.map((user) => (
+                          <tr key={user.id} className="hover:bg-gray-50/70 dark:hover:bg-night-800/50">
+                            <td className="px-4 py-2.5 font-medium">{user.businessName}</td>
+                            <td className="px-3 py-2.5">{user.name}</td>
+                            <td className="px-3 py-2.5 font-mono font-semibold text-brand-700 dark:text-brand-400">{user.username}</td>
+                            <td className="px-3 py-2.5"><AdminPill tone={user.active ? "green" : "red"}>{user.active ? "ဖွင့်ထား" : "ပိတ်ထား"}</AdminPill></td>
+                            <td className="px-3 py-2.5"><AdminPill tone={user.hasValidSession ? "brand" : "gray"}>{user.hasValidSession ? "Session ရှိ" : "Session မရှိ"}</AdminPill></td>
+                            <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(user.createdAt)}</td>
+                            <td className="px-4 py-2">{userButtons(user)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <AdminPager page={userPaging.page} pages={userPaging.pages} total={visibleUsers.length} onPage={setUserPage} />
+                </>
+              )}
+            </AdminSection>
+          )}
+
+          {tab === "activity" && (
+            <AdminSection icon={Activity} pad={false} title="လုပ်ဆောင်ချက် မှတ်တမ်း"
+              hint="ဆိုင်အားလုံး၏ နောက်ဆုံး လုပ်ဆောင်ချက် ၅၀၀ ခု။"
+              actions={
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  <AdminSearch value={activityQuery} onChange={(v) => { setActivityQuery(v); setActivityPage(1); }} placeholder="Username, ဆိုင်, module ရှာမည်" className="sm:w-64" />
+                  <div className="w-44">
+                    <Select value={activityAction} onChange={(event) => { setActivityAction(event.target.value); setActivityPage(1); }} aria-label="Action">
+                      <option value="">Action အားလုံး</option>
+                      {activityActions.map((action) => <option key={action} value={action}>{action}</option>)}
+                    </Select>
+                  </div>
+                </div>
+              }>
+              {visibleActivity.length === 0 && !loading ? (
+                <AdminEmpty title="မှတ်တမ်း မတွေ့ပါ" hint="ရှာထားသော စာလုံး သို့မဟုတ် action filter ကို ပြောင်းကြည့်ပါ။" />
+              ) : (
+                <>
+                  <div className="divide-y divide-gray-100 dark:divide-night-800 md:hidden">
+                    {activityPaging.rows.map((log) => (
+                      <article key={log.id} className="space-y-1 px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <AdminPill tone="brand">{log.action}</AdminPill>
+                          <span className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{fmtDateTime(log.createdAt)}</span>
+                        </div>
+                        <p className="truncate text-sm font-medium">{log.businessName ?? "-"}</p>
+                        <p className="truncate text-xs text-gray-500 dark:text-zinc-400">
+                          {[log.userDisplayName, log.username, log.module, log.resourceType].filter(Boolean).join(" · ")}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[820px] text-sm">
+                      <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
+                        <tr>
+                          <th className="px-4 py-2.5 font-medium">အချိန်</th>
+                          <th className="px-3 py-2.5 font-medium">ဆိုင်</th>
+                          <th className="px-3 py-2.5 font-medium">အသုံးပြုသူ</th>
+                          <th className="px-3 py-2.5 font-medium">Username</th>
+                          <th className="px-3 py-2.5 font-medium">Action</th>
+                          <th className="px-3 py-2.5 font-medium">Module</th>
+                          <th className="px-4 py-2.5 font-medium">Resource</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 dark:divide-night-800">
+                        {activityPaging.rows.map((log) => (
+                          <tr key={log.id} className="hover:bg-gray-50/70 dark:hover:bg-night-800/50">
+                            <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(log.createdAt)}</td>
+                            <td className="px-3 py-2.5 font-medium">{log.businessName}</td>
+                            <td className="px-3 py-2.5">{log.userDisplayName}</td>
+                            <td className="px-3 py-2.5 font-mono font-semibold text-brand-700 dark:text-brand-400">{log.username}</td>
+                            <td className="px-3 py-2.5"><AdminPill tone="brand">{log.action}</AdminPill></td>
+                            <td className="px-3 py-2.5">{log.module}</td>
+                            <td className="px-4 py-2.5 text-gray-500 dark:text-zinc-400">{log.resourceType ?? "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <AdminPager page={activityPaging.page} pages={activityPaging.pages} total={visibleActivity.length} onPage={setActivityPage} />
+                </>
+              )}
+            </AdminSection>
+          )}
+
+          <p className="pb-2 text-center text-[11px] text-gray-400 dark:text-zinc-500 md:hidden">
+            {data ? `Updated ${fmtDateTime(data.updatedAt)} · 30s auto refresh` : "Loading..."}
+          </p>
         </div>
       </div>
-      <Modal open={Boolean(pwFor)} onClose={() => setPwFor(null)} title={`Set a new password · ${pwFor?.username ?? ""}`}>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => confirmAction && void runUserAction(confirmAction.id, confirmAction.action)}
+        title="အတည်ပြုပါ"
+        message={confirmAction ? `${confirmAction.label}?` : ""}
+        confirmLabel="လုပ်မည်"
+        danger={confirmAction?.action === "disable"}
+      />
+
+      <Modal open={Boolean(pwFor)} onClose={() => setPwFor(null)} title={`စကားဝှက် အသစ် သတ်မှတ်မည် · ${pwFor?.username ?? ""}`}>
         <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-gray-300">For an account whose email is wrong or missing. Give the new password to the owner yourself; they are signed out of every device and can sign in with it straight away.</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-300">Email မှား/မရှိသော အကောင့်အတွက်ပါ။ စကားဝှက် အသစ်ကို ပိုင်ရှင်ထံ ကိုယ်တိုင် ပေးပါ။ Device အားလုံးမှ ထွက်သွားပြီး စကားဝှက် အသစ်ဖြင့် ချက်ချင်း ဝင်နိုင်ပါမည်။</p>
           <div className="flex items-end gap-2">
             <div className="min-w-0 flex-1">
-              <Input label="New password (8 or more characters)" type={pwShown ? "text" : "password"} value={newPw} autoComplete="new-password" onChange={(e) => setNewPw(e.target.value)} />
+              <Input label="စကားဝှက် အသစ် (အနည်းဆုံး ၈ လုံး)" type={pwShown ? "text" : "password"} value={newPw} autoComplete="new-password" onChange={(e) => setNewPw(e.target.value)} />
             </div>
-            <Button variant="secondary" onClick={makePassword}>Make one</Button>
+            <Button variant="secondary" onClick={makePassword}>ဖန်တီးမည်</Button>
           </div>
-          <label className="flex items-center gap-2 text-xs text-gray-500">
-            <input type="checkbox" checked={pwShown} onChange={(e) => setPwShown(e.target.checked)} /> Show password
+          <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-zinc-400">
+            <input type="checkbox" checked={pwShown} onChange={(e) => setPwShown(e.target.checked)} className="h-4 w-4 accent-brand-600" /> စကားဝှက် ပြမည်
           </label>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPwFor(null)}>Cancel</Button>
-            <Button onClick={setPassword} disabled={newPw.length < 8 || newPw.length > 72 || userBusy === pwFor?.id}>Set password</Button>
+            <Button variant="secondary" onClick={() => setPwFor(null)}>မလုပ်တော့ပါ</Button>
+            <Button onClick={setPassword} disabled={newPw.length < 8 || newPw.length > 72 || userBusy === pwFor?.id}>သတ်မှတ်မည်</Button>
           </div>
         </div>
       </Modal>
