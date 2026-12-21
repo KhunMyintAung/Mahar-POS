@@ -9,6 +9,7 @@ import { StatCard, Card, Select, Input, Spinner, useToast } from "@/components/u
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { CityPrompt } from "@/components/CityPrompt";
+import { OnboardingWizard } from "@/components/OnboardingWizard";
 
 interface Summary {
   wallets: { totalMmk: string; totalThb: string; thbWallets: number; lowBalance: { id: string; name: string; currentBalance: string; minBalance: string }[] };
@@ -116,6 +117,8 @@ export default function DashboardPage() {
           </div>
         )}
       />
+
+      <OnboardingWizard />
 
       {data.income && (
         // Every source the day's money came from, and every kind of expense, each on a line:
