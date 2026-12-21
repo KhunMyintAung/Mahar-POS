@@ -555,3 +555,21 @@ html[lang="my"] :where(.uppercase, .tracking-wide, .tracking-wider, .tracking-wi
   letter-spacing: normal;
 }
 html[lang="my"] :where(h1, h2, h3) { line-height: 1.4; }
+
+/* Temporary Christmas theme (src/lib/christmas.ts) — light CSS snow on the login page. */
+@keyframes christmas-snow-fall {
+  from { background-position: 0 -120px, 40px -80px, 90px -160px; }
+  to { background-position: 30px 480px, -10px 420px, 120px 520px; }
+}
+.christmas-snow {
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,.95) 1.6px, transparent 2.2px),
+    radial-gradient(circle, rgba(255,255,255,.7) 1.2px, transparent 1.8px),
+    radial-gradient(circle, rgba(255,255,255,.55) 2px, transparent 2.6px);
+  background-size: 140px 140px, 110px 110px, 190px 190px;
+  animation: christmas-snow-fall 14s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow { animation: none; }
+}

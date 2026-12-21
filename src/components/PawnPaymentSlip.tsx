@@ -25,7 +25,7 @@ export function PawnPaymentSlip({ pawn, transaction, shopName, shopPhone, logo, 
       <header className="break-inside-avoid border-b border-dashed border-gray-500 pb-2 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element -- The print frame uses the shop image directly. */}
         {logo ? <img src={logo} alt="" className="slip-logo mx-auto mb-1 h-10 max-w-28 object-contain" /> : (
-          <MaharLogo size={40} alt="" className="mx-auto mb-1" />
+          <MaharLogo size={40} alt="" festive={false} className="mx-auto mb-1" />
         )}
         {shopName && <p className="text-sm font-bold">{shopName}</p>}
         {branchName && <p>{branchName}</p>}
