@@ -86,7 +86,7 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
   const t = receiptText(useLanguage());
   const cur = data.currency ?? "MMK";
   return (
-    <div data-slip-preview="sale" data-no-i18n className="mx-auto w-[70mm] max-w-full bg-white px-[1mm] text-[12px] leading-snug text-black" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
+    <div data-slip-preview="sale" data-no-i18n className="mx-auto w-[70mm] max-w-full bg-white px-[1mm] text-[12px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
       <div className="text-center">
         {data.shopLogo && (
           // eslint-disable-next-line @next/next/no-img-element -- a data URL; there is nothing to optimise
@@ -147,7 +147,7 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
         <div className={row}><span className="text-gray-600">{t.paid}</span><b className="tabular-nums">{money(data.paid)}</b></div>
         {data.change > 0 && <div className={row}><span className="text-gray-600">{t.change}</span><b className="tabular-nums">{money(data.change)}</b></div>}
         {data.credit > 0 && <div className={`${row} font-bold`}><span>{t.owing}</span><span className="tabular-nums">{money(data.credit)}</span></div>}
-        <div className={row}><span className="text-gray-600">{t.customer}</span><b>{data.customerName || t.walkIn}</b></div>
+        <div className="py-[1px]"><span className="text-gray-600">{t.customer}</span><b className={`block w-full leading-snug [overflow-wrap:anywhere] ${(data.customerName?.length ?? 0) > 56 ? "text-[9px]" : (data.customerName?.length ?? 0) > 40 ? "text-[10px]" : (data.customerName?.length ?? 0) > 28 ? "text-[10.5px]" : "text-[12px]"}`}>{data.customerName || t.walkIn}</b></div>
       </div>
 
       <div className={`mt-2 pt-1.5 text-center ${rule}`}>{t.thanks}</div>

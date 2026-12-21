@@ -49,8 +49,17 @@ describe("wrap", () => {
     expect(lines.join(" ")).toBe("Samsung Galaxy A54 Tempered Glass Screen Protector");
   });
 
-  it("cuts a single word that cannot fit at all", () => {
-    expect(wrap("A".repeat(60), WIDTH_80MM)).toEqual(["A".repeat(WIDTH_80MM)]);
+  it("hard-wraps a single word that cannot fit, dropping nothing", () => {
+    const lines = wrap("A".repeat(60), WIDTH_80MM);
+    expect(lines).toEqual(["A".repeat(WIDTH_80MM), "A".repeat(12)]);
+    expect(lines.join("")).toBe("A".repeat(60));
+  });
+
+  it("keeps a long unspaced Burmese customer name whole", () => {
+    const name = "ဒေါ်ခင်မာလာထွန်းမြင့်အောင်စိုးမိုးကျော်ဇင်မောင်မောင်သန်းထွန်းအောင်";
+    const lines = wrap(`နာမည်: ${name}`, WIDTH_80MM);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
+    expect(lines.join("").replace(/\s/g, "")).toContain(name);
   });
 });
 
@@ -176,5 +185,23 @@ describe("RawBT paper width", () => {
       expect(lines.some((line) => line.startsWith("Estimated") && line.length === WIDTH_80MM && line.endsWith("25,000"))).toBe(true);
       expect(text.match(/Thank you/g)?.length).toBe(1);
     });
+  });
+});
+
+describe("buildTextRepair customer name", () => {
+  it("prints a long Burmese and a long English name in full, inside the roll", () => {
+    const base: RepairVoucherData = {
+      jobNo: "MS0099", at: "2026-11-28T05:39:00.000Z", shopName: "Mahar Shwe Mobile",
+      deviceBrand: "Vivo", deviceModel: "Y17s", problem: "No display", status: "RECEIVED",
+      estimatedCost: 25000, finalCost: 0, paidAmount: 5000,
+    };
+    for (const customerName of [
+      "ဒေါ်ခင်မာလာထွန်းမြင့်အောင်စိုးမိုးကျော်ဇင်မောင်မောင်သန်းထွန်းအောင်",
+      "Daw Khin Mar Lar Tun Myint Aung Soe Moe Kyaw Zin Maung Maung Than Tun Aung",
+    ]) {
+      const text = buildTextRepair({ ...base, customerName });
+      for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(WIDTH_80MM);
+      expect(text.replace(/\s/g, "")).toContain(customerName.replace(/\s/g, ""));
+    }
   });
 });

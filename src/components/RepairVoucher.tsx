@@ -90,8 +90,13 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
   const terms = receipt ? [] : data.terms ?? t.terms;
   const qrCaption = data.qrCaption ?? t.qrCaption;
 
-  const row = "flex justify-between gap-2 py-[1px]";
-  const label = "text-gray-600";
+  const row = "flex items-start justify-between gap-2 py-[1px]";
+  const label = "shrink-0 text-gray-600";
+  // Flex items will not shrink below their content unless min-w-0 is set, so a
+  // long unspaced Burmese name used to push past the 70mm slip and lose its end
+  // at the printer head. Values shrink and wrap; the name gets the full width.
+  const value = "min-w-0 text-right [overflow-wrap:anywhere]";
+  const nameSize = (data.customerName?.length ?? 0) > 56 ? "text-[9px]" : (data.customerName?.length ?? 0) > 40 ? "text-[10px]" : (data.customerName?.length ?? 0) > 28 ? "text-[10.5px]" : "text-[12px]";
   const device = [data.deviceBrand, data.deviceModel].filter(Boolean).join(" ");
   // Laid out like the multishop app's repair voucher: name and title up top, the voucher
   // details between dashed rules, the device in a two-column table, and a ruled balance.
@@ -131,11 +136,11 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
         )}
 
         <div className="my-1.5 border-y border-dashed border-gray-500 py-1">
-          <div className={row}><span className={label}>{t.voucherNo}</span><b className="text-[12px]">{data.jobNo}</b></div>
-          <div className={row}><span className={label}>{t.receivedDate}</span><b>{fmtDateTime(data.at)}</b></div>
-          {receipt && data.deliveredAt && <div className={row}><span className={label}>{t.deliveredDate}</span><b>{fmtDateTime(data.deliveredAt)}</b></div>}
-          {data.customerName && <div className={row}><span className={label}>{t.name}</span><b>{data.customerName}</b></div>}
-          {data.customerPhone && <div className={row}><span className={label}>{t.phone}</span><b>{data.customerPhone}</b></div>}
+          <div className={row}><span className={label}>{t.voucherNo}</span><b className={`${value} text-[12px]`}>{data.jobNo}</b></div>
+          <div className={row}><span className={label}>{t.receivedDate}</span><b className={value}>{fmtDateTime(data.at)}</b></div>
+          {receipt && data.deliveredAt && <div className={row}><span className={label}>{t.deliveredDate}</span><b className={value}>{fmtDateTime(data.deliveredAt)}</b></div>}
+          {data.customerName && <div className="py-[1px]"><span className={label}>{t.name}</span><b className={`block w-full leading-snug [overflow-wrap:anywhere] ${nameSize}`}>{data.customerName}</b></div>}
+          {data.customerPhone && <div className={row}><span className={label}>{t.phone}</span><b className={value}>{data.customerPhone}</b></div>}
         </div>
 
         <table className="w-full table-fixed border-collapse">
@@ -143,7 +148,7 @@ export function RepairVoucherSlip({ data }: { data: RepairVoucherData }) {
             {details.map(([k, v]) => (
               <tr key={k} className="border-b border-dashed border-gray-400 align-top">
                 <th className="w-[38%] py-1 pr-1 text-left font-bold">{k}</th>
-                <td className="py-1">{v}</td>
+                <td className="min-w-0 py-1 [overflow-wrap:anywhere]">{v}</td>
               </tr>
             ))}
           </tbody>

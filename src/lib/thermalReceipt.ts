@@ -61,22 +61,44 @@ export function centre(text: string, width = deviceTextColumns()): string {
   return " ".repeat(left) + text;
 }
 
-/** Break a long product name over as many lines as it needs. */
+/** Split one unspaced run (a long Burmese name has no spaces to break at) into
+ *  chunks that fit, by grapheme cluster so a stacked vowel is never cut from
+ *  its letter. Nothing is dropped: every chunk is printed. */
+function hardWrap(word: string, width: number): string[] {
+  if (word.length <= width) return [word];
+  const clusters = typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(word)].map((part) => part.segment)
+    : [...word];
+  const chunks: string[] = [];
+  let chunk = "";
+  for (const cluster of clusters) {
+    if (chunk && chunk.length + cluster.length > width) {
+      chunks.push(chunk);
+      chunk = cluster;
+    } else {
+      chunk += cluster;
+    }
+  }
+  if (chunk) chunks.push(chunk);
+  return chunks;
+}
+
+/** Break a long product or customer name over as many lines as it needs. */
 export function wrap(text: string, width = deviceTextColumns()): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
-    if (!line) {
-      line = word.length > width ? word.slice(0, width) : word;
-      continue;
-    }
-    if (line.length + 1 + word.length <= width) {
-      line += ` ${word}`;
-    } else {
-      lines.push(line);
-      line = word.length > width ? word.slice(0, width) : word;
+    for (const part of hardWrap(word, width)) {
+      if (!line) {
+        line = part;
+      } else if (line.length + 1 + part.length <= width) {
+        line += ` ${part}`;
+      } else {
+        lines.push(line);
+        line = part;
+      }
     }
   }
   if (line) lines.push(line);
