@@ -5,8 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { MaharLogo } from "@/components/MaharLogo";
 import {
-  BarChart3, Boxes, ExternalLink, Globe2, HeartHandshake, Languages, MessageCircle,
-  MessageSquareHeart, QrCode, ReceiptText, ShieldCheck, Smartphone, Star, Trophy, Wallet, Wrench,
+  BarChart3, BookOpen, Boxes, ExternalLink, Globe2, HeartHandshake, Languages, MessageCircle,
+  MessageSquareHeart, Phone, QrCode, ReceiptText, Send, ShieldCheck, Smartphone, Star, Trophy, Users, Wallet, Wrench,
 } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtDateTime } from "@/lib/format";
@@ -182,18 +182,18 @@ export default function AboutPage() {
       ].filter((item) => item.payload);
 
   const links = [
-    { label: "Viber", value: about.viber, href: about.viberUrl },
-    { label: "Community", value: "Mahar POS Community", href: externalUrl(about.community) },
-    { label: "Telegram", value: about.telegram, href: telegramUrl(about.telegram) },
-    { label: "Website", value: "maharpos.shop", href: externalUrl(about.website) },
-    { label: "Manual", value: "User manual · အသုံးပြုနည်း", href: "/manual" },
+    { icon: Phone, label: "Viber", value: about.viber, href: about.viberUrl, tint: "bg-violet-600" },
+    { icon: Users, label: "Community", value: "Mahar POS Community", href: externalUrl(about.community), tint: "bg-brand-600" },
+    { icon: Send, label: "တယ်လီဂရမ်", value: about.telegram, href: telegramUrl(about.telegram), tint: "bg-sky-600" },
+    { icon: Globe2, label: "ဝဘ်ဆိုက်", value: "maharpos.shop", href: externalUrl(about.website), tint: "bg-emerald-600" },
+    { icon: BookOpen, label: "Manual", value: "User manual · အသုံးပြုနည်း", href: "/manual", tint: "bg-amber-600" },
   ].filter((link) => link.value && link.href);
 
   const services = [
     { icon: ReceiptText, title: "အရောင်း POS", text: "Barcode သို့မဟုတ် ရှာဖွေပြီး မြန်မြန်ရောင်း၊ ငွေလက်ခံ၊ ဘောက်ချာ ထုတ်ပေးနိုင်သည်။" },
     { icon: Boxes, title: "ပစ္စည်းနှင့် လက်ကျန်", text: "စျေးနှုန်း၊ အရင်း၊ အမျိုးအစားနှင့် လက်ကျန်နည်းလာသည်များကို တစ်နေရာတည်း ကြည့်နိုင်သည်။" },
     { icon: Wrench, title: "ဖုန်းပြင်ဆင်ခြင်း", text: "ပြင်ရန် လက်ခံသည်မှ ပြင်ပြီး ပြန်ပေးသည်အထိ အခြေအနေအလိုက် စနစ်တကျ မှတ်ထားနိုင်သည်။" },
-    { icon: Wallet, title: "ပိုက်ဆံအိတ်နှင့် အကြွေး", text: "ငွေသား၊ KBZPay၊ ဘဏ်နှင့် အကြွေးစာရင်းများကို အိတ်တစ်ခုချင်းစီ ခွဲပြီး ကြည့်နိုင်သည်။" },
+    { icon: Wallet, title: "ငွေစာရင်းများနှင့် ရရန်ပေးရန် အကြွေး", text: "ငွေသား၊ KBZPay၊ ဘဏ်နှင့် ရရန်ပေးရန် အကြွေးစာရင်းများကို တစ်ခုချင်းစီ ခွဲပြီး ကြည့်နိုင်သည်။" },
     { icon: BarChart3, title: "အစီရင်ခံစာ", text: "နေ့စဉ် ပိတ်စာရင်း၊ အမြတ်အရှုံးနှင့် spreadsheet export ဖြင့် ဆိုင်အခြေအနေကို ရှင်းရှင်းလင်းလင်း သိနိုင်သည်။" },
     { icon: Languages, title: "မြန်မာ · English · ไทย", text: "ဆိုင်အလုပ်သမားတိုင်း နားလည်လွယ်အောင် ဘာသာစကား ပြောင်းသုံးနိုင်သည်။" },
   ];
@@ -205,7 +205,7 @@ export default function AboutPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-3 overflow-x-clip">
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-950 via-brand-800 to-brand-500 px-4 py-6 text-white shadow-sm dark:from-night-850 dark:via-night-850 dark:to-brand-900 dark:ring-1 dark:ring-night-750 sm:px-6 sm:py-8">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 via-brand-500 to-brand-400 px-4 py-6 text-white shadow-sm dark:from-night-800 dark:via-brand-900 dark:to-brand-800 dark:ring-1 dark:ring-night-750 sm:px-6 sm:py-8">
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gold-400/25 blur-2xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-brand-300/25 blur-2xl" />
         <div className="relative grid items-center gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
@@ -218,7 +218,7 @@ export default function AboutPage() {
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
               <span className="rounded-full bg-white px-2.5 py-1 text-brand-800">Version {about.version}</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-brand-950/35 px-2.5 py-1 text-brand-50 ring-1 ring-white/25"><ShieldCheck size={13} /> သီးသန့် workspace</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-brand-50 ring-1 ring-white/25"><ShieldCheck size={13} /> သီးသန့် workspace</span>
               <span className="rounded-full bg-gold-400 px-2.5 py-1 text-brand-950">Mahar Shwe Mobile · ဆီဆိုင်မြို့</span>
             </div>
           </div>
@@ -278,13 +278,17 @@ export default function AboutPage() {
               <h2 className="mt-0.5 text-base font-bold leading-snug">ဆက်သွယ်ရန်နှင့် Community</h2></div>
             <MessageCircle className="text-brand-700 dark:text-brand-300" size={24} />
           </header>
-          <div className="divide-y divide-gray-100 dark:divide-night-750">
-            {links.map((link) => (
-              <a href={link.href} target="_blank" rel="noreferrer" key={link.label}
-                className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-night-800">
-                <span className="whitespace-nowrap text-xs font-semibold text-gray-500 dark:text-zinc-400">{link.label}</span>
-                <b className="min-w-0 truncate">{link.value}</b>
-                <ExternalLink size={16} />
+          <div className="grid grid-cols-2 gap-2.5 p-3">
+            {links.map((link, i) => (
+              <a href={link.href} target={link.href.startsWith("/") ? undefined : "_blank"} rel="noreferrer" key={link.label}
+                className={cn("flex h-full min-h-[5.5rem] flex-col rounded-xl border border-gray-200 bg-gray-50 p-3 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-sm dark:border-night-750 dark:bg-night-900 dark:hover:border-brand-700",
+                  i === links.length - 1 && links.length % 2 === 1 && "col-span-2")}>
+                <span className="flex items-start justify-between gap-2">
+                  <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white", link.tint)}><link.icon size={20} /></span>
+                  <ExternalLink size={15} className="mt-0.5 shrink-0 text-gray-400 dark:text-zinc-500" />
+                </span>
+                <span className="mt-2.5 text-xs font-semibold text-gray-500 dark:text-zinc-400">{link.label}</span>
+                <b className="mt-0.5 break-words text-sm leading-snug">{link.value}</b>
               </a>
             ))}
           </div>
@@ -326,12 +330,12 @@ export default function AboutPage() {
 
       <UserFeedback list={community.feedback} />
 
-      <section className="rounded-2xl bg-gradient-to-r from-brand-700 to-brand-500 px-4 py-5 text-center text-white dark:from-brand-900 dark:to-brand-700 sm:px-6">
+      <section className="rounded-2xl bg-gradient-to-r from-brand-500 to-brand-400 px-4 py-5 text-center text-white dark:from-brand-800 dark:to-brand-700 sm:px-6">
         <h2 className="text-lg font-extrabold leading-snug">ဆိုင်စာရင်းကို ဒီနေ့ကစ ရှင်းရှင်းလင်းလင်း ထားလိုက်ပါ</h2>
         <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-brand-50">အသုံးပြုနည်းကို ကြည့်ပြီး စတင်နိုင်သလို၊ မေးစရာရှိရင် အပေါ်က ဆက်သွယ်ရန်တွေကနေ မေးနိုင်သည်။</p>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           <Link href="/manual" className="inline-flex min-h-10 items-center rounded-lg bg-white px-4 text-sm font-bold text-brand-800 hover:bg-brand-50">အသုံးပြုနည်း ကြည့်မည်</Link>
-          <a href={externalUrl(about.website)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-brand-950/35 px-4 text-sm font-bold text-white ring-1 ring-white/40 hover:bg-brand-950/50"><Globe2 size={16} /> maharpos.shop</a>
+          <a href={externalUrl(about.website)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-white/20 px-4 text-sm font-bold text-white ring-1 ring-white/40 hover:bg-white/30"><Globe2 size={16} /> maharpos.shop</a>
         </div>
       </section>
 

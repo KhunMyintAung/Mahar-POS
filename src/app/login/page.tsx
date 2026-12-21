@@ -83,12 +83,12 @@ export default function LoginPage() {
   }
 
   return (
-    <main className={`relative flex min-w-0 w-full flex-1 items-center justify-center overflow-x-hidden p-4 pt-16 ${isChristmasSeason() ? "bg-gradient-to-b from-[#0C5B33] via-[#0C7A3B] to-[#083F24]" : ""}`}>
+    <main className={`relative flex min-w-0 w-full flex-1 items-center justify-center overflow-x-hidden p-4 pt-16 ${isChristmasSeason() ? "bg-gradient-to-b from-[#E9F6EF] via-[#DDF1E6] to-[#F3EFE4] dark:from-[#12241B] dark:via-[#16281E] dark:to-[#1E2118]" : ""}`}>
       {isChristmasSeason() && <div aria-hidden className="christmas-snow absolute inset-0" />}
       <PageToggles className="absolute right-4 top-4 z-10" />
       <Card className="relative w-full max-w-sm">
         {isChristmasSeason() && (
-          <div className="-mx-1 mb-4 overflow-hidden rounded-xl bg-gradient-to-r from-[#0C7A3B] via-[#12A150] to-[#B91C1C] px-3 py-2.5 text-center text-white">
+          <div className="-mx-1 mb-4 overflow-hidden rounded-xl bg-gradient-to-r from-[#2E9E63] via-[#3FAE72] to-[#C4554D] px-3 py-2.5 text-center text-white">
             <div aria-hidden className="mb-1 flex justify-center gap-2">
               {["#F7941D", "#fff", "#FBBF24", "#fff", "#F7941D"].map((c, i) => (
                 <span key={i} className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />
