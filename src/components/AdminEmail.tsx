@@ -259,7 +259,7 @@ export function AdminEmail() {
               </article>
             ))}
           </div>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden md:block">
             <table className="admin-table">
               <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
                 <tr>{["အချိန်", "လက်ခံသူ", "ခေါင်းစဉ်", "အမျိုးအစား", "အခြေအနေ"].map((h) => <th key={h}>{h}</th>)}</tr>

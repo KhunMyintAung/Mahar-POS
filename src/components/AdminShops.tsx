@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Building2, Lock, LockOpen } from "lucide-react";
-import { Button, ConfirmDialog, Segmented, cn } from "@/components/ui";
+import { Building2 } from "lucide-react";
+import { ConfirmDialog, Segmented, cn } from "@/components/ui";
+import { ActionsMenu } from "@/components/ActionsMenu";
 import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, pageSlice } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
 import { extendProUntil } from "@/lib/plan";
@@ -85,14 +86,24 @@ export function AdminShops() {
     <AdminPill tone={s.plan === "PRO" ? "brand" : "gray"}>{s.plan === "PRO" && s.tier === "FULL" ? "FULL" : s.plan}{s.plan === "PRO" ? ` · ${s.proDaysLeft} ရက်` : ""}</AdminPill>
   );
   const shopActions = (s: Shop) => (
-    <div className="flex flex-wrap gap-1.5">
-      <Button size="sm" variant="secondary" disabled={busy} title="Add 1 month of Pro" onClick={() => setExtendConfirm({ shop: s, months: 1 })}>+1 လ</Button>
-      <Button size="sm" variant="secondary" disabled={busy} title="Add 12 months of Pro" onClick={() => setExtendConfirm({ shop: s, months: 12 })}>+1 နှစ်</Button>
-      {s.plan === "PRO" && <Button size="sm" variant="ghost" disabled={busy} title="End this shop's Pro now" onClick={() => setCancelConfirm(s)}>Plan ရပ်မည်</Button>}
-      <Button size="sm" variant={s.locked ? "secondary" : "danger"} disabled={busy} onClick={() => setConfirm(s)}>
-        {s.locked ? <><LockOpen size={14} className="mr-1" />ပြန်ဖွင့်မည်</> : <><Lock size={14} className="mr-1" />ပိတ်မည်</>}
-      </Button>
-    </div>
+    <ActionsMenu
+      compact
+      label="လုပ်ဆောင်ချက်"
+      options={[
+        { value: "extend1", label: "Pro +1 လ တိုးမည်", disabled: busy },
+        { value: "extend12", label: "Pro +1 နှစ် တိုးမည်", disabled: busy },
+        { value: "cancel", label: "Plan ရပ်မည်", danger: true, disabled: busy, hidden: s.plan !== "PRO" },
+        s.locked
+          ? { value: "unlock", label: "ဆိုင် ပြန်ဖွင့်မည်", disabled: busy }
+          : { value: "lock", label: "ဆိုင် ပိတ်မည်", danger: true, disabled: busy },
+      ]}
+      onPick={(value) => {
+        if (value === "extend1") setExtendConfirm({ shop: s, months: 1 });
+        else if (value === "extend12") setExtendConfirm({ shop: s, months: 12 });
+        else if (value === "cancel") setCancelConfirm(s);
+        else setConfirm(s);
+      }}
+    />
   );
 
   return (
@@ -128,7 +139,7 @@ export function AdminShops() {
             </article>
           ))}
         </div>
-        <div className="hidden overflow-x-auto lg:block">
+        <div className="hidden lg:block">
           <table className="admin-table">
             <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
               <tr>{["ဆိုင်", "Plan", "မြို့", "ပိုင်ရှင်", "အသုံးပြုသူ", "အရောင်း", "Repair", "မှတ်ပုံတင်", "နောက်ဆုံး ဝင်", "လုပ်ဆောင်ချက်"].map((h, i) => <th key={i} className={i >= 4 && i <= 6 ? "text-right" : undefined}>{h}</th>)}</tr>

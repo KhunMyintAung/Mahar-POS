@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Clock, History, RotateCcw } from "lucide-react";
+import { Clock, History } from "lucide-react";
 import { Button, ConfirmDialog, Modal, Input } from "@/components/ui";
+import { ActionsMenu } from "@/components/ActionsMenu";
 import { AdminEmpty, AdminPill, AdminSection } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
 
@@ -96,12 +97,18 @@ export function AdminProPayments() {
                     <span>{p.months} လ · <b className="tabular-nums">{asked(p)}</b> · {methodName(p.method)}</span>
                   </div>
                 </div>
-                <div className="flex w-full gap-2 sm:w-auto">
-                  <Button size="sm" className="flex-1 sm:flex-none" disabled={busy === p.id} onClick={() => setApproveTarget(p)}>
-                    <BadgeCheck size={14} className="mr-1" />အတည်ပြုမည်
-                  </Button>
-                  <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" disabled={busy === p.id} onClick={() => { setReject(p); setRejectNote(""); }}>ငြင်းမည်</Button>
-                </div>
+                <ActionsMenu
+                  compact
+                  label="လုပ်ဆောင်ချက်"
+                  options={[
+                    { value: "approve", label: "အတည်ပြုမည်", disabled: busy === p.id },
+                    { value: "reject", label: "ငြင်းမည်", danger: true, disabled: busy === p.id },
+                  ]}
+                  onPick={(value) => {
+                    if (value === "approve") setApproveTarget(p);
+                    else { setReject(p); setRejectNote(""); }
+                  }}
+                />
               </div>
             ))}
           </div>
@@ -121,9 +128,12 @@ export function AdminProPayments() {
                   {r.status === "APPROVED" ? "အတည်ပြုပြီး" : r.status === "VOIDED" ? "ပယ်ဖျက်ပြီး" : "ငြင်းပြီး"}{r.note ? ` · ${r.note}` : ""}
                 </AdminPill>
                 {r.status === "APPROVED" && (
-                  <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={() => { setVoidTarget(r); setVoidNote(""); }}>
-                    <RotateCcw size={13} className="mr-1" />ပြန်ဖျက်မည်
-                  </Button>
+                  <ActionsMenu
+                    compact
+                    label="လုပ်ဆောင်ချက်"
+                    options={[{ value: "void", label: "ပြန်ဖျက်မည်", danger: true, disabled: busy === r.id }]}
+                    onPick={() => { setVoidTarget(r); setVoidNote(""); }}
+                  />
                 )}
               </div>
             ))}

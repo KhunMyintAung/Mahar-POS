@@ -5,6 +5,7 @@ import { MaharLogo } from "@/components/MaharLogo";
 import { Activity, BarChart3, Bot, Building2, CreditCard, HeartHandshake, Lock, Mail, Megaphone, RefreshCw, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
 import { Button, Card, ConfirmDialog, Input, Modal, Segmented, Select, Spinner, cn } from "@/components/ui";
 import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, pageSlice } from "@/components/AdminUi";
+import { ActionsMenu } from "@/components/ActionsMenu";
 import { fmtDateTime } from "@/lib/format";
 import dynamic from "next/dynamic";
 
@@ -280,14 +281,25 @@ export default function AdminPage() {
   }
 
   const userButtons = (user: AdminStats["users"][number]) => (
-    <div className="flex flex-wrap gap-1.5">
-      {user.active
-        ? <Button size="sm" variant="secondary" disabled={userBusy === user.id} onClick={() => userAction(user.id, "disable", `${user.username} အကောင့်ကို ပိတ်ပြီး device အားလုံးမှ ထွက်စေမလား`)}>ပိတ်မည်</Button>
-        : <Button size="sm" disabled={userBusy === user.id} onClick={() => userAction(user.id, "enable", "")}>ဖွင့်မည်</Button>}
-      <Button size="sm" variant="ghost" disabled={userBusy === user.id || !user.hasValidSession} onClick={() => userAction(user.id, "signout", `${user.username} ကို device အားလုံးမှ ထွက်စေမလား`)}>ထွက်စေမည်</Button>
-      <Button size="sm" variant="ghost" disabled={userBusy === user.id} onClick={() => userAction(user.id, "reset", `${user.username} ထံ စကားဝှက် ပြန်သတ်မှတ်ရန် link ပို့မလား`)}>Reset link</Button>
-      <Button size="sm" variant="ghost" disabled={userBusy === user.id} onClick={() => { setPwFor({ id: user.id, username: user.username }); setNewPw(""); setPwShown(false); }}>စကားဝှက် သတ်မှတ်မည်</Button>
-    </div>
+    <ActionsMenu
+      compact
+      label="လုပ်ဆောင်ချက်"
+      options={[
+        user.active
+          ? { value: "disable", label: "ပိတ်မည်", danger: true, disabled: userBusy === user.id }
+          : { value: "enable", label: "ဖွင့်မည်", disabled: userBusy === user.id },
+        { value: "signout", label: "ထွက်စေမည်", disabled: userBusy === user.id || !user.hasValidSession },
+        { value: "reset", label: "Reset link ပို့မည်", disabled: userBusy === user.id },
+        { value: "password", label: "စကားဝှက် သတ်မှတ်မည်", disabled: userBusy === user.id },
+      ]}
+      onPick={(value) => {
+        if (value === "disable") userAction(user.id, "disable", `${user.username} အကောင့်ကို ပိတ်ပြီး device အားလုံးမှ ထွက်စေမလား`);
+        else if (value === "enable") userAction(user.id, "enable", "");
+        else if (value === "signout") userAction(user.id, "signout", `${user.username} ကို device အားလုံးမှ ထွက်စေမလား`);
+        else if (value === "reset") userAction(user.id, "reset", `${user.username} ထံ စကားဝှက် ပြန်သတ်မှတ်ရန် link ပို့မလား`);
+        else if (value === "password") { setPwFor({ id: user.id, username: user.username }); setNewPw(""); setPwShown(false); }
+      }}
+    />
   );
 
   return (
@@ -426,7 +438,7 @@ export default function AdminPage() {
                     ))}
                   </div>
                   {/* Wider screens: compact table */}
-                  <div className="hidden overflow-x-auto md:block">
+                  <div className="hidden md:block">
                     <table className="admin-table">
                       <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
                         <tr>
@@ -492,7 +504,7 @@ export default function AdminPage() {
                       </article>
                     ))}
                   </div>
-                  <div className="hidden overflow-x-auto md:block">
+                  <div className="hidden md:block">
                     <table className="admin-table">
                       <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
                         <tr>
