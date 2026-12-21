@@ -3,7 +3,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { MaharLogo } from "@/components/MaharLogo";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -520,7 +519,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const sidebarBrand = (
     <div className="flex min-w-0 items-center gap-2.5">
       <div className="shrink-0 rounded-lg bg-white p-1 ring-2 ring-brand-500/40 dark:ring-brand-500/50">
-        <Image src="/mahar-mark.png" alt="Mahar Mini POS" width={24} height={24} />
+        <MaharLogo size={24} alt="Mahar Mini POS" />
       </div>
       <div className="min-w-0">
         <div className="truncate font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-brand-400">Mini POS</span></div>

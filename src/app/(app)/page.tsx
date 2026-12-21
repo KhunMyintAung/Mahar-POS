@@ -10,6 +10,8 @@ import { useAuth, useCurrency } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { CityPrompt } from "@/components/CityPrompt";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
+import { MaharLogo } from "@/components/MaharLogo";
+import { isChristmasSeason } from "@/lib/christmas";
 
 interface Summary {
   wallets: { totalMmk: string; totalThb: string; thbWallets: number; lowBalance: { id: string; name: string; currentBalance: string; minBalance: string }[] };
@@ -117,6 +119,26 @@ export default function DashboardPage() {
           </div>
         )}
       />
+
+      {isChristmasSeason() && (
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#2E9E63] via-[#3FAE72] to-[#C4554D] px-3 py-2 text-white dark:from-[#1E5C3D] dark:via-[#256B47] dark:to-[#7A3A36]">
+          <div aria-hidden className="christmas-snow absolute inset-0 opacity-70" />
+          <div className="relative flex min-w-0 items-center gap-2.5">
+            <span className="shrink-0 rounded-lg bg-white p-0.5">
+              <MaharLogo size={30} alt="" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold leading-snug">ခရစ္စမတ် ကြိုဆိုပါတယ်</p>
+              <p className="truncate text-xs leading-snug text-white/85">Merry Christmas — Mahar POS မှ ကြိုဆိုပါတယ်</p>
+            </div>
+            <div aria-hidden className="ml-auto hidden shrink-0 gap-1.5 sm:flex">
+              {["#F7941D", "#fff", "#FBBF24", "#fff", "#F7941D"].map((c, i) => (
+                <span key={i} className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <OnboardingWizard />
 
