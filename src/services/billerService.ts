@@ -6,7 +6,7 @@ import { postLedger } from "./walletService";
 import { recordBillProfitIncome } from "./incomeExpenseService";
 import { assertDateOpen } from "./closeGuard";
 import { businessNoon } from "@/lib/backdate";
-import { channelOfSale, type SaleChannel } from "@/lib/billerChannel";
+import { channelForBillerType, channelOfSale, type SaleChannel } from "@/lib/billerChannel";
 import { cardsTotal } from "@/lib/billerCards";
 import { isPosLinkedTopup } from "@/lib/posTopup";
 
@@ -146,6 +146,15 @@ export async function recordBillerTxn(
   });
   if (!biller) throw new ApiError(404, "Biller not found");
   if (!biller.active) throw new ApiError(422, `${biller.name} is switched off`);
+
+  // A biller is one type only: an Eload biller cannot record a TOPUP-card sale or the
+  // other way round, or the Eload/TOPUP report split stops meaning anything.
+  const fixedChannel = channelForBillerType(biller.type);
+  if (opts.kind === "SALE" && opts.channel && fixedChannel && opts.channel !== fixedChannel) {
+    const mine = fixedChannel === "ELOAD" ? "Eload" : "TOPUP";
+    const other = opts.channel === "ELOAD" ? "Eload" : "TOPUP";
+    throw new ApiError(422, `${biller.name} က ${mine} အမျိုးအစားဖြစ်လို့ ${other} အဖြစ် မှတ်လို့မရပါ`);
+  }
 
   if (opts.kind !== "ADJUST" && opts.faceAmount <= 0n) {
     throw new ApiError(422, "Amount must be greater than zero");

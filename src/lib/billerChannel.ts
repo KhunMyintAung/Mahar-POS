@@ -8,6 +8,13 @@ export function isSaleChannel(value: string | null | undefined): value is SaleCh
   return value === "ELOAD" || value === "TOPUP";
 }
 
+/** The one sale channel a biller of this type may use. Null when the type is unknown. */
+export function channelForBillerType(billerType?: string | null): SaleChannel | null {
+  if (billerType === "ELOAD") return "ELOAD";
+  if (billerType === "TOPUP_CARD") return "TOPUP";
+  return null;
+}
+
 /** The type a sale counts as. The stored choice wins; otherwise the biller's own type. */
 export function channelOfSale(channel: string | null | undefined, billerType?: string | null): SaleChannel | null {
   if (isSaleChannel(channel)) return channel;

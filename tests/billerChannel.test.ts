@@ -34,10 +34,18 @@ const sale = {
 describe("choosing a top-up type", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("stores the type chosen on the sale", async () => {
+  it("refuses a sale channel that is not the biller's own type", async () => {
+    const tx = txFor("ELOAD");
+    await expect(recordBillerTxn(tx as never, { ...sale, channel: "TOPUP" })).rejects.toThrow("Eload အမျိုးအစား");
+    expect(tx.billerTxn.create).not.toHaveBeenCalled();
+    const card = txFor("TOPUP_CARD");
+    await expect(recordBillerTxn(card as never, { ...sale, channel: "ELOAD" })).rejects.toThrow("TOPUP အမျိုးအစား");
+  });
+
+  it("stores the biller's own type on the sale", async () => {
     const tx = txFor("TOPUP_CARD");
-    await recordBillerTxn(tx as never, { ...sale, channel: "ELOAD" });
-    expect(tx.billerTxn.create).toHaveBeenCalledWith({ data: expect.objectContaining({ kind: "SALE", channel: "ELOAD" }) });
+    await recordBillerTxn(tx as never, { ...sale, channel: "TOPUP" });
+    expect(tx.billerTxn.create).toHaveBeenCalledWith({ data: expect.objectContaining({ kind: "SALE", channel: "TOPUP" }) });
   });
 
   it("uses the biller's own type when a sale names none", async () => {

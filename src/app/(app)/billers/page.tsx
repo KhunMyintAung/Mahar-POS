@@ -138,7 +138,7 @@ export default function BillersPage() {
   const [voiding, setVoiding] = useState<Txn | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [rating, setRating] = useState<Biller | null>(null);
-  const [rates, setRates] = useState({ name: "", sellPercent: "", refillPercent: "", refillMode: "DISCOUNT" as RefillMode, logoUrl: null as string | null, color: null as string | null });
+  const [rates, setRates] = useState({ name: "", type: "TOPUP_CARD", sellPercent: "", refillPercent: "", refillMode: "DISCOUNT" as RefillMode, logoUrl: null as string | null, color: null as string | null });
   const [removing, setRemoving] = useState<Biller | null>(null);
   // After "Bought float": ask whether the cash paid goes into expense. "always" skips the question.
   const [floatAsk, setFloatAsk] = useState<{ id: string; txnNo: string; biller: string; cash: string } | null>(null);
@@ -456,7 +456,7 @@ export default function BillersPage() {
     try {
       await api(`/api/v1/billers/${rating.id}`, {
         method: "PATCH",
-        body: { name: rates.name.trim(), sellPercent: num(rates.sellPercent), refillPercent: num(rates.refillPercent), refillMode: rates.refillMode, logoUrl: rates.logoUrl ?? null, color: rates.color ?? null },
+        body: { name: rates.name.trim(), type: rates.type, sellPercent: num(rates.sellPercent), refillPercent: num(rates.refillPercent), refillMode: rates.refillMode, logoUrl: rates.logoUrl ?? null, color: rates.color ?? null },
       });
       push("Saved");
       setRating(null);
@@ -594,7 +594,7 @@ export default function BillersPage() {
                     aria-label={`Edit ${b.name}`}
                     title="Edit"
                     className="grid min-h-9 min-w-9 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-800 dark:hover:text-zinc-100 dark:hover:bg-night-800"
-                    onClick={() => { setRating(b); setRates({ name: b.name, sellPercent: b.sellPercent ? String(b.sellPercent) : "", refillPercent: b.refillPercent ? String(b.refillPercent) : "", refillMode: b.refillMode === "BONUS" ? "BONUS" : "DISCOUNT", logoUrl: b.logoUrl ?? null, color: b.color ?? null }); }}
+                    onClick={() => { setRating(b); setRates({ name: b.name, type: b.type, sellPercent: b.sellPercent ? String(b.sellPercent) : "", refillPercent: b.refillPercent ? String(b.refillPercent) : "", refillMode: b.refillMode === "BONUS" ? "BONUS" : "DISCOUNT", logoUrl: b.logoUrl ?? null, color: b.color ?? null }); }}
                   >
                     <Pencil size={13} />
                   </button>
@@ -945,13 +945,9 @@ export default function BillersPage() {
               <b className="tabular-nums">{fmtMoney(trading.biller.currentBalance)}</b>
             </div>
             {trading.kind === "SALE" && (
-              <div role="radiogroup" aria-label="Type" className="flex gap-2">
-                {(["ELOAD", "TOPUP"] as const).map((channel) => (
-                  <label key={channel} className={cn("flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium", trade.channel === channel ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" : "border-gray-300 dark:border-night-700")}>
-                    <input type="radio" name="sale-channel" className="size-4 shrink-0 cursor-pointer accent-brand-600" checked={trade.channel === channel} onChange={() => setTrade({ ...trade, channel })} />
-                    {channel === "ELOAD" ? "Eload" : "TOPUP"}
-                  </label>
-                ))}
+              <div className="flex min-h-10 items-center justify-between rounded-lg border border-brand-600 bg-brand-50 px-3 text-sm dark:bg-brand-500/10">
+                <span className="text-gray-500 dark:text-zinc-400">အမျိုးအစား</span>
+                <b className="font-semibold text-brand-700 dark:text-brand-300">{trading.biller.type === "ELOAD" ? "Eload" : "TOPUP"}</b>
               </div>
             )}
             <div className="grid grid-cols-2 gap-2">
@@ -1140,6 +1136,10 @@ export default function BillersPage() {
         </>)}>
         <div className="space-y-3">
           <Input label="Name" value={rates.name} onChange={(e) => setRates({ ...rates, name: e.target.value })} />
+          <Select label="အမျိုးအစား" value={rates.type} onChange={(e) => setRates({ ...rates, type: e.target.value })}>
+            <option value="ELOAD">Eload</option>
+            <option value="TOPUP_CARD">TOPUP</option>
+          </Select>
           <LogoPicker name={rates.name} value={rates.logoUrl} onChange={(logoUrl) => setRates({ ...rates, logoUrl })} />
           {!rates.logoUrl && <ColorPicker value={rates.color} onChange={(color) => setRates({ ...rates, color })} />}
           <DealFields value={rates} onChange={(v) => setRates({ ...rates, ...v })} />
