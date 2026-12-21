@@ -104,6 +104,13 @@ export function pawnRedemption(pawn: PawnBalance, redeemDate: string) {
   };
 }
 
+/** Interest discount at redemption: the collected interest may be lowered
+ * (never raised) below the calculated amount, down to zero. Returns the
+ * discount, or null when the adjusted amount is out of range. */
+export function pawnInterestDiscount(calculated: bigint, adjusted: bigint): bigint | null {
+  return adjusted < 0n || adjusted > calculated ? null : calculated - adjusted;
+}
+
 /** How much more principal a top-up may add before hitting the advance limit
  * for the item's market value. Interest is flat per period on the balance, so
  * a top-up raises the period interest on the new principal automatically. */

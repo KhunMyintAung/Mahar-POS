@@ -57,7 +57,9 @@ export default function PawnTransactionsPage({ params }: { params: Promise<{ id:
           {history.rows.map((row) => (
             <tr key={row.id} className="[&_td]:px-2 [&_td]:py-1.5">
               <td className="tabular-nums">{fmtDateTime(row.createdAt)}</td>
-              <td>{PAWN_TRANSACTION_LABELS[row.action]}</td>
+              <td>{PAWN_TRANSACTION_LABELS[row.action]}
+                {BigInt(row.interestDiscount) > 0n && <span className="block text-xs text-gray-500 dark:text-zinc-400"><span>Interest discount</span> · {fmtMoneyPlain(row.interestDiscount, history.pawn.currency)}{row.note ? ` · ${row.note}` : ""}</span>}
+              </td>
               <td className="text-right font-semibold tabular-nums">{fmtMoneyPlain(row.received, history.pawn.currency)}</td>
               <td className="text-right tabular-nums">{fmtMoneyPlain(row.interest, history.pawn.currency)}</td>
               <td className="text-right tabular-nums">{fmtMoneyPlain(row.prepaid, history.pawn.currency)}</td>

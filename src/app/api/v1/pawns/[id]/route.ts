@@ -10,7 +10,8 @@ const quotedDeadline = z.string().refine((date) => isValidBusinessDate(date) && 
 const quotedInterest = z.string().regex(/^\d{1,19}$/);
 const quotedVersion = z.number().int().nonnegative();
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("REDEEM"), walletId, quotedInterest, quotedDeadline: quotedDeadline.optional(), quotedVersion: quotedVersion.optional() }),
+  z.object({ action: z.literal("REDEEM"), walletId, quotedInterest, quotedDeadline: quotedDeadline.optional(), quotedVersion: quotedVersion.optional(),
+    interestAmount: z.string().trim().regex(/^\d{1,13}(?:\.\d{1,2})?$/).optional(), interestNote: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal("RENEW_PAID"), walletId: walletId.optional(), quotedInterest, quotedDeadline, quotedVersion: quotedVersion.optional() }),
   z.object({ action: z.literal("RENEW_UNPAID"), quotedInterest, quotedDeadline, quotedVersion: quotedVersion.optional() }),
   z.object({ action: z.literal("FORFEIT"), reason, walletId: walletId.optional(), quotedVersion: quotedVersion.optional() }),

@@ -90,6 +90,8 @@ export default function PawnsPage() {
   const [payInterest, setPayInterest] = useState(true);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [redeemInterest, setRedeemInterest] = useState("");
+  const [redeemNote, setRedeemNote] = useState("");
   const [intakeSplit, setIntakeSplit] = useState(false);
   const [intakeWallet2, setIntakeWallet2] = useState("");
   const [intakeAmount1, setIntakeAmount1] = useState("");
@@ -144,6 +146,11 @@ export default function PawnsPage() {
   const topUpHeadroom = topUp ? pawnTopUpHeadroom(topUp) : 0n;
   const topUpMinor = decimal.test(topUpAmount) ? toMinor(topUpAmount) : 0n;
   const topUpPayouts = topUp ? splitPayouts(topUpMinor, topUpSplit, receiveWallet, topUpWallet2, topUpAmount1) : null;
+  const adjustedInterest = decimal.test(redeemInterest) ? toMinor(redeemInterest) : null;
+  const interestDiscount = redemption && adjustedInterest !== null && adjustedInterest <= redemption.currentInterest
+    ? redemption.currentInterest - adjustedInterest : 0n;
+  const interestInvalid = action?.kind === "REDEEM" && Boolean(redemption)
+    && (adjustedInterest === null || adjustedInterest > (redemption?.currentInterest ?? 0n));
   const eligibleWallets = selected
     ? wallets.filter((wallet) => wallet.branchId === selected.branchId && wallet.currency === selected.currency)
     : [];
@@ -162,6 +169,8 @@ export default function PawnsPage() {
     setTopUpSplit(false);
     setTopUpWallet2("");
     setTopUpAmount1("");
+    setRedeemInterest(kind === "REDEEM" && list ? minorToDecimalString(pawnRedemption(pawn, list.today).currentInterest) : "");
+    setRedeemNote("");
     setAction({ pawn, kind });
   }
 
@@ -229,7 +238,7 @@ export default function PawnsPage() {
 
   async function submitAction(event: FormEvent) {
     event.preventDefault();
-    if (!action || busy || (collectingInterest && !payment) || (topUp && (!topUpPayouts || topUpMinor > topUpHeadroom))) return;
+    if (!action || busy || interestInvalid || (collectingInterest && !payment) || (topUp && (!topUpPayouts || topUpMinor > topUpHeadroom))) return;
     setBusy(true);
     setSavingError("");
     try {
@@ -242,6 +251,8 @@ export default function PawnsPage() {
         reason,
         amount: topUp ? topUpAmount : paymentAmount,
         payouts: topUp ? topUpPayouts : undefined,
+        interestAmount: action.kind === "REDEEM" ? redeemInterest : undefined,
+        interestNote: action.kind === "REDEEM" && interestDiscount > 0n ? redeemNote.trim() || undefined : undefined,
       };
       const { pawn, transaction } = await api<{ pawn: Pawn; transaction: PawnTransaction }>(`/api/v1/pawns/${action.pawn.id}`, {
         method: "PATCH",
@@ -387,14 +398,28 @@ export default function PawnsPage() {
               {payment.credit > 0n && <><dt>Prepaid interest after payment</dt><dd>{fmtMoneyPlain(advanceCredit + payment.credit, collectingInterest.currency)}</dd></>}
             </dl>}
           </>}
-          {action.kind === "REDEEM" && redemption && (
+          {action.kind === "REDEEM" && redemption && <>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Remaining principal</dt><dd>{fmtMoneyPlain(redemption.balance, action.pawn.currency)}</dd>
-              <dt>Interest</dt><dd>{fmtMoneyPlain(redemption.currentInterest, action.pawn.currency)}</dd>
-              <dt>Total to collect</dt><dd className="font-semibold">{fmtMoneyPlain(redemption.balance + redemption.currentInterest, action.pawn.currency)}</dd>
+              <dt>Calculated interest</dt><dd>{fmtMoneyPlain(redemption.currentInterest, action.pawn.currency)}</dd>
+            </dl>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-36 flex-1">
+                <Input label="Interest to collect" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value={redeemInterest} onChange={(event) => setRedeemInterest(event.target.value)} />
+              </div>
+              <Button variant="secondary" disabled={busy} onClick={() => setRedeemInterest(minorToDecimalString(redemption.currentInterest))}>Full interest</Button>
+              <Button variant="secondary" disabled={busy} onClick={() => setRedeemInterest(minorToDecimalString(redemption.currentInterest / 2n))}>Half interest</Button>
+            </div>
+            {interestInvalid && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Interest cannot be more than the calculated amount.</p>}
+            {interestDiscount > 0n && <>
+              <p className="text-sm tabular-nums"><span>Interest discount</span> · {fmtMoneyPlain(interestDiscount, action.pawn.currency)}</p>
+              <Input label="Discount note (optional)" maxLength={500} value={redeemNote} onChange={(event) => setRedeemNote(event.target.value)} />
+            </>}
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
+              <dt>Total to collect</dt><dd className="font-semibold">{fmtMoneyPlain(redemption.balance + (adjustedInterest !== null && !interestInvalid ? adjustedInterest : redemption.currentInterest), action.pawn.currency)}</dd>
               {redemption.refundCredit + redemption.refundInterest > 0n && <><dt>Interest refund</dt><dd>{fmtMoneyPlain(redemption.refundCredit + redemption.refundInterest, action.pawn.currency)}</dd></>}
             </dl>
-          )}
+          </>}
           {renewal && <>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Redemption deadline</dt><dd>{deadline}</dd>
@@ -451,7 +476,7 @@ export default function PawnsPage() {
             <Input label="Reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </>}
           {savingError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{savingError}</p>}
-          <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy || Boolean(collectingInterest && !payment) || Boolean(topUp && (!topUpPayouts || topUpMinor > topUpHeadroom))} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
+          <div className="flex justify-end border-t border-gray-100 pt-2 dark:border-night-750"><Button type="submit" disabled={busy || interestInvalid || Boolean(collectingInterest && !payment) || Boolean(topUp && (!topUpPayouts || topUpMinor > topUpHeadroom))} variant={action.kind === "FORFEIT" ? "danger" : "primary"}>{ACTION_TITLE[action.kind]}</Button></div>
         </form>}
       </Modal>
 

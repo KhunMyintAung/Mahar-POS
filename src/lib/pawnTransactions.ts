@@ -24,6 +24,8 @@ export interface PawnTransaction {
   deadline: string | null;
   walletId: string | null;
   walletName: string | null;
+  interestDiscount: string;
+  note: string | null;
 }
 
 export interface PawnReceiptItem {

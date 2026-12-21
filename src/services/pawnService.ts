@@ -3,7 +3,7 @@ import { audit } from "@/lib/audit";
 import { branchScope, type AuthUser } from "@/lib/auth";
 import { todayBusinessDate } from "@/lib/dates";
 import { toMinor } from "@/lib/money";
-import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, pawnTopUpHeadroom, PAWN_INTEREST_LABEL, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
+import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDiscount, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, pawnTopUpHeadroom, PAWN_INTEREST_LABEL, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
 import { prisma, type Tx } from "@/lib/prisma";
 import { nextNumber } from "@/lib/sequence";
 import { assertDateOpen } from "./closeGuard";
@@ -39,7 +39,7 @@ export interface PawnEdit {
 }
 
 type RenewalQuote = { quotedDeadline: string; quotedInterest: string };
-export type PawnAction = ({ action: "REDEEM"; walletId: string; quotedInterest: string; quotedDeadline?: string }
+export type PawnAction = ({ action: "REDEEM"; walletId: string; quotedInterest: string; quotedDeadline?: string; interestAmount?: string; interestNote?: string }
   | ({ action: "RENEW_PAID"; walletId?: string } & RenewalQuote)
   | ({ action: "RENEW_UNPAID" } & RenewalQuote)
   | { action: "FORFEIT"; reason: string; walletId?: string }
@@ -265,12 +265,22 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
     const redemption = redeem ? pawnRedemption(pawn, date) : null;
     const wallet = redeem || pawn.interestCredit > 0n ? await pawnWallet(tx, user, input.walletId ?? "", pawn) : null;
     if (wallet) await assertDateOpen(tx, pawn.branchId, date);
-    const interestToCollect = redemption?.interestToCollect ?? 0n;
     const refundInterest = redemption?.refundInterest ?? 0n;
     const refundCredit = pawn.interestCredit;
-    if (input.action === "REDEEM" && interestToCollect.toString() !== input.quotedInterest) {
+    if (input.action === "REDEEM" && (redemption?.interestToCollect ?? 0n).toString() !== input.quotedInterest) {
       throw new ApiError(409, "The interest amount changed. Check the updated total before redeeming.");
     }
+    // Interest may be discounted at redemption (never raised): the adjusted
+    // amount replaces the calculated current interest, so the wallet ledger,
+    // interestPaid and interest-income reports all record what was collected.
+    const calculatedInterest = redemption?.currentInterest ?? 0n;
+    const adjustedInterest = redeem && input.interestAmount !== undefined ? toMinor(input.interestAmount) : calculatedInterest;
+    const interestDiscount = redeem ? pawnInterestDiscount(calculatedInterest, adjustedInterest) : 0n;
+    if (interestDiscount === null) {
+      throw new ApiError(422, "အတိုးငွေကို တွက်ထားသောပမာဏထက် ပိုယူ၍ မရပါ။");
+    }
+    const interestToCollect = (redemption?.interestToCollect ?? 0n) - interestDiscount;
+    const interestNote = redeem ? input.interestNote?.trim() || undefined : undefined;
     const interestPaid = redeem ? (pawn.interestPaid ?? 0n) + interestToCollect - refundInterest : pawn.interestPaid;
     const status = redeem ? "REDEEMED" : "FORFEITED";
     const result = await tx.pawn.updateMany({
@@ -283,7 +293,8 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       const base = { ...ledger, walletId: wallet.id };
       if (redeem) await postLedger(tx, { ...base, amount: pawn.principal, refType: "PAWN_REDEMPTION", description: pawn.txnNo });
       if (interestToCollect > 0n) {
-        await postLedger(tx, { ...base, amount: interestToCollect, refType: "PAWN_INTEREST", description: interestDescription });
+        await postLedger(tx, { ...base, amount: interestToCollect, refType: "PAWN_INTEREST",
+          description: interestDiscount > 0n ? `${interestDescription} · interest discount` : interestDescription });
       }
       if (refundInterest > 0n) await postLedger(tx, { ...base, direction: "CREDIT", amount: refundInterest, refType: "PAWN_INTEREST", description: interestDescription });
       if (refundCredit > 0n) await postLedger(tx, { ...base, direction: "CREDIT", amount: refundCredit, refType: "PAWN_INTEREST_CREDIT", description: creditDescription });
@@ -291,8 +302,9 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
     return saveTransaction({
       status, closedDate: date, interestPaid, refundInterest, refundCredit,
       principalReceived: redeem ? pawn.principal : 0n, interestReceived: interestToCollect,
+      ...(redeem ? { calculatedInterest, adjustedInterest, interestDiscount, interestNote } : {}),
       walletId: wallet?.id, walletName: wallet?.name,
-    }, undefined, input.action === "FORFEIT" ? input.reason : undefined);
+    }, undefined, input.action === "FORFEIT" ? input.reason : interestDiscount > 0n ? interestNote : undefined);
   });
 }
 

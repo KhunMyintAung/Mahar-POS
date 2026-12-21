@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, parsePawnSettings, pawnDueDate, pawnInterest, pawnSettingsSchema, pawnInterestDue, pawnTopUpHeadroom } from "@/lib/pawnTerms";
+import { DEFAULT_PAWN_TERMS, maxPawnPrincipal, parsePawnSettings, pawnDueDate, pawnInterest, pawnSettingsSchema, pawnInterestDiscount, pawnInterestDue, pawnTopUpHeadroom } from "@/lib/pawnTerms";
 
 describe("pawn terms", () => {
   it.each([
@@ -45,5 +45,12 @@ describe("pawn terms", () => {
     // 10% of 250,000 less the 10,000 already paid on the original advance.
     expect(pawnInterestDue(topped)).toBe(15_000_00n);
     expect(pawnInterest(250_000_00n, "2026-12-13", "2026-12-20")).toBe(12_500_00n);
+  });
+  it("allows discounting interest down to zero but never above the calculated amount", () => {
+    expect(pawnInterestDiscount(500_000n, 500_000n)).toBe(0n);
+    expect(pawnInterestDiscount(500_000n, 300_000n)).toBe(200_000n);
+    expect(pawnInterestDiscount(500_000n, 0n)).toBe(500_000n);
+    expect(pawnInterestDiscount(500_000n, 500_001n)).toBeNull();
+    expect(pawnInterestDiscount(500_000n, -1n)).toBeNull();
   });
 });

@@ -146,6 +146,24 @@ describe("pawn transactions with an isolated in-memory database", () => {
     expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(510_000_00n);
   });
 
+  it("discounts interest at redemption and records only what was collected", async () => {
+    const pawn = await acceptPawn(actor, input());
+    test.today = "2026-12-28";
+    const redeem = { action: "REDEEM", walletId: "cash", quotedInterest: "1000000" } as const;
+    await expect(changePawn(actor, pawn.id, { ...redeem, interestAmount: "10001" })).rejects.toMatchObject({ status: 422 });
+    const done = await changePawn(actor, pawn.id, { ...redeem, interestAmount: "6000", interestNote: "regular customer" });
+    expect(done).toMatchObject({ status: "REDEEMED", interestPaid: 6_000_00n });
+    expect(done.transaction).toMatchObject({ received: "20600000", interest: "600000", interestDiscount: "400000", note: "regular customer" });
+    const ledger = await test.client.walletLedgerEntry.findMany({ orderBy: { refType: "asc" } });
+    expect(ledger.map((row) => [row.refType, row.amount])).toEqual([
+      ["PAWN_ADVANCE", 200_000_00n], ["PAWN_INTEREST", 6_000_00n], ["PAWN_REDEMPTION", 200_000_00n],
+    ]);
+    expect((await test.client.wallet.findUniqueOrThrow({ where: { id: "cash" } })).currentBalance).toBe(506_000_00n);
+    const audit = await test.client.auditLog.findFirstOrThrow({ where: { action: "REDEEM", resourceId: pawn.id } });
+    expect(JSON.parse(audit.after ?? "{}")).toMatchObject({ calculatedInterest: "1000000", adjustedInterest: "600000", interestDiscount: "400000" });
+    expect(audit.reason).toBe("regular customer");
+  });
+
   it("scopes records to the tenant and branch and lets only the owner extend a deadline", async () => {
     const pawn = await acceptPawn(actor, input());
     test.today = "2027-01-14";

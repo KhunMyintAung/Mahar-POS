@@ -3,7 +3,7 @@ import { branchScope, type AuthUser } from "@/lib/auth";
 import { PAWN_TRANSACTION_LABELS, type PawnTransaction, type PawnTransactionAction, type PawnTransactionPage } from "@/lib/pawnTransactions";
 import { prisma } from "@/lib/prisma";
 
-type TransactionAudit = { id: string; action: string; createdAt: Date; after: string | null };
+type TransactionAudit = { id: string; action: string; createdAt: Date; after: string | null; reason?: string | null };
 type Settlement = { principal: bigint; interest: bigint; walletId: string | null };
 
 function snapshot(value: string | null): Record<string, unknown> {
@@ -49,6 +49,8 @@ export function toPawnTransaction(entry: TransactionAudit, settlement?: Settleme
     prepaidBalance: amount(data.interestCredit)?.toString() ?? null,
     deadline: label(data.due) ?? label(data.effectiveDue),
     walletId, walletName: label(data.walletName),
+    interestDiscount: (amount(data.interestDiscount) ?? 0n).toString(),
+    note: label(data.interestNote) ?? entry.reason ?? null,
   };
 }
 
@@ -68,7 +70,7 @@ export async function listPawnTransactions(user: AuthUser, pawnId: string, page:
   };
   const [entries, total] = await Promise.all([
     prisma.auditLog.findMany({
-      where, select: { id: true, action: true, createdAt: true, after: true },
+      where, select: { id: true, action: true, createdAt: true, after: true, reason: true },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
     }),
     prisma.auditLog.count({ where }),
