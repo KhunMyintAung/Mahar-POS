@@ -11,23 +11,20 @@ interface Status {
   show: boolean;
   complete: boolean;
   progress: { done: number; total: number };
-  steps: { key: OnboardingStepKey; done: boolean; skipped: boolean; optional: boolean }[];
+  steps: { key: OnboardingStepKey; done: boolean }[];
   sampleCount: number;
   itemCount: number;
+  phoneShop: boolean;
 }
 
-const STEP_TEXT: Record<OnboardingStepKey, { title: string; hint: string; href: string; cta: string }> = {
-  shop: { title: "ဆိုင် အချက်အလက်", hint: "ဆိုင်အမည်၊ ဖုန်း၊ လိပ်စာ ဖြည့်ပါ", href: "/settings", cta: "ဖြည့်မည်" },
-  item: { title: "ပစ္စည်း ပထမဆုံး ထည့်မည်", hint: "အောက်မှာ မြန်မြန် ထည့်နိုင်ပါတယ်", href: "/items", cta: "ပစ္စည်းများ" },
-  stock: { title: "လက်ကျန် ထည့်မည်", hint: "ရောင်းရန် လက်ကျန် ရှိရပါမယ်", href: "/items", cta: "လက်ကျန်" },
-  sale: { title: "ပထမဆုံး အရောင်း စမ်းမည်", hint: "POS မှာ တစ်ခါ ရောင်းကြည့်ပါ", href: "/pos", cta: "POS ဖွင့်မည်" },
-  staff: { title: "ဝန်ထမ်း ထည့်မည်", hint: "မလိုရင် ကျော်နိုင်ပါတယ်", href: "/users", cta: "ထည့်မည်" },
-  online: { title: "Online Shop ဖွင့်မည်", hint: "ဝယ်သူ တိုက်ရိုက် မှာနိုင်ပါမယ်", href: "/online-shop", cta: "ဖွင့်မည်" },
-  telegram: { title: "Telegram ချိတ်မည်", hint: "အရောင်း အသိပေးချက် ရပါမယ်", href: "/telegram", cta: "ချိတ်မည်" },
+const STEP_TEXT: Record<OnboardingStepKey, { title: string; href: string; cta: string }> = {
+  item: { title: "ပစ္စည်း ထည့်မည်", href: "/items", cta: "ပစ္စည်းများ" },
+  sale: { title: "အရောင်း စမ်းမည်", href: "/pos", cta: "POS ဖွင့်မည်" },
+  repair: { title: "Repair လက်ခံမည်", href: "/repairs?new=1", cta: "လက်ခံမည်" },
 };
 
-/** Step-by-step first-run guide on the dashboard. Each step ticks itself from the
- *  shop's real data; "နောက်မှ" hides it for good, optional steps can be skipped. */
+/** Short first-run guide: item, sale, and repair for phone shops. Each step
+ *  ticks itself from real data; Close is always there and stays closed. */
 export function OnboardingWizard() {
   const { hasPerm, defaultBranchId } = useAuth();
   const { push } = useToast();
@@ -81,34 +78,42 @@ export function OnboardingWizard() {
 
   if (!status?.show) return null;
 
+  const closeButton = (
+    <button
+      type="button" disabled={busy} aria-label="ပိတ်မည်" title="ပိတ်မည်"
+      onClick={() => act({ action: "dismiss" })}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-night-800"
+    >
+      ×
+    </button>
+  );
+
   if (status.complete) {
     return (
       <Card className="border-brand-200 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="text-sm font-bold">ဆိုင်စတင်ရန် အဆင်သင့် ဖြစ်ပါပြီ</div>
-            <div className="text-xs text-gray-500 dark:text-zinc-400">အဆင့်အားလုံး ပြီးပါပြီ။ အရောင်း စတင်နိုင်ပါပြီ။</div>
+          <div className="text-sm font-bold">ဆိုင်စတင်ရန် အဆင်သင့် ဖြစ်ပါပြီ</div>
+          <div className="flex items-center gap-1">
+            <Button size="sm" disabled={busy} onClick={() => act({ action: "complete" })}>ကောင်းပါပြီ</Button>
+            {closeButton}
           </div>
-          <Button size="sm" disabled={busy} onClick={() => act({ action: "complete" })}>ကောင်းပါပြီ</Button>
         </div>
       </Card>
     );
   }
 
-  const next = status.steps.find((s) => !s.done && !s.skipped);
+  const next = status.steps.find((s) => !s.done);
 
   return (
     <Card className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="text-sm font-bold">ဆိုင် စတင်ရန် လမ်းညွှန်</div>
-          <div className="text-xs text-gray-500 dark:text-zinc-400">
-            တစ်ဆင့်ချင်း လုပ်သွားပါ — ပြီးသွားရင် အလိုအလျောက် အမှတ်ခြစ်ပါမယ်
-          </div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-bold">ဆိုင် စတင်ရန်</div>
+        <div className="flex items-center gap-1">
+          <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+            {status.progress.done}/{status.progress.total} ပြီးပြီ
+          </span>
+          {closeButton}
         </div>
-        <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-          {status.progress.done}/{status.progress.total} ပြီးပြီ
-        </span>
       </div>
       <ProgressBar value={(status.progress.done / status.progress.total) * 100} />
 
@@ -135,32 +140,16 @@ export function OnboardingWizard() {
               >
                 {step.done ? "✓" : i + 1}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className={`block truncate text-sm font-medium ${step.done ? "text-gray-400 line-through dark:text-zinc-500" : ""}`}>
-                  {text.title}
-                  {step.optional && <span className="ml-1.5 text-xs font-normal text-gray-400">ရွေးချယ်နိုင်</span>}
-                  {step.skipped && <span className="ml-1.5 text-xs font-normal text-gray-400">ကျော်ထားသည်</span>}
-                </span>
-                {!step.done && <span className="block truncate text-xs text-gray-500 dark:text-zinc-400">{text.hint}</span>}
+              <span className={`min-w-0 flex-1 truncate text-sm font-medium ${step.done ? "text-gray-400 line-through dark:text-zinc-500" : ""}`}>
+                {text.title}
               </span>
-              {!step.done && !step.skipped && (
-                <>
-                  <Link
-                    href={text.href}
-                    className="inline-flex min-h-9 items-center rounded-full bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700"
-                  >
-                    {text.cta}
-                  </Link>
-                  {step.optional && (
-                    <button
-                      type="button" disabled={busy}
-                      onClick={() => act({ action: "skip", step: step.key })}
-                      className="min-h-9 rounded-full px-2 text-xs font-medium text-gray-500 hover:bg-gray-50 dark:text-zinc-400 dark:hover:bg-night-800"
-                    >
-                      ကျော်မည်
-                    </button>
-                  )}
-                </>
+              {!step.done && (
+                <Link
+                  href={text.href}
+                  className="inline-flex min-h-9 items-center rounded-full bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700"
+                >
+                  {text.cta}
+                </Link>
               )}
             </li>
           );
@@ -195,18 +184,6 @@ export function OnboardingWizard() {
             className="min-h-9 rounded-full px-2 font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
           >
             နမူနာ အားလုံး ဖျက်မည်
-          </button>
-        </div>
-      )}
-
-      {hasPerm("settings.manage") && (
-        <div className="text-right">
-          <button
-            type="button" disabled={busy}
-            onClick={() => act({ action: "dismiss" })}
-            className="min-h-9 rounded-full px-2 text-xs font-medium text-gray-500 hover:bg-gray-50 dark:text-zinc-400 dark:hover:bg-night-800"
-          >
-            နောက်မှ လုပ်မည်
           </button>
         </div>
       )}

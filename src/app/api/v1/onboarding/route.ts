@@ -3,7 +3,8 @@ import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { toMinor } from "@/lib/money";
-import { ONLINE_SHOP_KEY, parseOnlineShop } from "@/lib/onlineShop";
+import { isPhoneShop } from "@/lib/modules";
+import { loadModuleAccess } from "@/lib/moduleAccess";
 import {
   ONBOARDING_KEY, SAMPLE_ITEMS, SAMPLE_MARKER, SAMPLE_SKU_PREFIX,
   onboardingComplete, onboardingProgress, onboardingSteps, parseOnboardingState,
@@ -11,50 +12,31 @@ import {
 } from "@/lib/onboarding";
 
 async function status(businessId: string) {
-  const [business, itemCount, sampleCount, stock, saleCount, userCount, staffCount, settings] =
+  const [business, itemCount, sampleCount, saleCount, repairCount, stateRow, modules] =
     await Promise.all([
       prisma.business.findUnique({
         where: { id: businessId },
-        select: { name: true, phone: true, address: true, city: true, shopSlug: true, createdAt: true },
+        select: { createdAt: true },
       }),
       prisma.item.count({ where: { businessId, deletedAt: null, active: true } }),
       prisma.item.count({ where: { businessId, deletedAt: null, sku: { startsWith: SAMPLE_SKU_PREFIX } } }),
-      prisma.stockLevel.aggregate({
-        where: { quantity: { gt: 0 }, item: { businessId, deletedAt: null } },
-        _sum: { quantity: true },
-      }),
       prisma.sale.count({ where: { businessId, deletedAt: null, status: "COMPLETED" } }),
-      prisma.user.count({ where: { businessId, deletedAt: null, active: true } }),
-      prisma.staff.count({ where: { businessId } }).catch(() => 0),
-      prisma.systemSetting.findMany({
-        where: { businessId, key: { in: [ONBOARDING_KEY, ONLINE_SHOP_KEY] } },
-        select: { key: true, value: true },
+      prisma.repairJob.count({ where: { businessId } }).catch(() => 0),
+      prisma.systemSetting.findUnique({
+        where: { businessId_key: { businessId, key: ONBOARDING_KEY } },
+        select: { value: true },
       }),
+      loadModuleAccess(businessId),
     ]);
   if (!business) throw new ApiError(404, "ဆိုင် မတွေ့ပါ");
-  const telegramLinked = Boolean(
-    await prisma.user.findFirst({
-      where: { businessId, deletedAt: null, telegramChatId: { not: null } },
-      select: { id: true },
-    }),
-  );
-  const byKey = new Map(settings.map((s) => [s.key, s.value]));
-  let onlineEnabled = false;
-  try {
-    onlineEnabled = parseOnlineShop(JSON.parse(String(byKey.get(ONLINE_SHOP_KEY) ?? "{}"))).enabled;
-  } catch { /* a broken setting reads as closed */ }
-  const state = parseOnboardingState(byKey.get(ONBOARDING_KEY));
-  const steps = onboardingSteps({
-    shopName: business.name, phone: business.phone, address: business.address, city: business.city,
-    itemCount, sampleCount, stockQty: stock._sum.quantity ?? 0, saleCount,
-    userCount, staffCount, onlineEnabled, shopSlug: business.shopSlug, telegramLinked,
-  }, state);
+  const state = parseOnboardingState(stateRow?.value);
+  const phoneShop = isPhoneShop(modules);
+  const steps = onboardingSteps({ itemCount, sampleCount, saleCount, repairCount, phoneShop });
   return {
     show: shouldShowOnboarding({ businessCreatedAt: business.createdAt, state, steps }),
     complete: onboardingComplete(steps),
     progress: onboardingProgress(steps),
-    steps, sampleCount, itemCount, saleCount,
-    shop: { name: business.name, phone: business.phone, address: business.address, city: business.city },
+    steps, sampleCount, itemCount, saleCount, repairCount, phoneShop,
   };
 }
 
@@ -79,8 +61,7 @@ async function saveState(businessId: string, patch: Partial<OnboardingState>) {
 export const GET = withAuth(null, async ({ user }) => json(await status(user.businessId)));
 
 const bodySchema = z.object({
-  action: z.enum(["dismiss", "skip", "complete", "sample", "delete-sample"]),
-  step: z.enum(["staff", "online", "telegram"]).optional(),
+  action: z.enum(["dismiss", "complete", "sample", "delete-sample"]),
 });
 
 export const POST = withAuth(null, async ({ req, user }) => {
@@ -88,17 +69,8 @@ export const POST = withAuth(null, async ({ req, user }) => {
   const now = new Date().toISOString();
 
   if (body.action === "dismiss") {
-    if (!user.permissions.includes("settings.manage")) throw new ApiError(403, "ခွင့်ပြုချက် မရှိပါ");
+    // Close always works, for whoever is looking at the card, and stays closed.
     await saveState(user.businessId, { dismissedAt: now });
-  } else if (body.action === "skip") {
-    if (!body.step) throw new ApiError(422, "အဆင့် ရွေးပါ");
-    const row = await prisma.systemSetting.findUnique({
-      where: { businessId_key: { businessId: user.businessId, key: ONBOARDING_KEY } },
-      select: { value: true },
-    });
-    const skipped = new Set(parseOnboardingState(row?.value).skipped ?? []);
-    skipped.add(body.step);
-    await saveState(user.businessId, { skipped: [...skipped] });
   } else if (body.action === "complete") {
     await saveState(user.businessId, { completedAt: now });
   } else if (body.action === "sample" || body.action === "delete-sample") {

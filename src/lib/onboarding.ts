@@ -1,32 +1,24 @@
-/** Guided first-run setup: which steps are done is read from the shop's real data,
- *  so the checklist can never claim a step the shop has not actually taken. */
+/** Guided first-run setup, kept deliberately short: add an item, make a sale,
+ *  and (phone shops only) take in a repair. Everything else can wait.
+ *  Which steps are done is read from the shop's real data, so the checklist
+ *  can never claim a step the shop has not actually taken. */
 
 export const ONBOARDING_KEY = "onboarding";
 export const SAMPLE_SKU_PREFIX = "SAMPLE-";
 export const SAMPLE_MARKER = "နမူနာ ပစ္စည်း (onboarding sample)";
 
-export type OnboardingStepKey =
-  | "shop" | "item" | "stock" | "sale" | "staff" | "online" | "telegram";
+export type OnboardingStepKey = "item" | "sale" | "repair";
 
 export interface OnboardingFacts {
-  shopName: string;
-  phone: string | null;
-  address: string | null;
-  city: string | null;
   itemCount: number;
   sampleCount: number;
-  stockQty: number;
   saleCount: number;
-  userCount: number;
-  staffCount: number;
-  onlineEnabled: boolean;
-  shopSlug: string | null;
-  telegramLinked: boolean;
+  repairCount: number;
+  phoneShop: boolean;
 }
 
 export interface OnboardingState {
   dismissedAt?: string;
-  skipped?: OnboardingStepKey[];
   completedAt?: string;
   startedAt?: string;
 }
@@ -34,11 +26,7 @@ export interface OnboardingState {
 export interface OnboardingStep {
   key: OnboardingStepKey;
   done: boolean;
-  skipped: boolean;
-  optional: boolean;
 }
-
-export const OPTIONAL_STEPS: OnboardingStepKey[] = ["staff", "online", "telegram"];
 
 export function parseOnboardingState(raw: string | null | undefined): OnboardingState {
   if (!raw) return {};
@@ -48,45 +36,31 @@ export function parseOnboardingState(raw: string | null | undefined): Onboarding
       dismissedAt: typeof v.dismissedAt === "string" ? v.dismissedAt : undefined,
       completedAt: typeof v.completedAt === "string" ? v.completedAt : undefined,
       startedAt: typeof v.startedAt === "string" ? v.startedAt : undefined,
-      skipped: Array.isArray(v.skipped)
-        ? v.skipped.filter((k): k is OnboardingStepKey => OPTIONAL_STEPS.includes(k as OnboardingStepKey))
-        : [],
     };
   } catch {
     return {};
   }
 }
 
-export function onboardingSteps(facts: OnboardingFacts, state: OnboardingState): OnboardingStep[] {
-  const done: Record<OnboardingStepKey, boolean> = {
-    shop: Boolean(facts.shopName.trim() && facts.phone?.trim() && (facts.address?.trim() || facts.city?.trim())),
-    item: facts.itemCount > 0,
-    stock: facts.stockQty > 0,
-    sale: facts.saleCount > 0,
-    staff: facts.userCount > 1 || facts.staffCount > 0,
-    online: facts.onlineEnabled && Boolean(facts.shopSlug),
-    telegram: facts.telegramLinked,
-  };
-  const skipped = new Set(state.skipped ?? []);
-  return (Object.keys(done) as OnboardingStepKey[]).map((key) => ({
-    key,
-    done: done[key],
-    skipped: !done[key] && skipped.has(key),
-    optional: OPTIONAL_STEPS.includes(key),
-  }));
+export function onboardingSteps(facts: OnboardingFacts): OnboardingStep[] {
+  const steps: OnboardingStep[] = [
+    { key: "item", done: facts.itemCount > 0 },
+    { key: "sale", done: facts.saleCount > 0 },
+  ];
+  if (facts.phoneShop) steps.push({ key: "repair", done: facts.repairCount > 0 });
+  return steps;
 }
 
-/** Finished when every core step is done and each optional one is done or skipped. */
 export function onboardingComplete(steps: OnboardingStep[]): boolean {
-  return steps.every((s) => s.done || s.skipped);
+  return steps.every((s) => s.done);
 }
 
 export function onboardingProgress(steps: OnboardingStep[]): { done: number; total: number } {
-  return { done: steps.filter((s) => s.done || s.skipped).length, total: steps.length };
+  return { done: steps.filter((s) => s.done).length, total: steps.length };
 }
 
 /** Show the wizard to a new shop, or one that started it; never nag an old shop
- *  that is already trading, and never after "နောက်မှ" or completion. */
+ *  that is already trading, and never after Close or completion. */
 export function shouldShowOnboarding(args: {
   businessCreatedAt: Date;
   state: OnboardingState;
