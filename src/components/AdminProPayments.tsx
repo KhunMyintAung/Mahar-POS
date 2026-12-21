@@ -74,7 +74,7 @@ export function AdminProPayments() {
   const methodName = (m: string) => (m === "PROMPAY" ? "PromptPay" : "KBZ Pay");
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-2">
       <AdminSection icon={Clock} pad={false} title={`စစ်ဆေးရန် Pro ငွေပေးချေမှုများ (${pending.length})`}
         hint="Slip ကို ဖွင့်ကြည့်ပြီး မှန်မှ အတည်ပြုပါ။ အတည်ပြုလျှင် ဆိုင်၏ Pro သက်တမ်း တိုးသွားမည်။">
         {error && <p className="border-b border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-night-800 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
@@ -83,15 +83,15 @@ export function AdminProPayments() {
         ) : (
           <div className="divide-y divide-gray-100 dark:divide-night-800">
             {pending.map((p) => (
-              <div key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
+              <div key={p.id} className="flex flex-wrap items-center gap-2 px-2.5 py-2">
                 <button type="button" onClick={() => setSlip(p.slipUrl)} className="shrink-0" aria-label="ငွေပေးချေမှု slip ကြည့်မည်">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a data URL slip */}
-                  <img src={p.slipUrl} alt="Payment slip" className="h-16 w-16 rounded-xl border border-gray-200 object-cover dark:border-night-700 sm:h-20 sm:w-20" />
+                  <img src={p.slipUrl} alt="Payment slip" className="h-12 w-12 rounded-lg border border-gray-200 object-cover dark:border-night-700 sm:h-14 sm:w-14" />
                 </button>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{p.business.name}</div>
                   <div className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{p.business.phone || "ဖုန်း မရှိ"} · {fmtDateTime(p.createdAt)}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px]">
                     <AdminPill tone="brand">{levelName(p.tier)}</AdminPill>
                     <span>{p.months} လ · <b className="tabular-nums">{asked(p)}</b> · {methodName(p.method)}</span>
                   </div>
@@ -114,7 +114,7 @@ export function AdminProPayments() {
         ) : (<>
           <div className="divide-y divide-gray-100 dark:divide-night-800">
             {recent.slice(0, recentShown).map((r) => (
-              <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm sm:px-4">
+              <div key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-[13px]">
                 <span className="min-w-0 flex-1 truncate font-medium">{r.business.name}</span>
                 <span className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">{levelName(r.tier)} · {r.months} လ · {asked(r)} · {r.reviewedAt ? fmtDateTime(r.reviewedAt) : ""}</span>
                 <AdminPill tone={r.status === "APPROVED" ? "green" : r.status === "VOIDED" ? "gray" : "red"}>

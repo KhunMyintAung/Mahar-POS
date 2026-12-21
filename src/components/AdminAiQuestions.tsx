@@ -44,16 +44,16 @@ export function AdminAiQuestions() {
   const paging = pageSlice(recent, page, 20);
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-2">
       <AdminSection icon={Bot} title="AI ကို မေးသော အသုံးပြုသူများ"
         hint={`မေးခွန်း ${data.total} ခု · အသုံးပြုသူ ${data.profiles.length} ဦး။ မေးခွန်းများသာ သိမ်းပြီး အဖြေများ မသိမ်းပါ။`}
         actions={<AdminSearch value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="အမည်, ဆိုင်, မေးခွန်း ရှာမည်" className="sm:w-64" />}>
         {profiles.length === 0 ? (
           <AdminEmpty title={needle ? "မတွေ့ပါ" : "မေးခွန်း မရှိသေးပါ"} hint={needle ? "ရှာထားသော စာလုံးကို ပြောင်းကြည့်ပါ။" : undefined} />
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-2 md:grid-cols-2">
             {profiles.map((p) => (
-              <article key={p.userId} className="rounded-xl border border-gray-200 p-3 dark:border-night-750">
+              <article key={p.userId} className="rounded-lg border border-gray-200 p-2.5 dark:border-night-750">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{p.name} <span className="text-xs font-normal text-gray-500 dark:text-zinc-400">@{p.username}</span></p>
@@ -61,8 +61,8 @@ export function AdminAiQuestions() {
                   </div>
                   <AdminPill tone="brand">{p.count} မေးခွန်း</AdminPill>
                 </div>
-                <p className="mt-2 text-sm font-medium text-brand-700 dark:text-brand-300">{p.persona}</p>
-                <div className="mt-2 space-y-1">
+                <p className="mt-1 text-[13px] font-medium text-brand-700 dark:text-brand-300">{p.persona}</p>
+                <div className="mt-1 space-y-0.5">
                   {p.topics.map((t) => (
                     <div key={t.topic} className="flex items-center gap-2 text-xs">
                       <span className="w-24 shrink-0 truncate">{t.label}</span>
@@ -73,10 +73,10 @@ export function AdminAiQuestions() {
                     </div>
                   ))}
                 </div>
-                <ul className="mt-2 space-y-0.5 text-xs text-gray-600 dark:text-zinc-300">
+                <ul className="mt-1 space-y-0.5 text-xs text-gray-600 dark:text-zinc-300">
                   {p.latest.map((question, i) => <li key={i} className="truncate">• {question}</li>)}
                 </ul>
-                <p className="mt-2 text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">
+                <p className="mt-1 text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">
                   ပထမ {fmtDateTime(p.firstAt)} · နောက်ဆုံး {fmtDateTime(p.lastAt)}{p.unanswered ? ` · မဖြေရသေး ${p.unanswered}` : ""}
                 </p>
               </article>
@@ -89,13 +89,13 @@ export function AdminAiQuestions() {
         {recent.length === 0 ? <AdminEmpty title="မေးခွန်း မတွေ့ပါ" /> : (<>
           <div className="divide-y divide-gray-100 dark:divide-night-800">
             {paging.rows.map((r) => (
-              <article key={r.id} className="space-y-1 px-3 py-2.5 sm:px-4">
+              <article key={r.id} className="space-y-0.5 px-2.5 py-1.5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <AdminPill tone="gray">{r.topic}</AdminPill>
                   {!r.answered && <AdminPill tone="red">မဖြေရသေး</AdminPill>}
                   <span className="ml-auto text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{fmtDateTime(r.createdAt)}</span>
                 </div>
-                <p className="break-words text-sm">{r.question}</p>
+                <p className="break-words text-[13px] leading-snug">{r.question}</p>
                 <p className="truncate text-xs text-gray-500 dark:text-zinc-400">{r.name} · {r.shop}</p>
               </article>
             ))}

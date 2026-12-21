@@ -249,7 +249,7 @@ export function AdminEmail() {
         : (<>
           <div className="divide-y divide-gray-100 dark:divide-night-800 md:hidden">
             {data.logs.items.map((l) => (
-              <article key={l.id} className="space-y-1 px-3 py-2.5">
+              <article key={l.id} className="space-y-0.5 px-2.5 py-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-sm font-medium">{l.to}</span>
                   <span title={l.error ?? ""} className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[l.status] ?? STATUS_TONE.SENT)}>{l.status}</span>
@@ -260,18 +260,18 @@ export function AdminEmail() {
             ))}
           </div>
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="admin-table">
               <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
-                <tr>{["အချိန်", "လက်ခံသူ", "ခေါင်းစဉ်", "အမျိုးအစား", "အခြေအနေ"].map((h) => <th key={h} className="px-3 py-2.5 font-medium first:px-4 last:px-4">{h}</th>)}</tr>
+                <tr>{["အချိန်", "လက်ခံသူ", "ခေါင်းစဉ်", "အမျိုးအစား", "အခြေအနေ"].map((h) => <th key={h}>{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-night-800">
                 {data.logs.items.map((l) => (
                   <tr key={l.id} className="hover:bg-gray-50/70 dark:hover:bg-night-800/50">
-                    <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(l.createdAt)}</td>
-                    <td className="max-w-[16rem] truncate px-3 py-2.5">{l.to}</td>
-                    <td className="max-w-[22rem] truncate px-3 py-2.5" title={l.error ?? l.subject}>{l.subject}</td>
-                    <td className="px-3 py-2.5 text-xs">{KIND_LABEL[l.kind] ?? l.kind}</td>
-                    <td className="px-4 py-2.5"><span title={l.error ?? ""} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[l.status] ?? STATUS_TONE.SENT)}>{l.status}</span></td>
+                    <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(l.createdAt)}</td>
+                    <td className="max-w-[16rem] truncate">{l.to}</td>
+                    <td className="max-w-[22rem] truncate" title={l.error ?? l.subject}>{l.subject}</td>
+                    <td className="text-xs">{KIND_LABEL[l.kind] ?? l.kind}</td>
+                    <td><span title={l.error ?? ""} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[l.status] ?? STATUS_TONE.SENT)}>{l.status}</span></td>
                   </tr>
                 ))}
               </tbody>

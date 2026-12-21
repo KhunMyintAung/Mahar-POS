@@ -23,7 +23,7 @@ async function get<T>(url: string): Promise<T> {
 }
 
 const Check = ({ ok, label, detail }: { ok: boolean; label: string; detail?: string }) => (
-  <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+  <div className="flex items-center justify-between gap-2 border-b border-gray-50 py-1 text-[13px] last:border-0 dark:border-night-800/60">
     <span className="flex items-center gap-2"><span className={cn("h-2.5 w-2.5 rounded-full", ok ? "bg-brand-500" : "bg-gray-300 dark:bg-night-700")} />{label}</span>
     <span className="text-xs text-gray-500 dark:text-zinc-400">{detail ?? (ok ? "ဖွင့်ထား" : "ပိတ်ထား")}</span>
   </div>
@@ -44,7 +44,7 @@ export function AdminOverview() {
   const sum = (k: keyof Day) => (days ?? []).reduce((a, d) => a + (d[k] as number), 0);
 
   return (
-    <div className="grid gap-3 sm:gap-4 xl:grid-cols-3">
+    <div className="grid gap-2 xl:grid-cols-3">
       {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300 xl:col-span-3">{error}</div>}
       <AdminSection icon={BarChart3} title="နောက်ဆုံး ရက် ၃၀" className="xl:col-span-2"
         hint={`${sum("shops")} ဆိုင်အသစ် · ${sum("users")} အသုံးပြုသူအသစ် · ${sum("logins")} ဝင်ရောက်မှု`}>
@@ -70,13 +70,13 @@ export function AdminOverview() {
             <Check ok={health.db.ok} label="Database" detail={`${health.db.ms} ms · ${health.db.size ?? "?"}`} />
             <Check ok label="Server" detail={`up ${health.uptimeHours} h · ${health.memoryMb} MB · Node ${health.node}`} />
             <Check ok label="Version" detail={health.release} />
-            <div className="my-2 border-t border-gray-100 dark:border-night-800" />
+            <div className="my-1 border-t border-gray-100 dark:border-night-800" />
             <Check ok={health.integrations.googleLogin} label="Google login" />
             <Check ok={health.integrations.email} label="Email (Resend)" detail={health.integrations.email ? `၂၄ နာရီအတွင်း ${health.integrations.emailsLast24h} စောင်` : "ပိတ်ထား"} />
             <Check ok={health.integrations.adminUsers > 0} label="Admin အကောင့်များ" detail={String(health.integrations.adminUsers)} />
             <Check ok={health.integrations.telegramReportBots > 0} label="Telegram report bot များ" detail={String(health.integrations.telegramReportBots)} />
             <Check ok={health.integrations.googleSheetBackups > 0} label="Google Sheet sync များ" detail={String(health.integrations.googleSheetBackups)} />
-            <div className="my-2 border-t border-gray-100 dark:border-night-800" />
+            <div className="my-1 border-t border-gray-100 dark:border-night-800" />
             <div className="grid grid-cols-3 gap-2 text-center text-xs">
               {Object.entries(health.totals).map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-gray-50 p-2 dark:bg-night-800"><div className="text-base font-bold tabular-nums">{v.toLocaleString()}</div><div className="capitalize text-gray-500 dark:text-zinc-400">{k}</div></div>
@@ -84,7 +84,7 @@ export function AdminOverview() {
             </div>
           </>
         )}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           <a href="/api/admin/export?type=shops" className="inline-flex h-9 items-center rounded-lg border border-gray-300 px-3 text-xs font-medium hover:bg-gray-50 dark:border-night-700 dark:hover:bg-night-800"><Download size={14} className="mr-1.5" />ဆိုင်များ CSV</a>
           <a href="/api/admin/export?type=users" className="inline-flex h-9 items-center rounded-lg border border-gray-300 px-3 text-xs font-medium hover:bg-gray-50 dark:border-night-700 dark:hover:bg-night-800"><Download size={14} className="mr-1.5" />အသုံးပြုသူများ CSV</a>
         </div>

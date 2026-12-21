@@ -112,7 +112,7 @@ export function AdminShops() {
       : (<>
         <div className="divide-y divide-gray-100 dark:divide-night-800 lg:hidden">
           {paging.rows.map((s) => (
-            <article key={s.id} className={cn("space-y-2 px-3 py-3", s.locked && "bg-red-50/60 dark:bg-red-500/5")}>
+            <article key={s.id} className={cn("space-y-1 px-2.5 py-2", s.locked && "bg-red-50/60 dark:bg-red-500/5")}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{s.name}</p>
@@ -129,32 +129,32 @@ export function AdminShops() {
           ))}
         </div>
         <div className="hidden overflow-x-auto lg:block">
-          <table className="w-full min-w-[980px] text-sm">
+          <table className="admin-table">
             <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
-              <tr>{["ဆိုင်", "Plan", "မြို့", "ပိုင်ရှင်", "အသုံးပြုသူ", "အရောင်း", "Repair", "မှတ်ပုံတင်", "နောက်ဆုံး ဝင်", "လုပ်ဆောင်ချက်"].map((h, i) => <th key={i} className="px-3 py-2.5 font-medium first:px-4 last:px-4">{h}</th>)}</tr>
+              <tr>{["ဆိုင်", "Plan", "မြို့", "ပိုင်ရှင်", "အသုံးပြုသူ", "အရောင်း", "Repair", "မှတ်ပုံတင်", "နောက်ဆုံး ဝင်", "လုပ်ဆောင်ချက်"].map((h, i) => <th key={i} className={i >= 4 && i <= 6 ? "text-right" : undefined}>{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-night-800">
               {paging.rows.map((s) => (
                 <tr key={s.id} className={cn("hover:bg-gray-50/70 dark:hover:bg-night-800/50", s.locked && "bg-red-50/60 dark:bg-red-500/5")}>
-                  <td className="px-4 py-2.5">
+                  <td>
                     <div className="font-medium">{s.name}</div>
                     <div className="text-xs text-gray-500 dark:text-zinc-400">{s.phone}</div>
                   </td>
-                  <td className="px-3 py-2.5">{planPill(s)}{s.locked && <div className="mt-1"><AdminPill tone="red">ပိတ်ထား</AdminPill></div>}</td>
-                  <td className="px-3 py-2.5">
+                  <td>{planPill(s)}{s.locked && <div className="mt-0.5"><AdminPill tone="red">ပိတ်ထား</AdminPill></div>}</td>
+                  <td>
                     <div className={s.city ? "" : "text-gray-400 dark:text-zinc-500"}>{s.city || "မထည့်ရသေး"}</div>
                     <div className="max-w-44 truncate text-xs text-gray-500 dark:text-zinc-400">{[s.address, s.country].filter(Boolean).join(" · ")}</div>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td>
                     <div>{s.owner?.name ?? "—"}</div>
                     <div className="max-w-48 truncate text-xs text-gray-500 dark:text-zinc-400">{s.owner?.email ?? s.owner?.username ?? ""}</div>
                   </td>
-                  <td className="px-3 py-2.5 tabular-nums">{s.users}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{s.sales}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{s.repairs}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(s.createdAt)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{s.lastLoginAt ? fmtDateTime(s.lastLoginAt) : "—"}</td>
-                  <td className="px-4 py-2">{shopActions(s)}</td>
+                  <td className="text-right tabular-nums">{s.users}</td>
+                  <td className="text-right tabular-nums">{s.sales}</td>
+                  <td className="text-right tabular-nums">{s.repairs}</td>
+                  <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(s.createdAt)}</td>
+                  <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{s.lastLoginAt ? fmtDateTime(s.lastLoginAt) : "—"}</td>
+                  <td>{shopActions(s)}</td>
                 </tr>
               ))}
             </tbody>

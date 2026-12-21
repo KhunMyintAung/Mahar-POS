@@ -320,7 +320,7 @@ export default function AdminPage() {
         </nav>
       </header>
 
-      <div className="mx-auto grid max-w-[1600px] gap-4 px-3 py-3 sm:px-4 sm:py-4 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+      <div className="mx-auto grid max-w-[1600px] gap-2 px-2 py-2 sm:px-3 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
         {/* Desktop workflow sidebar */}
         <aside className="hidden lg:block">
           <nav aria-label="Admin" className="sticky top-[4.25rem] space-y-4 rounded-xl border border-gray-200/80 bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none">
@@ -343,7 +343,7 @@ export default function AdminPage() {
           </nav>
         </aside>
 
-        <div className="min-w-0 space-y-3 sm:space-y-4">
+        <div className="min-w-0 space-y-2">
           {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               {error}
@@ -351,7 +351,7 @@ export default function AdminPage() {
           )}
 
           {tab === "overview" && <>
-            <section className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
+            <section className="grid grid-cols-2 gap-2 xl:grid-cols-3">
               {stats.map((item) => {
                 const Icon = item.icon;
                 const inner = (
@@ -366,7 +366,7 @@ export default function AdminPage() {
                     </span>
                   </>
                 );
-                const cls = "relative w-full overflow-hidden rounded-xl border border-gray-200/80 bg-white p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none";
+                const cls = "relative w-full overflow-hidden rounded-lg border border-gray-200/80 bg-white p-2.5 pl-3 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none";
                 if (!item.go) return <div key={item.key} className={cls}>{inner}</div>;
                 return (
                   <button key={item.key} type="button" className={cn(cls, "transition hover:border-brand-300 dark:hover:border-brand-500/50")}
@@ -409,7 +409,7 @@ export default function AdminPage() {
                   {/* Phone: one card per user, actions underneath */}
                   <div className="divide-y divide-gray-100 dark:divide-night-800 md:hidden">
                     {userPaging.rows.map((user) => (
-                      <article key={user.id} className="space-y-2 px-3 py-3">
+                      <article key={user.id} className="space-y-1 px-2.5 py-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold">{user.businessName}</p>
@@ -427,28 +427,28 @@ export default function AdminPage() {
                   </div>
                   {/* Wider screens: compact table */}
                   <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full min-w-[880px] text-sm">
+                    <table className="admin-table">
                       <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
                         <tr>
-                          <th className="px-4 py-2.5 font-medium">ဆိုင်</th>
-                          <th className="px-3 py-2.5 font-medium">ပိုင်ရှင်</th>
-                          <th className="px-3 py-2.5 font-medium">Username</th>
-                          <th className="px-3 py-2.5 font-medium">အကောင့်</th>
-                          <th className="px-3 py-2.5 font-medium">Session</th>
-                          <th className="px-3 py-2.5 font-medium">မှတ်ပုံတင်</th>
-                          <th className="px-4 py-2.5 font-medium">လုပ်ဆောင်ချက်</th>
+                          <th className="font-medium">ဆိုင်</th>
+                          <th className="font-medium">ပိုင်ရှင်</th>
+                          <th className="font-medium">Username</th>
+                          <th className="font-medium">အကောင့်</th>
+                          <th className="font-medium">Session</th>
+                          <th className="font-medium">မှတ်ပုံတင်</th>
+                          <th className="font-medium">လုပ်ဆောင်ချက်</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 dark:divide-night-800">
                         {userPaging.rows.map((user) => (
                           <tr key={user.id} className="hover:bg-gray-50/70 dark:hover:bg-night-800/50">
-                            <td className="px-4 py-2.5 font-medium">{user.businessName}</td>
-                            <td className="px-3 py-2.5">{user.name}</td>
-                            <td className="px-3 py-2.5 font-mono font-semibold text-brand-700 dark:text-brand-400">{user.username}</td>
-                            <td className="px-3 py-2.5"><AdminPill tone={user.active ? "green" : "red"}>{user.active ? "ဖွင့်ထား" : "ပိတ်ထား"}</AdminPill></td>
-                            <td className="px-3 py-2.5"><AdminPill tone={user.hasValidSession ? "brand" : "gray"}>{user.hasValidSession ? "Session ရှိ" : "Session မရှိ"}</AdminPill></td>
-                            <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(user.createdAt)}</td>
-                            <td className="px-4 py-2">{userButtons(user)}</td>
+                            <td className="font-medium">{user.businessName}</td>
+                            <td>{user.name}</td>
+                            <td className="font-mono font-semibold text-brand-700 dark:text-brand-400">{user.username}</td>
+                            <td><AdminPill tone={user.active ? "green" : "red"}>{user.active ? "ဖွင့်ထား" : "ပိတ်ထား"}</AdminPill></td>
+                            <td><AdminPill tone={user.hasValidSession ? "brand" : "gray"}>{user.hasValidSession ? "Session ရှိ" : "Session မရှိ"}</AdminPill></td>
+                            <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(user.createdAt)}</td>
+                            <td>{userButtons(user)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -480,7 +480,7 @@ export default function AdminPage() {
                 <>
                   <div className="divide-y divide-gray-100 dark:divide-night-800 md:hidden">
                     {activityPaging.rows.map((log) => (
-                      <article key={log.id} className="space-y-1 px-3 py-2.5">
+                      <article key={log.id} className="space-y-0.5 px-2.5 py-2">
                         <div className="flex items-center justify-between gap-2">
                           <AdminPill tone="brand">{log.action}</AdminPill>
                           <span className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{fmtDateTime(log.createdAt)}</span>
@@ -493,28 +493,28 @@ export default function AdminPage() {
                     ))}
                   </div>
                   <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full min-w-[820px] text-sm">
+                    <table className="admin-table">
                       <thead className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-800 dark:bg-night-900/60 dark:text-zinc-400">
                         <tr>
-                          <th className="px-4 py-2.5 font-medium">အချိန်</th>
-                          <th className="px-3 py-2.5 font-medium">ဆိုင်</th>
-                          <th className="px-3 py-2.5 font-medium">အသုံးပြုသူ</th>
-                          <th className="px-3 py-2.5 font-medium">Username</th>
-                          <th className="px-3 py-2.5 font-medium">Action</th>
-                          <th className="px-3 py-2.5 font-medium">Module</th>
-                          <th className="px-4 py-2.5 font-medium">Resource</th>
+                          <th className="font-medium">အချိန်</th>
+                          <th className="font-medium">ဆိုင်</th>
+                          <th className="font-medium">အသုံးပြုသူ</th>
+                          <th className="font-medium">Username</th>
+                          <th className="font-medium">Action</th>
+                          <th className="font-medium">Module</th>
+                          <th className="font-medium">Resource</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 dark:divide-night-800">
                         {activityPaging.rows.map((log) => (
                           <tr key={log.id} className="hover:bg-gray-50/70 dark:hover:bg-night-800/50">
-                            <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(log.createdAt)}</td>
-                            <td className="px-3 py-2.5 font-medium">{log.businessName}</td>
-                            <td className="px-3 py-2.5">{log.userDisplayName}</td>
-                            <td className="px-3 py-2.5 font-mono font-semibold text-brand-700 dark:text-brand-400">{log.username}</td>
-                            <td className="px-3 py-2.5"><AdminPill tone="brand">{log.action}</AdminPill></td>
-                            <td className="px-3 py-2.5">{log.module}</td>
-                            <td className="px-4 py-2.5 text-gray-500 dark:text-zinc-400">{log.resourceType ?? "-"}</td>
+                            <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(log.createdAt)}</td>
+                            <td className="font-medium">{log.businessName}</td>
+                            <td>{log.userDisplayName}</td>
+                            <td className="font-mono font-semibold text-brand-700 dark:text-brand-400">{log.username}</td>
+                            <td><AdminPill tone="brand">{log.action}</AdminPill></td>
+                            <td>{log.module}</td>
+                            <td className="text-gray-500 dark:text-zinc-400">{log.resourceType ?? "-"}</td>
                           </tr>
                         ))}
                       </tbody>

@@ -68,14 +68,14 @@ export function AdminCommunity() {
   const sorted = [...donations].sort((a, b) => b.amount - a.amount);
 
   return (
-    <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
+    <div className="grid items-start gap-2 lg:grid-cols-2">
       <AdminSection icon={HeartHandshake} title="အလှူရှင်များ"
         hint={`About page မှာ ${donations.length} ခု ပြထားသည်။ ငွေက app အပြင်မှ ဝင်သဖြင့် လက်ဖြင့် ထည့်ရသည်။`}>
         <div className="space-y-3">
           <div className="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-night-800 dark:border-night-750">
             {sorted.length === 0 && <AdminEmpty title="အလှူ မရှိသေးပါ" hint="အောက်က form ဖြင့် ပထမဆုံး အလှူ ထည့်ပါ။" />}
             {sorted.map((d) => (
-              <div key={d.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+              <div key={d.id} className="flex items-center gap-2 px-2.5 py-1.5 text-[13px]">
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{d.name}</div>
                   <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{[d.method, d.date, d.note].filter(Boolean).join(" · ")}</div>
@@ -108,7 +108,7 @@ export function AdminCommunity() {
         ) : (
           <div className="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 dark:divide-night-800 dark:border-night-750">
             {feedback.map((f) => (
-              <div key={f.id} className="space-y-1.5 px-3 py-2.5 text-sm">
+              <div key={f.id} className="space-y-1 px-2.5 py-2 text-[13px]">
                 <div className="flex items-center gap-2">
                   <b className="min-w-0 truncate">{f.shopName}</b>
                   <span className="truncate text-xs text-gray-500 dark:text-zinc-400">{f.userName}</span>

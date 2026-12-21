@@ -16,9 +16,9 @@ export function AdminSection({ icon: Icon, title, hint, actions, children, class
 }) {
   return (
     <section className={cn("overflow-hidden rounded-xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none", className)}>
-      <header className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-3 py-2.5 dark:border-night-800 sm:px-4">
+      <header className="flex flex-wrap items-center gap-2 border-b border-gray-100 px-2.5 py-1.5 dark:border-night-800">
         {Icon && (
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
             <Icon size={16} />
           </span>
         )}
@@ -28,14 +28,14 @@ export function AdminSection({ icon: Icon, title, hint, actions, children, class
         </div>
         {actions}
       </header>
-      <div className={pad ? "p-3 sm:p-4" : undefined}>{children}</div>
+      <div className={pad ? "p-2.5" : undefined}>{children}</div>
     </section>
   );
 }
 
 export function AdminEmpty({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="px-4 py-8 text-center">
+    <div className="px-3 py-5 text-center">
       <p className="text-sm font-medium text-gray-600 dark:text-zinc-300">{title}</p>
       {hint && <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-gray-400 dark:text-zinc-500">{hint}</p>}
     </div>
@@ -53,7 +53,7 @@ const PILL: Record<PillTone, string> = {
 
 export function AdminPill({ tone = "gray", children, title }: { tone?: PillTone; children: ReactNode; title?: string }) {
   return (
-    <span title={title} className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold leading-[1.4] [word-break:keep-all]", PILL[tone])}>
+    <span title={title} className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-px text-[11px] font-semibold leading-[1.35] [word-break:keep-all]", PILL[tone])}>
       {children}
     </span>
   );
@@ -76,7 +76,7 @@ export function AdminPager({ page, pages, total, onPage }: {
 }) {
   if (pages <= 1) return null;
   return (
-    <footer className="flex items-center justify-between gap-2 border-t border-gray-100 px-3 py-2 text-xs text-gray-500 dark:border-night-800 dark:text-zinc-400 sm:px-4">
+    <footer className="flex items-center justify-between gap-2 border-t border-gray-100 px-2.5 py-1 text-xs text-gray-500 dark:border-night-800 dark:text-zinc-400 sm:px-4">
       <span className="tabular-nums">စုစုပေါင်း {total.toLocaleString()} ခု</span>
       <span className="flex items-center gap-1.5">
         <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="ရှေ့စာမျက်နှာ">
