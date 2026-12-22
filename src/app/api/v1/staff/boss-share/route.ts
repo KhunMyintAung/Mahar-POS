@@ -24,7 +24,7 @@ export const GET = withAuth("staff.manage", async ({ req, user }) => {
     return {
       month, netProfit, reserve: d.reserve, shares: d.partners.map((p) => p.amount), left: d.left,
       done: monthDone(month),
-      taken: take ? { id: take.id, amount: take.amount, walletId: take.walletId, createdAt: take.createdAt } : null,
+      taken: take ? { id: take.id, amount: take.amount, walletId: take.walletId, createdAt: take.createdAt, shares: take.shares } : null,
       bonusGiven: given.get(month) ?? 0n,
     };
   });

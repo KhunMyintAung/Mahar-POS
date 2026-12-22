@@ -55,7 +55,7 @@ interface EarnCell { salary: string; commission: string; bonus: string; total: s
 interface EarnRow { staff: { id: string; name: string; active: boolean }; months: Record<string, EarnCell>; year: EarnCell; allTime: EarnCell; depositHeld: string; depositMonths: number }
 interface BossMonth {
   month: string; netProfit: string; reserve: string; shares: string[]; left: string; done: boolean; bonusGiven: string;
-  taken: { id: string; amount: string; walletId: string; createdAt: string } | null;
+  taken: { id: string; amount: string; walletId: string; createdAt: string; shares?: { name: string; percent: number; amount: string }[] } | null;
 }
 interface BossShare { year: string; partners: { name: string; percent: number; total: string }[]; months: BossMonth[] }
 interface Wallet { id: string; name: string; currency: string; branchId?: string | null; active?: boolean }
@@ -1101,7 +1101,8 @@ function EarningsTab({ showPay, togglePay }: { showPay: (id: string | null) => b
  *  the partners leave can be given to staff as a profit bonus, into their held balances. */
 function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
   const cur = useCurrency();
-  const [year, setYear] = useState(today().slice(0, 4));
+  const [month, setMonth] = useState(() => { const d = new Date(`${today().slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); });
+  const year = month.slice(0, 4);
   const [data, setData] = useState<BossShare | null>(null);
   const [editing, setEditing] = useState<{ name: string; percent: string }[] | null>(null);
   const [taking, setTaking] = useState<{ m: BossMonth; walletId: string } | null>(null);
@@ -1155,9 +1156,8 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
         {hasPerm("settings.manage") && <Button variant="secondary" onClick={() => setEditing(data.partners.length ? data.partners.map((p) => ({ name: p.name, percent: String(p.percent) })) : [{ name: "Boss", percent: "100" }])}>Boss &amp; partners</Button>}
       </PageActions>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="w-28 max-w-full"><Select label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
-          {yearOptions().map((y) => <option key={y} value={y}>{y}</option>)}
-        </Select></div>
+        <div className="w-40 max-w-full"><Input label="Month" type="month" value={month} max={today().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+        <p className="pb-2 text-xs text-gray-500 dark:text-zinc-400">Once a month, after the month ends</p>
       </div>
       {data.partners.length === 0 ? (
         <Card className="text-sm leading-relaxed">No boss or partners set yet. Tap Boss &amp; partners to add them with their %, then each one&apos;s share shows here.</Card>
@@ -1169,6 +1169,42 @@ function BossTab({ staff, wallets }: { staff: Staff[]; wallets: Wallet[] }) {
               <StatCard key={p.name} label={`${p.name} · ${p.percent}%`} value={fmtMoney(p.total, cur)} />
             ))}
           </div>
+          {(() => {
+            const m = data.months.find((x) => x.month === month);
+            if (!m) return <Card className="text-sm">No figures for this month yet.</Card>;
+            const shareTotal = m.shares.reduce((n, v) => n + BigInt(v), 0n);
+            const rest = BigInt(m.left) - BigInt(m.bonusGiven);
+            const status = m.taken ? "Taken" : !m.done ? "Month not over yet" : shareTotal > 0n ? "Ready to take" : "No profit to share";
+            const walletName = wallets.find((w) => w.id === m.taken?.walletId)?.name;
+            return (
+              <Card className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">{`Monthly Boss Share · ${monthName(m.month)} ${m.month.slice(0, 4)}`}</h3>
+                  <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{status}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div><div className="text-xs text-gray-500 dark:text-zinc-400">Net profit</div><div className="font-semibold tabular-nums">{fmtMoney(m.netProfit, cur)}</div></div>
+                  <div><div className="text-xs text-gray-500 dark:text-zinc-400">Kept as capital</div><div className="font-semibold tabular-nums">{fmtMoney(m.reserve, cur)}</div></div>
+                  <div><div className="text-xs text-gray-500 dark:text-zinc-400">Left for staff</div><div className="font-semibold tabular-nums">{fmtMoney(m.left, cur)}</div></div>
+                </div>
+                <div className="divide-y divide-gray-100 dark:divide-night-750">
+                  {(m.taken?.shares?.length ? m.taken.shares : data.partners.map((partner, i) => ({ name: partner.name, percent: partner.percent, amount: m.shares[i] ?? "0" }))).map((partner) => (
+                    <div key={partner.name} className="flex items-center justify-between gap-2 py-1 text-sm">
+                      <span>{`${partner.name} · ${partner.percent}%`}</span>
+                      <span className="font-semibold tabular-nums">{fmtMoney(partner.amount, cur)}</span>
+                    </div>
+                  ))}
+                </div>
+                {m.taken && <p className="text-xs text-gray-500 dark:text-zinc-400">{`Taken ${m.taken.createdAt.slice(0, 10)}${walletName ? ` · ${walletName}` : ""} · ${fmtMoney(m.taken.amount, cur)}`}</p>}
+                <div className="flex flex-wrap gap-1.5">
+                  {!m.taken && m.done && shareTotal > 0n && <Button size="sm" className="min-h-9" onClick={() => setTaking({ m, walletId: wallets[0]?.id ?? "" })}>Take share</Button>}
+                  {m.taken && rest > 0n && staff.length > 0 && <Button size="sm" variant="secondary" className="min-h-9" onClick={() => openGive(m)}>Give bonus</Button>}
+                  {m.taken && <Button size="sm" variant="ghost" className="min-h-9" onClick={() => setUndoing(m)}>Cancel Boss Share</Button>}
+                </div>
+              </Card>
+            );
+          })()}
+          <h3 className="text-sm font-semibold">{`History · ${year}`}</h3>
           <div className="space-y-2 sm:hidden">
             {data.months.map((m) => {
               const shareTotal = m.shares.reduce((n, v) => n + BigInt(v), 0n);
