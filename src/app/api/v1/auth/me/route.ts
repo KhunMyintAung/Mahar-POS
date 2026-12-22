@@ -13,7 +13,7 @@ import { parseSettingValue } from "@/lib/settingJson";
 export const GET = withAuth(null, async ({ req, user }) => {
   // The shop's own details, so a printed slip can carry them. Anyone signed in already
   // belongs to this business, so there is nothing here they may not see.
-  const [business, branches, settings, myStaff] = await Promise.all([
+  const [business, branches, myStaff, settings] = await Promise.all([
     prisma.business.findUnique({
       where: { id: user.businessId },
       select: { name: true, phone: true, address: true, city: true, currency: true, timezone: true, logoUrl: true, proUntil: true, proTier: true },
@@ -37,7 +37,8 @@ export const GET = withAuth(null, async ({ req, user }) => {
       select: { key: true, value: true },
     }),
   ]);
-  const settingOf = (key: string) => settings.find((row: { key: string }) => row.key === key);
+  const settingRows = Array.isArray(settings) ? settings : [];
+  const settingOf = (key: string) => settingRows.find((row: { key: string }) => row.key === key);
   const moduleSetting = settingOf("modules");
   const printSetting = settingOf(THIRD_PARTY_PRINT_KEY);
   const pawnSetting = settingOf(PAWN_SETTINGS_KEY);

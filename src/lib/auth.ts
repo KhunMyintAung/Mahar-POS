@@ -87,11 +87,20 @@ export async function getAuthUser(): Promise<AuthUser | null> {
     name: u.name,
     username: u.username,
     roleName: u.role.name,
-    permissions: withOwnerExtras(u.role.name, JSON.parse(u.role.permissions) as string[]),
+    permissions: withOwnerExtras(u.role.name, parsePermissions(u.role.permissions)),
     allBranches: u.allBranches,
     branchIds: u.branches.map((b) => b.branchId),
     commissionRate: u.commissionRate,
   };
+}
+
+function parsePermissions(raw: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Grant new owner tools to roles saved before those permissions existed. */
