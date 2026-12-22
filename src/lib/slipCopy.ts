@@ -71,9 +71,9 @@ const PAY: Record<AppLanguage, PaySlipWords> = {
   mm: {
     title: "လစာစလစ်", basic: "အခြေခံလစာ", attendance: "ခွင့်မယူ ဘောနပ်", gross: "အခြေခံလစာ + ဘောနပ်",
     absentDays: "ပျက်ရက်", absence: "ပျက်ရက် ဖြတ်ငွေ", otherBonus: "အခြားဆုကြေး", advance: "ကြိုတင်ငွေ",
-    commission: "ကော်မရှင်", otherDeduction: "အခြားဖြတ်ငွေ", deposit: "အာမခံငွေ", net: "အသားတင် လစာ",
-    fund: "အာမခံငွေ စာရင်း", previous: "ယခင်လ ကျန်ငွေ", thisMonth: "ယခုလ",
-    withdrawn: "ထုတ်ယူငွေ", remaining: "လက်ရှိ ကျန်ငွေ",
+    commission: "ကော်မရှင်", otherDeduction: "အခြားဖြတ်ငွေ", deposit: "စုငွေ ဖြတ်", net: "အသားတင် လစာ",
+    fund: "စုငွေ လက်ကျန်", previous: "ယခင်လ ကျန်ငွေ", thisMonth: "ယခုလ ဖြတ်",
+    withdrawn: "ထုတ်ယူငွေ", remaining: "စုငွေ လက်ကျန် စုစုပေါင်း",
   },
   th: {
     title: "สลิปเงินเดือน", basic: "เงินเดือนพื้นฐาน", attendance: "โบนัสไม่ลา", gross: "ฐานรวมโบนัสไม่ลา",

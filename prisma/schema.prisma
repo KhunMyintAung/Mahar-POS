@@ -1444,7 +1444,7 @@ model Staff {
   salary      BigInt    @default(0)
   /// Added to a month's salary when no day was taken off (absent, half day or leave).
   attendanceBonus BigInt @default(0)
-  /// Kept from each month's salary; paid back after six months.
+  /// Kept from each month's salary; the balance can be withdrawn at any time.
   deposit     BigInt    @default(0)
   /// Hiring date (YYYY-MM-DD).
   startDate   String?

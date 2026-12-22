@@ -13,7 +13,7 @@ import { parseSettingValue } from "@/lib/settingJson";
 export const GET = withAuth(null, async ({ req, user }) => {
   // The shop's own details, so a printed slip can carry them. Anyone signed in already
   // belongs to this business, so there is nothing here they may not see.
-  const [business, branches, settings] = await Promise.all([
+  const [business, branches, settings, myStaff] = await Promise.all([
     prisma.business.findUnique({
       where: { id: user.businessId },
       select: { name: true, phone: true, address: true, city: true, currency: true, timezone: true, logoUrl: true, proUntil: true, proTier: true },
@@ -27,6 +27,8 @@ export const GET = withAuth(null, async ({ req, user }) => {
       select: { id: true, name: true, code: true },
     }),
     // The four settings this screen keys off, in one read rather than four.
+    // A login linked to a staff record gets My Salary (their own pay only).
+    prisma.staff.findFirst({ where: { businessId: user.businessId, userId: user.id }, select: { id: true } }),
     prisma.systemSetting.findMany({
       where: {
         businessId: user.businessId,
@@ -78,7 +80,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
 
   // Whether this shop may send phone slips to its counter printer (CLOUD_PRINT_BUSINESS_IDS).
   return json({
-    user, business, branches, modules, plan,
+    user, business, branches, modules, plan, myPayroll: Boolean(myStaff),
     pawnEnabled: isPhoneShop(modules) && parsePawnSettings(pawnSetting?.value).enabled,
     partnerShops: parsePartnerShopSettings(partnerSetting ? parseSettingValue(partnerSetting.value) : undefined),
     edition: appEdition(req.cookies.get(EDITION_COOKIE)?.value),

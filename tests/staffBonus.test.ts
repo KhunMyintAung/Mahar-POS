@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEPOSIT_MONTHS, attendanceBonusFor } from "@/services/staffService";
+import { attendanceBonusFor } from "@/services/staffService";
 
 describe("no days off bonus", () => {
   it("is given for a month with no day off", () => {
@@ -13,7 +13,4 @@ describe("no days off bonus", () => {
     expect(attendanceBonusFor(2_000_000n, ["LEAVE"])).toBe(0n);
   });
 
-  it("keeps the deposit six months", () => {
-    expect(DEPOSIT_MONTHS).toBe(6);
-  });
 });

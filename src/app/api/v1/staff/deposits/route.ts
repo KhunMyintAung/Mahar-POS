@@ -3,15 +3,16 @@ import { withAuth, json, parseBody } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { isValidBusinessDate, todayBusinessDate } from "@/lib/dates";
-import { DEPOSIT_MONTHS, depositBalances, returnDeposit } from "@/services/staffService";
+import { depositBalances, returnDeposit } from "@/services/staffService";
 
-/** Each staff member's deposit (kept, paid back, held, months kept) and the paybacks. */
+/** Each staff member's deposit (kept, withdrawn, balance still held) and the withdrawals.
+ *  The whole balance can be withdrawn at any time; there is no waiting period. */
 export const GET = withAuth("staff.manage", async ({ user }) => {
   const [balances, returns] = await Promise.all([
     depositBalances(prisma, user.businessId),
     prisma.staffDepositReturn.findMany({ where: { businessId: user.businessId }, orderBy: { createdAt: "desc" }, take: 300 }),
   ]);
-  return json({ months: DEPOSIT_MONTHS, balances: [...balances].map(([staffId, b]) => ({ staffId, ...b })), returns });
+  return json({ balances: [...balances].map(([staffId, b]) => ({ staffId, ...b })), returns });
 });
 
 const schema = z.object({

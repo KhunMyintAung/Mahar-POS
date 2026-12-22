@@ -47,8 +47,8 @@ interface PayRow {
   attendanceBonus: string; deposit: string; grossBase: string; guarantee: Guarantee;
 }
 interface Bonus { id: string; staffId: string; amount: string; date: string; walletId?: string | null; held?: boolean; month?: string | null; note?: string | null; voidedAt?: string | null }
-/** The held balance: deposit, no days off bonus and profit bonus, less withdrawals. free is
- *  what can come out before the deposit months are up. */
+/** The held balance: deposit, no days off bonus and profit bonus, less withdrawals.
+ *  The whole balance can be withdrawn at any time and stays shown until it is. */
 interface DepositBal { staffId: string; kept: string; bonus: string; profit: string; returned: string; held: string; free: string; months: number; firstMonth: string | null }
 interface DepositReturn { id: string; staffId: string; amount: string; date: string; walletId: string; note?: string | null; voidedAt?: string | null }
 interface EarnCell { salary: string; commission: string; bonus: string; total: string }
@@ -847,18 +847,18 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
 }
 
 /** Bonuses paid on their own (year end, Thingyan…), and the deposit kept from salaries:
- *  what each person has held, and paying it back once ${months} months were kept. */
+ *  each person's balance, shown until withdrawn, and withdrawable at any time. */
 function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wallets: Wallet[]; showPay: (id: string | null) => boolean; togglePay: (id: string) => void }) {
   const cur = useCurrency();
   const [bonuses, setBonuses] = useState<Bonus[] | null>(null);
-  const [dep, setDep] = useState<{ months: number; balances: DepositBal[]; returns: DepositReturn[] } | null>(null);
-  const [form, setForm] = useState<{ kind: "bonus" | "deposit"; staffId: string; amount: string; walletId: string; date: string; note: string; early: boolean } | null>(null);
+  const [dep, setDep] = useState<{ balances: DepositBal[]; returns: DepositReturn[] } | null>(null);
+  const [form, setForm] = useState<{ kind: "bonus" | "deposit"; staffId: string; amount: string; walletId: string; date: string; note: string } | null>(null);
   const [voiding, setVoiding] = useState<{ kind: "bonus" | "deposit"; id: string; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
   const load = useCallback(() => {
     api<Bonus[]>("/api/v1/staff/bonuses").then(setBonuses).catch((e) => push(e.message, "error"));
-    api<{ months: number; balances: DepositBal[]; returns: DepositReturn[] }>("/api/v1/staff/deposits").then(setDep).catch((e) => push(e.message, "error"));
+    api<{ balances: DepositBal[]; returns: DepositReturn[] }>("/api/v1/staff/deposits").then(setDep).catch((e) => push(e.message, "error"));
   }, [push]);
   useEffect(load, [load]);
   const name = (id: string) => staff.find((s) => s.id === id)?.name ?? "—";
@@ -876,8 +876,6 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
   const bal = (id: string) => dep.balances.find((b) => b.staffId === id);
   const held = dep.balances.reduce((n, b) => n + BigInt(b.held), 0n);
   const picked = form ? bal(form.staffId) : undefined;
-  // The deposit part comes out only after the months are up (or when said so).
-  const tooEarly = form?.kind === "deposit" && (picked?.months ?? 0) < dep.months && num(form.amount) * 100 > Number(picked?.free ?? 0);
 
   return (
     <>
@@ -887,13 +885,13 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
       </div>
 
       <PageActions>
-        <Button className="min-h-9 px-3 shrink-0" onClick={() => setForm({ kind: "bonus", staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })}>
+        <Button className="min-h-9 px-3 shrink-0" onClick={() => setForm({ kind: "bonus", staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "" })}>
           <Plus size={16} className="mr-1 inline" />Give bonus
         </Button>
       </PageActions>
       <h3 className="text-sm font-semibold">Bonuses</h3>
       {bonuses.length === 0 ? (
-        <Card><Empty message="No bonuses yet" actionLabel="Give bonus" onAction={() => setForm({ kind: "bonus", staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })} /></Card>
+        <Card><Empty message="No bonuses yet" actionLabel="Give bonus" onAction={() => setForm({ kind: "bonus", staffId: staff.find((s) => s.active)?.id ?? "", amount: "", walletId: wallets[0]?.id ?? "", date: today(), note: "" })} /></Card>
       ) : (
         <>
           <div className="space-y-2 sm:hidden">
@@ -948,14 +946,14 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
                 <span className="text-base font-semibold tabular-nums">{payAmount(b.held, showPay(b.staffId), cur)}</span>
               </div>
               <div className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400 tabular-nums">
-                Deposit {payAmount(b.kept, showPay(b.staffId), cur)} ({b.months < dep.months ? `${b.months} of ${dep.months} months` : `${b.months} months`})
+                Deposit kept {payAmount(b.kept, showPay(b.staffId), cur)}
                 {" · "}Bonus {payAmount(BigInt(b.bonus) + BigInt(b.profit), showPay(b.staffId), cur)}
                 {" · "}Withdrawn {payAmount(b.returned, showPay(b.staffId), cur)}
               </div>
               {BigInt(b.held) > 0n && (
                 <div className="mt-1.5 flex justify-end">
                   <Button size="sm" variant="primary" className="min-h-9 px-3"
-                    onClick={() => setForm({ kind: "deposit", staffId: b.staffId, amount: minorToInput(b.months >= dep.months ? b.held : b.free), walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })}>Withdraw</Button>
+                    onClick={() => setForm({ kind: "deposit", staffId: b.staffId, amount: minorToInput(b.held), walletId: wallets[0]?.id ?? "", date: today(), note: "" })}>Withdraw</Button>
                 </div>
               )}
             </div>
@@ -970,13 +968,13 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
             {dep.balances.map((b) => (
               <tr key={b.staffId}>
                 <td className="px-2.5 py-1.5 font-medium"><span className="inline-flex items-center gap-1">{name(b.staffId)}<PayEye on={showPay(b.staffId)} onClick={() => togglePay(b.staffId)} /></span></td>
-                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(b.kept, showPay(b.staffId), cur)}<div className="text-xs text-gray-500 dark:text-zinc-400">{b.months < dep.months ? `${b.months} of ${dep.months} months` : `${b.months} months`}</div></td>
+                <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(b.kept, showPay(b.staffId), cur)}</td>
                 <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(BigInt(b.bonus) + BigInt(b.profit), showPay(b.staffId), cur)}</td>
                 <td className="px-2.5 py-1.5 text-right tabular-nums">{payAmount(b.returned, showPay(b.staffId), cur)}</td>
                 <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{payAmount(b.held, showPay(b.staffId), cur)}</td>
                 <td className="px-2.5 py-1.5">{BigInt(b.held) > 0n && (
                   <Button size="sm" variant="primary"
-                    onClick={() => setForm({ kind: "deposit", staffId: b.staffId, amount: minorToInput(b.months >= dep.months ? b.held : b.free), walletId: wallets[0]?.id ?? "", date: today(), note: "", early: false })}>Withdraw</Button>
+                    onClick={() => setForm({ kind: "deposit", staffId: b.staffId, amount: minorToInput(b.held), walletId: wallets[0]?.id ?? "", date: today(), note: "" })}>Withdraw</Button>
                 )}</td>
               </tr>
             ))}
@@ -998,15 +996,15 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
         )}
       </Card>
       )}
-      <p className="text-xs text-gray-500 dark:text-zinc-400">{`Each payday the deposit goes into the staff member's held balance and stays there until withdrawn. The no days off bonus is paid with the salary. Bonuses already held can come out any time; the deposit after ${dep.months} months. Withdrawn bonus and deposit go into Income & Expense as Staff Salary; a profit bonus as a withdrawal, since that profit was already counted.`}</p>
+      <p className="text-xs text-gray-500 dark:text-zinc-400">{"Each payday the deposit goes into the staff member's held balance. The balance stays shown until it is withdrawn, and it can be withdrawn at any time — there is no waiting period. The no days off bonus is paid with the salary. Withdrawn bonus and deposit go into Income & Expense as Staff Salary; a profit bonus as a withdrawal, since that profit was already counted."}</p>
 
       <Modal open={Boolean(form)} onClose={() => setForm(null)} title={form?.kind === "deposit" ? "Withdraw held balance" : "Give bonus"}
         footer={<>
           <Button variant="secondary" onClick={() => setForm(null)}>Cancel</Button>
-          <Button disabled={busy || !form?.staffId || !form?.walletId || num(form?.amount ?? "") <= 0 || (tooEarly && !form?.early)}
+          <Button disabled={busy || !form?.staffId || !form?.walletId || num(form?.amount ?? "") <= 0}
             onClick={() => form && void run(() => api(form.kind === "deposit" ? "/api/v1/staff/deposits" : "/api/v1/staff/bonuses", {
               method: "POST",
-              body: { staffId: form.staffId, amount: form.amount, walletId: form.walletId, date: form.date, note: form.note || undefined, ...(form.kind === "deposit" ? { early: form.early } : {}) },
+              body: { staffId: form.staffId, amount: form.amount, walletId: form.walletId, date: form.date, note: form.note || undefined },
             }), "Saved")}>Save</Button>
         </>}>
         {form && (
@@ -1021,13 +1019,7 @@ function BonusTab({ staff, wallets, showPay, togglePay }: { staff: Staff[]; wall
             <Input label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             <div className="sm:col-span-2"><Input label="Note" placeholder={form.kind === "bonus" ? "Year end, Thingyan…" : ""} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
             {form.kind === "deposit" && picked && (
-              <p className="text-sm leading-relaxed tabular-nums sm:col-span-2">{`Held ${payAmount(picked.held, true, cur, true)} · free to withdraw ${payAmount(picked.months >= dep.months ? picked.held : picked.free, true, cur, true)} · deposit ${picked.months} of ${dep.months} months`}</p>
-            )}
-            {tooEarly && (
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm leading-snug text-amber-700 dark:text-amber-300 sm:col-span-2">
-                <input type="checkbox" className="size-5 shrink-0 sm:size-4" checked={form.early} onChange={(e) => setForm({ ...form, early: e.target.checked })} />
-                {`Take the deposit out before ${dep.months} months (leaving the job…)`}
-              </label>
+              <p className="text-sm leading-relaxed tabular-nums sm:col-span-2">{`Deposit balance ${payAmount(picked.held, true, cur, true)} · can be withdrawn at any time`}</p>
             )}
           </div>
         )}

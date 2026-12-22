@@ -12,8 +12,8 @@ import { grossBasePay, guaranteeFund, netSalary, separatePayDates } from "@/lib/
 export const STAFF_SALARY_CATEGORY = "Staff Salary";
 export const ATTENDANCE_STATUSES = ["PRESENT", "ABSENT", "HALF", "LEAVE"] as const;
 
-/** A deposit can be paid back once this many months of it were kept. */
-export const DEPOSIT_MONTHS = 6;
+/** The deposit is the staff member's own money: it can be withdrawn at any time,
+ *  and the balance stays shown until it is withdrawn. No waiting months. */
 /** Withdrawals of a profit bonus (profit already counted, so not an expense) are filed here. */
 export const STAFF_PROFIT_BONUS = "Staff Profit Bonus";
 /** A month's Boss Share taken out, filed as a withdrawal under this name. */
@@ -346,7 +346,7 @@ export interface HeldBalance {
   /** Still held, and of that from profit bonuses. */
   held: bigint;
   profitHeld: bigint;
-  /** What can be withdrawn before the deposit months are up: everything but the deposit. */
+  /** What can be withdrawn now: the whole held balance, at any time. */
   free: bigint;
   months: number;
   firstMonth: string | null;
@@ -381,18 +381,17 @@ export async function heldBalances(db: Tx | typeof prisma, businessId: string) {
   for (const r of out.values()) {
     r.held = r.kept + r.bonus + r.profit - r.returned;
     r.profitHeld = r.profit - r.returnedProfit;
-    const salaryOut = r.returned - r.returnedProfit;
-    r.free = r.profitHeld + (r.bonus > salaryOut ? r.bonus - salaryOut : 0n);
+    r.free = r.held;
   }
   return out;
 }
 /** Kept for older callers: the held balances. */
 export const depositBalances = heldBalances;
 
-/** Withdraws from the held balance. The profit bonus part is a withdrawal (that profit was
- *  counted already); the rest — no days off bonus, then deposit — is a Staff Salary expense,
- *  since it is pay held back. The deposit can come out once DEPOSIT_MONTHS months of it were
- *  kept, or earlier when said so (someone leaving). */
+/** Withdraws from the held balance, at any time — there is no waiting period. The profit
+ *  bonus part is a withdrawal (that profit was counted already); the rest — no days off
+ *  bonus, then deposit — is a Staff Salary expense, since it is pay held back. What is
+ *  not withdrawn stays in the balance and keeps showing until it is taken out. */
 export async function returnDeposit(tx: Tx, opts: {
   businessId: string; userId: string; staffId: string; amount: bigint; walletId: string; date: string; note?: string; early?: boolean;
 }) {
@@ -400,9 +399,6 @@ export async function returnDeposit(tx: Tx, opts: {
   const s = await activeStaff(tx, opts.businessId, opts.staffId);
   const bal = (await heldBalances(tx, opts.businessId)).get(s.id);
   if (!bal || opts.amount > bal.held) throw new ApiError(422, "More than the balance held");
-  if (opts.amount > bal.free && bal.months < DEPOSIT_MONTHS && !opts.early) {
-    throw new ApiError(422, `Only ${bal.months} month(s) of deposit kept; the deposit can come out after ${DEPOSIT_MONTHS}`);
-  }
   const branchId = await walletBranch(tx, opts.businessId, opts.walletId);
   const profitPart = opts.amount < bal.profitHeld ? opts.amount : bal.profitHeld;
   const salaryPart = opts.amount - profitPart;
@@ -421,12 +417,18 @@ export async function returnDeposit(tx: Tx, opts: {
         description: `Held balance withdrawn · ${label}`,
       })
     : null;
-  return tx.staffDepositReturn.create({
+  const record = await tx.staffDepositReturn.create({
     data: {
       businessId: opts.businessId, staffId: s.id, amount: opts.amount, profitAmount: profitPart, date: opts.date,
       walletId: opts.walletId, expenseId: expense?.id, withdrawId: withdraw?.id, note: opts.note, createdById: opts.userId,
     },
   });
+  await audit(tx, {
+    businessId: opts.businessId, userId: opts.userId, branchId, action: "CREATE", module: "staff",
+    resourceType: "StaffDepositReturn", resourceId: record.id,
+    after: { staff: s.name, amount: opts.amount, date: opts.date, balanceAfter: bal.held - opts.amount },
+  });
+  return record;
 }
 
 export async function voidDepositReturn(tx: Tx, opts: { businessId: string; userId: string; id: string; reason: string }) {

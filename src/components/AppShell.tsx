@@ -38,6 +38,8 @@ import { listQueued, syncQueued } from "@/lib/offlineSales";
 
 interface Me {
   pawnEnabled?: boolean;
+  /** This login is linked to a staff record: My Salary shows their own pay. */
+  myPayroll?: boolean;
   partnerShops?: PartnerShopSettings;
   user: {
     id: string; name: string; username: string; roleName: string;
@@ -225,6 +227,8 @@ const NAV: NavItem[] = [
   { href: "/online-shop", label: "Online Shop", icon: Store, perm: "item.manage", feature: "onlineShop", section: "Online" },
   { href: "/telegram", label: "Telegram", icon: MessageCircle, perm: null, feature: "telegram", section: "Online" },
   { href: "/staff", label: "Staff Management", short: "Staff", icon: IdCard, perm: "staff.manage", feature: "staff", section: "Setup" },
+  // A staff member's own salary, absent days and deposit balance (linked login only).
+  { href: "/my-payroll", label: "My Salary", icon: HandCoins, perm: null, feature: "staff", section: "Workspace" },
   { href: "/users", label: "Users & Roles", icon: UserCog, perm: "users.manage", feature: "users", section: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings, perm: "settings.manage", section: "Setup" },
   { href: "/mcp", label: "MCP Server", icon: Bot, perm: "settings.manage", section: "Setup", parent: "/settings" },
@@ -390,6 +394,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const visibleNav = NAV.flatMap((n): NavItem[] => {
     if (n.href === "/items/pawns" && (!me.pawnEnabled || deviceShop || !hasPerm("item.view"))) return [];
     if (n.href === "/mcp" && deviceShop) return [];
+    if (n.href === "/my-payroll" && !me.myPayroll) return [];
     if (n.tabs) {
       // A group lands on its first page this user may open, and is hidden if there is none.
       const open = n.tabs.filter(tabAllowed);
