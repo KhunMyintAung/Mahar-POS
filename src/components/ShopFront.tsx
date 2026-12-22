@@ -6,6 +6,7 @@ import { CheckCircle2, ChevronDown, ChevronRight, Gamepad2, MapPin, Minus, Navig
 import { fmtMoney } from "@/lib/format";
 import { cn } from "@/components/ui";
 import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
+import { PwaInstall } from "@/components/PwaInstall";
 
 /** The customer's side of the Online Shop: the shop's items as cards with photos, price and
  *  stock; a cart; and a short form (name, phone, address) that sends the order. Written in
@@ -233,6 +234,14 @@ export function ShopFront({ slug, shop, items: firstPage, total: firstTotal, tot
           <div className="mt-5 flex flex-wrap gap-2">
             <a href="#products" className="flex min-h-11 items-center rounded-full bg-brand-600 px-5 font-semibold text-white shadow-[0_6px_20px_rgba(12,122,59,0.25)]">ပစ္စည်းများ ကြည့်မည်</a>
             {shop.phone && <a href={`tel:${shop.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-11 items-center gap-1.5 rounded-full border border-[#DCE3D8] bg-white px-5 font-semibold dark:border-night-750 dark:bg-night-850"><Phone size={16} />{shop.phone}</a>}
+            <PwaInstall
+              pill
+              label="App Install လုပ်မည်"
+              appName={shop.name}
+              warmUrl={`/shop/${encodeURIComponent(slug)}`}
+              serviceWorkerUrl={`/shop/${encodeURIComponent(slug)}/sw.js`}
+              iosHint="Safari မှာ Share နှိပ်ပြီး “Add to Home Screen” ရွေးပါ — ဆိုင် logo နဲ့ App ပေါ်ပါမည်။"
+            />
           </div>
           <dl className="mt-7 grid max-w-md grid-cols-3 gap-3 text-center sm:text-left">
             <div><dt className="text-xs text-[#6B7168] dark:text-zinc-400">ပစ္စည်း</dt><dd className="text-xl font-extrabold tabular-nums">{totalItems}</dd></div>
