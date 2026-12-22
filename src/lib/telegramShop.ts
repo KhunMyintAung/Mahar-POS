@@ -802,7 +802,8 @@ async function aiAnswer(chatId: string, ctx: Ctx, state: State, ownerUserId: str
   const turns: ChatTurn[] = [...(state.chat ?? []), { role: "user", content: text.slice(0, 500) }];
   let reply: string;
   try {
-    reply = await askAgent(key, customerPrompt(ctx.business.name, ctx.business.currency, todayBusinessDate(), ctx.vpn.length > 0), turns, { tools: ctx.vpn.length > 0 ? [...CUSTOMER_TOOLS, ...VPN_TOOLS] : CUSTOMER_TOOLS, run }, 1500);
+    reply = await askAgent(key, customerPrompt(ctx.business.name, ctx.business.currency, todayBusinessDate(), ctx.vpn.length > 0), turns, { tools: ctx.vpn.length > 0 ? [...CUSTOMER_TOOLS, ...VPN_TOOLS] : CUSTOMER_TOOLS, run }, 1500,
+      { name: "telegram_customer_bot", distinctId: ownerUserId, sessionId: `telegram-customer-${ownerUserId}-${chatId}` });
   } catch (e) {
     console.error("[telegram shop ai]", e instanceof AiError ? `${e.kind} ${e.message}` : e);
     // A key that stopped working is the shop's to fix; say so once a day, not to the customer.

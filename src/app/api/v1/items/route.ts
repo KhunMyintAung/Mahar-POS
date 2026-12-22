@@ -14,6 +14,7 @@ import { EXPIRY_FORMAT_ERROR, EXPIRY_PATTERN, expiryDate } from "@/lib/expiry";
 import { itemTextSearch } from "@/lib/itemMaster";
 import { assertBarcodeFree, setExtraBarcodes, setModelTags, withAliases } from "@/services/itemAliasService";
 import { moveStock } from "@/services/stockService";
+import { captureServerEvent } from "@/lib/posthogServer";
 
 export const GET = withAuth("item.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -209,6 +210,13 @@ export const POST = withAuth("item.manage", async ({ req, user }) => {
       after: { name: it.name, sku: it.sku, openingStock: body.openingStock },
     });
     return it;
+  });
+  captureServerEvent(req, user.id, "item_created", {
+    business_id: user.businessId,
+    has_category: Boolean(body.categoryId),
+    has_opening_stock: body.openingStock > 0,
+    tracks_stock: body.trackStock,
+    tracks_serial: item.trackSerial,
   });
   return json(item, { status: 201 });
 });

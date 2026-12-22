@@ -187,7 +187,8 @@ export function takeSupportTurn(ip: string): "ok" | "visitor" | "day" {
 export async function askSupport(turns: ChatTurn[]): Promise<string | null> {
   const key = await supportKey();
   if (!key) return null;
-  return askAgent(key, systemPrompt(), turns, SCREEN_TOOLS, 6000);
+  // Anonymous web visitors, and the page keeps no conversation id: events carry no person or session.
+  return askAgent(key, systemPrompt(), turns, SCREEN_TOOLS, 6000, { name: "manual_support_assistant", sessionId: null });
 }
 
 /** For tests: the lookups the model gets. */

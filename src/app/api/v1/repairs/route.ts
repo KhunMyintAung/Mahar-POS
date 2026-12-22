@@ -12,6 +12,7 @@ import { autoCorrectName } from "@/lib/autoCorrect";
 import { isValidMonth, monthRangeUtc, todayBusinessDate } from "@/lib/dates";
 import { notifyAuditFeed, repairNewNotice } from "@/lib/telegramNotify";
 import { isDuplicateOp, offlineAt, offlineOpSchema, priorOp, recordOp } from "@/lib/offlineOp";
+import { captureServerEvent } from "@/lib/posthogServer";
 
 /** What the repair page needs beyond the row: the voucher's QR link and who took it in. */
 async function withVoucherFields<T extends { id: string; createdById: string | null }>(businessId: string, jobs: T[]) {
@@ -211,6 +212,14 @@ export const POST = withAuth("repair.create", async ({ req, user }) => {
   }
 
   notifyAuditFeed(user.businessId, repairNewNotice({ ...job, createdByName: user.name }), undefined, user.id, { perm: "repair.view", url: "/repairs" });
+
+  captureServerEvent(req, user.id, "repair_created", {
+    business_id: user.businessId,
+    priority: body.priority,
+    is_offline: Boolean(offline),
+    has_deposit: toMinor(body.depositAmount) > 0n,
+    has_technician: Boolean(body.technicianId || body.technicianName),
+  });
 
   const [withFields] = await withVoucherFields(user.businessId, [job]);
   return json(withFields, { status: 201 });

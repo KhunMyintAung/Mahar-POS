@@ -9,6 +9,8 @@ import { createSale } from "@/services/posService";
 import { todayBusinessDate, isValidBusinessDate } from "@/lib/dates";
 import { offlineSaleProblem } from "@/lib/offlineSale";
 import { notifyAuditFeed, saleNotice } from "@/lib/telegramNotify";
+import { captureServerEvent } from "@/lib/posthogServer";
+import { logServer } from "@/lib/posthogLogs";
 
 export const GET = withAuth("sale.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -191,5 +193,20 @@ export const POST = withAuth("sale.create", async ({ req, user }) => {
       notes: sale.notes,
     }), undefined, user.id, { url: "/sales" }
   );
+  captureServerEvent(req, user.id, "sale_completed", {
+    business_id: user.businessId,
+    line_count: body.lines.length,
+    total_minor: Number(sale.total),
+    is_offline: Boolean(body.offline),
+    is_credit_sale: Boolean(body.dueDate),
+    has_customer: Boolean(body.customerId),
+    has_split_payment: Boolean(body.payments?.length),
+  });
+  logServer("info", "Sale completed", {
+    posthogDistinctId: user.id,
+    business_id: user.businessId,
+    line_count: body.lines.length,
+    is_offline: Boolean(body.offline),
+  });
   return json(sale, { status: 201 });
 });

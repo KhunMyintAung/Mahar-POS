@@ -60,6 +60,13 @@ const virtual = {
         lines.push(`export const routes = [${routes.map((r, i) => `{ path: ${JSON.stringify(r.path)}, mod: r${i} }`).join(",")}];`);
         return { contents: lines.join("\n"), resolveDir: root, loader: "js" };
       }
+      // PostHog analytics are server-only (posthog-node and OpenTelemetry need Node), so the device records nothing.
+      if (args.path === "device:posthog") {
+        return {
+          contents: "export const getPostHogServer = () => null; export const captureServerEvent = () => {}; export const captureServerException = async () => {}; export const logServer = () => {};",
+          loader: "js",
+        };
+      }
       if (args.path === "device:migrations") {
         return { contents: `export const migrations = ${JSON.stringify(migrations)};`, loader: "js" };
       }
@@ -81,6 +88,9 @@ const virtual = {
       resolve(args.resolveDir) === join(root, "src/lib") ? { path: join(root, swap["@/lib/prisma"]) } : undefined);
     b.onResolve({ filter: /^\.\/pushSend$/ }, (args) =>
       resolve(args.resolveDir) === join(root, "src/lib") ? { path: join(root, swap["@/lib/pushSend"]) } : undefined);
+    b.onResolve({ filter: /^@\/lib\/(posthogServer|posthogLogs)$/ }, () => ({ path: "device:posthog", namespace: "device" }));
+    b.onResolve({ filter: /^\.\/posthogServer$/ }, (args) =>
+      resolve(args.resolveDir) === join(root, "src/lib") ? { path: "device:posthog", namespace: "device" } : undefined);
     b.onResolve({ filter: /^#wasm-compiler-loader$/ }, () => ({ path: "compiler", namespace: "device" }));
     b.onLoad({ filter: /^compiler$/, namespace: "device" }, () => ({
       contents: `export default (async () => {

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { authenticateMcp, MCP_RATE_LIMIT, rateLimitHeaders, type McpRateLimitStatus } from "@/lib/mcp/auth";
 import { handleMcpRequest, isSupportedProtocolVersion, MCP_PROTOCOL_VERSIONS, MCP_SERVER_INFO } from "@/lib/mcp/server";
 import { structuredError, type McpErrorCode } from "@/lib/mcp/errors";
@@ -197,6 +197,23 @@ function containsInitialize(body: unknown): boolean {
   );
 }
 
+/** Send queued PostHog MCP analytics events once the response is out, so a
+ *  request that ends the process's work never leaves them in the queue. */
+function flushMcpAnalytics() {
+  try {
+    after(async () => {
+      try {
+        const { getPostHogServer } = await import("@/lib/posthogServer");
+        await getPostHogServer()?.flush();
+      } catch {
+        // Analytics must never affect the MCP response.
+      }
+    });
+  } catch {
+    // after() is unavailable outside a request scope.
+  }
+}
+
 export async function POST(req: NextRequest) {
   const requestId = crypto.randomUUID();
   const rejected = checkPreAuth(req, requestId) ?? checkPostAccept(req, requestId);
@@ -214,8 +231,13 @@ export async function POST(req: NextRequest) {
   try {
     // In the shop's own time zone, like withAuth, so "today" is that shop's today.
     const response = await inShopZone(auth.ctx.businessId, () =>
-      handleMcpRequest(auth.ctx, body, undefined, { requestId })
+      handleMcpRequest(auth.ctx, body, undefined, {
+        requestId,
+        protocolVersion: req.headers.get("mcp-protocol-version")?.trim() || undefined,
+        sessionId: req.headers.get("mcp-session-id")?.trim() || undefined,
+      })
     );
+    flushMcpAnalytics();
     const headers = baseHeaders(requestId, auth.rateLimit);
     // Stateless, but issue a session id on initialize for clients that track
     // one, and echo the client's own id back when it sends one.
