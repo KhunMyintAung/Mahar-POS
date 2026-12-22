@@ -2546,7 +2546,7 @@ const MM: Record<string, string> = {
   "Sent to the print app": "Print app သို့ ပို့ပြီးပါပြီ",
   "Share isn't available on this device, so the slip was sent to RawBT.": "ဤစက်တွင် Share မရနိုင်ပါ။ ဘောက်ချာကို RawBT သို့ ပို့လိုက်ပါသည်။",
   "Could not open the print app. Install RawBT, or choose Share.": "Print app မဖွင့်နိုင်ပါ။ RawBT ထည့်ပါ၊ သို့မဟုတ် Share ကို ရွေးပါ။",
-  "Mahar Mini POS is free cloud software for phone shops, repair shops, and small businesses. Each shop keeps sales, stock, wallets, and reports in its own private workspace.": "Mahar Mini POS သည် ဖုန်းဆိုင်၊ ဖုန်းပြင်ဆိုင်နှင့် ဆိုင်ငယ်များအတွက် အခမဲ့ Cloud ဆော့ဖ်ဝဲ ဖြစ်ပါသည်။ ဆိုင်တစ်ဆိုင်ချင်းစီက အရောင်း၊ Stock၊ ငွေစာရင်းနှင့် Report ကို ကိုယ့်သီးသန့်နေရာမှာ ထားပါသည်။",
+  "Mahar Mini POS is cloud software for phone shops, repair shops, and small businesses. Each shop keeps sales, stock, wallets, and reports in its own private workspace. The basic tools are Free; Pro is 15,000 Ks/month after a 60-day trial and Fully Access is 50,000 Ks/month.": "Mahar Mini POS သည် ဖုန်းဆိုင်၊ ဖုန်းပြင်ဆိုင်နှင့် ဆိုင်ငယ်များအတွက် Cloud ဆော့ဖ်ဝဲ ဖြစ်ပါသည်။ ဆိုင်တစ်ဆိုင်ချင်းစီက အရောင်း၊ Stock၊ ငွေစာရင်းနှင့် Report ကို ကိုယ့်သီးသန့်နေရာမှာ ထားပါသည်။ အခြေခံ Free ဖြစ်ပြီး Pro သည် ရက် ၆၀ စမ်းသုံးပြီးနောက် တစ်လ ၁၅,၀၀၀ ကျပ်၊ Fully Access တစ်လ ၅၀,၀၀၀ ကျပ် ဖြစ်ပါသည်။",
   "Could not load settings": "Settings ကို မဖွင့်နိုင်ပါ",
   "Stock Movement History": "အဝင်/အထွက် မှတ်တမ်း",
   "Price History": "ဝယ်ဈေးမှတ်တမ်း",

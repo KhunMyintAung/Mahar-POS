@@ -20,17 +20,17 @@ export const metadata = {
   title: "ဆိုင်စာရင်း၊ ပိုက်ဆံအိတ်နှင့် ရောင်းအား — Mahar Mini POS ဆိုတာဘာလဲ",
   description:
     "ပိုက်ဆံအိတ်၊ ရောင်းအား၊ ကုန်ပစ္စည်း၊ ဝင်ငွေထွက်ငွေ၊ အကြွေး၊ ငွေလဲနှုန်း၊ ဖုန်းပြင်ဆင်ခနှင့် " +
-    "ဖုန်းဖြည့်ကဒ် — မြန်မာဆိုင်ငယ်များအတွက် အခမဲ့ စာရင်းကိုင် app။ စာအုပ်မလို၊ ဖုန်းပေါ်မှာပဲ ပြီးပါတယ်။",
+    "ဖုန်းဖြည့်ကဒ် — မြန်မာဆိုင်ငယ်များအတွက် စာရင်းကိုင် app။ အခြေခံ Free၊ Pro ရက် ၆၀ စမ်းသုံးပြီး တစ်လ ၁၅,၀၀၀ ကျပ်။ စာအုပ်မလို၊ ဖုန်းပေါ်မှာပဲ ပြီးပါတယ်။",
   alternates: { canonical: "/features" },
   openGraph: {
     title: "ဆိုင်စာရင်း၊ ပိုက်ဆံအိတ်နှင့် ရောင်းအား — Mahar Mini POS",
-    description: "မြန်မာဆိုင်ငယ်များအတွက် အခမဲ့ စာရင်းကိုင် app။ ပိုက်ဆံအိတ်၊ ရောင်းအား၊ ကုန်ပစ္စည်း၊ အကြွေး။",
+    description: "မြန်မာဆိုင်ငယ်များအတွက် စာရင်းကိုင် app။ အခြေခံ Free၊ Pro တစ်လ ၁၅,၀၀၀ ကျပ်။ ပိုက်ဆံအိတ်၊ ရောင်းအား၊ ကုန်ပစ္စည်း၊ အကြွေး။",
     url: "/features",
   },
 };
 
 /** Told to Google as data rather than left for it to infer from the prose: what the thing
- *  is, who it is for, and that it costs nothing. This is what produces the rich result. */
+ *  is, who it is for, and what each plan costs. This is what produces the rich result. */
 const APP_SCHEMA = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",

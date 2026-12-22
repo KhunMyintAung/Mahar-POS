@@ -17,9 +17,9 @@ const notoMyanmar = Noto_Sans_Myanmar({ variable: "--font-noto-myanmar", subsets
 
 /** What a search result or a shared link says under the title, in Myanmar, English and Thai. */
 const SHARE_TEXT =
-  "အရောင်း၊ Stock နှင့် IMEI၊ ဖုန်းပြင် Job၊ ငွေစာရင်းနှင့် Report — ဖုန်းတစ်လုံးထဲမှ၊ အခမဲ့။ " +
-  "Sales, stock and IMEI, repair jobs, wallets and reports from one phone — free. " +
-  "ขาย สต็อกและ IMEI งานซ่อม กระเป๋าเงิน และรายงาน ในมือถือเครื่องเดียว — ใช้ฟรี";
+  "အရောင်း၊ Stock နှင့် IMEI၊ ဖုန်းပြင် Job၊ ငွေစာရင်းနှင့် Report — ဖုန်းတစ်လုံးထဲမှ။ အခြေခံ Free၊ Pro တစ်လ ၁၅,၀၀၀ ကျပ်။ " +
+  "Sales, stock and IMEI, repair jobs, wallets and reports from one phone. Free basic, Pro 15,000 Ks/month. " +
+  "ขาย สต็อกและ IMEI งานซ่อม กระเป๋าเงิน และรายงาน ในมือถือเครื่องเดียว พื้นฐานฟรี Pro 200 บาท/เดือน";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -35,8 +35,8 @@ export const metadata: Metadata = {
   keywords: [
     "Mahar POS", "Mahar Mini POS",
     "ဖုန်းဆိုင် POS", "ဖုန်းပြင်ဆိုင် စာရင်း", "IMEI စာရင်း", "မြန်မာ POS", "အရောင်း စာရင်း", "Stock စာရင်း", "Mini Mart POS",
-    "phone shop POS", "mobile repair shop software", "IMEI tracking", "free cloud POS", "POS Myanmar", "POS Thailand",
-    "โปรแกรมร้านมือถือ", "POS ร้านมือถือ", "ระบบร้านซ่อมมือถือ", "โปรแกรมขายหน้าร้าน ฟรี", "ระบบ IMEI",
+    "phone shop POS", "mobile repair shop software", "IMEI tracking", "cloud POS", "POS Myanmar", "POS Thailand",
+    "โปรแกรมร้านมือถือ", "POS ร้านมือถือ", "ระบบร้านซ่อมมือถือ", "โปรแกรมขายหน้าร้าน", "ระบบ IMEI",
   ],
   manifest: "/manifest.webmanifest",
   // Ownership marks: name the real author in every page's head, and leave a searchable
