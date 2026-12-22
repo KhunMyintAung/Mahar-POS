@@ -172,6 +172,8 @@ export default function UsersPage() {
   const [showNewUser, setShowNewUser] = useNewModal();
   const [editUser, setEditUser] = useState<User | null>(null);
   const [showNewRole, setShowNewRole] = useState(false);
+  const [editRole, setEditRole] = useState<Role | null>(null);
+  const [confirmDeleteRole, setConfirmDeleteRole] = useState<Role | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -191,7 +193,8 @@ export default function UsersPage() {
     return () => window.removeEventListener("resize", fit);
   }, []);
   const { push } = useToast();
-  const { branches } = useAuth();
+  const { branches, me } = useAuth();
+  const isOwner = me?.user.roleName === "Owner";
 
   const emptyUser = { name: "", username: "", password: "", roleId: "", allBranches: false, branchIds: [] as string[], commissionRate: "0", phone: "" };
   const [uform, setUform] = useState(emptyUser);
@@ -306,11 +309,38 @@ export default function UsersPage() {
   async function createRole() {
     setBusy(true);
     try {
-      await api("/api/v1/roles", { method: "POST", body: rform });
-      push("Role created");
-      setShowNewRole(false);
+      if (editRole) {
+        await api(`/api/v1/roles/${editRole.id}`, { method: "PATCH", body: rform });
+        push("အခန်းကဏ္ဍ ပြင်ပြီး");
+        setEditRole(null);
+      } else {
+        await api("/api/v1/roles", { method: "POST", body: rform });
+        push("Role created");
+        setShowNewRole(false);
+      }
       setRform({ name: "", description: "", permissions: [] });
       setPermQuery("");
+      load();
+    } catch (e) {
+      push(e instanceof Error ? e.message : "Failed", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const openEditRole = (r: Role) => {
+    setRform({ name: r.name, description: r.description ?? "", permissions: [...r.permissions] });
+    setPermQuery("");
+    setEditRole(r);
+  };
+
+  async function deleteRole() {
+    if (!confirmDeleteRole) return;
+    setBusy(true);
+    try {
+      await api(`/api/v1/roles/${confirmDeleteRole.id}`, { method: "DELETE" });
+      push("အခန်းကဏ္ဍ ဖျက်ပြီး");
+      setConfirmDeleteRole(null);
       load();
     } catch (e) {
       push(e instanceof Error ? e.message : "Failed", "error");
@@ -650,6 +680,14 @@ export default function UsersPage() {
                         <span className="ml-auto whitespace-nowrap text-xs text-gray-500 dark:text-zinc-400">
                           အသုံးပြုသူ <b className="tabular-nums">{r._count.users}</b> ဦး
                         </span>
+                        {isOwner && !r.isSystem && (
+                          <span className="flex shrink-0 gap-1">
+                            <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs" onClick={() => openEditRole(r)}>ပြင်မည်</Button>
+                            <Button size="sm" variant="ghost" className="min-h-9 px-2 py-1 text-xs text-red-600 dark:text-red-400"
+                              disabled={r._count.users > 0} title={r._count.users > 0 ? "အသုံးပြုနေသူ ရှိသေးသည်" : undefined}
+                              onClick={() => setConfirmDeleteRole(r)}>ဖျက်မည်</Button>
+                          </span>
+                        )}
                       </div>
                       {(r.description || ROLE_DESCRIPTION_GLOSS[r.name]) && (
                         <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
@@ -712,10 +750,10 @@ export default function UsersPage() {
         {userForm(true)}
       </Modal>
 
-      <Modal open={showNewRole} onClose={() => setShowNewRole(false)} title="New custom role" wide
+      <Modal open={showNewRole || !!editRole} onClose={() => { setShowNewRole(false); setEditRole(null); }} title={editRole ? "အခန်းကဏ္ဍ ပြင်မည်" : "New custom role"} wide
         footer={<>
-          <Button variant="secondary" onClick={() => setShowNewRole(false)}>Cancel</Button>
-          <Button onClick={createRole} disabled={busy || !rform.name || rform.permissions.length === 0}>Create role</Button>
+          <Button variant="secondary" onClick={() => { setShowNewRole(false); setEditRole(null); }}>Cancel</Button>
+          <Button onClick={createRole} disabled={busy || !rform.name || rform.permissions.length === 0}>{editRole ? "သိမ်းမည်" : "Create role"}</Button>
         </>}>
         <div className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -824,6 +862,21 @@ export default function UsersPage() {
           </>
         )}
         confirmLabel="ပြောင်းမည်"
+      />
+
+      <ConfirmDialog
+        open={!!confirmDeleteRole}
+        onClose={() => setConfirmDeleteRole(null)}
+        onConfirm={deleteRole}
+        title="အခန်းကဏ္ဍ ဖျက်မည်"
+        message={confirmDeleteRole && (
+          <>
+            <b>{confirmDeleteRole.name}</b> အခန်းကဏ္ဍကို ဖျက်မည်။ အသုံးပြုသူ မရှိသော
+            ကိုယ်ပိုင် အခန်းကဏ္ဍကိုသာ ဖျက်နိုင်ပါသည်။
+          </>
+        )}
+        confirmLabel="ဖျက်မည်"
+        danger
       />
     </div>
   );

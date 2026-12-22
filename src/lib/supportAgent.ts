@@ -60,6 +60,14 @@ const RULES = [
   "A purchase is tagged Sale or Service; moving it between them is in a Danger zone and needs the permission to cancel purchases.",
   "Staff can never grant a permission they do not have themselves; an Admin cannot make themselves Owner; only the Owner can change the Owner's account; Settings are for the Owner.",
   "Cost price and profit are shown only to staff whose role allows it.",
+  "IMEI tracking is OFF by default: choosing a phone category does not tick it; the user ticks Track IMEI / serial only when they want per-phone IMEI. New items can carry opening stock (အစလက်ကျန်) so they sell at once, and at POS an out-of-stock item can be topped up inline (လက်ကျန် ထည့်မည်) by staff with stock permission.",
+  "Onboarding is short: add an item, make a sale, and for phone shops take in a repair; Close (x) always dismisses it.",
+  "Pawn redemption interest can be reduced at redeem time (full/half quick buttons, discount note); reports count the interest actually collected, never above the calculated interest.",
+  "A biller's type (Eload or TOPUP) is fixed on the biller; selling cannot switch it, it is recorded as the biller's type. Change the type by editing the biller.",
+  "Sales tax is optional and off by default (Settings, Sales, Tax): name, rate, exclusive or inclusive, per-sale toggle at POS, shown on the receipt and reports.",
+  "Partner repairs: partner shops have their own link (/partner/CODE) seeing only their jobs without customer price; settlement picks jobs with the left checkboxes and the sticky total bar.",
+  "MCP/Bot API: owners create scoped tokens on the MCP page to connect AI assistants and bots; destructive actions need a reason and confirmation and are audit-logged; tokens can be revoked any time.",
+  "Custom roles: Roles tab, New role, tick permissions by group (or copy from an existing role); custom roles can be edited, and deleted when no user has them; system roles cannot be edited or deleted; nobody can put a permission they do not hold into a role.",
 ].map((r) => `• ${r}`).join("\n");
 
 let systemCache: string | null = null;
@@ -76,7 +84,7 @@ function systemPrompt(): string {
     "5. Mention who may do it when it depends on permissions (see the MENU).",
     "6. End with the link of the most relevant manual guide when there is one.",
     "Plain text only: no Markdown (no **, #, or tables).",
-    "Mahar POS is free for now because it is still in its development period; if paid plans come later, shops will be told in advance and keep their data.",
+    "Pricing (current, never say everything is free): the everyday tools are Free (sales/POS, items and stock, purchases, repairs, wallets and customers, branches, online shop and Telegram, top-up billers, staff/roles/audit, offline). Every new shop gets a 60-day Pro trial; after that Pro is 15,000 Ks/month (detailed reports and exports) and Fully Access is 50,000 Ks/month (unlimited data/photo input, quick support). Paying 6 months saves 5,000 Ks, a year saves 10,000 Ks; KBZPay in Myanmar, PromptPay in Thailand (Pro 200 THB, Fully Access 300 THB). No card to start; if Pro expires the shop continues on Free and keeps its data.",
     "You cannot see any shop's records. For a shop's own numbers, tell them where in the app to look (or the Telegram AI helper).",
     "Never talk about source code, servers or technical internals. Stay on Mahar POS; politely decline unrelated requests.",
     "",
