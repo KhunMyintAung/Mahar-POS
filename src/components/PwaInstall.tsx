@@ -27,7 +27,7 @@ function isStandalone() {
  *  installs as the shop (its manifest is on the shop page), not as Mahar POS.
  *  iOS Safari never fires beforeinstallprompt, so with iosHint the button instead
  *  tells the customer the Share → Add to Home Screen steps. */
-export function PwaInstall({ compact = false, pill = false, label = "Install App", appName = "Mahar Mini POS", warmUrl = "/full-app", iosHint = "", serviceWorkerUrl = "" }: {
+export function PwaInstall({ compact = false, pill = false, label = "Install App", appName = "Mahar POS", warmUrl = "/full-app", iosHint = "", serviceWorkerUrl = "" }: {
   compact?: boolean; pill?: boolean; label?: string; appName?: string; warmUrl?: string; iosHint?: string; serviceWorkerUrl?: string;
 }) {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);

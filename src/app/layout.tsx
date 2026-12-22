@@ -26,10 +26,10 @@ export const metadata: Metadata = {
   // One line in the three languages the app speaks: a shared link is read by shops in
   // Myanmar and in Thailand, and a link preview cannot know which one is looking.
   title: {
-    default: "Mahar Mini POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
-    // Every other page reads "<its title> · Mahar Mini POS", so a search result says which
+    default: "Mahar POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
+    // Every other page reads "<its title> · Mahar POS", so a search result says which
     // page it is without each page repeating the brand itself.
-    template: "%s · Mahar Mini POS",
+    template: "%s · Mahar POS",
   },
   description: SHARE_TEXT,
   keywords: [
@@ -49,22 +49,22 @@ export const metadata: Metadata = {
     "x-origin-canary": ORIGIN_CANARY,
     "x-origin-notice": ORIGIN_NOTICE,
   },
-  applicationName: "Mahar Mini POS",
-  appleWebApp: { capable: true, title: "Mahar Mini POS", statusBarStyle: "default" },
+  applicationName: "Mahar POS",
+  appleWebApp: { capable: true, title: "Mahar POS", statusBarStyle: "default" },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    siteName: "Mahar Mini POS",
+    siteName: "Mahar POS",
     locale: "my_MM",
     alternateLocale: ["en_US", "th_TH"],
     url: SITE_URL,
-    title: "Mahar Mini POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
+    title: "Mahar POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
     description: SHARE_TEXT,
     images: [{ url: MAHAR_LOGO_SRC, width: 1024, height: 1024, alt: "Mahar POS" }],
   },
   twitter: {
     card: "summary",
-    title: "Mahar Mini POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
+    title: "Mahar POS — ဖုန်းဆိုင် POS · Phone shop POS · POS ร้านมือถือ",
     description: SHARE_TEXT,
     images: [MAHAR_LOGO_SRC],
   },

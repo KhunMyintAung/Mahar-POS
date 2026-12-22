@@ -1,6 +1,6 @@
 {
-  "name": "Mahar Mini POS",
-  "short_name": "Mahar Mini POS",
+  "name": "Mahar POS",
+  "short_name": "Mahar POS",
   "description": "Business management and accounting application",
   "id": "/",
   "start_url": "/full-app",

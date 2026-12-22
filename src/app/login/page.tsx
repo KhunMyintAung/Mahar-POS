@@ -102,7 +102,7 @@ export default function LoginPage() {
           <div className="rounded-2xl bg-brand-50 p-1.5 ring-1 ring-brand-100 dark:bg-brand-500/15 dark:ring-brand-500/25">
             <MaharLogo size={56} />
           </div>
-          <h1 className="text-xl font-bold">Mahar Mini POS</h1>
+          <h1 className="text-xl font-bold">Mahar POS</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">Sign in to your account</p>
         </div>
         <form onSubmit={submit} className="space-y-4">
@@ -133,7 +133,7 @@ export default function LoginPage() {
         <GoogleSignIn />
 
         <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
-          New to Mahar Mini POS?{" "}
+          New to Mahar POS?{" "}
           <Link className="font-medium text-brand-600 hover:text-brand-700" href="/register">
             Create a free account
           </Link>

@@ -524,7 +524,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const sidebarBrand = (
     <div className="flex min-w-0 items-center gap-2.5">
       <div className="relative mt-1.5 flex aspect-square shrink-0 items-center justify-center overflow-visible rounded-lg bg-white p-1 leading-none ring-2 ring-brand-500/40 dark:ring-brand-500/50">
-        <MaharLogo size={24} alt="Mahar Mini POS" />
+        <MaharLogo size={24} alt="Mahar POS" />
       </div>
       <div className="min-w-0">
         <div className="truncate font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-brand-400">Mini POS</span></div>

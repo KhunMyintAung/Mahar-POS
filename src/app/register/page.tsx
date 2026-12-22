@@ -106,7 +106,7 @@ export default function RegisterPage() {
           <div className="rounded-2xl bg-brand-50 p-1.5 ring-1 ring-brand-100 dark:bg-brand-500/15 dark:ring-brand-500/25">
             <MaharLogo size={56} />
           </div>
-          <h1 className="text-xl font-bold">Create your Mahar Mini POS</h1>
+          <h1 className="text-xl font-bold">Create your Mahar POS</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">Free private workspace for your business</p>
         </div>
 

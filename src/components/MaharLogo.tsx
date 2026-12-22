@@ -1,10 +1,13 @@
 import Image from "next/image";
 import { isChristmasSeason } from "@/lib/christmas";
+import maharMark from "../../public/mahar-mark.png";
 
 export const MAHAR_LOGO_SRC = "/mahar-pos-logo.png";
 /** Icon-only mark (green/orange, no wordmark) — fills a square box without cropping,
- *  so it stays clearly visible on white cards and in dark mode alike. */
-const MAHAR_MARK_SRC = "/mahar-mark.png";
+ *  so it stays clearly visible on white cards and in dark mode alike. Import it
+ *  statically (the file also lives at public/mahar-mark.png) so Next emits it with
+ *  the hashed static assets; a deployment that misses the public copy can no longer
+ *  leave the login logo as a broken image. */
 
 /** Santa hat drawn over the logo's top-right corner during the Christmas theme. */
 function SantaHat({ size }: { size: number }) {
@@ -32,7 +35,7 @@ export function MaharLogo({ size, className, alt = "Mahar POS", festive = true }
     >
       <span className="absolute inset-0 aspect-square overflow-hidden rounded-[inherit] bg-white ring-1 ring-black/5 dark:ring-white/10">
         <Image
-          src={MAHAR_MARK_SRC}
+          src={maharMark}
           alt={alt}
           width={size}
           height={size}
