@@ -2137,7 +2137,7 @@ export const TH: Record<string, string> = {
   "Absent": "ขาด",
   "Half day": "ครึ่งวัน",
   "Leave": "ลา",
-  "Everyone present": "มาทุกคน",
+  "No tap needed: everyone is present. Tap only leave, absent or a half day; tap again to undo.": "ไม่ต้องกด ทุกคนมาทำงาน กดเฉพาะลา ขาด หรือครึ่งวัน กดอีกครั้งเพื่อยกเลิก",
   "An absence takes a day's pay off the salary (salary ÷ days in the month), a half day half of it. Leave is paid.": "ขาดงานหักเงินหนึ่งวัน (เงินเดือน ÷ จำนวนวันในเดือน) ครึ่งวันหักครึ่งหนึ่ง ลาได้รับเงิน",
   "Not yet taken off a salary:": "ยังไม่ได้หักจากเงินเดือน:",
   "Give advance": "ให้เบิกล่วงหน้า",

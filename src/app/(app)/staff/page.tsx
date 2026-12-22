@@ -1,7 +1,7 @@
 "use client";
 
 import { todayBusinessDate } from "@/lib/dates";
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, EyeOff, Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
@@ -62,11 +62,13 @@ interface Wallet { id: string; name: string; currency: string; branchId?: string
 interface UserRow { id: string; name: string; role?: { name: string } }
 
 type Tab = "staff" | "attendance" | "advances" | "payroll" | "bonus" | "earnings" | "boss";
-const STATUSES = [
-  { v: "PRESENT", label: "Present", cls: "bg-brand-600 text-white" },
-  { v: "ABSENT", label: "Absent", cls: "bg-red-600 text-white" },
-  { v: "HALF", label: "Half day", cls: "bg-amber-500 text-white" },
-  { v: "LEAVE", label: "Leave", cls: "bg-gold-500 text-white" },
+/** Attendance is present by default: no mark means the person came. Only the
+ *  exceptions are tapped (absent / half day / leave); tapping one again clears
+ *  it back to present. Payroll already treats an unmarked day as present. */
+const EXCEPTIONS = [
+  { v: "ABSENT", label: "Absent", cls: "bg-red-600 text-white", row: "bg-red-50/70 dark:bg-red-500/5" },
+  { v: "HALF", label: "Half day", cls: "bg-amber-500 text-white", row: "bg-amber-50/70 dark:bg-amber-500/5" },
+  { v: "LEAVE", label: "Leave", cls: "bg-gold-500 text-white", row: "bg-orange-50/70 dark:bg-orange-500/5" },
 ] as const;
 
 const today = () => todayBusinessDate();
@@ -400,64 +402,115 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
 
 function AttendanceTab({ staff }: { staff: Staff[] }) {
   const [date, setDate] = useState(today());
+  // Only exceptions are stored here; a person with no mark is present.
   const [marks, setMarks] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  const [loadedDate, setLoadedDate] = useState("");
+  const loaded = loadedDate === date;
+  const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const { push } = useToast();
+  const stateRef = useRef({ marks, saved, date, saving });
+  useEffect(() => { stateRef.current = { marks, saved, date, saving }; });
 
   useEffect(() => {
+    let live = true;
     api<{ staffId: string; status: string }[]>(`/api/v1/staff/attendance?date=${date}`)
-      .then((rows) => { const m = Object.fromEntries(rows.map((r) => [r.staffId, r.status])); setMarks(m); setSaved(m); })
-      .catch((e) => push(e.message, "error"));
+      .then((rows) => {
+        if (!live) return;
+        // A stored PRESENT is the same as no mark now: drop it so it never
+        // shows as a change and clears itself on the next save of that person.
+        const m = Object.fromEntries(rows.filter((r) => r.status !== "PRESENT").map((r) => [r.staffId, r.status]));
+        setMarks(m); setSaved(m); setLoadedDate(date);
+      })
+      .catch((e) => { if (live) push(e.message, "error"); });
+    return () => { live = false; };
   }, [date, push]);
 
   const changed = staff.filter((s) => (marks[s.id] ?? "") !== (saved[s.id] ?? ""));
-  async function save() {
-    setBusy(true);
-    try {
-      await api("/api/v1/staff/attendance", { method: "PUT", body: { date, entries: changed.map((s) => ({ staffId: s.id, status: marks[s.id] ?? "" })) } });
-      setSaved(marks);
-      push("Saved");
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
+
+  // Autosave, batched: taps feel instant (optimistic), one request follows
+  // shortly after the last tap. No Save button to remember.
+  useEffect(() => {
+    if (!loaded || saving || changed.length === 0) return;
+    const timer = setTimeout(() => {
+      const { marks: m, saved: sv, date: d } = stateRef.current;
+      const entries = staff
+        .filter((s) => (m[s.id] ?? "") !== (sv[s.id] ?? ""))
+        .map((s) => ({ staffId: s.id, status: m[s.id] ?? "" }));
+      if (entries.length === 0) return;
+      setSaving(true);
+      api("/api/v1/staff/attendance", { method: "PUT", body: { date: d, entries } })
+        .then(() => {
+          setSaved((prev) => {
+            const next = { ...prev };
+            for (const e of entries) { if (e.status) next[e.staffId] = e.status; else delete next[e.staffId]; }
+            return next;
+          });
+          setJustSaved(true);
+          setTimeout(() => setJustSaved(false), 1600);
+        })
+        .catch((e) => {
+          // Put the tapped rows back the way the server still has them.
+          setMarks((prev) => {
+            const next = { ...prev };
+            for (const en of entries) { const was = sv[en.staffId]; if (was) next[en.staffId] = was; else delete next[en.staffId]; }
+            return next;
+          });
+          push(e instanceof Error ? e.message : "Failed", "error");
+        })
+        .finally(() => setSaving(false));
+    }, 450);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marks, saved, loaded, saving, date]);
+
+  const present = staff.filter((s) => !marks[s.id]).length;
+  const count = (v: string) => staff.filter((s) => marks[s.id] === v).length;
 
   return (
     <Card className="space-y-3 p-3">
-      <PageActions>
-        <Button variant="secondary" className="min-h-9" onClick={() => setMarks(Object.fromEntries(staff.map((s) => [s.id, marks[s.id] || "PRESENT"])))}>Everyone present</Button>
-        <Button className="min-h-9" disabled={busy || changed.length === 0} onClick={() => void save()}>Save{changed.length ? ` (${changed.length})` : ""}</Button>
-      </PageActions>
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-40 max-w-full"><Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <p className="min-w-0 flex-1 pb-1 text-xs leading-snug text-gray-500 dark:text-zinc-400">
+          No tap needed: everyone is present. Tap only leave, absent or a half day; tap again to undo.
+        </p>
+        <span aria-live="polite" className={cn("pb-1 text-xs font-medium text-gray-400 transition-opacity duration-300 dark:text-zinc-500", saving || justSaved ? "opacity-100" : "opacity-0")}>
+          {saving ? "Saving…" : "Saved"}
+        </span>
       </div>
       {staff.length > 0 && (
         <p className="text-xs text-gray-500 dark:text-zinc-400 tabular-nums">
-          {`မှတ်ပြီး ${staff.filter((s) => marks[s.id]).length}/${staff.length} ဦး`}
-          {STATUSES.map((st) => ` · ${st.label} ${staff.filter((s) => marks[s.id] === st.v).length}`).join("")}
+          <span>Present</span>{` ${present}/${staff.length}`}
+          {EXCEPTIONS.map((st) => <span key={st.v}>{" · "}<span>{st.label}</span>{` ${count(st.v)}`}</span>)}
         </p>
       )}
-      {staff.length === 0 ? <Empty message="No staff yet" /> : (
+      {staff.length === 0 ? <Empty message="No staff yet" /> : !loaded ? <Spinner /> : (
         <div className="divide-y divide-gray-100 dark:divide-night-750">
-          {staff.map((s) => (
-            <div key={s.id} className="flex flex-wrap items-center gap-1.5 py-1.5">
-              <span className="min-w-28 flex-1 break-words text-sm font-medium leading-snug">{s.name}</span>
-              {STATUSES.map((st) => (
-                <button key={st.v} type="button" onClick={() => setMarks({ ...marks, [s.id]: marks[s.id] === st.v ? "" : st.v })}
-                  className={cn("min-h-9 flex-1 whitespace-nowrap rounded-lg border px-1.5 text-[13px] font-medium sm:flex-none sm:px-3 sm:text-sm", marks[s.id] === st.v ? cn(st.cls, "border-transparent") : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-night-700 dark:bg-night-800 dark:text-zinc-300 dark:hover:bg-night-750")}>
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-      {staff.length > 4 && (
-        <div className="flex justify-end">
-          <Button className="min-h-9" disabled={busy || changed.length === 0} onClick={() => void save()}>Save{changed.length ? ` (${changed.length})` : ""}</Button>
+          {staff.map((s) => {
+            const mark = marks[s.id] ?? "";
+            const ex = EXCEPTIONS.find((st) => st.v === mark);
+            return (
+              <div key={s.id} className={cn("-mx-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg px-1.5 py-1.5 transition-colors duration-200", ex?.row)}>
+                <span className="min-w-28 flex-1 break-words text-sm font-medium leading-snug">{s.name}</span>
+                {!mark && <Pill tone="green">Present</Pill>}
+                <div className="flex min-w-56 flex-1 gap-1 sm:flex-none" role="group" aria-label={s.name}>
+                  {EXCEPTIONS.map((st) => (
+                    <button key={st.v} type="button" aria-pressed={mark === st.v}
+                      onClick={() => setMarks((prev) => {
+                        const next = { ...prev };
+                        if (next[s.id] === st.v) delete next[s.id]; else next[s.id] = st.v;
+                        return next;
+                      })}
+                      className={cn("min-h-9 flex-1 whitespace-nowrap rounded-lg border px-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.97] sm:flex-none sm:px-3 sm:text-sm",
+                        mark === st.v ? cn(st.cls, "border-transparent shadow-sm") : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50 dark:border-night-700 dark:bg-night-800 dark:text-zinc-300 dark:hover:bg-night-750")}>
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
       <p className="text-xs text-gray-500 dark:text-zinc-400">An absence takes a day&apos;s pay off the salary (salary ÷ days in the month), a half day half of it. Leave is paid.</p>
