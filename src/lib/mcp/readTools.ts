@@ -2118,7 +2118,7 @@ const staffList = tool({
   name: "staff_list",
   title: "Staff list",
   description:
-    "Staff members with position, salary and dates. National ID, date of birth, home address, emergency contact and pay account are never returned. Paginated with limit/offset. Money in currency units.",
+    "Staff members with position and dates. Salary, attendance bonus, deposit, national ID, date of birth, home address, emergency contact and pay account are never returned. Paginated with limit/offset.",
   inputSchema: jObj({
     ...jInactive("staff (who have left)"),
     limit: jLimit,
@@ -2139,8 +2139,7 @@ const staffList = tool({
         take: args.limit,
         skip: args.offset,
         select: {
-          id: true, name: true, phone: true, position: true, salary: true,
-          attendanceBonus: true, deposit: true, startDate: true, endDate: true,
+          id: true, name: true, phone: true, position: true, startDate: true, endDate: true,
           active: true, userId: true, note: true,
         },
       }),
@@ -2153,9 +2152,6 @@ const staffList = tool({
         name: s.name,
         phone: s.phone,
         position: s.position,
-        salary: m(s.salary),
-        attendanceBonus: m(s.attendanceBonus),
-        deposit: m(s.deposit),
         startDate: s.startDate,
         endDate: s.endDate,
         active: s.active,

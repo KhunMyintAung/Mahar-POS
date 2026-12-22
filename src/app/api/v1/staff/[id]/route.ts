@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { toMinor } from "@/lib/money";
 import { audit } from "@/lib/audit";
 import { todayBusinessDate } from "@/lib/dates";
+import { destroyAllSessions } from "@/lib/auth";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -58,5 +59,21 @@ export const PATCH = withAuth("staff.manage", async ({ req, user, params }) => {
     businessId: user.businessId, userId: user.id, action: "UPDATE", module: "staff", resourceType: "Staff", resourceId: s.id,
     before: { name: before.name, salary: before.salary, active: before.active }, after: { name: s.name, salary: s.salary, active: s.active },
   });
+  // Offboarding: switching staff off also closes their linked login at once (sessions
+  // revoked), unless it is the actor or an Owner. History rows stay untouched.
+  if (body.active === false && before.active && s.userId && s.userId !== user.id) {
+    const linked = await prisma.user.findFirst({
+      where: { id: s.userId, businessId: user.businessId },
+      select: { id: true, role: { select: { name: true } } },
+    });
+    if (linked && linked.role.name !== "Owner") {
+      await prisma.user.update({ where: { id: linked.id }, data: { active: false } });
+      await destroyAllSessions(linked.id);
+      await audit(prisma, {
+        businessId: user.businessId, userId: user.id, action: "UPDATE", module: "users",
+        resourceType: "User", resourceId: linked.id, after: { active: false, reason: "staff offboarded" },
+      });
+    }
+  }
   return json(s);
 });
