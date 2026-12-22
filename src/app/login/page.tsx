@@ -98,9 +98,9 @@ export default function LoginPage() {
             <p className="text-xs text-white/85">Merry Christmas — Mahar POS မှ ကြိုဆိုပါတယ်</p>
           </div>
         )}
-        <div className="mb-6 flex flex-col items-center gap-2 pt-2">
-          <div className="rounded-2xl bg-white p-1.5 ring-1 ring-gray-100 dark:ring-gray-800">
-            <MaharLogo size={48} />
+        <div className="mb-6 flex flex-col items-center gap-2 pt-5">
+          <div className="rounded-2xl bg-brand-50 p-1.5 ring-1 ring-brand-100 dark:bg-brand-500/15 dark:ring-brand-500/25">
+            <MaharLogo size={56} />
           </div>
           <h1 className="text-xl font-bold">Mahar Mini POS</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">Sign in to your account</p>
