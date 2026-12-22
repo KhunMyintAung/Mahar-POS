@@ -570,6 +570,40 @@ html[lang="my"] :where(h1, h2, h3) { line-height: 1.4; }
   background-size: 140px 140px, 110px 110px, 190px 190px;
   animation: christmas-snow-fall 14s linear infinite;
 }
+/* Dashboard snow: soft blue-grey flakes so they show on the light page too. */
+.christmas-snow-dashboard {
+  opacity: .55;
+  background-image:
+    radial-gradient(circle, rgba(125,170,200,.75) 1.6px, transparent 2.2px),
+    radial-gradient(circle, rgba(255,255,255,.95) 1.4px, transparent 2px),
+    radial-gradient(circle, rgba(150,190,215,.6) 2px, transparent 2.6px);
+}
+/* Santa slides in from the right, dances a few seconds, slides out; ~25s cycle. */
+@keyframes christmas-santa-cycle {
+  0%, 10% { transform: translateX(130%) translateY(0) rotate(0deg); visibility: hidden; }
+  14% { transform: translateX(0) translateY(0) rotate(0deg); visibility: visible; }
+  18% { transform: translateX(0) translateY(-9px) rotate(-5deg); }
+  22% { transform: translateX(0) translateY(0) rotate(5deg); }
+  26% { transform: translateX(0) translateY(-9px) rotate(-5deg); }
+  30% { transform: translateX(0) translateY(0) rotate(5deg); }
+  34% { transform: translateX(0) translateY(-7px) rotate(-4deg); }
+  38% { transform: translateX(0) translateY(0) rotate(0deg); visibility: visible; }
+  43%, 100% { transform: translateX(130%) translateY(0) rotate(0deg); visibility: hidden; }
+}
+.christmas-santa {
+  visibility: hidden;
+  animation: christmas-santa-cycle 25s ease-in-out infinite;
+}
+@keyframes christmas-santa-wave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-22deg); }
+}
+.christmas-santa-arm {
+  transform-origin: 56px 46px;
+  animation: christmas-santa-wave .55s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow { animation: none; }
+  .christmas-santa, .christmas-santa-arm { animation: none; }
+  .christmas-santa { display: none; }
 }

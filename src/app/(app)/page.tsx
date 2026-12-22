@@ -71,6 +71,45 @@ function DayLines({ title, total, lines, tone, empty }: {
   );
 }
 
+
+/** Temporary Christmas: a small Santa slides in from the side now and then and dances. */
+function ChristmasSanta() {
+  return (
+    <div aria-hidden className="christmas-santa pointer-events-none fixed bottom-16 right-1 z-30 sm:bottom-10 sm:right-3">
+      <svg viewBox="0 0 80 96" className="h-[76px] w-[64px] drop-shadow-[0_4px_6px_rgba(0,0,0,0.25)] sm:h-[96px] sm:w-[80px]">
+        {/* waving arm */}
+        <g className="christmas-santa-arm">
+          <path d="M56 46 L70 30" stroke="#D92323" strokeWidth="9" strokeLinecap="round" />
+          <circle cx="71" cy="29" r="5" fill="#F2C49B" />
+        </g>
+        <path d="M24 46 L12 58" stroke="#D92323" strokeWidth="9" strokeLinecap="round" />
+        <circle cx="11" cy="59" r="5" fill="#F2C49B" />
+        {/* legs / boots */}
+        <path d="M33 76 L31 88" stroke="#7A1F1F" strokeWidth="9" strokeLinecap="round" />
+        <path d="M47 76 L50 88" stroke="#7A1F1F" strokeWidth="9" strokeLinecap="round" />
+        <ellipse cx="29" cy="90" rx="7" ry="4" fill="#222" />
+        <ellipse cx="53" cy="90" rx="7" ry="4" fill="#222" />
+        {/* body */}
+        <rect x="22" y="40" width="36" height="40" rx="14" fill="#D92323" />
+        <rect x="37" y="40" width="6" height="40" fill="#fff" />
+        <rect x="22" y="60" width="36" height="7" fill="#222" />
+        <rect x="36" y="60" width="8" height="7" fill="none" stroke="#FBBF24" strokeWidth="2" />
+        {/* beard + face */}
+        <path d="M24 26 C24 44 32 50 40 50 C48 50 56 44 56 26 C48 32 32 32 24 26 Z" fill="#fff" />
+        <circle cx="40" cy="24" r="13" fill="#F2C49B" />
+        <circle cx="35" cy="23" r="1.8" fill="#222" />
+        <circle cx="45" cy="23" r="1.8" fill="#222" />
+        <circle cx="40" cy="28" r="2.4" fill="#E58E7A" />
+        <path d="M27 30 C30 40 36 44 40 44 C44 44 50 40 53 30 C46 35 34 35 27 30 Z" fill="#fff" />
+        {/* hat */}
+        <path d="M26 16 C30 4 44 0 54 4 C48 8 50 13 55 16 C45 12 35 12 26 16 Z" fill="#D92323" />
+        <circle cx="55" cy="17" r="4.5" fill="#fff" />
+        <rect x="25" y="13" width="30" height="7" rx="3.5" fill="#fff" />
+      </svg>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const cur = useCurrency();
   const [data, setData] = useState<DashData | null>(null);
@@ -105,7 +144,13 @@ export default function DashboardPage() {
   const todayDate = todayBusinessDate();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-2">
+    <div className="relative mx-auto max-w-7xl space-y-2">
+      {isChristmasSeason() && (
+        <>
+          <div aria-hidden className="christmas-snow christmas-snow-dashboard pointer-events-none fixed inset-0 z-[5]" />
+          <ChristmasSanta />
+        </>
+      )}
       <CityPrompt />
       <PageHeader
         title={<>Dashboard</>}
@@ -124,7 +169,7 @@ export default function DashboardPage() {
         <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#2E9E63] via-[#3FAE72] to-[#C4554D] px-3 py-2 text-white dark:from-[#1E5C3D] dark:via-[#256B47] dark:to-[#7A3A36]">
           <div aria-hidden className="christmas-snow absolute inset-0 opacity-70" />
           <div className="relative flex min-w-0 items-center gap-2.5">
-            <span className="shrink-0 rounded-lg bg-white p-0.5">
+            <span className="flex aspect-square shrink-0 items-center justify-center rounded-lg bg-white p-0.5 leading-none">
               <MaharLogo size={30} alt="" />
             </span>
             <div className="min-w-0">

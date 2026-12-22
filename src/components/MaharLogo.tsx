@@ -23,9 +23,21 @@ function SantaHat({ size }: { size: number }) {
 
 export function MaharLogo({ size, className, alt = "Mahar POS", festive = true }: { size: number; className?: string; alt?: string; festive?: boolean }) {
   return (
-    <span className={`relative inline-flex shrink-0 items-center justify-center overflow-visible ${className ?? ""}`} style={{ width: size, height: size }}>
-      <span className="absolute inset-0 overflow-hidden rounded-[inherit]">
-        <Image src={MAHAR_LOGO_SRC} alt={alt} width={size} height={size} loading="eager" unoptimized className="scale-[1.8] object-contain" />
+    <span
+      className={`relative inline-flex aspect-square shrink-0 items-center justify-center overflow-visible leading-none ${className ?? ""}`}
+      style={{ width: size, height: size, minWidth: size, minHeight: size, maxWidth: size, maxHeight: size }}
+    >
+      <span className="absolute inset-0 aspect-square overflow-hidden rounded-[inherit]">
+        <Image
+          src={MAHAR_LOGO_SRC}
+          alt={alt}
+          width={size}
+          height={size}
+          loading="eager"
+          unoptimized
+          className="block aspect-square h-full w-full origin-center scale-[1.8] object-contain"
+          style={{ width: size, height: size }}
+        />
       </span>
       {festive && isChristmasSeason() && <SantaHat size={size} />}
     </span>
