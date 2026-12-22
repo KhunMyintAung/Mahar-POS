@@ -2,11 +2,41 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, ReactNode, useMemo } from "react";
 import { Check, ChevronDown, Download, X, type LucideIcon } from "lucide-react";
-import { STATUS_COLORS } from "@/lib/format";
+import { STATUS_COLORS, fmtMoney } from "@/lib/format";
 import { playError, playSuccess } from "@/lib/sound";
 
 export function cn(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
+}
+
+/** A financial amount on one neat line: thousand separators, tabular digits,
+ *  the currency small and muted on the same line (never wrapped underneath).
+ *  `sign` forces a + / − prefix (income / expense); without it the value's own
+ *  sign shows. `tone="auto"` colours negative red and positive green; the
+ *  default inherits, for amounts whose colour the caller already sets. */
+export function Money({ value, currency, sign, tone, className }: {
+  value: string | number | bigint | null | undefined;
+  currency?: string;
+  sign?: "+" | "-";
+  tone?: "auto" | "inherit";
+  className?: string;
+}) {
+  let minor: bigint | null = null;
+  try { minor = value === null || value === undefined ? null : BigInt(value); } catch { minor = null; }
+  if (minor === null) return <span className={cn("money", className)}>-</span>;
+  const negative = sign ? sign === "-" && minor !== 0n : minor < 0n;
+  const prefix = sign ? (minor === 0n ? "" : sign) : "";
+  const shown = sign && minor < 0n ? -minor : minor;
+  return (
+    <span className={cn(
+      "money",
+      tone === "auto" && (negative ? "text-red-600 dark:text-red-400" : minor > 0n ? "text-brand-600 dark:text-brand-300" : ""),
+      className,
+    )}>
+      {prefix}{fmtMoney(shown)}
+      {currency && <>{" "}<span className="money-cur">{currency}</span></>}
+    </span>
+  );
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -51,7 +81,7 @@ export function StatCard({ label, value, sub, onClick, tone }: {
     >
       <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", bars[tone ?? "default"])} />
       <div className="text-[11px] font-semibold leading-snug text-gray-500 dark:text-zinc-400">{label}</div>
-      <div className={cn("mt-1 text-lg font-bold tabular-nums leading-tight sm:text-xl", tones[tone ?? "default"])}>{value}</div>
+      <div className={cn("mt-1 whitespace-nowrap text-lg font-bold tabular-nums leading-tight [overflow-wrap:normal] sm:text-xl", tones[tone ?? "default"])}>{value}</div>
       {sub && <div className="mt-1 text-xs leading-snug text-gray-500 dark:text-zinc-400">{sub}</div>}
     </button>
   );

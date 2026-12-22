@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
-import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, useToast } from "@/components/ui";
+import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, Money, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { PageHeader } from "@/components/PageHeader";
@@ -333,14 +333,14 @@ export default function IncomeExpensePage() {
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <div className={typeFilter === "INCOME" ? "rounded-xl ring-2 ring-brand-500" : ""}>
-          <StatCard label={otherIncomeLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.income, cur)} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing other income only" : "Not from till sales"} />
+          <StatCard label={otherIncomeLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={<Money value={totals.income} currency={cur} />} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing other income only" : "Not from till sales"} />
         </div>
         <div className={typeFilter === "EXPENSE" ? "rounded-xl ring-2 ring-red-500" : ""}>
-          <StatCard label={otherExpenseLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={fmtMoney(totals.expense, cur)} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing other expense only" : "Not the cost of goods sold"} />
+          <StatCard label={otherExpenseLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={<Money value={totals.expense} currency={cur} />} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing other expense only" : "Not the cost of goods sold"} />
         </div>
-        <StatCard label="Income − expense" value={fmtMoney((BigInt(totals.income) - BigInt(totals.expense)).toString(), cur)} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => { setTypeFilter(""); setSearchPage(1); }} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
+        <StatCard label="Income − expense" value={<Money value={(BigInt(totals.income) - BigInt(totals.expense)).toString()} currency={cur} />} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => { setTypeFilter(""); setSearchPage(1); }} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
         <div className={typeFilter === "WITHDRAW" ? "rounded-xl ring-2 ring-amber-500" : ""}>
-          <StatCard label="Withdrawals" value={fmtMoney(totals.withdraw ?? "0", cur)} tone="amber" onClick={() => pickType("WITHDRAW")} />
+          <StatCard label="Withdrawals" value={<Money value={totals.withdraw ?? "0"} currency={cur} />} tone="amber" onClick={() => pickType("WITHDRAW")} />
         </div>
       </div>
 
@@ -368,7 +368,7 @@ export default function IncomeExpensePage() {
                 <td className="px-2 py-1 text-xs">{it.date}</td>
                 <td className="px-2 py-1"><span className="inline-flex whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold dark:bg-night-800">{it.type}</span></td>
                 <td className="px-2 py-1">{it.categoryName ?? "—"}</td>
-                <td className="px-2 py-1 text-right tabular-nums line-through">{fmtMoney(it.amount)} {it.currency}</td>
+                <td className="px-2 py-1 text-right tabular-nums line-through"><Money value={it.amount} currency={it.currency} sign={it.type === "INCOME" ? "+" : "-"} /></td>
                 <td className="px-2 py-1 text-xs">
                   {it.cancelledAt ? new Date(it.cancelledAt).toLocaleString() : "—"}
                   {it.cancelledBy && <div className="font-semibold text-gray-700 dark:text-zinc-200">{it.cancelledBy}</div>}
@@ -406,7 +406,7 @@ export default function IncomeExpensePage() {
                   : it.description ?? (it.supplierName ? "" : "—")}
               </td>
               <td className={`px-2 py-1 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-brand-600 dark:text-brand-300" : "text-red-600 dark:text-red-400"}`}>
-                {it.type === "INCOME" ? "+" : "-"}{fmtMoney(it.amount)} {it.currency}
+                <Money value={it.amount} currency={it.currency} sign={it.type === "INCOME" ? "+" : "-"} />
               </td>
               <td className="px-2 py-1">
                 {it.status === "COMPLETED" && canCancel && (

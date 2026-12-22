@@ -549,6 +549,49 @@ span.rounded-full {
    for a figure outside a table. */
 :where(.rtable, .grid-table) :where(th, td), .num { font-variant-numeric: tabular-nums; }
 
+/* Financial amounts stay neat on one line: right-aligned, digits tabular, the
+   currency small and muted beside them — never wrapped under the figure and
+   never clipped on the left by a narrow column. Other columns shrink or wrap
+   around the amount instead (the table still fits / scrolls as before). */
+.money {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.money-cur {
+  margin-left: 0.12em;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+}
+.rtable tbody > tr > td.text-right,
+.grid-table tbody > tr > td.text-right,
+.admin-table tbody > tr > td.text-right,
+.rtable thead th.text-right,
+.grid-table thead th.text-right,
+.admin-table thead th.text-right {
+  text-align: right;
+  white-space: nowrap;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-variant-numeric: tabular-nums;
+}
+.rtable tbody > tr > td.text-right :is(div, span, p, b),
+.grid-table tbody > tr > td.text-right :is(div, span, p, b),
+.admin-table tbody > tr > td.text-right :is(div, span, p, b) {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 /* Burmese: letter-spacing and all-caps styling break stacked marks apart, and
    headings need room above/below the line for those marks. */
 html[lang="my"] :where(.uppercase, .tracking-wide, .tracking-wider, .tracking-widest) {
