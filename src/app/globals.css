@@ -558,25 +558,24 @@ html[lang="my"] :where(h1, h2, h3) { line-height: 1.4; }
 
 /* Temporary Christmas theme (src/lib/christmas.ts) — light CSS snow on the login page. */
 @keyframes christmas-snow-fall {
-  from { background-position: 0 -120px, 40px -80px, 90px -160px; }
-  to { background-position: 30px 480px, -10px 420px, 120px 520px; }
+  from { background-position: 0 -140px, 40px -90px, 90px -180px, 20px -60px; }
+  to { background-position: 40px 560px, -20px 510px, 130px 620px, 70px 460px; }
 }
+/* Flakes are blue-grey with a white core so they stay visible on the light
+   login/dashboard backgrounds (pure white snow disappeared there). */
 .christmas-snow {
   pointer-events: none;
   background-image:
-    radial-gradient(circle, rgba(255,255,255,.95) 1.6px, transparent 2.2px),
-    radial-gradient(circle, rgba(255,255,255,.7) 1.2px, transparent 1.8px),
-    radial-gradient(circle, rgba(255,255,255,.55) 2px, transparent 2.6px);
-  background-size: 140px 140px, 110px 110px, 190px 190px;
-  animation: christmas-snow-fall 14s linear infinite;
+    radial-gradient(circle, rgba(255,255,255,.98) 2px, rgba(110,160,195,.55) 2.8px, transparent 3.6px),
+    radial-gradient(circle, rgba(140,185,215,.9) 1.8px, transparent 2.8px),
+    radial-gradient(circle, rgba(255,255,255,.95) 2.6px, rgba(110,160,195,.45) 3.4px, transparent 4.2px),
+    radial-gradient(circle, rgba(165,205,230,.85) 1.4px, transparent 2.4px);
+  background-size: 130px 130px, 95px 95px, 175px 175px, 70px 70px;
+  animation: christmas-snow-fall 10s linear infinite;
 }
-/* Dashboard snow: soft blue-grey flakes so they show on the light page too. */
+/* Dashboard snow sits above the cards (z-index in the page) at full strength. */
 .christmas-snow-dashboard {
-  opacity: .55;
-  background-image:
-    radial-gradient(circle, rgba(125,170,200,.75) 1.6px, transparent 2.2px),
-    radial-gradient(circle, rgba(255,255,255,.95) 1.4px, transparent 2px),
-    radial-gradient(circle, rgba(150,190,215,.6) 2px, transparent 2.6px);
+  opacity: .9;
 }
 /* Santa slides in from the right, dances a few seconds, slides out; ~25s cycle. */
 @keyframes christmas-santa-cycle {

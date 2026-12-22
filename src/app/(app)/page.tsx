@@ -147,7 +147,7 @@ export default function DashboardPage() {
     <div className="relative mx-auto max-w-7xl space-y-2">
       {isChristmasSeason() && (
         <>
-          <div aria-hidden className="christmas-snow christmas-snow-dashboard pointer-events-none fixed inset-0 z-[5]" />
+          <div aria-hidden className="christmas-snow christmas-snow-dashboard pointer-events-none fixed inset-0 z-[35]" />
           <ChristmasSanta />
         </>
       )}
