@@ -364,16 +364,16 @@ export default function IncomeExpensePage() {
           <Table headers={["Txn", "Date", "Type", "Category", "Amount", "Cancelled", "Reason"]} rightAlign={[4]}>
             {shownCancelled.map((it) => (
               <tr key={it.id} className="text-gray-500 dark:text-zinc-400">
-                <td className="px-2.5 py-1.5 text-xs">{it.txnNo}</td>
-                <td className="px-2.5 py-1.5 text-xs">{it.date}</td>
-                <td className="px-2.5 py-1.5"><span className="inline-flex whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold dark:bg-night-800">{it.type}</span></td>
-                <td className="px-2.5 py-1.5">{it.categoryName ?? "—"}</td>
-                <td className="px-2.5 py-1.5 text-right tabular-nums line-through">{fmtMoney(it.amount)} {it.currency}</td>
-                <td className="px-2.5 py-1.5 text-xs">
+                <td className="px-2 py-1 text-xs">{it.txnNo}</td>
+                <td className="px-2 py-1 text-xs">{it.date}</td>
+                <td className="px-2 py-1"><span className="inline-flex whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold dark:bg-night-800">{it.type}</span></td>
+                <td className="px-2 py-1">{it.categoryName ?? "—"}</td>
+                <td className="px-2 py-1 text-right tabular-nums line-through">{fmtMoney(it.amount)} {it.currency}</td>
+                <td className="px-2 py-1 text-xs">
                   {it.cancelledAt ? new Date(it.cancelledAt).toLocaleString() : "—"}
                   {it.cancelledBy && <div className="font-semibold text-gray-700 dark:text-zinc-200">{it.cancelledBy}</div>}
                 </td>
-                <td className="px-2.5 py-1.5 text-xs">{it.cancelReason ?? "—"}</td>
+                <td className="px-2 py-1 text-xs">{it.cancelReason ?? "—"}</td>
               </tr>
             ))}
           </Table>
@@ -392,23 +392,23 @@ export default function IncomeExpensePage() {
         <Table headers={["Txn", "Date", "Type", "Category", "Description", "Amount", ""]} rightAlign={[5]}>
           {shownItems.map((it) => (
             <tr key={it.id}>
-              <td className="px-2.5 py-1.5 text-xs">{it.txnNo}</td>
-              <td className="px-2.5 py-1.5 text-xs">{it.date}</td>
-              <td className="px-2.5 py-1.5">
+              <td className="px-2 py-1 text-xs">{it.txnNo}</td>
+              <td className="px-2 py-1 text-xs">{it.date}</td>
+              <td className="px-2 py-1">
                 <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${it.type === "INCOME" ? "bg-brand-100 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300"}`}>{it.type}</span>
               </td>
-              <td className="px-2.5 py-1.5">{it.categoryName ?? "—"}</td>
-              <td className="px-2.5 py-1.5 text-xs">
+              <td className="px-2 py-1">{it.categoryName ?? "—"}</td>
+              <td className="px-2 py-1 text-xs">
                 {it.supplierName && <span className="font-semibold text-gray-700 dark:text-zinc-200">{it.supplierName}</span>}
                 {it.supplierName && it.description && " · "}
                 {(it.purchaseId || it.fromPurchaseId) && hasPerm("purchase.view")
                   ? <button type="button" className="text-left text-brand-600 dark:text-brand-300 hover:underline" onClick={() => setVoucherFor((it.purchaseId || it.fromPurchaseId)!)}>{it.description ?? "Purchase voucher"}</button>
                   : it.description ?? (it.supplierName ? "" : "—")}
               </td>
-              <td className={`px-2.5 py-1.5 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-brand-600 dark:text-brand-300" : "text-red-600 dark:text-red-400"}`}>
+              <td className={`px-2 py-1 text-right font-medium tabular-nums ${it.type === "INCOME" ? "text-brand-600 dark:text-brand-300" : "text-red-600 dark:text-red-400"}`}>
                 {it.type === "INCOME" ? "+" : "-"}{fmtMoney(it.amount)} {it.currency}
               </td>
-              <td className="px-2.5 py-1.5">
+              <td className="px-2 py-1">
                 {it.status === "COMPLETED" && canCancel && (
                   <Button size="sm" variant="ghost" onClick={() => setReverseId(it.id)}>Cancel entry</Button>
                 )}

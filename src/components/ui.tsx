@@ -343,11 +343,11 @@ export function Table({ headers, children, rightAlign, csv, grid, dense }: {
   return (
     <div className="min-w-0">
     <div className={cn(!grid && "rtable-wrap", "max-w-full overscroll-x-contain overflow-x-auto rounded-xl border border-gray-200/80 bg-white dark:border-night-750 dark:bg-night-850")}>
-      <table ref={ref} className={cn(grid ? "grid-table whitespace-nowrap" : "rtable", dense ? "text-xs" : "text-sm", "w-full", actions && "has-actions")}>
+      <table ref={ref} className={cn(grid ? "grid-table whitespace-nowrap" : "rtable", dense ? "text-xs" : "text-[13px] leading-[1.35]", "w-full", actions && "has-actions")}>
         <thead>
           <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-750 dark:bg-night-900 dark:text-zinc-400">
             {headers.map((h, i) => (
-              <th key={h + i} className={cn(dense ? "px-1.5 py-1 text-[10px]" : "px-3 py-2", "font-semibold leading-tight", rightAlign?.includes(i) && "text-right")}>{h}</th>
+              <th key={h + i} className={cn(dense ? "px-1.5 py-1 text-[10px]" : "px-2 py-1.5 text-[11px]", "font-semibold leading-tight", rightAlign?.includes(i) && "text-right")}>{h}</th>
             ))}
           </tr>
         </thead>
