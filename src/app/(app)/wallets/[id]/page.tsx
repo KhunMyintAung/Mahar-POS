@@ -63,7 +63,13 @@ export default function WalletLedgerPage({ params }: { params: Promise<{ id: str
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
-  useEffect(() => { setPage(1); }, [pageSize]);
+  // A new page size starts again at page 1 (adjusted during render, not in an effect,
+  // so the ledger fetch below only ever runs for the reset page).
+  const [prevPageSize, setPrevPageSize] = useState(pageSize);
+  if (prevPageSize !== pageSize) {
+    setPrevPageSize(pageSize);
+    setPage(1);
+  }
   const [voidEntry, setVoidEntry] = useState<Entry | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [busy, setBusy] = useState(false);

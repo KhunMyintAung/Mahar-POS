@@ -75,7 +75,7 @@ export const TH_PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^Time zone: (.+)$/, (tz) => `เขตเวลา: ${tz}`],
   [/^bal (.+)$/, (a) => `คงเหลือ ${a}`],
   [/^Sign out \((.+)\)$/, (who) => `ออกจากระบบ (${who})`],
-  [/^This wallet still holds (.+)\. Transfer or adjust it to zero first, so the money is not simply hidden\.$/, (a) => `กระเป๋านี้ยังมีเงิน ${a} โอนออกหรือปรับยอดเป็นศูนย์ก่อน เพื่อไม่ให้เงินหายไปจากบัญชี`],
+  [/^This wallet still holds (.+)\. Transfer or adjust it to zero first, so the money is not simply hidden\.$/, (a) => `กระเป๋าเงินนี้ยังมีเงิน ${a} โอนออกหรือปรับยอดเป็นศูนย์ก่อน เพื่อไม่ให้เงินหายไปจากบัญชี`],
   [/^Remove (.+)\? It will stop appearing when you record income or expense\. Entries already filed under it are not changed\.$/, (name) => `นำ ${name} ออกหรือไม่? จะไม่แสดงเมื่อบันทึกรายรับรายจ่าย รายการที่บันทึกไว้แล้วจะไม่เปลี่ยน`],
   [/^Add (.+) paid for (.+) float \((.+)\) to expense as Daily Bill Expense\?$/, (a, biller, txn) => `เพิ่ม ${a} ที่จ่ายซื้อยอดเติมเงิน ${biller} (${txn}) เป็นรายจ่ายค่าบิลรายวันหรือไม่?`],
   [/^Sub-category under (.+)$/, (name) => `หมวดย่อยภายใต้ ${name}`],

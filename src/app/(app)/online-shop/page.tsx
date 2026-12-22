@@ -151,7 +151,6 @@ export default function OnlineShopPage() {
   const [counts, setCounts] = useState<ShopCounts>({ newOrders: null, totalOrders: null, visibleProducts: null, totalProducts: null });
 
   const loadSettings = useCallback(() => {
-    setCfgError("");
     api<ShopSettings>("/api/v1/online-shop/settings")
       .then((c) => { setSaved(c); setCfg(c.slug ? c : { ...c, slug: c.suggestedSlug }); })
       // Toast မပြပါ — အော်ဒါသာ ကြည့်ခွင့်ရှိသူ (item.view မရှိ) အတွက် အနှောင့်အယှက် မဖြစ်စေရန်။
@@ -159,6 +158,13 @@ export default function OnlineShopPage() {
       .catch((e) => { setCfgError(e instanceof Error ? e.message : "ဖတ်၍ မရပါ"); });
   }, []);
   useEffect(loadSettings, [loadSettings]);
+  // Retrying clears the error first, so the settings tab shows the spinner while it
+  // loads again. (The first load needs no clearing: the error starts empty, and
+  // clearing it inside loadSettings would be a synchronous setState in the effect.)
+  const retrySettings = useCallback(() => {
+    setCfgError("");
+    loadSettings();
+  }, [loadSettings]);
 
   // Tab အရေအတွက်များ: အစတွင် တစ်ခါ ဖတ်ပြီး၊ tab ထဲတွင် ပြောင်းတိုင်း tab က ပြန်ပြောသည်။
   // ခွင့်ပြုချက် မရှိသော ဘက်ကို တိတ်တိတ် ကျော်သည် (အရေအတွက် မပြရုံသာ)။
@@ -209,7 +215,7 @@ export default function OnlineShopPage() {
         cfg && saved
           ? <SettingsTab cfg={cfg} setCfg={setCfg} saved={saved} setSaved={setSaved} dirty={dirty} onGoProducts={() => setTab("products")} />
           : cfgError
-            ? <Empty message={`ဆိုင် ဆက်တင် ဖတ်၍ မရပါ — ${cfgError}`} actionLabel="ထပ်စမ်းမည်" onAction={loadSettings} />
+            ? <Empty message={`ဆိုင် ဆက်တင် ဖတ်၍ မရပါ — ${cfgError}`} actionLabel="ထပ်စမ်းမည်" onAction={retrySettings} />
             : <Spinner />
       )}
     </div>

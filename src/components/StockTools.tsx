@@ -152,7 +152,6 @@ export function StockAdjustModal({ target: adjustTarget, onClose, onDone }: { ta
   // Without item.manage (a Service Tech) a part only leaves for a repair; the server holds
   // the same line.
   const repairOnly = !hasPerm("item.manage");
-  const repairs = featureEnabled("repair");
   const [adjustBranchId, setAdjustBranchId] = useState(() => defaultBranchId || branches[0]?.id || "");
   const current = adjustTarget?.byBranch.find((level) => level.branchId === adjustBranchId)?.quantity ?? 0;
   const [newQty, setNewQty] = useState(() => String(current));

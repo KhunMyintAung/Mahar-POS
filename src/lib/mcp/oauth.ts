@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { MCP_ALL_SCOPES, MCP_SCOPES, type McpAnyScope, type McpScope } from "./types";
+import { MCP_ALL_SCOPES, type McpAnyScope } from "./types";
 
 /**
  * OAuth 2.1 authorization-server helpers for the MCP endpoint (/api/mcp).

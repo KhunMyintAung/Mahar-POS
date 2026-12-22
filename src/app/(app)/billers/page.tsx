@@ -119,7 +119,14 @@ export default function BillersPage() {
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
-  useEffect(() => { setAuditPage(1); }, [auditFrom, auditTo, auditKind, auditQ, filter, auditPageSize]);
+  // A new audit filter starts again at page 1 (adjusted during render, not in an effect,
+  // so the fetch below only ever runs for the reset page).
+  const auditResetKey = JSON.stringify([auditFrom, auditTo, auditKind, auditQ, filter, auditPageSize]);
+  const [prevAuditResetKey, setPrevAuditResetKey] = useState(auditResetKey);
+  if (prevAuditResetKey !== auditResetKey) {
+    setPrevAuditResetKey(auditResetKey);
+    setAuditPage(1);
+  }
   useEffect(() => {
     const params = new URLSearchParams({ from: auditFrom, to: auditTo, page: String(auditPage), pageSize: String(auditPageSize) });
     if (filter) params.set("billerId", filter);

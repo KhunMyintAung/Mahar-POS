@@ -230,7 +230,15 @@ export default function PosPage() {
       : entry));
   const setCart = cartSetter("lines");
   const setDiscount = cartSetter("discount");
-  const setWalletId = cartSetter("walletId");
+  // The wallet setter is a dependency of the data load below, so it keeps one stable
+  // identity (a fresh cartSetter every render would refetch on every render). It writes
+  // to whichever cart is active when it is called, tracked through a ref.
+  const activeCartIdRef = useRef(activeCart.id);
+  useEffect(() => { activeCartIdRef.current = activeCart.id; }, [activeCart.id]);
+  const setWalletId = useCallback<Dispatch<SetStateAction<string>>>((value) =>
+    setCarts((current) => current.map((entry) => entry.id === activeCartIdRef.current
+      ? { ...entry, walletId: typeof value === "function" ? (value as (prev: string) => string)(entry.walletId) : value }
+      : entry)), []);
   const setSplitOn = cartSetter("splitOn");
   const setWallet2Id = cartSetter("wallet2Id");
   const setSplitAmount = cartSetter("splitAmount");
@@ -298,7 +306,7 @@ export default function PosPage() {
     api<{ settings: Record<string, unknown> }>(`/api/v1/settings?key=${TAX_SETTINGS_KEY}`)
       .then((data) => setTaxSettings(parseTaxSettings(data.settings[TAX_SETTINGS_KEY])))
       .catch(() => {});
-  }, [push, defaultBranchId, cur]);
+  }, [push, defaultBranchId, cur, setWalletId]);
 
   useEffect(load, [load]);
 

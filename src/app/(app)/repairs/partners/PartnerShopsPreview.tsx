@@ -148,7 +148,13 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
-  useEffect(() => { setPage(1); }, [filter, shop, query, partnerView, pageSize]);
+  // A new filter starts again at page 1 (adjusted during render, not in an effect).
+  const pageResetKey = JSON.stringify([filter, shop, query, partnerView, pageSize]);
+  const [prevPageResetKey, setPrevPageResetKey] = useState(pageResetKey);
+  if (prevPageResetKey !== pageResetKey) {
+    setPrevPageResetKey(pageResetKey);
+    setPage(1);
+  }
   const [jobs, setJobs] = useState<Job[]>([]);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [posApproval, setPosApproval] = useState<{ job: Job; method: Exclude<ApprovalMethod, "PARTNER">; contact: string; note: string; techId: string } | null>(null);

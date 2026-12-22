@@ -1,14 +1,13 @@
-# Mahar Mini POS
+# Mahar POS
 
-**အခမဲ့အသုံးပြုနိုင်သော Multi-tenant Mini Mart POS နှင့် ဆိုင်စာရင်းစနစ်**
+**Multi-tenant Cloud POS နှင့် ဆိုင်စာရင်းစနစ် — Free / Basic Plan / Fully Access**
 
-Mahar Mini POS သည် Mini Mart၊ ဖုန်းဆိုင်နှင့် အသေးစားလုပ်ငန်းများအတွက်
+Mahar POS သည် Mini Mart၊ ဖုန်းဆိုင်နှင့် အသေးစားလုပ်ငန်းများအတွက်
 အရောင်း POS၊ ကုန်ပစ္စည်း Stock၊ ငွေစာရင်းနှင့် အကြွေးစာရင်းများကို
-တစ်နေရာတည်းမှာ မှတ်သားနိုင်တဲ့ Web App ဖြစ်ပါတယ်။ လူတိုင်းအခမဲ့ Register
-လုပ်နိုင်ပြီး Account တစ်ခုချင်းစီ၏ Data ကို PostgreSQL Database တွင်
+တစ်နေရာတည်းမှာ မှတ်သားနိုင်တဲ့ Web App ဖြစ်ပါတယ်။ လူတိုင်း Register လုပ်နိုင်ပြီး အခြေခံ Free၊ Basic Plan တစ်လ ၁၅,၀၀၀ ကျပ် (ရက် ၆၀ စမ်းသုံး)၊ Fully Access တစ်လ ၅၀,၀၀၀ ကျပ် ဖြစ်ပြီး Account တစ်ခုချင်းစီ၏ Data ကို PostgreSQL Database တွင်
 သီးသန့်ခွဲထားပါတယ်။
 
-English: Mahar Mini POS is a free multi-tenant point-of-sale and business-record
+English: Mahar POS is a multi-tenant point-of-sale and business-record
 web application for small shops. Every registered business has an isolated
 PostgreSQL workspace.
 

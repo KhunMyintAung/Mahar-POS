@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { ZodError } from "zod";
 import {
   effectiveFineScopes,
-  hasScope,
   hasToolScope,
   McpToolError,
   type McpContext,
