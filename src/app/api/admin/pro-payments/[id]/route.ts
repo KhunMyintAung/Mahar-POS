@@ -13,9 +13,9 @@ const todayYangon = () => new Date().toLocaleDateString("en-CA", { timeZone: "As
 
 export const dynamic = "force-dynamic";
 
-/** The operator reviews a Pro payment. "approve" extends the shop's Pro by the payment's months
- *  (from whichever is later — now or its current end) and turns Pro on; "reject" records a reason;
- *  "void" undoes a mistaken approval, putting the shop's Pro back to the date it had before.
+/** The operator reviews a Basic Plan payment. "approve" extends the shop's Basic Plan by the payment's months
+ *  (from whichever is later — now or its current end) and turns Basic Plan on; "reject" records a reason;
+ *  "void" undoes a mistaken approval, putting the shop's Basic Plan back to the date it had before.
  *  approve/reject act only on a waiting payment; void acts only on an approved one. Admin only. */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   if (!(await isAdminRequest())) return NextResponse.json({ ok: false, error: "Not allowed" }, { status: 403 });
@@ -36,12 +36,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const now = new Date();
   const businessId = payment.business.id;
 
-  // Undo a mistaken approval: put the shop's Pro back to the date kept when it was approved.
+  // Undo a mistaken approval: put the shop's Basic Plan back to the date kept when it was approved.
   if (action === "void") {
     if (payment.status !== "APPROVED") {
       return NextResponse.json({ ok: false, error: "Only an approved payment can be voided" }, { status: 409 });
     }
-    const restored = payment.revertProUntil ?? now; // no stored date (older row) → end Pro now
+    const restored = payment.revertProUntil ?? now; // no stored date (older row) → end Basic Plan now
     await prisma.$transaction(async (tx) => {
       // The date and the level the shop had before the approval, both put back.
       await tx.business.update({ where: { id: businessId }, data: { proUntil: restored, proTier: payment.revertProTier } });
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       await audit(tx, { businessId, action: "UPDATE", module: "admin", resourceType: "ProPayment", resourceId: id, after: { status: "VOIDED", note, proUntil: restored.toISOString(), by: "admin portal" } });
     });
     notifyAuditFeed(businessId,
-      `A Pro payment was reversed${note ? ` — ${note}` : ""}. Please contact the shop that gave you Mahar POS if this is unexpected.`,
+      `A Basic Plan payment was reversed${note ? ` — ${note}` : ""}. Please contact the shop that gave you Mahar POS if this is unexpected.`,
       undefined, undefined, { url: "/settings?upgrade=1", perm: "settings.manage" });
     return NextResponse.json({ ok: true, data: { id, status: "VOIDED", proUntil: restored } });
   }
@@ -66,12 +66,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       await audit(tx, { businessId, action: "UPDATE", module: "admin", resourceType: "ProPayment", resourceId: id, after: { status: "REJECTED", note, by: "admin portal" } });
     });
     notifyAuditFeed(businessId,
-      `Pro payment could not be confirmed${note ? ` — ${note}` : ""}. Please check and submit again.`,
+      `Basic Plan payment could not be confirmed${note ? ` — ${note}` : ""}. Please check and submit again.`,
       undefined, undefined, { url: "/settings?upgrade=1", perm: "settings.manage" });
     return NextResponse.json({ ok: true, data: { id, status: "REJECTED" } });
   }
 
-  // approve — keep the Pro end date it had, so a later void can put it back exactly.
+  // approve — keep the Basic Plan end date it had, so a later void can put it back exactly.
   const proUntil = extendProUntil(payment.business.proUntil, payment.months, now);
   await prisma.$transaction(async (tx) => {
     await tx.business.update({ where: { id: businessId }, data: { proUntil, proTier: payment.tier } });
@@ -84,12 +84,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       amount: Math.round(payment.amountMinor / 100),
       method: payment.method === "PROMPAY" ? "PromptPay" : "KBZ Pay",
       date: todayYangon(),
-      note: `${payment.tier === "FULL" ? "Fully Access" : "Pro"}, ${payment.months} month${payment.months === 1 ? "" : "s"}${payment.method === "PROMPAY" && payment.amountThb != null ? ` (${payment.amountThb} THB)` : ""}`,
+      note: `${payment.tier === "FULL" ? "Fully Access" : "Basic Plan"}, ${payment.months} month${payment.months === 1 ? "" : "s"}${payment.method === "PROMPAY" && payment.amountThb != null ? ` (${payment.amountThb} THB)` : ""}`,
     });
     await audit(tx, { businessId, action: "UPDATE", module: "admin", resourceType: "ProPayment", resourceId: id, after: { status: "APPROVED", tier: payment.tier, months: payment.months, proUntil: proUntil.toISOString(), by: "admin portal" } });
   });
   notifyAuditFeed(businessId,
-    `${payment.tier === "FULL" ? "Fully Access" : "Pro"} is on — ${payment.months} month${payment.months === 1 ? "" : "s"} added. Your plan runs to ${proUntil.toLocaleDateString("en-GB")}. Thank you!`,
+    `${payment.tier === "FULL" ? "Fully Access" : "Basic Plan"} is on — ${payment.months} month${payment.months === 1 ? "" : "s"} added. Your plan runs to ${proUntil.toLocaleDateString("en-GB")}. Thank you!`,
     undefined, undefined, { url: "/settings?upgrade=1", perm: "settings.manage" });
   return NextResponse.json({ ok: true, data: { id, status: "APPROVED", proUntil } });
 }

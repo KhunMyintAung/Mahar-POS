@@ -20,11 +20,11 @@ export const metadata = {
   title: "ဆိုင်စာရင်း၊ ပိုက်ဆံအိတ်နှင့် ရောင်းအား — Mahar Mini POS ဆိုတာဘာလဲ",
   description:
     "ပိုက်ဆံအိတ်၊ ရောင်းအား၊ ကုန်ပစ္စည်း၊ ဝင်ငွေထွက်ငွေ၊ အကြွေး၊ ငွေလဲနှုန်း၊ ဖုန်းပြင်ဆင်ခနှင့် " +
-    "ဖုန်းဖြည့်ကဒ် — မြန်မာဆိုင်ငယ်များအတွက် စာရင်းကိုင် app။ အခြေခံ Free၊ Pro ရက် ၆၀ စမ်းသုံးပြီး တစ်လ ၁၅,၀၀၀ ကျပ်။ စာအုပ်မလို၊ ဖုန်းပေါ်မှာပဲ ပြီးပါတယ်။",
+    "ဖုန်းဖြည့်ကဒ် — မြန်မာဆိုင်ငယ်များအတွက် စာရင်းကိုင် app။ အခြေခံ Free၊ Basic Plan ရက် ၆၀ စမ်းသုံးပြီး တစ်လ ၁၅,၀၀၀ ကျပ်။ စာအုပ်မလို၊ ဖုန်းပေါ်မှာပဲ ပြီးပါတယ်။",
   alternates: { canonical: "/features" },
   openGraph: {
     title: "ဆိုင်စာရင်း၊ ပိုက်ဆံအိတ်နှင့် ရောင်းအား — Mahar Mini POS",
-    description: "မြန်မာဆိုင်ငယ်များအတွက် စာရင်းကိုင် app။ အခြေခံ Free၊ Pro တစ်လ ၁၅,၀၀၀ ကျပ်။ ပိုက်ဆံအိတ်၊ ရောင်းအား၊ ကုန်ပစ္စည်း၊ အကြွေး။",
+    description: "မြန်မာဆိုင်ငယ်များအတွက် စာရင်းကိုင် app။ အခြေခံ Free၊ Basic Plan တစ်လ ၁၅,၀၀၀ ကျပ်။ ပိုက်ဆံအိတ်၊ ရောင်းအား၊ ကုန်ပစ္စည်း၊ အကြွေး။",
     url: "/features",
   },
 };
@@ -43,10 +43,10 @@ const APP_SCHEMA = {
   description:
     "ပိုက်ဆံအိတ်၊ ရောင်းအား၊ ကုန်ပစ္စည်း၊ ဝင်ငွေထွက်ငွေ၊ အကြွေးနှင့် ငွေလဲနှုန်း — " +
     "မြန်မာဆိုင်ငယ်များအတွက် စာရင်းကိုင် app။",
-  // Free to start, with an optional Pro plan — told to Google as two offers.
+  // Free to start, with an optional Basic Plan plan — told to Google as two offers.
   offers: [
     { "@type": "Offer", name: "Free", price: "0", priceCurrency: "MMK" },
-    { "@type": "Offer", name: "Pro", price: String(PRO_PRICE_MMK), priceCurrency: "MMK", description: "Pro, per month" },
+    { "@type": "Offer", name: "Basic Plan", price: String(PRO_PRICE_MMK), priceCurrency: "MMK", description: "Basic Plan, per month" },
     { "@type": "Offer", name: "Fully Access", price: String(TIER_PRICE_MMK.FULL), priceCurrency: "MMK", description: "Fully Access, per month" },
   ],
   featureList: [
@@ -104,10 +104,10 @@ const POINTS = [
   { title: "Myanmar, English or Thai", text: "Switch language whenever you like." },
   { title: "Works like an app", text: "Install it on a phone from the browser — no store needed." },
   { title: "Many branches, one picture", text: "Keep branches apart, then see the whole business together." },
-  { title: "Free to start", text: `Create an account and begin — no card. The core stays free; Pro is ${PRICE} Ks a month after a ${TRIAL_DAYS}-day free trial.` },
+  { title: "Free to start", text: `Create an account and begin — no card. The core stays free; Basic Plan is ${PRICE} Ks a month after a ${TRIAL_DAYS}-day free trial.` },
 ];
 
-/** The two plans, for the pricing section. The Pro list names what Free does not include, so a
+/** The two plans, for the pricing section. The Basic Plan list names what Free does not include, so a
  *  shop can see exactly what the money buys. */
 const PLANS: { name: string; price: string; per: string; blurb: string; points: string[]; featured?: boolean }[] = [
   {
@@ -119,7 +119,7 @@ const PLANS: { name: string; price: string; per: string; blurb: string; points: 
       "Online shop and Telegram", "Top-up billers", "Staff and roles, audit log", "Offline mode and pop-up notifications"],
   },
   {
-    name: "Pro",
+    name: "Basic Plan",
     price: PRICE,
     per: "Ks / month",
     blurb: `Everything, after a ${TRIAL_DAYS}-day free trial.`,
@@ -133,14 +133,14 @@ const PLANS: { name: string; price: string; per: string; blurb: string; points: 
     name: "Fully Access",
     price: FULL_PRICE,
     per: "Ks / month",
-    blurb: "Pro, plus no limits and a faster answer.",
-    points: ["Everything in Pro", "Unlimited data and photo input", "Quick support"],
+    blurb: "Basic Plan, plus no limits and a faster answer.",
+    points: ["Everything in Basic Plan", "Unlimited data and photo input", "Quick support"],
   },
 ];
 
 const SAVING_NOTE = `Pay for 6 months and save ${SAVE_6} Ks; pay for a year and save ${SAVE_12} Ks. Pay by KBZ Pay in Myanmar or PromptPay in Thailand.`;
 /** Thai shops pay in baht on their own list; stated separately so each language can read it whole. */
-const THAI_NOTE = `In Thailand, pay by PromptPay in baht: Pro ${TIER_PRICE_THB.PRO} THB and Fully Access ${TIER_PRICE_THB.FULL} THB a month, saving ${TERM_SAVING_THB[6]} THB for 6 months and ${TERM_SAVING_THB[12]} THB for a year.`;
+const THAI_NOTE = `In Thailand, pay by PromptPay in baht: Basic Plan ${TIER_PRICE_THB.PRO} THB and Fully Access ${TIER_PRICE_THB.FULL} THB a month, saving ${TERM_SAVING_THB[6]} THB for 6 months and ${TERM_SAVING_THB[12]} THB for a year.`;
 
 export default function FeaturesPage() {
   return (
@@ -203,7 +203,7 @@ export default function FeaturesPage() {
 
         <section>
           <h2 className="text-xl font-bold">Pricing</h2>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Start free. Move to Pro when you want the rest — and every shop gets a {TRIAL_DAYS}-day Pro trial to try it.</p>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Start free. Move to Basic Plan when you want the rest — and every shop gets a {TRIAL_DAYS}-day Basic Plan trial to try it.</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {PLANS.map((plan) => (
               <div

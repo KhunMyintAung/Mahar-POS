@@ -10,13 +10,13 @@ import { fmtDateTime } from "@/lib/format";
 import { PRO_MONTH_OPTIONS, proTotalMMK, proTotalTHB, type ProTier } from "@/lib/plan";
 import { promptPayWithAmount } from "@/lib/promptpay";
 
-/** What Pro adds over Free. */
+/** What Basic Plan adds over Free. */
 const PRO_FEATURES = ["Detailed reports and exports"];
 
-/** What Fully Access adds on top of Pro. */
+/** What Fully Access adds on top of Basic Plan. */
 const FULL_EXTRAS = ["Unlimited data and photo input", "Quick support"];
 
-const LEVEL = { PRO: "Pro", FULL: "Fully Access" } as const;
+const LEVEL = { PRO: "Basic Plan", FULL: "Fully Access" } as const;
 
 interface Payment {
   id: string; months: number; tier: ProTier; amountMinor: number; amountThb: number | null; method: string;
@@ -36,7 +36,7 @@ type PlanInfo = NonNullable<ReturnType<typeof useAuth>["me"]>["plan"];
 /** Settings → Upgrade. Shows the shop's plan and what each level gives, then an in-app flow to pay:
  *  pick a level and length, see the operator's KBZ Pay or PromptPay account (with a QR to scan),
  *  upload the payment slip, and submit. The operator reviews it in the admin portal; approval is
- *  what turns Pro on. */
+ *  what turns Basic Plan on. */
 export function ProUpgradeCard() {
   const { me, refreshAuth } = useAuth();
   const plan = me?.plan;
@@ -59,19 +59,19 @@ export function ProUpgradeCard() {
   return (
     <div id="upgrade">
     <Card className="space-y-3 border-brand-200 dark:border-brand-900">
-      <CardTitle icon={Sparkles} title="Mahar POS Pro" />
+      <CardTitle icon={Sparkles} title="Mahar POS Basic Plan" />
 
       <div className={cn("rounded-lg px-3 py-2 text-sm", isPro
         ? "bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-200"
         : "bg-gray-50 text-gray-700 dark:bg-night-800/60 dark:text-zinc-200")}>
         {isPro
           ? `You are on ${LEVEL[plan.tier]} — ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left.`
-          : "You are on Free. Upgrade to Pro for detailed reports."}
+          : "You are on Free. Upgrade to Basic Plan for detailed reports."}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-gray-200 p-3 dark:border-night-750">
-          <div className="font-semibold">Pro</div>
+          <div className="font-semibold">Basic Plan</div>
           <div className="text-2xl font-bold">{proPrice}{" "}<span className="text-sm font-medium text-gray-500 dark:text-zinc-400">Ks / month</span></div>
           <ul className="mt-2 space-y-1 text-sm">
             {PRO_FEATURES.map((f) => (
@@ -83,7 +83,7 @@ export function ProUpgradeCard() {
           <div className="font-semibold">Fully Access</div>
           <div className="text-2xl font-bold">{fullPrice}{" "}<span className="text-sm font-medium text-gray-500 dark:text-zinc-400">Ks / month</span></div>
           <ul className="mt-2 space-y-1 text-sm">
-            <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600 dark:text-emerald-400" /><span>Everything in Pro</span></li>
+            <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600 dark:text-emerald-400" /><span>Everything in Basic Plan</span></li>
             {FULL_EXTRAS.map((f) => (
               <li key={f} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-green-600 dark:text-emerald-400" /><span>{f}</span></li>
             ))}
@@ -91,7 +91,7 @@ export function ProUpgradeCard() {
         </div>
       </div>
       <p className="text-xs text-gray-500 dark:text-zinc-400">{`Save ${Number(plan.termSavingMMK["6"]).toLocaleString("en-US")} Ks when you buy 6 months, or ${Number(plan.termSavingMMK["12"]).toLocaleString("en-US")} Ks for a year.`}</p>
-      <p className="text-xs text-gray-500 dark:text-zinc-400">{`Thailand (PromptPay): Pro ${plan.tierPriceTHB.PRO} THB, Fully Access ${plan.tierPriceTHB.FULL} THB a month. Save ${plan.termSavingTHB["6"]} THB for 6 months, ${plan.termSavingTHB["12"]} THB for a year.`}</p>
+      <p className="text-xs text-gray-500 dark:text-zinc-400">{`Thailand (PromptPay): Basic Plan ${plan.tierPriceTHB.PRO} THB, Fully Access ${plan.tierPriceTHB.FULL} THB a month. Save ${plan.termSavingTHB["6"]} THB for 6 months, ${plan.termSavingTHB["12"]} THB for a year.`}</p>
 
       {pending ? (
         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -100,11 +100,11 @@ export function ProUpgradeCard() {
         </div>
       ) : hasAccount ? (
         <Button onClick={() => setOpen(true)}>
-          <Sparkles size={16} className="mr-1 inline" />{isPro ? "Renew / change plan" : "Upgrade to Pro"}
+          <Sparkles size={16} className="mr-1 inline" />{isPro ? "Renew / change plan" : "Upgrade to Basic Plan"}
         </Button>
       ) : (
         <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-100">
-          Contact the shop that gave you Mahar POS to pay for Pro.
+          Contact the shop that gave you Mahar POS to pay for Basic Plan.
         </div>
       )}
 
@@ -229,7 +229,7 @@ function PayModal({ open, onClose, plan, onDone }: {
                   tier === t ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700")}>
                 <div className="font-semibold">{LEVEL[t]}</div>
                 <div className="text-lg font-bold">{monthly[t].toLocaleString("en-US")}{" "}<span className="text-xs font-medium text-gray-500 dark:text-zinc-400">{baht ? "THB / month" : "Ks / month"}</span></div>
-                <div className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{t === "PRO" ? "Every Pro feature" : "Pro + unlimited data and photo input + quick support"}</div>
+                <div className="mt-1 text-xs text-gray-500 dark:text-zinc-400">{t === "PRO" ? "Every Basic Plan feature" : "Basic Plan + unlimited data and photo input + quick support"}</div>
               </button>
             ))}
           </div>

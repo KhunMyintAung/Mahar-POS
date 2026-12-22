@@ -16,8 +16,8 @@ interface Recent {
   reviewedAt: string | null; createdAt: string; business: { name: string };
 }
 
-/** Admin → Payments. The operator reviews each shop's Pro payment: opens the slip, and approves
- *  (which extends that shop's Pro) or rejects with a reason. */
+/** Admin → Payments. The operator reviews each shop's Basic Plan payment: opens the slip, and approves
+ *  (which extends that shop's Basic Plan) or rejects with a reason. */
 export function AdminProPayments() {
   const [pending, setPending] = useState<Pending[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
@@ -68,7 +68,7 @@ export function AdminProPayments() {
   }
 
   const kyat = (minor: number) => (minor / 100).toLocaleString("en-US");
-  const levelName = (tier: string) => (tier === "FULL" ? "Fully Access" : "Pro");
+  const levelName = (tier: string) => (tier === "FULL" ? "Fully Access" : "Basic Plan");
   /** What the payer was asked to send: baht for PromptPay (with the kyat total beside it), kyat otherwise. */
   const asked = (p: { method: string; amountMinor: number; amountThb: number | null }) =>
     p.method === "PROMPAY" && p.amountThb != null ? `${p.amountThb.toLocaleString("en-US")} THB (${kyat(p.amountMinor)} Ks)` : `${kyat(p.amountMinor)} Ks`;
@@ -76,8 +76,8 @@ export function AdminProPayments() {
 
   return (
     <div className="space-y-2">
-      <AdminSection icon={Clock} pad={false} title={`စစ်ဆေးရန် Pro ငွေပေးချေမှုများ (${pending.length})`}
-        hint="Slip ကို ဖွင့်ကြည့်ပြီး မှန်မှ အတည်ပြုပါ။ အတည်ပြုလျှင် ဆိုင်၏ Pro သက်တမ်း တိုးသွားမည်။">
+      <AdminSection icon={Clock} pad={false} title={`စစ်ဆေးရန် Basic Plan ငွေပေးချေမှုများ (${pending.length})`}
+        hint="Slip ကို ဖွင့်ကြည့်ပြီး မှန်မှ အတည်ပြုပါ။ အတည်ပြုလျှင် ဆိုင်၏ Basic Plan သက်တမ်း တိုးသွားမည်။">
         {error && <p className="border-b border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-night-800 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
         {pending.length === 0 ? (
           <AdminEmpty title="စစ်ဆေးရန် မရှိပါ" hint="ငွေပေးချေမှု အသစ်များ ရောက်လာလျှင် ဒီမှာ ပေါ်ပါမည်။" />
@@ -171,7 +171,7 @@ export function AdminProPayments() {
         </>}>
         <div className="space-y-3">
           <p className="text-sm text-gray-600 dark:text-zinc-300">
-            Undoes this approval: the shop&apos;s Pro goes back to the date it had before, as if the payment had never been approved. Use this when it was approved by mistake.
+            Undoes this approval: the shop&apos;s Basic Plan goes back to the date it had before, as if the payment had never been approved. Use this when it was approved by mistake.
           </p>
           <Input label="Reason (optional)" value={voidNote} onChange={(e) => setVoidNote(e.target.value)} placeholder="e.g. approved the wrong shop" />
         </div>
@@ -181,7 +181,7 @@ export function AdminProPayments() {
         onClose={() => setApproveTarget(null)}
         onConfirm={() => approveTarget && void review(approveTarget.id, "approve")}
         title="ငွေပေးချေမှု အတည်ပြုမည်"
-        message={approveTarget ? `"${approveTarget.business.name}" ၏ ${levelName(approveTarget.tier)} ${approveTarget.months} လ (${asked(approveTarget)}) ကို အတည်ပြုမလား။ Pro သက်တမ်း ချက်ချင်း တိုးသွားမည်။ Slip မှန်ကြောင်း စစ်ပြီးမှ လုပ်ပါ။` : ""}
+        message={approveTarget ? `"${approveTarget.business.name}" ၏ ${levelName(approveTarget.tier)} ${approveTarget.months} လ (${asked(approveTarget)}) ကို အတည်ပြုမလား။ Basic Plan သက်တမ်း ချက်ချင်း တိုးသွားမည်။ Slip မှန်ကြောင်း စစ်ပြီးမှ လုပ်ပါ။` : ""}
         confirmLabel="အတည်ပြုမည်"
       />
     </div>

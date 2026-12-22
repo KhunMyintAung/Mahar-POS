@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
 import { PRO_PRICE_MMK } from "@/lib/plan";
 import { cn } from "@/components/ui";
 
-/** What Pro adds over Free, in a few words for the banner. */
+/** What Basic Plan adds over Free, in a few words for the banner. */
 const PRO_LINE = "Detailed reports and exports";
 
 /** A gentle reminder at the top of the app: on Free, invite an upgrade; while the Pro trial is
@@ -31,8 +31,8 @@ export function PlanBanner({ plan }: { plan?: { plan: "FREE" | "PRO"; proUntil: 
       <Sparkles size={16} className="shrink-0" />
       <span className="font-medium">
         {free
-          ? `You're on Free. Upgrade to Pro — ${price} Ks/month`
-          : `Pro ends in ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} — ${price} Ks/month to keep it`}
+          ? `You're on Free. Upgrade to Basic Plan — ${price} Ks/month`
+          : `Basic Plan ends in ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} — ${price} Ks/month to keep it`}
       </span>
       <span className="text-xs opacity-80">{PRO_LINE}</span>
       <span className="ml-auto whitespace-nowrap font-semibold underline">Upgrade</span>

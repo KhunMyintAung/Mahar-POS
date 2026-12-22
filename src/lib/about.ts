@@ -22,7 +22,7 @@ export const DEFAULT_ABOUT: AboutContent = {
   appName: "Mahar Mini POS",
   version: "1.0.0",
   description:
-    "Mahar Mini POS is cloud software for phone shops, repair shops, and small businesses. Each shop keeps sales, stock, wallets, and reports in its own private workspace. The basic tools are Free; Pro is 15,000 Ks/month after a 60-day trial and Fully Access is 50,000 Ks/month.",
+    "Mahar Mini POS is cloud software for phone shops, repair shops, and small businesses. Each shop keeps sales, stock, wallets, and reports in its own private workspace. The basic tools are Free; Basic Plan is 15,000 Ks/month after a 60-day trial and Fully Access is 50,000 Ks/month.",
   // 09 778 394 052 is the primary telephone on https://maharshwe.shop (09 799 519 545 is also
   // published there). No Viber community is published, so this opens a chat to that number.
   viber: "09 778 394 052",

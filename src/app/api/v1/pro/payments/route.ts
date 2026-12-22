@@ -7,7 +7,7 @@ import { PRO_MONTH_OPTIONS, proTotalMMK, proTotalTHB } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
 
-/** The shop's own Pro payment requests, newest first, so the upgrade screen can show whether
+/** The shop's own Basic Plan payment requests, newest first, so the upgrade screen can show whether
  *  one is under review and the outcome of past ones. */
 export const GET = withAuth(null, async ({ user }) => {
   const payments = await prisma.proPayment.findMany({
@@ -29,9 +29,9 @@ const schema = z.object({
   slipUrl: z.string().startsWith("data:image/", "Upload a screenshot of your payment").max(900_000, "That image is too large"),
 });
 
-/** A shop submits a Pro payment: it has paid the operator and uploads the slip. The amount is set
+/** A shop submits a Basic Plan payment: it has paid the operator and uploads the slip. The amount is set
  *  here from the price list, not trusted from the client. It stays PENDING until the operator
- *  approves it in the admin portal, which is what actually turns Pro on. */
+ *  approves it in the admin portal, which is what actually turns Basic Plan on. */
 export const POST = withAuth("settings.manage", async ({ req, user }) => {
   const body = await parseBody(req, schema);
 
@@ -59,7 +59,7 @@ export const POST = withAuth("settings.manage", async ({ req, user }) => {
 
   // Let the shop's managers see it was received (the operator reviews it in the portal).
   notifyAuditFeed(user.businessId,
-    `Pro payment submitted — ${body.tier === "FULL" ? "Fully Access" : "Pro"}, ${body.months} month${body.months === 1 ? "" : "s"}, ${amountThb != null ? `${amountThb} THB` : `${totalMMK} Ks`}. Waiting for the operator to check it.`,
+    `Basic Plan payment submitted — ${body.tier === "FULL" ? "Fully Access" : "Basic Plan"}, ${body.months} month${body.months === 1 ? "" : "s"}, ${amountThb != null ? `${amountThb} THB` : `${totalMMK} Ks`}. Waiting for the operator to check it.`,
     undefined, user.id, { url: "/settings?upgrade=1", perm: "settings.manage" });
 
   return json({ id: payment.id, status: payment.status }, { status: 201 });

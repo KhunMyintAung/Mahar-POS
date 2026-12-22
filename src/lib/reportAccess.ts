@@ -15,7 +15,7 @@ export function withReportAccess(permission: Permission, handler: Parameters<typ
     const business = await prisma.business.findUnique({
       where: { id: context.user.businessId }, select: { proUntil: true },
     });
-    if (!isPro(business?.proUntil)) throw new ApiError(403, "Reports require Pro");
+    if (!isPro(business?.proUntil)) throw new ApiError(403, "Reports require Basic Plan");
     return handler(context);
   });
 }

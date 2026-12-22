@@ -74,7 +74,7 @@ export function AdminShops() {
     }
   }
 
-  // The date Pro would run to after adding these months (same rule as the server).
+  // The date Basic Plan would run to after adding these months (same rule as the server).
   const resultingProUntil = (shop: Shop, months: number) => extendProUntil(shop.proUntil, months);
 
   const needle = q.trim().toLowerCase();
@@ -90,8 +90,8 @@ export function AdminShops() {
       compact
       label="လုပ်ဆောင်ချက်"
       options={[
-        { value: "extend1", label: "Pro +1 လ တိုးမည်", disabled: busy },
-        { value: "extend12", label: "Pro +1 နှစ် တိုးမည်", disabled: busy },
+        { value: "extend1", label: "Basic Plan +1 လ တိုးမည်", disabled: busy },
+        { value: "extend12", label: "Basic Plan +1 နှစ် တိုးမည်", disabled: busy },
         { value: "cancel", label: "Plan ရပ်မည်", danger: true, disabled: busy, hidden: s.plan !== "PRO" },
         s.locked
           ? { value: "unlock", label: "ဆိုင် ပြန်ဖွင့်မည်", disabled: busy }
@@ -112,7 +112,7 @@ export function AdminShops() {
       actions={
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Segmented value={planFilter} ariaLabel="Plan filter"
-            options={[{ value: "all", label: "အားလုံး" }, { value: "PRO", label: "Pro" }, { value: "FREE", label: "Free" }, { value: "locked", label: "ပိတ်ထား" }]}
+            options={[{ value: "all", label: "အားလုံး" }, { value: "PRO", label: "Basic Plan" }, { value: "FREE", label: "Free" }, { value: "locked", label: "ပိတ်ထား" }]}
             onChange={(v) => { setPlanFilter(v); setPage(1); }} />
           <AdminSearch value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="ဆိုင်, မြို့, ပိုင်ရှင်, email, ဖုန်း" className="sm:w-64" />
         </div>
@@ -188,11 +188,11 @@ export function AdminShops() {
         open={Boolean(extendConfirm)}
         onClose={() => setExtendConfirm(null)}
         onConfirm={() => extendConfirm && extend(extendConfirm.shop, extendConfirm.months)}
-        title="Pro တိုးမည်"
+        title="Basic Plan တိုးမည်"
         message={extendConfirm
-          ? `Add ${extendConfirm.months === 12 ? "1 year" : `${extendConfirm.months} month`} of Pro to "${extendConfirm.shop.name}"? `
-            + `It is now ${extendConfirm.shop.plan === "PRO" ? `Pro with ${extendConfirm.shop.proDaysLeft} day(s) left` : "Free"}. `
-            + `Pro will run to ${fmtDateTime(resultingProUntil(extendConfirm.shop, extendConfirm.months).toISOString())}. Do this only after the shop has paid.`
+          ? `Add ${extendConfirm.months === 12 ? "1 year" : `${extendConfirm.months} month`} of Basic Plan to "${extendConfirm.shop.name}"? `
+            + `It is now ${extendConfirm.shop.plan === "PRO" ? `Basic Plan with ${extendConfirm.shop.proDaysLeft} day(s) left` : "Free"}. `
+            + `Basic Plan will run to ${fmtDateTime(resultingProUntil(extendConfirm.shop, extendConfirm.months).toISOString())}. Do this only after the shop has paid.`
           : ""}
         confirmLabel={extendConfirm?.months === 12 ? "1 နှစ် တိုးမည်" : "1 လ တိုးမည်"}
       />
@@ -200,9 +200,9 @@ export function AdminShops() {
         open={Boolean(cancelConfirm)}
         onClose={() => setCancelConfirm(null)}
         onConfirm={() => cancelConfirm && extend(cancelConfirm, 0)}
-        title="Pro plan ရပ်မည်"
+        title="Basic Plan plan ရပ်မည်"
         message={cancelConfirm
-          ? `End "${cancelConfirm.name}" Pro now? It goes back to Free immediately and the Pro features are hidden. No data is deleted, and you can add Pro again later.`
+          ? `End "${cancelConfirm.name}" Basic Plan now? It goes back to Free immediately and the Basic Plan features are hidden. No data is deleted, and you can add Basic Plan again later.`
           : ""}
         confirmLabel="Plan ရပ်မည်"
         danger

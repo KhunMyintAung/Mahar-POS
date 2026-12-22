@@ -48,7 +48,7 @@ export default function PawnReportPage() {
     return () => { active = false; };
   }, [allowed, branchId, key, month]);
 
-  if (!allowed) return <Empty message={me?.plan?.plan === "FREE" ? "Reports require Pro" : "You do not have permission to view pawn reports"} />;
+  if (!allowed) return <Empty message={me?.plan?.plan === "FREE" ? "Reports require Basic Plan" : "You do not have permission to view pawn reports"} />;
 
   const current = result?.key === key ? result : undefined;
   const report = current?.report;

@@ -285,11 +285,11 @@ export default function SettingsPage() {
           className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-3 py-2 text-left transition hover:bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10 dark:hover:bg-brand-500/15"
         >
           <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-brand-800 dark:text-brand-300">
-            <Sparkles size={16} className="shrink-0" />Mahar POS Pro
+            <Sparkles size={16} className="shrink-0" />Mahar POS Basic Plan
           </span>
           <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs tabular-nums text-brand-700 dark:text-brand-300">
             {me.plan.plan === "PRO"
-              ? `Pro · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left`
+              ? `Basic Plan · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left`
               : "Free — upgrade"}
             <ChevronRight size={16} />
           </span>

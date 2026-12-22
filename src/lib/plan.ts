@@ -1,20 +1,24 @@
-// Mahar POS includes the shop's daily tools in Free. Pro adds detailed Reports.
-// A shop is Pro while `Business.proUntil` is in the future — a paid period or the free trial.
+// Mahar POS pricing is three plans: Free, Basic Plan (15,000 Ks/month) and Fully Access
+// (50,000 Ks/month). Basic Plan adds detailed Reports; internally it is still tier "PRO".
+// A shop is on Basic Plan while `Business.proUntil` is in the future — a paid period or the free trial.
 
 export type Plan = "FREE" | "PRO";
 
 /** How long a new shop (and every shop at launch) gets Pro for free. */
 export const TRIAL_DAYS = 60;
 
-/** The paid levels. Pro is every Pro feature; Fully Access is Pro plus the extras that are a
+/** The paid levels. Basic Plan (tier PRO) is every paid feature; Fully Access is Basic Plan plus the extras that are a
  *  promise rather than a switch — unlimited data and photo input, and quick support. No feature
- *  is turned off for Pro, so a shop's access is the same on both; the tier is billing and support. */
+ *  is turned off for Basic Plan, so a shop's access is the same on both; the tier is billing and support. */
 export type ProTier = "PRO" | "FULL";
 
 /** Price in kyat per month, by tier. */
 export const TIER_PRICE_MMK: Record<ProTier, number> = { PRO: 15000, FULL: 50000 };
 
-/** The Pro price, in kyat per month, shown on the upgrade screen. */
+/** Display names for the three plans: Free, Basic Plan and Fully Access. */
+export const TIER_DISPLAY_NAME: Record<ProTier, string> = { PRO: "Basic Plan", FULL: "Fully Access" };
+
+/** The Basic Plan price, in kyat per month, shown on the upgrade screen. */
 export const PRO_PRICE_MMK = TIER_PRICE_MMK.PRO;
 
 /** The lengths a shop can buy at once, in months. */
@@ -49,7 +53,7 @@ export function trialUntil(from: Date = new Date()): Date {
   return new Date(from.getTime() + TRIAL_DAYS * 86_400_000);
 }
 
-/** Pro's end date after adding `months`, built on whichever is later — now or the current end —
+/** Basic Plan's end date after adding `months`, built on whichever is later — now or the current end —
  *  so paying early never loses the days already in hand. Used by the admin extend and the
  *  approval of a shop's payment, so both move the date the same way. */
 export function extendProUntil(proUntil: Date | string | null | undefined, months: number, now: Date = new Date()): Date {
@@ -60,7 +64,7 @@ export function extendProUntil(proUntil: Date | string | null | undefined, month
   return d;
 }
 
-/** PRO while proUntil is still in the future (a paid period or the trial), else FREE. */
+/** Basic Plan (PRO) while proUntil is still in the future (a paid period or the trial), else FREE. */
 export function planOf(proUntil: Date | string | null | undefined, now: Date = new Date()): Plan {
   if (!proUntil) return "FREE";
   const until = proUntil instanceof Date ? proUntil : new Date(proUntil);
@@ -71,7 +75,7 @@ export function isPro(proUntil: Date | string | null | undefined, now: Date = ne
   return planOf(proUntil, now) === "PRO";
 }
 
-/** Whole days of Pro left (0 when expired or never set); for the "expires in N days" notice. */
+/** Whole days of Basic Plan left (0 when expired or never set); for the "expires in N days" notice. */
 export function proDaysLeft(proUntil: Date | string | null | undefined, now: Date = new Date()): number {
   if (!proUntil) return 0;
   const until = proUntil instanceof Date ? proUntil : new Date(proUntil);
