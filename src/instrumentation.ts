@@ -8,3 +8,11 @@ export async function register() {
     startReportScheduler();
   }
 }
+
+// Optional Sentry (server errors), env-gated: no-op without SENTRY_DSN.
+export async function onRequestError(error: unknown, request: { path?: string }) {
+  const dsn = process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN;
+  if (!dsn) return;
+  const { sendSentry } = await import("./lib/observability");
+  await sendSentry(dsn, error, "server", request?.path);
+}

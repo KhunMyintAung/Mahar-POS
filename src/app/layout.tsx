@@ -5,6 +5,7 @@ import "./globals.css";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { InstalledAppMark } from "@/components/InstalledAppMark";
 import { OriginGuard } from "@/components/OriginGuard";
+import { Analytics } from "@/components/Analytics";
 import { ORIGIN_CANARY, ORIGIN_NOTICE, ORIGIN_SITE } from "@/lib/origin";
 import { SITE_URL } from "@/lib/site";
 
@@ -114,6 +115,7 @@ addEventListener("appinstalled",function(){window.__wnInstallPrompt=null});`,
         <div hidden aria-hidden="true" data-origin={ORIGIN_SITE}>{ORIGIN_CANARY}</div>
         <InstalledAppMark />
         <OriginGuard />
+        <Analytics />
         <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>

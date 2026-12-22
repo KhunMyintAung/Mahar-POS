@@ -136,6 +136,20 @@ npm run dev
 
 Browser တွင် [http://localhost:3000](http://localhost:3000) ကိုဖွင့်ပါ။
 
+### Analytics / Error Tracking (optional)
+
+PostHog (analytics) နှင့် Sentry (error tracking) ကို free tier ဖြင့် env-gated
+ထည့်ထားပြီး key မထည့်ရင် လုံးဝ ပိတ်ထားပါသည်။ Customer data မပို့ပါ —
+PostHog က anonymized pageview သာ (autocapture/identify မရှိ)၊ Sentry က
+scrub လုပ်ထားသော error message သာ ရပါသည်။
+
+1. [posthog.com](https://posthog.com) တွင် project ဖွင့်ပြီး Project API key ကို
+   `NEXT_PUBLIC_POSTHOG_KEY` တွင် ထည့်ပါ (EU ဆိုရင်
+   `NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com`)။
+2. [sentry.io](https://sentry.io) တွင် project ဖွင့်ပြီး DSN ကို
+   `NEXT_PUBLIC_SENTRY_DSN` နှင့် `SENTRY_DSN` တွင် ထည့်ပါ။
+3. App ကို restart/redeploy လုပ်ပါ။ Key များကို git ထဲ commit မလုပ်ပါနှင့်။
+
 ### Development Seed Accounts
 
 အောက်ပါ Account များသည် Local Development Seed Data အတွက်သာဖြစ်ပါတယ်။
