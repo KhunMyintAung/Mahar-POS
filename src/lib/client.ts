@@ -4,6 +4,7 @@
 
 import { getNetMode } from "./netMode";
 import { deviceFetch, isDeviceShop } from "./device";
+import posthog from "posthog-js";
 
 export class ApiClientError extends Error {
   constructor(message: string, public status: number, public details?: unknown) {
@@ -55,6 +56,8 @@ export async function api<T = unknown>(
     if (timer) clearTimeout(timer);
   }
   if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
+    // The session ended: the next person to sign in must not inherit this identity.
+    if (posthog.__loaded) posthog.reset();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops the signed-out state
     location.href = "/login";
     throw new ApiClientError("Not signed in", 401);

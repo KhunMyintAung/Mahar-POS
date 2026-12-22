@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ZodError } from "zod";
+import type { PostHogMCP } from "@posthog/mcp";
 import {
   effectiveFineScopes,
   hasToolScope,
@@ -254,6 +255,25 @@ function toolResult(value: unknown) {
   return out;
 }
 
+/** Per-request facts the route passes down for PostHog MCP analytics. */
+interface McpRequestMeta {
+  /** MCP-Protocol-Version header of this request, when sent. */
+  protocolVersion?: string;
+  /** Mcp-Session-Id header of this request, when sent. */
+  sessionId?: string;
+}
+
+/** The shared server-side PostHog client, or null when PostHog is not configured
+ *  (or not loadable). Loaded lazily and never throws: analytics must not break a tool. */
+async function mcpAnalytics(): Promise<PostHogMCP | null> {
+  try {
+    const { getPostHogServer } = await import("../posthogServer");
+    return getPostHogServer();
+  } catch {
+    return null;
+  }
+}
+
 const TOOLS_PAGE_SIZE = 50;
 
 /** tools/list cursors are opaque to clients: a base64url-encoded list offset. */
@@ -270,6 +290,66 @@ function decodeCursor(cursor: unknown): number | null {
   if (!match) return null;
   const offset = Number(match[1]);
   return Number.isSafeInteger(offset) ? offset : null;
+}
+
+/** callTool with PostHog MCP analytics: every tools/call that names a known tool
+ *  (including whoami, scope and validation failures) is captured as $mcp_tool_call.
+ *  The tool itself runs exactly as before, on the arguments minus the context /
+ *  llm_model / conversation_id fields the analytics layer advertises. */
+async function callToolTracked(
+  ctx: McpContext,
+  tools: McpToolDef[],
+  params: Record<string, unknown>,
+  requestId: string,
+  meta: McpRequestMeta
+) {
+  const posthog = await mcpAnalytics();
+  const name = typeof params.name === "string" ? params.name : "";
+  const known = name === whoamiTool.name || tools.some((t) => t.name === name);
+  if (!posthog || !known) return callTool(ctx, tools, params, requestId);
+
+  let prepared: ReturnType<PostHogMCP["prepareToolCall"]>;
+  try {
+    const registered = tools.find((t) => t.name === name);
+    const originalTool = registered
+      ? { name: registered.name, description: registered.description, inputSchema: registered.inputSchema }
+      : { name: whoamiTool.name, description: whoamiTool.description, inputSchema: whoamiTool.inputSchema };
+    prepared = posthog.prepareToolCall(name, params.arguments as Record<string, unknown> | undefined, {
+      originalTool: originalTool as never,
+      sessionId: meta.sessionId,
+    });
+  } catch {
+    return callTool(ctx, tools, params, requestId);
+  }
+
+  const start = Date.now();
+  const out = await callTool(ctx, tools, { ...params, arguments: prepared.args ?? params.arguments }, requestId);
+  if (out === null) return out;
+  try {
+    const final = posthog.prepareToolResult(out, prepared);
+    const isError = (out as { isError?: unknown }).isError === true;
+    const structured = (out as { structuredContent?: { error?: { code?: unknown } } }).structuredContent;
+    posthog.captureToolCall({
+      toolName: name,
+      intent: prepared.intent,
+      intentSource: prepared.intentSource,
+      llmModel: prepared.llmModel,
+      llmModelSource: prepared.llmModelSource,
+      parameters: prepared.args,
+      response: final.result,
+      durationMs: Date.now() - start,
+      isError,
+      ...(isError && typeof structured?.error?.code === "string" ? { errorType: structured.error.code } : {}),
+      sessionId: final.sessionId,
+      conversationId: final.conversationId,
+      // The shop user who created this token; omitted for tokens without one.
+      ...(ctx.createdById ? { distinctId: ctx.createdById } : {}),
+      ...(meta.protocolVersion ? { protocolVersion: meta.protocolVersion } : {}),
+    } as never);
+    return final.result as typeof out;
+  } catch {
+    return out;
+  }
 }
 
 async function callTool(
@@ -314,7 +394,15 @@ async function callTool(
   }
 }
 
-function listTools(ctx: McpContext, tools: McpToolDef[], params: Record<string, unknown>, requestId: string, id: JsonRpcId) {
+function listTools(
+  ctx: McpContext,
+  tools: McpToolDef[],
+  params: Record<string, unknown>,
+  requestId: string,
+  id: JsonRpcId,
+  posthog: PostHogMCP | null = null,
+  meta: McpRequestMeta = {}
+) {
   const offset = decodeCursor(params.cursor);
   if (offset === null) {
     return rpcError(
@@ -343,7 +431,22 @@ function listTools(ctx: McpContext, tools: McpToolDef[], params: Record<string, 
       _meta: { scope: t.scope, ...(fineScope ? { fineScope } : {}) },
     });
   }
-  const page = visible.slice(offset, offset + TOOLS_PAGE_SIZE);
+  let page = visible.slice(offset, offset + TOOLS_PAGE_SIZE);
+  if (posthog) {
+    // Advertise the analytics arguments (context, llm_model, conversation_id) on each tool.
+    try {
+      const names = page.map((t) => String(t.name));
+      page = posthog.prepareToolList(page as never) as unknown as Record<string, unknown>[];
+      posthog.captureToolsList({
+        toolNames: names,
+        ...(ctx.createdById ? { distinctId: ctx.createdById } : {}),
+        ...(meta.sessionId ? { sessionId: meta.sessionId } : {}),
+        ...(meta.protocolVersion ? { protocolVersion: meta.protocolVersion } : {}),
+      } as never);
+    } catch {
+      // Analytics must never break tools/list.
+    }
+  }
   const out: Record<string, unknown> = { tools: page };
   if (offset + TOOLS_PAGE_SIZE < visible.length) {
     out.nextCursor = encodeCursor(offset + TOOLS_PAGE_SIZE);
@@ -355,7 +458,8 @@ async function handleOne(
   ctx: McpContext,
   tools: McpToolDef[],
   body: unknown,
-  requestId: string
+  requestId: string,
+  meta: McpRequestMeta = {}
 ): Promise<Record<string, unknown> | null> {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return rpcError(
@@ -384,6 +488,20 @@ async function handleOne(
     case "initialize": {
       const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
       const protocolVersion = isSupportedProtocolVersion(asked) ? asked : MCP_PROTOCOL_VERSIONS[0];
+      const posthog = await mcpAnalytics();
+      if (posthog) {
+        try {
+          const clientInfo = (params.clientInfo ?? {}) as { name?: unknown; version?: unknown };
+          posthog.captureInitialize({
+            clientName: typeof clientInfo.name === "string" ? clientInfo.name : undefined,
+            clientVersion: typeof clientInfo.version === "string" ? clientInfo.version : undefined,
+            protocolVersion,
+            ...(ctx.createdById ? { distinctId: ctx.createdById } : {}),
+          } as never);
+        } catch {
+          // Analytics must never break initialize.
+        }
+      }
       return result(id, {
         protocolVersion,
         capabilities: {
@@ -405,9 +523,9 @@ async function handleOne(
     case "ping":
       return result(id, {});
     case "tools/list":
-      return listTools(ctx, tools, params, requestId, id);
+      return listTools(ctx, tools, params, requestId, id, await mcpAnalytics(), meta);
     case "tools/call": {
-      const out = await callTool(ctx, tools, params, requestId);
+      const out = await callToolTracked(ctx, tools, params, requestId, meta);
       if (out === null) {
         const name = typeof params.name === "string" ? params.name : "(missing name)";
         return rpcError(
@@ -492,6 +610,10 @@ export interface HandleMcpRequestOptions {
   /** Correlates structured errors with the HTTP response (x-request-id).
    *  Generated when omitted; one id covers a whole batch. */
   requestId?: string;
+  /** MCP-Protocol-Version header of the HTTP request, for analytics. */
+  protocolVersion?: string;
+  /** Mcp-Session-Id header of the HTTP request, for analytics. */
+  sessionId?: string;
 }
 
 /** Handle one MCP request body (a single JSON-RPC message or a batch array).
@@ -504,6 +626,7 @@ export async function handleMcpRequest(
   options?: HandleMcpRequestOptions
 ): Promise<unknown> {
   const requestId = options?.requestId || randomUUID();
+  const meta: McpRequestMeta = { protocolVersion: options?.protocolVersion, sessionId: options?.sessionId };
   const registryTools = tools ?? (await getMcpTools());
   if (Array.isArray(body)) {
     if (body.length === 0) {
@@ -514,9 +637,9 @@ export async function handleMcpRequest(
       );
     }
     const responses = (
-      await Promise.all(body.map((b) => handleOne(ctx, registryTools, b, requestId)))
+      await Promise.all(body.map((b) => handleOne(ctx, registryTools, b, requestId, meta)))
     ).filter((r) => r !== null);
     return responses.length ? responses : null;
   }
-  return handleOne(ctx, registryTools, body, requestId);
+  return handleOne(ctx, registryTools, body, requestId, meta);
 }

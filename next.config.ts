@@ -11,8 +11,21 @@ const observabilityHosts = [
     : "",
 ].filter(Boolean).join(" ");
 
+// PostHog proxy follows the region in NEXT_PUBLIC_POSTHOG_HOST: us.i.posthog.com or eu.i.posthog.com
+const posthogApiHost = (() => {
+  try { return new URL(process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com").hostname; } catch { return "us.i.posthog.com"; }
+})();
+const posthogAssetHost = posthogApiHost.replace(".i.posthog.com", "-assets.i.posthog.com");
+
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Required so PostHog's trailing-slash API requests are not redirected
+  skipTrailingSlashRedirect: true,
+  rewrites: async () => [
+    { source: "/ingest/static/:path*", destination: `https://${posthogAssetHost}/static/:path*` },
+    { source: "/ingest/array/:path*", destination: `https://${posthogAssetHost}/array/:path*` },
+    { source: "/ingest/:path*", destination: `https://${posthogApiHost}/:path*` },
+  ],
   // A 1 GB VPS runs out of memory in the build's type-check step. Types are checked with
   // `tsc` before deploying, so a server build may set NEXT_SKIP_TYPECHECK=1 to skip it there.
   typescript: {
@@ -50,7 +63,7 @@ const nextConfig: NextConfig = {
                 // Google's sign-in button loads its script, style and frame from accounts.google.com/gsi.
                 // 'wasm-unsafe-eval' lets the device engine (This device only shops) compile its
                 // database (WebAssembly); it allows no JavaScript eval.
-                `default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/ ${observabilityHosts}; frame-src https://www.openstreetmap.org https://accounts.google.com/gsi/`,
+                `default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/ ${observabilityHosts}; worker-src 'self' blob:; frame-src https://www.openstreetmap.org https://accounts.google.com/gsi/`,
             }]
           : []),
       ],

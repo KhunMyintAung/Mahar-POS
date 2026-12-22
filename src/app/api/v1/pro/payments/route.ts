@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { notifyAuditFeed } from "@/lib/telegramNotify";
 import { PRO_MONTH_OPTIONS, proTotalMMK, proTotalTHB } from "@/lib/plan";
+import { captureServerEvent } from "@/lib/posthogServer";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,15 @@ export const POST = withAuth("settings.manage", async ({ req, user }) => {
   notifyAuditFeed(user.businessId,
     `Basic Plan payment submitted — ${body.tier === "FULL" ? "Fully Access" : "Basic Plan"}, ${body.months} month${body.months === 1 ? "" : "s"}, ${amountThb != null ? `${amountThb} THB` : `${totalMMK} Ks`}. Waiting for the operator to check it.`,
     undefined, user.id, { url: "/settings?upgrade=1", perm: "settings.manage" });
+
+  captureServerEvent(req, user.id, "pro_payment_submitted", {
+    business_id: user.businessId,
+    tier: body.tier,
+    months: body.months,
+    method: body.method,
+    amount_mmk: totalMMK,
+    amount_thb: amountThb,
+  });
 
   return json({ id: payment.id, status: payment.status }, { status: 201 });
 });

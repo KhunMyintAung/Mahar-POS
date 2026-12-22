@@ -6,6 +6,8 @@ import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { errorJson, handleError, parseBody } from "@/lib/api";
 import { registerTenant } from "@/lib/tenant";
 import { notifyNewSignup, sendWelcomeEmail } from "@/lib/mail";
+import { captureServerEvent } from "@/lib/posthogServer";
+import { logServer } from "@/lib/posthogLogs";
 
 const schema = z.object({
   businessName: z.string().trim().min(2).max(80),
@@ -53,6 +55,15 @@ export async function POST(req: NextRequest) {
     notifyNewSignup({ businessName: business.name, email: input.email, username: owner.username, method: "Register form" });
     const userAgent = req.headers.get("user-agent") ?? undefined;
     const { token, expiresAt } = await createSession(owner.id, { ip, userAgent });
+
+    captureServerEvent(req, owner.id, "user_registered", {
+      method: "register_form",
+      currency: input.currency,
+      business_category: input.businessCategory,
+      module_mode: input.moduleMode,
+      business_id: business.id,
+    });
+    logServer("info", "New shop registered", { posthogDistinctId: owner.id, business_id: business.id });
 
     const res = NextResponse.json({
       ok: true,

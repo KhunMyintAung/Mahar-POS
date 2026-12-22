@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { generateMcpToken, publicMcpToken } from "@/lib/mcp/auth";
 import { MCP_ALL_SCOPES } from "@/lib/mcp/types";
+import { captureServerEvent } from "@/lib/posthogServer";
 
 /** MCP tokens for AI assistants, managed in Settings (docs/MCP.md). The token itself is
  *  returned once, by POST; only its hash is stored, so GET can never show it again. */
@@ -68,6 +69,13 @@ export const POST = withAuth("settings.manage", async ({ req, user }) => {
       after: { name: row.name, scopes, branchIds, expiresAt: expiresAt?.toISOString() ?? null },
     });
     return row;
+  });
+  captureServerEvent(req, user.id, "mcp_token_created", {
+    business_id: user.businessId,
+    scopes,
+    scope_count: scopes.length,
+    all_branches: branchIds.length === 0,
+    expires: Boolean(expiresAt),
   });
   // The one and only time the plaintext token leaves the server.
   return json({ ...publicMcpToken(created), token }, { status: 201 });

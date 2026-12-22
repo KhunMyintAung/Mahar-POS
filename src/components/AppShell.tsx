@@ -11,6 +11,7 @@ import {
   Receipt, Plus, ShoppingCart, Package, Truck, MessageCircle,
   Wrench, Smartphone, Bot, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
 } from "lucide-react";
+import posthog from "posthog-js";
 import { api } from "@/lib/client";
 import { setShopTimeZone } from "@/lib/format";
 import { ToastProvider, cn, useToast } from "./ui";
@@ -40,7 +41,7 @@ interface Me {
   pawnEnabled?: boolean;
   partnerShops?: PartnerShopSettings;
   user: {
-    id: string; name: string; username: string; roleName: string;
+    id: string; businessId?: string; name: string; username: string; roleName: string;
     permissions: string[]; allBranches: boolean; branchIds: string[];
   };
   business: { name: string; phone: string | null; address: string | null; city?: string | null; currency: string; timezone?: string; logoUrl: string | null } | null;
@@ -268,7 +269,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     api<Me>("/api/v1/auth/me")
       // Before the first screen is drawn, so every time on it is in the shop's own zone.
-      .then((next) => { setShopTimeZone(next.business?.timezone); setMe(next); })
+      .then((next) => {
+        setShopTimeZone(next.business?.timezone);
+        setMe(next);
+        // The signed-in user, by their own stable id (a shop kept on this device has no account).
+        // Name and username are person properties, never event properties.
+        if (!isDeviceShop() && next.user.id && posthog.__loaded) {
+          posthog.identify(next.user.id, {
+            name: next.user.name,
+            username: next.user.username,
+            role: next.user.roleName,
+            business_id: next.user.businessId,
+          });
+        }
+      })
       .catch((error) => {
         if (isDeviceShop()) setDeviceError(error instanceof Error ? error.message : String(error));
         else router.push("/login");
@@ -287,6 +301,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     // This device's pop-ups were the person's: they stop with signing out.
     await turnPushOff().catch(() => {});
     await api("/api/v1/auth/logout", { method: "POST" });
+    if (posthog.__loaded) posthog.reset();
     // The kept screens and data are this shop's; the next person to sign in starts clean.
     // Sales kept on the device stay, under this user, until they sign in again.
     await clearOfflineCaches();

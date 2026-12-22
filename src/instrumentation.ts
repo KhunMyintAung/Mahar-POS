@@ -10,7 +10,12 @@ export async function register() {
 }
 
 // Optional Sentry (server errors), env-gated: no-op without SENTRY_DSN.
-export async function onRequestError(error: unknown, request: { path?: string }) {
+export async function onRequestError(error: unknown, request: { path?: string; method?: string }) {
+  // PostHog Error Tracking for errors Next.js reports (Server Components, route handlers, server actions).
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { captureServerException } = await import("./lib/posthogServer");
+    await captureServerException(error, { path: request?.path, method: request?.method });
+  }
   const dsn = process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN;
   if (!dsn) return;
   const { sendSentry } = await import("./lib/observability");
