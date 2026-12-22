@@ -557,25 +557,28 @@ html[lang="my"] :where(.uppercase, .tracking-wide, .tracking-wider, .tracking-wi
 html[lang="my"] :where(h1, h2, h3) { line-height: 1.4; }
 
 /* Temporary Christmas theme (src/lib/christmas.ts) — light CSS snow on the login page. */
+/* Seamless loop: every layer tile is 140px tall and falls exactly one tile
+   per cycle, so the animation never jumps or appears to stop. */
 @keyframes christmas-snow-fall {
-  from { background-position: 0 -140px, 40px -90px, 90px -180px, 20px -60px; }
-  to { background-position: 40px 560px, -20px 510px, 130px 620px, 70px 460px; }
+  from { background-position: 0 0, 40px 35px, 90px 70px, 20px 105px; }
+  to { background-position: 0 140px, 40px 175px, 90px 210px, 20px 245px; }
 }
-/* Flakes are blue-grey with a white core so they stay visible on the light
-   login/dashboard backgrounds (pure white snow disappeared there). */
+/* Light, thin flakes only — subtle on the pale login/dashboard backgrounds. */
 .christmas-snow {
   pointer-events: none;
+  opacity: .55;
   background-image:
-    radial-gradient(circle, rgba(255,255,255,.98) 2px, rgba(110,160,195,.55) 2.8px, transparent 3.6px),
-    radial-gradient(circle, rgba(140,185,215,.9) 1.8px, transparent 2.8px),
-    radial-gradient(circle, rgba(255,255,255,.95) 2.6px, rgba(110,160,195,.45) 3.4px, transparent 4.2px),
-    radial-gradient(circle, rgba(165,205,230,.85) 1.4px, transparent 2.4px);
-  background-size: 130px 130px, 95px 95px, 175px 175px, 70px 70px;
-  animation: christmas-snow-fall 10s linear infinite;
+    radial-gradient(circle, rgba(255,255,255,.9) 1.2px, rgba(140,185,215,.35) 1.8px, transparent 2.4px),
+    radial-gradient(circle, rgba(150,195,225,.75) 1px, transparent 1.8px),
+    radial-gradient(circle, rgba(255,255,255,.85) 1.5px, rgba(140,185,215,.3) 2.1px, transparent 2.8px),
+    radial-gradient(circle, rgba(170,210,235,.7) .9px, transparent 1.6px);
+  background-size: 150px 140px, 110px 140px, 190px 140px, 85px 140px;
+  animation: christmas-snow-fall 14s linear infinite;
+  will-change: background-position;
 }
-/* Dashboard snow sits above the cards (z-index in the page) at full strength. */
+/* Dashboard snow sits above the cards (z-index in the page), still light. */
 .christmas-snow-dashboard {
-  opacity: .9;
+  opacity: .5;
 }
 /* Santa slides in from the right, dances a few seconds, slides out; ~25s cycle. */
 @keyframes christmas-santa-cycle {
