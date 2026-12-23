@@ -84,10 +84,6 @@ export default function MyPayrollPage() {
         <StatCard label={c?.payment ? "Net salary (paid)" : "Net salary"} value={c ? money(c.payment?.net ?? c.net) : "—"} tone="green" />
         <StatCard label="Deposit balance" value={money(data.deposit.balance)} tone="amber" />
       </div>
-      <p className="text-xs text-gray-500 dark:text-zinc-400">
-        Your deposit balance stays here until you withdraw it. You can withdraw it at any time — there is no waiting period. Ask the shop to pay it out.
-      </p>
-
       <Card>
         <h3 className="mb-1.5 text-sm font-semibold">This month</h3>
         {c ? (
