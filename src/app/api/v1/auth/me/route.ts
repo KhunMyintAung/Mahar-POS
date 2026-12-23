@@ -9,6 +9,7 @@ import { cloudPrintEnabled } from "@/lib/cloudPrint";
 import { DEFAULT_THIRD_PARTY_PRINT, parseThirdPartyPrint, THIRD_PARTY_PRINT_KEY } from "@/lib/thirdPartyPrint";
 import { PARTNER_SHOP_SETTINGS_KEY, parsePartnerShopSettings } from "@/lib/partnerShopSettings";
 import { parseSettingValue } from "@/lib/settingJson";
+import { isOwner } from "@/lib/roleGuard";
 
 export const GET = withAuth(null, async ({ req, user }) => {
   // The shop's own details, so a printed slip can carry them. Anyone signed in already
@@ -27,7 +28,8 @@ export const GET = withAuth(null, async ({ req, user }) => {
       select: { id: true, name: true, code: true },
     }),
     // The four settings this screen keys off, in one read rather than four.
-    // A login linked to a staff record gets My Salary (their own pay only).
+    // A login linked to a staff record gets My Salary (their own pay only) —
+    // except the Owner, who manages pay in Staff and never sees My Salary.
     prisma.staff.findFirst({ where: { businessId: user.businessId, userId: user.id }, select: { id: true } }),
     prisma.systemSetting.findMany({
       where: {
@@ -81,7 +83,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
 
   // Whether this shop may send phone slips to its counter printer (CLOUD_PRINT_BUSINESS_IDS).
   return json({
-    user, business, branches, modules, plan, myPayroll: Boolean(myStaff),
+    user, business, branches, modules, plan, myPayroll: Boolean(myStaff) && !isOwner(user),
     pawnEnabled: isPhoneShop(modules) && parsePawnSettings(pawnSetting?.value).enabled,
     partnerShops: parsePartnerShopSettings(partnerSetting ? parseSettingValue(partnerSetting.value) : undefined),
     edition: appEdition(req.cookies.get(EDITION_COOKIE)?.value),

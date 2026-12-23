@@ -38,7 +38,7 @@ import { listQueued, syncQueued } from "@/lib/offlineSales";
 
 interface Me {
   pawnEnabled?: boolean;
-  /** This login is linked to a staff record: My Salary shows their own pay. */
+  /** Non-owner login linked to a staff record: My Salary shows their own pay. */
   myPayroll?: boolean;
   partnerShops?: PartnerShopSettings;
   user: {
@@ -394,7 +394,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const visibleNav = NAV.flatMap((n): NavItem[] => {
     if (n.href === "/items/pawns" && (!me.pawnEnabled || deviceShop || !hasPerm("item.view"))) return [];
     if (n.href === "/mcp" && deviceShop) return [];
-    if (n.href === "/my-payroll" && !me.myPayroll) return [];
+    if (n.href === "/my-payroll" && (!me.myPayroll || me.user.roleName === "Owner")) return [];
     if (n.tabs) {
       // A group lands on its first page this user may open, and is hidden if there is none.
       const open = n.tabs.filter(tabAllowed);
