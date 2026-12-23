@@ -2,6 +2,7 @@ import { withAuth, json, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { isValidMonth, todayBusinessDate } from "@/lib/dates";
 import { heldBalances, payroll } from "@/services/staffService";
+import { leaveSummaryFor } from "@/services/leaveService";
 import { isOwner } from "@/lib/roleGuard";
 
 /** My Salary: a staff member's own figures from their own login — this month's salary,
@@ -21,7 +22,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
   });
   if (!staff) throw new ApiError(404, "This login is not linked to a staff record");
 
-  const [rows, balances, payments, returns, attendance] = await Promise.all([
+  const [rows, balances, payments, returns, attendance, leave] = await Promise.all([
     payroll(user.businessId, month),
     heldBalances(prisma, user.businessId),
     prisma.staffSalaryPayment.findMany({
@@ -45,6 +46,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
       orderBy: { date: "asc" },
       select: { date: true, status: true },
     }),
+    leaveSummaryFor(prisma, user.businessId, staff.id, month),
   ]);
   const row = rows.find((r: Awaited<ReturnType<typeof payroll>>[number]) => r.staff.id === staff.id) ?? null;
   const balance = balances.get(staff.id) ?? {
@@ -68,6 +70,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
       },
     },
     attendance,
+    leave,
     // The deposit balance: shown until withdrawn, withdrawable at any time.
     deposit: {
       kept: balance.kept, bonus: balance.bonus, profit: balance.profit,

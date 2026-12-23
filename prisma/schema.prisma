@@ -1446,6 +1446,9 @@ model Staff {
   attendanceBonus BigInt @default(0)
   /// Kept from each month's salary; the balance can be withdrawn at any time.
   deposit     BigInt    @default(0)
+  /// Paid-leave allowance the admin sets: days a year and days a month.
+  leaveDaysPerYear  Int @default(12)
+  leaveDaysPerMonth Int @default(1)
   /// Hiring date (YYYY-MM-DD).
   startDate   String?
   /// The last day worked, when they left (YYYY-MM-DD).
@@ -1481,6 +1484,27 @@ model StaffAttendance {
 
   @@unique([staffId, date])
   @@index([businessId, date])
+}
+
+/// Leave a staff member asked for from their own login, for a date range. The admin
+/// approves or rejects; approving marks each day LEAVE in attendance (paid, no salary
+/// deduction, but that month's no-days-off bonus becomes 0).
+model StaffLeaveRequest {
+  id          String    @id @default(uuid())
+  businessId  String
+  staffId     String
+  startDate   String
+  endDate     String
+  days        Int
+  status      String    @default("PENDING")
+  reason      String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([businessId, status])
+  @@index([businessId, staffId])
 }
 
 /// A bonus paid on its own (year end, Thingyan…): a Staff Salary expense. Or, held: a share of

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { todayBusinessDate } from "@/lib/dates";
 import { fmtMoney } from "@/lib/format";
-import { Card, Empty, Input, Spinner, StatCard, Table, cn, useToast } from "@/components/ui";
+import { Button, Card, Empty, Input, Spinner, StatCard, Table, cn, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { useCurrency } from "@/components/AppShell";
 
@@ -24,6 +24,7 @@ interface MyPayroll {
     payment: { id: string; month: string; net: string; absentDays: string; deposit: string } | null;
   } | null;
   attendance: { date: string; status: string }[];
+  leave: { perYear: number; perMonth: number; usedYear: number; usedMonth: number; pendingYear: number; pendingMonth: number; remainingYear: number; remainingMonth: number };
   deposit: { kept: string; bonus: string; profit: string; withdrawn: string; balance: string };
   payments: Payment[];
   withdrawals: { id: string; amount: string; date: string; note: string | null }[];
@@ -38,6 +39,10 @@ export default function MyPayrollPage() {
   const [month, setMonth] = useState(todayBusinessDate().slice(0, 7));
   const [data, setData] = useState<MyPayroll | null>(null);
   const [missing, setMissing] = useState(false);
+  const [leaveReqs, setLeaveReqs] = useState<{ id: string; startDate: string; endDate: string; days: number; status: string; reason: string | null }[]>([]);
+  const [leaveForm, setLeaveForm] = useState({ startDate: todayBusinessDate(), endDate: todayBusinessDate(), reason: "" });
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -49,7 +54,29 @@ export default function MyPayrollPage() {
         else push(e instanceof Error ? e.message : "Failed", "error");
       });
     return () => { live = false; };
-  }, [month, push]);
+  }, [month, push, reloadKey]);
+
+  useEffect(() => {
+    api<{ requests: typeof leaveReqs }>(`/api/v1/staff/me/leave?month=${month}`)
+      .then((d) => setLeaveReqs(d.requests)).catch(() => {});
+  }, [month, reloadKey]);
+
+  async function askLeave() {
+    setLeaveBusy(true);
+    try {
+      await api("/api/v1/staff/me/leave", { method: "POST", body: leaveForm });
+      push("Leave requested");
+      setLeaveForm({ ...leaveForm, reason: "" });
+      setReloadKey((k) => k + 1);
+    } catch (e) { push(e instanceof Error ? e.message : "Failed", "error"); }
+    finally { setLeaveBusy(false); }
+  }
+  async function cancelLeave(id: string) {
+    try {
+      await api("/api/v1/staff/me/leave", { method: "PATCH", body: { id } });
+      setReloadKey((k) => k + 1);
+    } catch (e) { push(e instanceof Error ? e.message : "Failed", "error"); }
+  }
 
   if (missing) {
     return (
@@ -105,6 +132,47 @@ export default function MyPayrollPage() {
             </p>
           </>
         ) : <Empty message="No figures for this month yet." />}
+      </Card>
+
+
+      <Card>
+        <h3 className="mb-1.5 text-sm font-semibold">Leave</h3>
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <div className="rounded-lg bg-gray-50 px-2.5 py-2 dark:bg-night-800">
+            <div className="text-xs text-gray-500 dark:text-zinc-400">This month</div>
+            <b className="tabular-nums">{data.leave.usedMonth} / {data.leave.perMonth}</b>
+            <span className="text-gray-600 dark:text-zinc-300"> · Left {data.leave.remainingMonth}</span>
+          </div>
+          <div className="rounded-lg bg-gray-50 px-2.5 py-2 dark:bg-night-800">
+            <div className="text-xs text-gray-500 dark:text-zinc-400">This year</div>
+            <b className="tabular-nums">{data.leave.usedYear} / {data.leave.perYear}</b>
+            <span className="text-gray-600 dark:text-zinc-300"> · Left {data.leave.remainingYear}</span>
+          </div>
+        </div>
+        <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <Input label="Leave from" type="date" value={leaveForm.startDate} onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value, endDate: leaveForm.endDate < e.target.value ? e.target.value : leaveForm.endDate })} />
+          <Input label="Leave to" type="date" value={leaveForm.endDate} min={leaveForm.startDate} onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })} />
+          <div className="flex items-end">
+            <Button className="min-h-9 w-full sm:w-auto" disabled={leaveBusy || !leaveForm.startDate || !leaveForm.endDate} onClick={() => void askLeave()}>Request leave</Button>
+          </div>
+        </div>
+        <div className="mt-2">
+          <Input label="Reason" value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} />
+        </div>
+        {leaveReqs.length > 0 && (
+          <div className="mt-2 border-t border-gray-100 pt-1 dark:border-night-750">
+            {leaveReqs.slice(0, 10).map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm">
+                <span className="tabular-nums">{r.startDate} – {r.endDate} · {r.days} {r.days === 1 ? "day" : "days"}</span>
+                {r.reason && <span className="min-w-0 flex-1 truncate text-xs text-gray-500 dark:text-zinc-400">{r.reason}</span>}
+                <span className="ml-auto whitespace-nowrap text-xs font-medium">{r.status === "APPROVED" ? "Approved" : r.status === "PENDING" ? "Pending" : r.status === "REJECTED" ? "Rejected" : "Cancelled"}</span>
+                {r.status === "PENDING" && (
+                  <Button size="sm" variant="secondary" className="min-h-9 px-2.5" onClick={() => void cancelLeave(r.id)}>Cancel</Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card>

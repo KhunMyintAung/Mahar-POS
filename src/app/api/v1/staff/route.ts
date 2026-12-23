@@ -18,6 +18,8 @@ const schema = z.object({
   salary: z.string().default("0"),
   attendanceBonus: z.string().default("0"),
   deposit: z.string().default("0"),
+  leaveDaysPerYear: z.number().int().min(0).max(366).default(12),
+  leaveDaysPerMonth: z.number().int().min(0).max(31).default(1),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   userId: z.string().optional().or(z.literal("")),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
@@ -34,7 +36,7 @@ export const POST = withAuth("staff.manage", async ({ req, user }) => {
   const s = await prisma.staff.create({
     data: {
       businessId: user.businessId, name: body.name, phone: body.phone || null, position: body.position || null,
-      salary: toMinor(body.salary || "0"), attendanceBonus: toMinor(body.attendanceBonus || "0"), deposit: toMinor(body.deposit || "0"), startDate: body.startDate || null, userId: body.userId || null, note: body.note || null,
+      salary: toMinor(body.salary || "0"), attendanceBonus: toMinor(body.attendanceBonus || "0"), deposit: toMinor(body.deposit || "0"), leaveDaysPerYear: body.leaveDaysPerYear, leaveDaysPerMonth: body.leaveDaysPerMonth, startDate: body.startDate || null, userId: body.userId || null, note: body.note || null,
       endDate: body.endDate || null, nrc: body.nrc || null, dateOfBirth: body.dateOfBirth || null, address: body.address || null,
       emergencyContact: body.emergencyContact || null, payAccount: body.payAccount || null,
     },

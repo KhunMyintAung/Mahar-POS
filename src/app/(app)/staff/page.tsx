@@ -19,6 +19,7 @@ interface Staff {
   startDate?: string | null; userId?: string | null; note?: string | null; active: boolean;
   endDate?: string | null; nrc?: string | null; dateOfBirth?: string | null; address?: string | null;
   emergencyContact?: string | null; payAccount?: string | null;
+  leaveDaysPerYear?: number; leaveDaysPerMonth?: number;
 }
 
 /** How long someone has worked: "2y 3m", "5m", "12d", from the hiring date to the leaving
@@ -61,7 +62,7 @@ interface BossShare { year: string; partners: { name: string; percent: number; t
 interface Wallet { id: string; name: string; currency: string; branchId?: string | null; active?: boolean }
 interface UserRow { id: string; name: string; role?: { name: string } }
 
-type Tab = "staff" | "attendance" | "advances" | "payroll" | "bonus" | "earnings" | "boss";
+type Tab = "staff" | "attendance" | "leave" | "advances" | "payroll" | "bonus" | "earnings" | "boss";
 /** Attendance is present by default: no mark means the person came. Only the
  *  exceptions are tapped (absent / half day / leave); tapping one again clears
  *  it back to present. Payroll already treats an unmarked day as present. */
@@ -163,7 +164,7 @@ export default function StaffPage() {
     <div className="mx-auto max-w-5xl space-y-2">
       <PageHeader title="Staff Management" lead={<span className="text-xs leading-snug text-gray-600 dark:text-zinc-300">Staff, attendance, advances and salaries. Each advance and each salary is a Staff Salary expense on its own date. The eye beside a name shows that person only.</span>} />
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-night-800" role="tablist" aria-label="Staff">
-        {([["staff", "Staff"], ["attendance", "Attendance"], ["advances", "Advances"], ["payroll", "Salary"], ["bonus", "Bonus & Deposit"], ["earnings", "Earnings"],
+        {([["staff", "Staff"], ["attendance", "Attendance"], ["leave", "Leave"], ["advances", "Advances"], ["payroll", "Salary"], ["bonus", "Bonus & Deposit"], ["earnings", "Earnings"],
           // Boss Share shows the shop's profit: only for someone who can see Reports (the owner, not HR).
           ...(hasPerm("report.view") ? [["boss", "Boss Share"]] : [])] as [Tab, string][]).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
@@ -174,6 +175,7 @@ export default function StaffPage() {
       </div>
       {tab === "staff" && <StaffTab staff={staff} users={users} reload={loadStaff} showPay={showPay} togglePay={togglePay} />}
       {tab === "attendance" && <AttendanceTab staff={active} />}
+      {tab === "leave" && <LeaveTab reload={loadStaff} />}
       {tab === "advances" && <AdvancesTab staff={staff} wallets={wallets} showPay={showPay} togglePay={togglePay} />}
       {tab === "payroll" && <PayrollTab wallets={wallets} showPay={showPay} togglePay={togglePay} />}
       {tab === "bonus" && <BonusTab staff={staff} wallets={wallets} showPay={showPay} togglePay={togglePay} />}
@@ -186,7 +188,7 @@ export default function StaffPage() {
 function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]; users: UserRow[]; reload: () => void; showPay: (id: string | null) => boolean; togglePay: (id: string) => void }) {
   const cur = useCurrency();
   const blank = {
-    name: "", phone: "", position: "", salary: "", attendanceBonus: "", deposit: "", startDate: "", userId: "", note: "",
+    name: "", phone: "", position: "", salary: "", attendanceBonus: "", deposit: "", leaveDaysPerYear: "12", leaveDaysPerMonth: "1", startDate: "", userId: "", note: "",
     endDate: "", nrc: "", dateOfBirth: "", address: "", emergencyContact: "", payAccount: "",
   };
   const [editing, setEditing] = useState<Staff | "new" | null>(null);
@@ -218,6 +220,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
     setForm(s === "new" ? blank : {
       name: s.name, phone: s.phone ?? "", position: s.position ?? "", salary: minorToInput(s.salary),
       attendanceBonus: minorToInput(s.attendanceBonus ?? "0"), deposit: minorToInput(s.deposit ?? "0"),
+      leaveDaysPerYear: String(s.leaveDaysPerYear ?? 12), leaveDaysPerMonth: String(s.leaveDaysPerMonth ?? 1),
       startDate: s.startDate ?? "", userId: s.userId ?? "", note: s.note ?? "",
       endDate: s.endDate ?? "", nrc: s.nrc ?? "", dateOfBirth: s.dateOfBirth ?? "", address: s.address ?? "",
       emergencyContact: s.emergencyContact ?? "", payAccount: s.payAccount ?? "",
@@ -230,7 +233,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
       // The leaving date is only edited once someone has left; switching off sets it to today.
       const { endDate, ...rest } = form;
       const left = editing !== "new" && !editing.active && extra?.active !== true;
-      const body = { ...rest, ...(left ? { endDate } : {}), salary: form.salary || "0", attendanceBonus: form.attendanceBonus || "0", deposit: form.deposit || "0", ...extra };
+      const body = { ...rest, ...(left ? { endDate } : {}), salary: form.salary || "0", attendanceBonus: form.attendanceBonus || "0", deposit: form.deposit || "0", leaveDaysPerYear: Math.max(0, Math.floor(num(form.leaveDaysPerYear))), leaveDaysPerMonth: Math.max(0, Math.floor(num(form.leaveDaysPerMonth))), ...extra };
       if (editing === "new") await api("/api/v1/staff", { method: "POST", body });
       else await api(`/api/v1/staff/${editing.id}`, { method: "PATCH", body });
       push("Saved");
@@ -377,7 +380,9 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
           <Input className="h-9 px-2.5" label="Monthly salary" inputMode="decimal" value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} />
           <Input className="h-9 px-2.5" label="Attendance bonus (monthly)" inputMode="decimal" placeholder="20000" value={form.attendanceBonus} onChange={(e) => setForm({ ...form, attendanceBonus: e.target.value })} />
           <Input className="h-9 px-2.5" label="Deposit kept from salary (monthly)" inputMode="decimal" placeholder="10000" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} />
-          <Select className="h-9 px-2.5" label="Login (for repair commission)" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
+          <Input className="h-9 px-2.5" label="Leave days per year" type="number" min={0} max={366} inputMode="numeric" value={form.leaveDaysPerYear} onChange={(e) => setForm({ ...form, leaveDaysPerYear: e.target.value })} />
+          <Input className="h-9 px-2.5" label="Leave days per month" type="number" min={0} max={31} inputMode="numeric" value={form.leaveDaysPerMonth} onChange={(e) => setForm({ ...form, leaveDaysPerMonth: e.target.value })} />
+          <Select className="h-9 px-2.5 sm:col-span-2" label="Login (for repair commission)" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
             <option value="">— None —</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.name}{u.role ? ` (${u.role.name})` : ""}</option>)}
           </Select>
@@ -409,6 +414,83 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
         </div>
       </Modal>
     </>
+  );
+}
+
+interface LeaveSummary { perYear: number; perMonth: number; usedYear: number; usedMonth: number; pendingYear: number; pendingMonth: number; remainingYear: number; remainingMonth: number }
+interface LeaveRow { id: string; name: string; position: string | null; leaveDaysPerYear: number; leaveDaysPerMonth: number; summary: LeaveSummary }
+interface LeaveRequest { id: string; staffId: string; startDate: string; endDate: string; days: number; status: string; reason: string | null }
+
+/** Leave: allowance per year/month the admin sets on each staff record, days used and
+ *  left, and requests staff sent from their own login. Approving marks the days paid
+ *  leave — no salary deduction, but that month's no-days-off bonus becomes 0. */
+function LeaveTab({ reload }: { reload: () => void }) {
+  const { push } = useToast();
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const [data, setData] = useState<{ staff: LeaveRow[]; requests: LeaveRequest[] } | null>(null);
+  const [busy, setBusy] = useState("");
+  const load = useCallback(() => {
+    api<{ staff: LeaveRow[]; requests: LeaveRequest[] }>(`/api/v1/staff/leave?month=${month}`)
+      .then(setData).catch((e) => push(e.message, "error"));
+  }, [month, push]);
+  useEffect(load, [load]);
+  async function decide(r: LeaveRequest, approve: boolean) {
+    setBusy(r.id);
+    try {
+      await api(`/api/v1/staff/leave/${r.id}`, { method: "PATCH", body: { approve } });
+      push(approve ? "Leave approved" : "Leave rejected");
+      load(); reload();
+    } catch (e) { push(e instanceof Error ? e.message : "Failed", "error"); }
+    finally { setBusy(""); }
+  }
+  if (!data) return <Spinner />;
+  const nameOf = (id: string) => data.staff.find((s) => s.id === id)?.name ?? "";
+  const pending = data.requests.filter((r) => r.status === "PENDING");
+  const decided = data.requests.filter((r) => r.status !== "PENDING").slice(0, 20);
+  const statusPill = (st: string) => st === "APPROVED"
+    ? <Pill tone="green">Approved</Pill>
+    : st === "PENDING" ? <Pill tone="amber">Pending</Pill>
+    : <Pill tone="gray">{st === "REJECTED" ? "Rejected" : "Cancelled"}</Pill>;
+  const reqRow = (r: LeaveRequest) => (
+    <div key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-100 py-1.5 text-sm last:border-0 dark:border-night-750">
+      <span className="min-w-0 flex-1 truncate font-medium">{nameOf(r.staffId)}</span>
+      <span className="whitespace-nowrap tabular-nums text-gray-600 dark:text-zinc-300">{r.startDate} – {r.endDate} · {r.days} {r.days === 1 ? "day" : "days"}</span>
+      {r.reason && <span className="w-full truncate text-xs text-gray-500 dark:text-zinc-400 sm:w-auto">{r.reason}</span>}
+      {statusPill(r.status)}
+      {r.status === "PENDING" && (<>
+        <Button size="sm" className="min-h-9 px-2.5" disabled={busy === r.id} onClick={() => void decide(r, true)}>Approve</Button>
+        <Button size="sm" variant="secondary" className="min-h-9 px-2.5" disabled={busy === r.id} onClick={() => void decide(r, false)}>Reject</Button>
+      </>)}
+    </div>
+  );
+  return (
+    <div className="space-y-2">
+      <div className="w-44 max-w-full">
+        <Input label="Month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+      </div>
+      <Card>
+        <h3 className="mb-1.5 text-sm font-semibold">Leave requests</h3>
+        {pending.length === 0 ? <Empty message="No leave waiting" /> : pending.map(reqRow)}
+        {decided.length > 0 && <div className="mt-2 border-t border-gray-100 pt-1 dark:border-night-750">{decided.map(reqRow)}</div>}
+      </Card>
+      <Card>
+        <h3 className="mb-1.5 text-sm font-semibold">Leave allowance</h3>
+        <Table grid headers={["Staff", "Per year", "Used", "Remaining", "Per month", "Used", "Remaining"]} rightAlign={[1, 2, 3, 4, 5, 6]}>
+          {data.staff.map((s) => (
+            <tr key={s.id}>
+              <td className="px-2 py-1 font-medium">{s.name}</td>
+              <td className="px-2 py-1 text-right tabular-nums">{s.summary.perYear}</td>
+              <td className="px-2 py-1 text-right tabular-nums">{s.summary.usedYear}{s.summary.pendingYear ? ` (+${s.summary.pendingYear})` : ""}</td>
+              <td className="px-2 py-1 text-right font-semibold tabular-nums">{s.summary.remainingYear}</td>
+              <td className="px-2 py-1 text-right tabular-nums">{s.summary.perMonth}</td>
+              <td className="px-2 py-1 text-right tabular-nums">{s.summary.usedMonth}{s.summary.pendingMonth ? ` (+${s.summary.pendingMonth})` : ""}</td>
+              <td className="px-2 py-1 text-right font-semibold tabular-nums">{s.summary.remainingMonth}</td>
+            </tr>
+          ))}
+        </Table>
+        <p className="mt-1.5 text-xs text-gray-500 dark:text-zinc-400">Set the days on each staff record (Staff tab, Edit). Leave is paid; a month with leave gets no no-days-off bonus.</p>
+      </Card>
+    </div>
   );
 }
 
