@@ -2,7 +2,7 @@
 
 import { todayBusinessDate } from "@/lib/dates";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeOff, Plus } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { maskedPay, netSalary, paySlipHtml } from "@/lib/payrollMath";
@@ -190,6 +190,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
     endDate: "", nrc: "", dateOfBirth: "", address: "", emergencyContact: "", payAccount: "",
   };
   const [editing, setEditing] = useState<Staff | "new" | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
@@ -213,6 +214,7 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
 
   function open(s: Staff | "new") {
     setEditing(s);
+    setShowDetails(false);
     setForm(s === "new" ? blank : {
       name: s.name, phone: s.phone ?? "", position: s.position ?? "", salary: minorToInput(s.salary),
       attendanceBonus: minorToInput(s.attendanceBonus ?? "0"), deposit: minorToInput(s.deposit ?? "0"),
@@ -365,35 +367,45 @@ function StaffTab({ staff, users, reload, showPay, togglePay }: { staff: Staff[]
           <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
           <Button disabled={busy || !form.name.trim()} onClick={() => void save()}>Save</Button>
         </>}>
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
           <SectionHead>အခြေခံအချက်အလက်</SectionHead>
-          <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input label="Position" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} placeholder="Cashier, Technician…" />
-          <Input label="Phone" type="tel" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <Input className="h-9 px-2.5" label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <Input className="h-9 px-2.5" label="Position" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} placeholder="Cashier, Technician…" />
+          <Input className="h-9 px-2.5" label="Phone" type="tel" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <Input className="h-9 px-2.5" label="Hiring date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
           <SectionHead>လစာနှင့် ဆုကြေး</SectionHead>
-          <Input label="Monthly salary" inputMode="decimal" value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} />
-          <Input label="Attendance bonus (monthly)" inputMode="decimal" placeholder="20000" value={form.attendanceBonus} onChange={(e) => setForm({ ...form, attendanceBonus: e.target.value })} />
-          <Input label="Deposit kept from salary (monthly)" inputMode="decimal" placeholder="10000" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} />
-          <Input label="Hiring date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
-          <Select label="Login (for repair commission)" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
+          <Input className="h-9 px-2.5" label="Monthly salary" inputMode="decimal" value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} />
+          <Input className="h-9 px-2.5" label="Attendance bonus (monthly)" inputMode="decimal" placeholder="20000" value={form.attendanceBonus} onChange={(e) => setForm({ ...form, attendanceBonus: e.target.value })} />
+          <Input className="h-9 px-2.5" label="Deposit kept from salary (monthly)" inputMode="decimal" placeholder="10000" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} />
+          <Select className="h-9 px-2.5" label="Login (for repair commission)" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
             <option value="">— None —</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.name}{u.role ? ` (${u.role.name})` : ""}</option>)}
           </Select>
-          {/* The staff file: who they are and how to reach their family, and where pay goes. */}
-          <SectionHead>{"Staff file"}</SectionHead>
-          <Input label="NRC no" value={form.nrc} placeholder="12/LaMaNa(N)123456" onChange={(e) => setForm({ ...form, nrc: e.target.value })} />
-          <Input label="Date of birth" type="date" value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} />
-          <div className="sm:col-span-2">
-            <Input label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-          </div>
-          <Input label="Emergency contact (name, phone)" value={form.emergencyContact} onChange={(e) => setForm({ ...form, emergencyContact: e.target.value })} />
-          <Input label="Salary account (KPay, Wave, bank)" value={form.payAccount} onChange={(e) => setForm({ ...form, payAccount: e.target.value })} />
-          {editing && editing !== "new" && !editing.active && (
-            <Input label="Leaving date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
-          )}
-          <div className="sm:col-span-2">
-            <Input label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-          </div>
+          {/* The staff file stays folded: only the basic and pay fields show
+              until Details is pressed. */}
+          <button type="button" aria-expanded={showDetails} onClick={() => setShowDetails(!showDetails)}
+            className="flex h-9 w-full items-center justify-between rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-night-750 dark:text-zinc-200 dark:hover:bg-night-800 sm:col-span-2">
+            <span>{"Staff file"}</span>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 dark:text-brand-300">
+              {showDetails ? "Hide details" : "Details"}
+              <ChevronDown size={14} className={cn("transition-transform", showDetails && "rotate-180")} />
+            </span>
+          </button>
+          {showDetails && (<>
+            <Input className="h-9 px-2.5" label="NRC no" value={form.nrc} placeholder="12/LaMaNa(N)123456" onChange={(e) => setForm({ ...form, nrc: e.target.value })} />
+            <Input className="h-9 px-2.5" label="Date of birth" type="date" value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} />
+            <div className="sm:col-span-2">
+              <Input className="h-9 px-2.5" label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+            </div>
+            <Input className="h-9 px-2.5" label="Emergency contact (name, phone)" value={form.emergencyContact} onChange={(e) => setForm({ ...form, emergencyContact: e.target.value })} />
+            <Input className="h-9 px-2.5" label="Salary account (KPay, Wave, bank)" value={form.payAccount} onChange={(e) => setForm({ ...form, payAccount: e.target.value })} />
+            {editing && editing !== "new" && !editing.active && (
+              <Input className="h-9 px-2.5" label="Leaving date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+            )}
+            <div className={editing && editing !== "new" && !editing.active ? "" : "sm:col-span-2"}>
+              <Input className="h-9 px-2.5" label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+            </div>
+          </>)}
         </div>
       </Modal>
     </>
