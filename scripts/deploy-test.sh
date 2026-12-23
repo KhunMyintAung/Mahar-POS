@@ -84,8 +84,16 @@ cd ..
 rm -f release.tar.gz
 rm -rf bundle && mkdir bundle
 cp -r src/.next/standalone bundle/app
-cp -r src/.next/static bundle/app/.next/static
-cp -r src/public bundle/app/public
+# Next standalone does not include public/ or .next/static; copy their contents
+# into place. Copying the folder itself (cp -r src/public bundle/app/public)
+# nests it as public/public/ when standalone already has a public folder
+# (traced assets), which 404s /mahar-mark.png, /manifest.webmanifest, /sw.js.
+mkdir -p bundle/app/.next/static bundle/app/public
+cp -r src/.next/static/. bundle/app/.next/static/
+cp -r src/public/. bundle/app/public/
+for asset in mahar-mark.png mahar-icon-192.png mahar-icon-512.png manifest.webmanifest sw.js; do
+  [ -f "bundle/app/public/$asset" ] || { echo "Bundle is missing public/$asset" >&2; exit 1; }
+done
 cp src/RELEASE bundle/app/RELEASE
 cp -r src/prisma bundle/prisma
 tar -czf bundle.tar.gz -C bundle app prisma && rm -rf bundle
