@@ -3,7 +3,7 @@ import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { isValidMonth, todayBusinessDate } from "@/lib/dates";
 import { leaveSummaryFor, requestLeave } from "@/services/leaveService";
-import { isOwner } from "@/lib/roleGuard";
+import { isShopOwner } from "@/lib/permissions";
 
 /** My leave: the staff record linked to this login only. Owner never has My Salary. */
 async function myStaff(businessId: string, userId: string) {
@@ -16,7 +16,7 @@ async function myStaff(businessId: string, userId: string) {
 }
 
 export const GET = withAuth(null, async ({ req, user }) => {
-  if (isOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
+  if (isShopOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
   const month = new URL(req.url).searchParams.get("month") || todayBusinessDate().slice(0, 7);
   if (!isValidMonth(month)) throw new ApiError(422, "Invalid month");
   const staff = await myStaff(user.businessId, user.id);
@@ -39,7 +39,7 @@ const schema = z.object({
 
 /** Ask for leave over a date range; the admin approves or rejects it. */
 export const POST = withAuth(null, async ({ req, user }) => {
-  if (isOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
+  if (isShopOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
   const body = await parseBody(req, schema);
   const staff = await myStaff(user.businessId, user.id);
   const row = await requestLeave({ businessId: user.businessId, userId: user.id, staffId: staff.id, ...body });
@@ -50,7 +50,7 @@ const cancelSchema = z.object({ id: z.string().min(1) });
 
 /** Cancel my own request while it is still pending. */
 export const PATCH = withAuth(null, async ({ req, user }) => {
-  if (isOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
+  if (isShopOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
   const body = await parseBody(req, cancelSchema);
   const staff = await myStaff(user.businessId, user.id);
   const row = await prisma.staffLeaveRequest.findFirst({

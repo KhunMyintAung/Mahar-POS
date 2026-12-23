@@ -83,3 +83,18 @@ export function canSeeCost(userPerms: string[]): boolean {
 export function hasPermission(userPerms: string[], required: Permission): boolean {
   return userPerms.includes(required);
 }
+
+/** The Owner role, however it was typed ("Owner", " owner "). System roles keep the
+ *  exact name, but a renamed/custom role must not slip past an owner check. */
+export function isOwnerRoleName(roleName?: string | null): boolean {
+  return (roleName ?? "").trim().toLowerCase() === "owner";
+}
+
+/** Who counts as the shop owner for My Salary: the Owner role, or a full-access
+ *  custom role holding both owner-only tools (Settings + Staff). Admin holds
+ *  neither and HR holds Staff only, so both still see their own salary. */
+export function isShopOwner(user: { roleName?: string | null; permissions?: string[] }): boolean {
+  if (isOwnerRoleName(user.roleName)) return true;
+  const perms = user.permissions ?? [];
+  return perms.includes("settings.manage") && perms.includes("staff.manage");
+}

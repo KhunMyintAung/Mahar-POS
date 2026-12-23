@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { todayBusinessDate } from "@/lib/dates";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Empty, Input, Spinner, StatCard, Table, cn, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
-import { useCurrency } from "@/components/AppShell";
+import { useAuth, useCurrency } from "@/components/AppShell";
+import { isShopOwner } from "@/lib/permissions";
 
 interface Payment {
   id: string; month: string; baseSalary: string; absentDays: string; absentDeduction: string;
@@ -35,6 +37,13 @@ interface MyPayroll {
  *  any time — there is no waiting period. */
 export default function MyPayrollPage() {
   const cur = useCurrency();
+  const { me } = useAuth();
+  const router = useRouter();
+  // The Owner never sees My Salary (they manage pay in Staff), even by direct link.
+  const owner = me ? isShopOwner(me.user) : false;
+  useEffect(() => {
+    if (owner) router.replace(me?.user.permissions.includes("staff.manage") ? "/staff" : "/");
+  }, [owner, me, router]);
   const { push } = useToast();
   const [month, setMonth] = useState(todayBusinessDate().slice(0, 7));
   const [data, setData] = useState<MyPayroll | null>(null);
@@ -45,6 +54,7 @@ export default function MyPayrollPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    if (owner) return;
     let live = true;
     api<MyPayroll>(`/api/v1/staff/me?month=${month}`)
       .then((d) => { if (live) { setData(d); setMissing(false); } })
@@ -54,12 +64,13 @@ export default function MyPayrollPage() {
         else push(e instanceof Error ? e.message : "Failed", "error");
       });
     return () => { live = false; };
-  }, [month, push, reloadKey]);
+  }, [month, push, reloadKey, owner]);
 
   useEffect(() => {
+    if (owner) return;
     api<{ requests: typeof leaveReqs }>(`/api/v1/staff/me/leave?month=${month}`)
       .then((d) => setLeaveReqs(d.requests)).catch(() => {});
-  }, [month, reloadKey]);
+  }, [month, reloadKey, owner]);
 
   async function askLeave() {
     setLeaveBusy(true);
@@ -78,6 +89,7 @@ export default function MyPayrollPage() {
     } catch (e) { push(e instanceof Error ? e.message : "Failed", "error"); }
   }
 
+  if (owner) return <Spinner />;
   if (missing) {
     return (
       <div className="mx-auto max-w-3xl space-y-2">

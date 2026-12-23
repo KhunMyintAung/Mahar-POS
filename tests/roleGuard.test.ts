@@ -46,3 +46,21 @@ describe("who may change an Owner", () => {
     expect(rolePermissions({ permissions: "not json" })).toEqual([]);
   });
 });
+
+import { isOwnerRoleName, isShopOwner } from "@/lib/permissions";
+
+describe("owner detection for My Salary", () => {
+  it("matches the Owner role however typed, and full-access custom roles", () => {
+    expect(isOwnerRoleName("Owner")).toBe(true);
+    expect(isOwnerRoleName(" owner ")).toBe(true);
+    expect(isOwnerRoleName("Admin")).toBe(false);
+    expect(isShopOwner({ roleName: "Owner", permissions: [] })).toBe(true);
+    expect(isShopOwner({ roleName: "Boss", permissions: ["settings.manage", "staff.manage"] })).toBe(true);
+  });
+
+  it("Admin and HR still see their own salary", () => {
+    expect(isShopOwner({ roleName: "Admin", permissions: role("Admin") })).toBe(false);
+    expect(isShopOwner({ roleName: "HR", permissions: role("HR") })).toBe(false);
+    expect(isShopOwner({ roleName: "Cashier", permissions: role("Cashier") })).toBe(false);
+  });
+});

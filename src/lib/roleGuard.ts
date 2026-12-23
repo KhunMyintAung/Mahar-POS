@@ -1,5 +1,6 @@
 import { ApiError } from "./api";
 import type { AuthUser } from "./auth";
+import { isOwnerRoleName } from "./permissions";
 
 /** Who may hand out which role.
  *
@@ -12,7 +13,7 @@ import type { AuthUser } from "./auth";
 export const OWNER_ROLE = "Owner";
 
 export function isOwner(user: Pick<AuthUser, "roleName">): boolean {
-  return user.roleName === OWNER_ROLE;
+  return isOwnerRoleName(user.roleName);
 }
 
 /** The permissions in a role that the actor does not hold themselves. */
@@ -29,7 +30,7 @@ export function assertCanGrant(actor: Pick<AuthUser, "permissions">, rolePermiss
 
 /** Refuses a change to an Owner's login (password, role, switching off) by anyone but an Owner. */
 export function assertCanChangeUser(actor: Pick<AuthUser, "id" | "roleName">, target: { id: string; roleName: string }, changesRole: boolean) {
-  if (target.roleName === OWNER_ROLE && !isOwner(actor)) {
+  if (isOwnerRoleName(target.roleName) && !isOwner(actor)) {
     throw new ApiError(403, "Only an Owner can change an Owner's login");
   }
   if (changesRole && target.id === actor.id && !isOwner(actor)) {

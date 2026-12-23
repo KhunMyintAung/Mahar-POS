@@ -21,6 +21,7 @@ import { SoundToggle } from "./SoundToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageSwitch, useAccountLanguage, useShowCurrency } from "./LanguageProvider";
 import { isPhoneShop, type FeatureKey, type FeatureVisibility, type ModuleMode } from "@/lib/modules";
+import { isShopOwner } from "@/lib/permissions";
 import { NEW_EVENT } from "@/lib/useNewModal";
 import { TopBarActions, TopBarTitle } from "./PageHeader";
 import { PlanBanner } from "./PlanBanner";
@@ -394,7 +395,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const visibleNav = NAV.flatMap((n): NavItem[] => {
     if (n.href === "/items/pawns" && (!me.pawnEnabled || deviceShop || !hasPerm("item.view"))) return [];
     if (n.href === "/mcp" && deviceShop) return [];
-    if (n.href === "/my-payroll" && (!me.myPayroll || me.user.roleName === "Owner")) return [];
+    if (n.href === "/my-payroll" && (!me.myPayroll || isShopOwner(me.user))) return [];
     if (n.tabs) {
       // A group lands on its first page this user may open, and is hidden if there is none.
       const open = n.tabs.filter(tabAllowed);

@@ -3,14 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { isValidMonth, todayBusinessDate } from "@/lib/dates";
 import { heldBalances, payroll } from "@/services/staffService";
 import { leaveSummaryFor } from "@/services/leaveService";
-import { isOwner } from "@/lib/roleGuard";
+import { isShopOwner } from "@/lib/permissions";
 
 /** My Salary: a staff member's own figures from their own login — this month's salary,
  *  absent days and the deposit balance still held. Only the staff record linked to this
  *  login (Staff.userId) is ever returned; nobody else's pay is in the answer. The Owner
  *  never gets My Salary, even when their login is linked to a staff record. */
 export const GET = withAuth(null, async ({ req, user }) => {
-  if (isOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
+  if (isShopOwner(user)) throw new ApiError(404, "This login is not linked to a staff record");
   const month = new URL(req.url).searchParams.get("month") || todayBusinessDate().slice(0, 7);
   if (!isValidMonth(month)) throw new ApiError(422, "Invalid month");
   const staff = await prisma.staff.findFirst({
