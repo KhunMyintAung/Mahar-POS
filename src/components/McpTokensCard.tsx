@@ -86,6 +86,19 @@ function when(iso: string | null) {
   });
 }
 
+function whenShort(iso: string | null) {
+  if (!iso) return "မသုံးရသေး";
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "2-digit",
+  });
+}
+
+const TOKEN_PAGE_SIZE = 8;
+
+function isDead(t: McpTokenRow) {
+  return Boolean(t.revokedAt) || (t.expiresAt !== null && new Date(t.expiresAt) <= new Date());
+}
+
 function configJson(token: string) {
   return JSON.stringify(
     {
@@ -116,6 +129,9 @@ export function McpTokensCard() {
   const [created, setCreated] = useState<{ name: string; token: string } | null>(null);
   const [revoking, setRevoking] = useState<McpTokenRow | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [showDead, setShowDead] = useState(false);
+  const [tokenPage, setTokenPage] = useState(0);
+  const [expandedToken, setExpandedToken] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api<McpTokenRow[]>("/api/v1/mcp-tokens")
@@ -197,6 +213,20 @@ export function McpTokensCard() {
   }
 
   const snippetToken = created?.token ?? "mcp_...";
+
+  const sortedTokens = [...(tokens ?? [])].sort((a, b) => {
+    const deadDiff = Number(isDead(a)) - Number(isDead(b));
+    if (deadDiff !== 0) return deadDiff;
+    return (b.lastUsedAt ?? b.createdAt).localeCompare(a.lastUsedAt ?? a.createdAt);
+  });
+  const deadCount = sortedTokens.filter(isDead).length;
+  const visibleTokens = showDead ? sortedTokens : sortedTokens.filter((t) => !isDead(t));
+  const tokenPageCount = Math.max(1, Math.ceil(visibleTokens.length / TOKEN_PAGE_SIZE));
+  const safeTokenPage = Math.min(tokenPage, tokenPageCount - 1);
+  const pagedTokens = visibleTokens.slice(
+    safeTokenPage * TOKEN_PAGE_SIZE,
+    safeTokenPage * TOKEN_PAGE_SIZE + TOKEN_PAGE_SIZE,
+  );
 
   return (
     <Card className="space-y-3">
@@ -290,37 +320,88 @@ export function McpTokensCard() {
       </div>
 
       {tokens && tokens.length > 0 && (
-        <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/15">
-          {tokens.map((t) => {
-            const dead = Boolean(t.revokedAt) || (t.expiresAt !== null && new Date(t.expiresAt) <= new Date());
-            return (
-              <div key={t.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2">
-                    <span className="font-medium">{t.name}</span>
-                    <span className={dead ? "text-xs font-medium text-red-600 dark:text-red-400" : "text-xs font-medium text-green-700 dark:text-green-400"}>
-                      {t.revokedAt ? "ပိတ်ပြီး" : dead ? "သက်တမ်းကုန်ပြီး" : "အသုံးပြုနိုင်"}
-                    </span>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-zinc-400">
+            <span>Token {visibleTokens.length} ခု{!showDead && deadCount > 0 ? ` (ပိတ်ပြီး/ကုန်ပြီး ${deadCount} ခု ဖျောက်ထား)` : ""}</span>
+            {deadCount > 0 && (
+              <button
+                type="button"
+                className="shrink-0 font-medium text-brand-700 hover:underline dark:text-brand-300"
+                onClick={() => { setShowDead((v) => !v); setTokenPage(0); }}
+              >
+                {showDead ? "ပိတ်ပြီး/ကုန်ပြီး ဖျောက်ရန်" : "ပိတ်ပြီး/ကုန်ပြီး ပြရန်"}
+              </button>
+            )}
+          </div>
+          {pagedTokens.length > 0 ? (
+            <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/15">
+              {pagedTokens.map((t) => {
+                const dead = isDead(t);
+                const expanded = expandedToken === t.id;
+                return (
+                  <div key={t.id} className="px-2.5 py-1.5 text-sm">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate font-medium" title={t.name}>{t.name}</span>
+                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${dead ? "bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400" : "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400"}`}>
+                        {t.revokedAt ? "ပိတ်ပြီး" : dead ? "ကုန်ပြီး" : "သုံးနိုင်"}
+                      </span>
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs text-gray-500 hover:text-brand-700 hover:underline dark:text-zinc-400 dark:hover:text-brand-300"
+                        onClick={() => setExpandedToken(expanded ? null : t.id)}
+                        aria-expanded={expanded}
+                      >
+                        လုပ်ခွင့် {t.scopes.length} ခု
+                      </button>
+                      <span className="hidden shrink-0 text-xs tabular-nums text-gray-400 dark:text-zinc-500 sm:inline" title={`နောက်ဆုံးသုံးခဲ့သည်: ${when(t.lastUsedAt)}`}>
+                        {whenShort(t.lastUsedAt)}
+                      </span>
+                      {!t.revokedAt && (
+                        <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs text-red-600 dark:text-red-400" onClick={() => setRevoking(t)}>
+                          ပိတ်ရန်
+                        </Button>
+                      )}
+                    </div>
+                    {expanded && (
+                      <div className="pt-1 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">
+                        {t.scopes.map(scopeLabel).join(", ")}
+                        {" · "}
+                        {t.branchIds.length
+                          ? t.branchIds.map((id) => branches.find((b) => b.id === id)?.name ?? "ဆိုင်ခွဲ").join(", ")
+                          : "ဆိုင်ခွဲအားလုံး"}
+                        {" · နောက်ဆုံးသုံးခဲ့သည်: "}
+                        {when(t.lastUsedAt)}
+                        {t.expiresAt && ` · သက်တမ်းကုန်မည်: ${when(t.expiresAt)}`}
+                      </div>
+                    )}
                   </div>
-                  <div className="text-xs text-gray-500 dark:text-zinc-400">
-                    {t.scopes.map(scopeLabel).join(", ")}
-                    {" · "}
-                    {t.branchIds.length
-                      ? t.branchIds.map((id) => branches.find((b) => b.id === id)?.name ?? "ဆိုင်ခွဲ").join(", ")
-                      : "ဆိုင်ခွဲအားလုံး"}
-                    {" · နောက်ဆုံးသုံးခဲ့သည်: "}
-                    {when(t.lastUsedAt)}
-                    {t.expiresAt && ` · သက်တမ်းကုန်မည်: ${when(t.expiresAt)}`}
-                  </div>
-                </div>
-                {!t.revokedAt && (
-                  <Button size="sm" variant="ghost" className="shrink-0 text-red-600 dark:text-red-400" onClick={() => setRevoking(t)}>
-                    ပိတ်ရန်
-                  </Button>
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-zinc-400">အသုံးပြုနိုင်တဲ့ Token မရှိပါ။</p>
+          )}
+          {tokenPageCount > 1 && (
+            <div className="flex items-center justify-end gap-2 text-xs text-gray-500 dark:text-zinc-400">
+              <button
+                type="button"
+                className="rounded border border-gray-200 px-2 py-1 font-medium disabled:opacity-40 dark:border-white/15"
+                disabled={safeTokenPage === 0}
+                onClick={() => setTokenPage(safeTokenPage - 1)}
+              >
+                အရင်
+              </button>
+              <span className="tabular-nums">{safeTokenPage + 1} / {tokenPageCount}</span>
+              <button
+                type="button"
+                className="rounded border border-gray-200 px-2 py-1 font-medium disabled:opacity-40 dark:border-white/15"
+                disabled={safeTokenPage >= tokenPageCount - 1}
+                onClick={() => setTokenPage(safeTokenPage + 1)}
+              >
+                နောက်
+              </button>
+            </div>
+          )}
         </div>
       )}
       {tokens && tokens.length === 0 && (
