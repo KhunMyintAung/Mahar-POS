@@ -144,7 +144,7 @@ export default function RepairSheetView({ shopName, slug, sheet: firstSheet }: {
         </>
       )}
 
-      <SideBanners />
+      <SideBanners contentMaxWidth={1024} />
       <PosAd />
     </main>
   );

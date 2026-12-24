@@ -51,7 +51,7 @@ export default async function RepairSheetIndexPage() {
         </ul>
       )}
 
-      <SideBanners />
+      <SideBanners contentMaxWidth={768} />
       <PosAd />
     </main>
   );
