@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import type { RepairSheet, RepairSheetRow } from "@/lib/repair-sheet";
 import PosAd from "./PosAd";
+import SideBanners from "./SideBanners";
 
 type Filter = "all" | "pending" | "done" | "waiting";
 
@@ -143,6 +144,7 @@ export default function RepairSheetView({ shopName, slug, sheet: firstSheet }: {
         </>
       )}
 
+      <SideBanners />
       <PosAd />
     </main>
   );
