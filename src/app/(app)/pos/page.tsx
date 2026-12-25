@@ -268,6 +268,7 @@ export default function PosPage() {
   const [scanning, setScanning] = useState(false);
   const [restockFor, setRestockFor] = useState<Item | null>(null);
   const [restockQty, setRestockQty] = useState("1");
+  const [restockImeis, setRestockImeis] = useState("");
   const [restockBusy, setRestockBusy] = useState(false);
   // A repair voucher scanned into the till, to hand the phone back.
   const [handBack, setHandBack] = useState<HandBackJob | null>(null);
@@ -447,20 +448,26 @@ export default function PosPage() {
     return carts.reduce((total, entry) => total + entry.lines.reduce((sum, line) => line.item.id === id ? sum + line.quantity : sum, 0), 0);
   }
 
+  function openRestock(item: Item) {
+    if (hasPerm("item.manage") && hasPerm("stock.adjust") && defaultBranchId) {
+      setRestockQty("1"); setRestockImeis(""); setRestockFor(item); return true;
+    }
+    return false;
+  }
+
   function addToCart(item: Item, imei?: string) {
     if (item.trackSerial) {
       addTrackedUnit(item, imei);
       return;
     }
     if (inCart(item.id) >= stockOf(item)) {
-      if (hasPerm("item.manage") && hasPerm("stock.adjust") && defaultBranchId) { setRestockQty("1"); setRestockFor(item); }
-      else push(`No more stock for ${item.name}`, "error");
+      if (!openRestock(item)) push(`No more stock for ${item.name}`, "error");
       return;
     }
     setCart((current) => {
       const existing = current.find((line) => line.item.id === item.id);
       if (existing) {
-        return current.map((line) => line.item.id === item.id ? { ...line, quantity: line.quantity + 1 } : line);
+        return current.map((line) => line.item.id === item.id ? { ...line, item, quantity: line.quantity + 1 } : line);
       }
       // The newest line goes on top, where the cashier is looking.
       return [{
@@ -487,22 +494,27 @@ export default function PosPage() {
       return;
     }
     if (code && chosen.length >= stockOf(item)) {
-      push(`No more stock for ${item.name}`, "error");
+      if (!openRestock(item)) push(`No more stock for ${item.name}`, "error");
       return;
     }
     if (!code && line) return; // already on the list; its picker is open
     if (!code && stockOf(item) <= 0) {
-      push(`No more stock for ${item.name}`, "error");
+      if (!openRestock(item)) push(`No more stock for ${item.name}`, "error");
       return;
     }
-    const imeis = code ? [...chosen, code] : chosen;
-    setCart((current) => line
-      ? current.map((l) => l.item.id === item.id ? { ...l, imeis, quantity: imeis.length } : l)
-      : [{
+    // Merge inside the updater: adding several IMEIs in one go (restock) must not
+    // overwrite each other through a stale cart closure.
+    setCart((current) => {
+      const existing = current.find((l) => l.item.id === item.id);
+      const imeis = code ? [...new Set([...(existing?.imeis ?? []), code])] : (existing?.imeis ?? []);
+      return existing
+        ? current.map((l) => l.item.id === item.id ? { ...l, item, imeis, quantity: imeis.length } : l)
+        : [{
           item, imeis, quantity: imeis.length,
           unitPrice: Number(BigInt(item.sellingPrice)) / 100,
           warranty: warrantyOptionsFor(offered, phoneCondition(item))[0] ?? null,
-        }, ...current]);
+        }, ...current];
+    });
     playBeep();
     showAdded(item.id);
   }
@@ -1445,23 +1457,38 @@ export default function PosPage() {
 
       <Modal open={Boolean(restockFor)} onClose={() => setRestockFor(null)} title="လက်ကျန် ထည့်မည်" footer={restockFor && <>
           <Button variant="secondary" onClick={() => setRestockFor(null)}>မလုပ်တော့ပါ</Button>
-          <Button disabled={restockBusy || !(parseInt(restockQty) > 0)} onClick={async () => {
-            const qty = parseInt(restockQty) || 0;
+          <Button disabled={restockBusy || (restockFor.trackSerial ? !restockImeis.trim() : !(parseInt(restockQty) > 0))} onClick={async () => {
+            const imeis = restockFor.trackSerial
+              ? [...new Set(restockImeis.split(/[\s,]+/).map((x) => x.replace(/-/g, "").toUpperCase()).filter(Boolean))]
+              : undefined;
+            const qty = imeis ? imeis.length : parseInt(restockQty) || 0;
             if (!qty || !defaultBranchId) return;
             setRestockBusy(true);
             try {
-              await api("/api/v1/stock", { method: "POST", body: { itemId: restockFor.id, branchId: defaultBranchId, quantity: qty, reasonType: "CORRECTION", reason: "POS မှ လက်ကျန် ထည့်ခြင်း" } });
-              setItems((cur) => (cur ?? []).map((it) => it.id === restockFor.id ? { ...it, stockLevels: it.stockLevels.some((l) => l.branchId === defaultBranchId) ? it.stockLevels.map((l) => l.branchId === defaultBranchId ? { ...l, quantity: l.quantity + qty } : l) : [...it.stockLevels, { branchId: defaultBranchId, quantity: qty }] } : it));
-              const item = restockFor; setRestockFor(null);
+              const res = await api<{ qtyAfter: number }>("/api/v1/stock", { method: "POST", body: { itemId: restockFor.id, branchId: defaultBranchId, quantity: qty, reasonType: "CORRECTION", reason: "POS မှ လက်ကျန် ထည့်ခြင်း", imeis } });
+              // Trust the server's qtyAfter, not local arithmetic: a stale or negative
+              // local level would otherwise leave stockOf() at 0 and block the sale.
+              const levels = restockFor.stockLevels.some((l) => l.branchId === defaultBranchId)
+                ? restockFor.stockLevels.map((l) => l.branchId === defaultBranchId ? { ...l, quantity: res.qtyAfter } : l)
+                : [...restockFor.stockLevels, { branchId: defaultBranchId, quantity: res.qtyAfter }];
+              const item = { ...restockFor, stockLevels: levels };
+              setItems((cur) => (cur ?? []).map((it) => it.id === item.id ? item : it));
+              // Cart lines hold an item snapshot; refresh it or quantity caps stay at the old 0.
+              setCarts((all) => all.map((entry) => ({ ...entry, lines: entry.lines.map((l) => l.item.id === item.id ? { ...l, item } : l) })));
+              if (imeis?.length) setShelfImeis((map) => new Map(map).set(item.id, [...new Set([...(map.get(item.id) ?? []), ...imeis])]));
+              setRestockFor(null);
               push("လက်ကျန် ထည့်ပြီးပါပြီ");
-              setTimeout(() => addToCart({ ...item, stockLevels: [...item.stockLevels, { branchId: defaultBranchId, quantity: qty }] }), 0);
+              if (imeis?.length) imeis.forEach((imei) => addToCart(item, imei));
+              else addToCart(item);
             } catch (e) { push(e instanceof Error ? e.message : "Failed", "error"); }
             finally { setRestockBusy(false); }
           }}>ထည့်ပြီး ရောင်းမည်</Button>
         </>}>
         {restockFor && <div className="space-y-2">
           <p className="text-sm">{restockFor.name} — လက်ကျန် ကုန်နေပါတယ်။</p>
-          <Input label="ထည့်မည့် အရေအတွက်" type="number" min={1} inputMode="numeric" value={restockQty} onChange={(e) => setRestockQty(e.target.value)} autoFocus />
+          {restockFor.trackSerial
+            ? <Input label="IMEI (တစ်လုံးချင်း)" value={restockImeis} onChange={(e) => setRestockImeis(e.target.value)} autoFocus placeholder="IMEI ရိုက်ထည့်ပါ" />
+            : <Input label="ထည့်မည့် အရေအတွက်" type="number" min={1} inputMode="numeric" value={restockQty} onChange={(e) => setRestockQty(e.target.value)} autoFocus />}
         </div>}
       </Modal>
       <Modal open={Boolean(outsideForm)} onClose={() => setOutsideForm(null)} title="Outside item" footer={outsideForm && <>
