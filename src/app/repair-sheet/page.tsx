@@ -4,6 +4,7 @@ import { ChevronRight, Store, Wrench } from "lucide-react";
 import { fetchRepairShops, type RepairShop } from "@/lib/repair-sheet";
 import PosAd from "./PosAd";
 import SideBanners from "./SideBanners";
+import AskQuick from "./AskQuick";
 
 export const metadata: Metadata = {
   title: "ဖုန်းပြင်ဆင်မှု စာရင်း",
@@ -53,6 +54,7 @@ export default async function RepairSheetIndexPage() {
 
       <SideBanners contentMaxWidth={768} />
       <PosAd />
+      <AskQuick />
     </main>
   );
 }
