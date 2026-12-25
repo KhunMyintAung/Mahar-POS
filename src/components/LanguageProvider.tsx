@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Languages } from "lucide-react";
+import { ChevronDown, Languages } from "lucide-react";
 import { cn } from "./ui";
 import { TH } from "@/lib/i18n/th";
 import { TH_PATTERNS } from "@/lib/i18n/thPatterns";
@@ -3026,12 +3026,29 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
-export function LanguageSwitch({ className }: { className?: string }) {
+export function LanguageSwitch({ className, compactOnMobile }: { className?: string; compactOnMobile?: boolean }) {
   const { language, setLanguage } = useContext(LanguageContext);
+  const label = language === "mm" ? "MM" : language === "th" ? "TH" : "EN";
   return (
+    <>
+      {/* On a phone the three-way switch is too wide beside the dashboard
+          date/branch controls, so it collapses to one button that cycles. */}
+      {compactOnMobile && (
+        <button
+          type="button"
+          aria-label="Language"
+          title="Language"
+          onClick={() => setLanguage(LANGUAGES[(LANGUAGES.indexOf(language) + 1) % LANGUAGES.length])}
+          className="flex h-9 w-11 shrink-0 items-center justify-center gap-0.5 rounded-lg border border-gray-200 bg-gray-50 text-xs font-semibold text-brand-600 dark:border-night-700 dark:bg-night-800 dark:text-brand-300 sm:hidden"
+        >
+          {label}
+          <ChevronDown size={12} className="shrink-0 text-gray-400 dark:text-zinc-500" />
+        </button>
+      )}
     <div
       className={cn(
-        "inline-flex h-9 shrink-0 items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-night-700 dark:bg-night-800",
+        "h-9 shrink-0 items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-night-700 dark:bg-night-800",
+        compactOnMobile ? "hidden sm:inline-flex" : "inline-flex",
         className
       )}
       aria-label="Language"
@@ -3053,6 +3070,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
         </button>
       ))}
     </div>
+    </>
   );
 }
 

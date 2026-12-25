@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { fmtBusinessDay, fmtMoney } from "@/lib/format";
-import { StatCard, Card, Select, Input, Spinner, useToast } from "@/components/ui";
+import { StatCard, Card, Spinner, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { CityPrompt } from "@/components/CityPrompt";
@@ -155,11 +155,27 @@ export default function DashboardPage() {
       {/* Date + branch sit in the header beside the language switch, so the
           cards below start at the top instead of under a filter row. */}
       <PageHeader title={<>Dashboard</>}>
-        <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} className="h-9 min-h-9 w-[7.3rem] px-1.5 text-xs sm:w-40 sm:px-3 sm:text-sm" />
-        <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="branch-filter h-9 min-h-9 w-[6.8rem] px-1.5 text-xs sm:w-44 sm:px-3 sm:text-sm">
+        {/* Native controls, not Input/Select: those wrap in a label and carry
+            w-full, which beat the fixed widths here and blew the phone header
+            out over the hamburger. Widths are budgeted for a 360px screen:
+            hamburger 36 + date 100 + branch 92 + language 44 + sign-out 36
+            + gaps/padding 38 = 346. Both may shrink a little below that. */}
+        <input
+          type="date"
+          aria-label={fmtBusinessDay(data.date)}
+          value={date || data.date}
+          onChange={(e) => setDate(e.target.value)}
+          className="h-9 min-h-9 w-[6.25rem] min-w-[5.5rem] shrink rounded-lg border border-gray-300 bg-white px-1 text-[11px] leading-tight text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400 sm:w-40 sm:px-3 sm:text-sm"
+        />
+        <select
+          value={branchId}
+          onChange={(e) => setBranchId(e.target.value)}
+          aria-label="All branches"
+          className="branch-filter h-9 min-h-9 w-[5.75rem] min-w-[4.25rem] shrink truncate rounded-lg border border-gray-300 bg-white px-1 text-xs leading-tight text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400 sm:w-44 sm:px-3 sm:text-sm"
+        >
           <option value="">All branches</option>
           {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </Select>
+        </select>
       </PageHeader>
 
       {isChristmasSeason() && (

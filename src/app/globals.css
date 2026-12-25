@@ -370,8 +370,11 @@ html[lang="my"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px !important;
+  font-size: 12px !important;
   line-height: 1.2;
+}
+@media (min-width: 640px) {
+  .branch-filter { font-size: 14px !important; }
 }
 
 /* A table kept as rows and columns on a phone (Table grid): cell lines like a spreadsheet. */

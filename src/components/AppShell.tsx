@@ -575,7 +575,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Top bar */}
-            <header className="no-print relative z-30 flex min-h-11 items-center justify-between gap-2 overflow-hidden border-b border-gray-200 bg-white/90 px-3 py-1 backdrop-blur dark:border-night-750 dark:bg-night-900/90 sm:px-4">
+            <header className="no-print relative z-30 flex min-h-11 items-center justify-between gap-1.5 overflow-hidden border-b border-gray-200 bg-white/90 px-2 py-1 backdrop-blur dark:border-night-750 dark:bg-night-900/90 sm:gap-2 sm:px-4">
               <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
                 <button type="button" aria-label="Open menu" className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-100 dark:hover:bg-night-800 lg:hidden" onClick={() => setDrawer(true)}>
                   <Menu size={20} />
@@ -598,11 +598,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   keep the bar for their name. A first page
                   other than the Dashboard (Repairs, with its tabs) needs the bar on a phone,
                   so there they show on a wide screen only. */}
-              <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
+              <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
                 <div ref={setActionsSlot} className="flex min-w-0 max-w-full items-center" />
               {pathname === homeHref && (
               <div className={cn("shrink-0 items-center gap-1", homeHref === "/" ? "flex" : "hidden lg:flex")}>
-                <LanguageSwitch className="mr-0.5 sm:mr-1" />
+                <LanguageSwitch compactOnMobile className="mr-0.5 sm:mr-1" />
                 <span className="hidden items-center gap-1 sm:flex">
                   <PwaInstall compact />
                   <SoundToggle />

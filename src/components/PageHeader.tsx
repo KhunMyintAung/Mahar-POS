@@ -48,7 +48,7 @@ function HeaderActions({ children, compact }: { children: ReactNode; compact?: b
   }
   const overflow = items.slice(2);
   return createPortal(
-    <div ref={ref} className="relative flex max-w-full items-center gap-1 sm:gap-1.5">
+    <div ref={ref} className="relative flex min-w-0 max-w-full items-center gap-1 sm:gap-1.5">
       <div className={cn("hidden items-center gap-1.5 sm:flex", actionBtn)}>{items}</div>
       <div className={cn("flex min-w-0 items-center gap-1 sm:hidden", actionBtn)}>{items.slice(0, 2)}</div>
       {overflow.length > 0 && (
