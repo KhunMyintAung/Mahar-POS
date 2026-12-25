@@ -6,6 +6,9 @@ import { fmtDateTime } from "@/lib/format";
 import { usePrintSlip } from "@/lib/usePrintSlip";
 import { receiptText, taxReceiptLabel } from "@/lib/saleReceiptText";
 import { useLanguage } from "@/components/LanguageProvider";
+import { a5SaleReceiptHtml } from "@/lib/a5SaleReceipt";
+import { a5InvoiceCss, getDocumentPaper, usesA5Sheet, type DocumentPaper } from "@/lib/documentPaper";
+import { receiptLanguage } from "@/lib/slipLanguage";
 
 /** What a slip needs, captured at the moment of sale.
  *
@@ -20,10 +23,14 @@ export interface ReceiptData {
   shopLogo?: string;
   shopPhone?: string;
   shopAddress?: string;
+  /** The line under the shop name on an A5 invoice; the receipt title when not given. */
+  shopSubtitle?: string;
   /** The shop's main currency: printed after the total, and the receipt is in its language
    *  (Thai for THB). MMK when not given. */
   currency?: string;
   customerName?: string;
+  /** Printed beside Address on an A5 invoice; blank when the customer has none saved. */
+  customerAddress?: string;
   cashierName?: string;
   /** warranty is the label given at the till; warrantyUntil (ISO) is set when it has a length. */
   lines: {
@@ -85,6 +92,22 @@ export function SaleReceiptSlip({ data }: { data: ReceiptData }) {
   const row = "flex justify-between gap-2 py-[1px]";
   const t = receiptText(useLanguage());
   const cur = data.currency ?? "MMK";
+  // Invoice paper lives in this browser; read it after mount, as Settings does.
+  const [paper, setPaper] = useState<DocumentPaper>("roll");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPaper(getDocumentPaper()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (usesA5Sheet(paper)) {
+    // The same markup and styles the print window uses, so the preview is the sheet.
+    const html = a5SaleReceiptHtml(data, receiptText(receiptLanguage(data.currency)));
+    return (
+      <>
+        <style>{a5InvoiceCss()}</style>
+        <div dangerouslySetInnerHTML={{ __html: html }} />
+      </>
+    );
+  }
   return (
     <div data-slip-preview="sale" data-no-i18n className="mx-auto w-[70mm] max-w-full bg-white px-[1mm] text-[12px] leading-snug text-black [overflow-wrap:anywhere]" style={{ fontFamily: "Arial, 'Pyidaungsu', 'Myanmar Text', sans-serif" }}>
       <div className="text-center">

@@ -42,7 +42,7 @@ export const GET = withAuth("sale.view", async ({ req, user }) => {
   const [customers, cashiers, serials] = await Promise.all([
     prisma.contact.findMany({
       where: { id: { in: customerIds }, businessId: user.businessId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, address: true },
     }),
     prisma.user.findMany({
       where: { id: { in: cashierIds }, businessId: user.businessId },
@@ -53,7 +53,7 @@ export const GET = withAuth("sale.view", async ({ req, user }) => {
       select: { saleLineId: true, imei: true },
     }),
   ]);
-  const byId = new Map(customers.map((c) => [c.id, c.name]));
+  const byId = new Map(customers.map((c) => [c.id, c]));
   const cashierById = new Map(cashiers.map((c) => [c.id, c.name]));
   const imeisByLine = new Map<string, string[]>();
   for (const u of serials) if (u.saleLineId) imeisByLine.set(u.saleLineId, [...(imeisByLine.get(u.saleLineId) ?? []), u.imei]);
@@ -64,7 +64,8 @@ export const GET = withAuth("sale.view", async ({ req, user }) => {
       ...s,
       profit: costs ? s.profit : 0n,
       lines: s.lines.map((l) => ({ ...l, unitCost: costs ? l.unitCost : 0n, imeis: imeisByLine.get(l.id) ?? [] })),
-      customerName: s.customerId ? byId.get(s.customerId) : undefined,
+      customerName: s.customerId ? byId.get(s.customerId)?.name : undefined,
+      customerAddress: s.customerId ? byId.get(s.customerId)?.address ?? undefined : undefined,
       cashierName: cashierById.get(s.createdById),
     })),
     total, page, pageSize,

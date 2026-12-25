@@ -15,6 +15,7 @@ import type { RepairStatus } from "@/lib/repairStatus";
 import { voucherText } from "@/lib/repairVoucherText";
 import { receiptText, taxReceiptLabel } from "@/lib/saleReceiptText";
 import { a5PrintCss, getDocumentPaper, usesA5Sheet } from "@/lib/documentPaper";
+import { a5SaleReceiptHtml } from "@/lib/a5SaleReceipt";
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
 import { buildTextReceipt, buildTextRepair, repairSlipLanguage } from "@/lib/thermalReceipt";
 import { htmlToSlipText } from "@/lib/thirdPartyPrint";
@@ -171,7 +172,7 @@ function brandBlock(shop: { name: string; logo?: string; phone?: string; address
 
 /** The sale receipt, as the multishop app prints it.
  *  `paper` forces the roll or an A5 sheet. Left out, it follows Invoice paper in Settings.
- *  The roll test print passes "roll", so trying the receipt printer never becomes an A5 page. */
+ *  The Settings test print passes the chosen paper, so an A5 sheet can be tried as a sheet. */
 export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null = null, paper = getDocumentPaper()): boolean {
   const a5 = usesA5Sheet(paper);
   if (!a5 && !cloudPrintActive() && thirdPartyPrintActive()) {
@@ -183,6 +184,13 @@ export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null 
     }
   }
   const t = receiptText(receiptLanguage(sale.currency));
+  if (a5) {
+    // The sheet invoice form, from the same builder as the on-screen preview.
+    const sheet = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.txnNo)}</title><style>${a5PrintCss()}</style></head><body>
+    ${a5SaleReceiptHtml(sale, t)}
+    ${autoPrint()}</body></html>`;
+    return printSheetWindow(targetWindow, sheet, sale.txnNo);
+  }
   const cur = escapeHtml(sale.currency ?? "MMK");
   const foc = escapeHtml(t.foc);
   const items = sale.lines.map((item) => {
@@ -199,14 +207,13 @@ export function printSaleReceipt(sale: ReceiptData, targetWindow: Window | null 
       <td class="right c-total">${item.unitPrice === 0 ? foc : money(item.unitPrice * item.quantity)}</td>
     </tr>`;
   }).join("");
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.txnNo)}</title><style>${a5 ? a5PrintCss() : baseStyles()}</style></head><body>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.txnNo)}</title><style>${baseStyles()}</style></head><body>
     ${brandBlock({ name: sale.shopName, logo: sale.shopLogo, phone: sale.shopPhone, address: sale.shopAddress }, t.title)}
     <div class="meta"><div><span>${escapeHtml(t.invoice)}</span><b>${escapeHtml(sale.txnNo)}</b></div><div><span>${escapeHtml(t.date)}</span><b>${escapeHtml(when(sale.at))}</b></div>${sale.cashierName ? `<div><span>${escapeHtml(t.cashier)}</span><b>${escapeHtml(sale.cashierName)}</b></div>` : ""}</div>
     <table class="items"><thead><tr><th>${escapeHtml(t.item)}</th><th class="center c-qty">${escapeHtml(t.qty)}</th><th class="right c-price">${escapeHtml(t.price)}</th><th class="right c-total">${escapeHtml(t.amount)}</th></tr></thead><tbody>${items}</tbody></table>
     <div class="summary"><div><span>${escapeHtml(t.subtotal)}</span><b>${money(sale.subtotal)}</b></div>${sale.discount > 0 ? `<div><span>${escapeHtml(t.discount)}</span><b>${money(sale.discount)}</b></div>` : ""}${(sale.taxAmount ?? 0) > 0 ? `<div><span>${escapeHtml(taxReceiptLabel(sale.taxName, sale.taxRate, sale.taxMode))}</span><b>${money(sale.taxAmount!)}</b></div>` : ""}<div class="grand"><span>${escapeHtml(t.total)}</span><b>${money(sale.total)} ${cur}</b></div>${sale.paid !== sale.total || sale.change > 0 ? `<div><span>${escapeHtml(t.paid)}</span><b>${money(sale.paid)}</b></div>` : ""}${sale.change > 0 ? `<div><span>${escapeHtml(t.change)}</span><b>${money(sale.change)}</b></div>` : ""}${sale.credit > 0 ? `<div><span>${escapeHtml(t.owing)}</span><b>${money(sale.credit)}</b></div>` : ""}<div class="name-row"><span>${escapeHtml(t.customer)}</span><b style="font-size:${nameFontSize(sale.customerName || t.walkIn)}px">${escapeHtml(sale.customerName || t.walkIn)}</b></div></div>
     <div class="footer">${escapeHtml(t.thanks)}</div>
     ${autoPrint()}</body></html>`;
-  if (a5) return printSheetWindow(targetWindow, html, sale.txnNo);
   if (!cloudPrintActive() && thirdPartyPrintActive()) {
     void sendSlipToPhone(sale.txnNo, { html, text: buildTextReceipt(sale) });
     return true;

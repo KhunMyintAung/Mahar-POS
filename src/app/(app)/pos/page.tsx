@@ -60,7 +60,7 @@ const isAccessory = (item: Item) => /acc?ess?or/i.test(`${item.category?.parentN
 const isCover = (item: Item) => isCoverCategory(`${item.category?.parentName ?? ""} ${item.category?.name ?? ""} ${item.name}`);
 
 interface Wallet { id: string; name: string; currency: string; currentBalance: string; logoUrl?: string | null; color?: string | null }
-interface Contact { id: string; name: string; type: string }
+interface Contact { id: string; name: string; type: string; address?: string | null }
 /** warranty is set only for phones marked new or second-hand; null means none was offered. */
 /** imeis: for an IMEI-tracked item, the phones being sold; quantity is their count. */
 /** foc: a free gift with the sale (charger, case, glass…): sold at 0, still leaves stock,
@@ -806,6 +806,7 @@ export default function PosPage() {
         shopAddress: me?.business?.address ?? undefined,
         currency: me?.business?.currency,
         customerName: customers.find((c) => c.id === customerId)?.name,
+        customerAddress: customers.find((c) => c.id === customerId)?.address ?? undefined,
         cashierName: me?.user.name,
         lines: cart.map((line) => ({
           name: line.item.name,

@@ -67,9 +67,9 @@ export function PrinterPaperCard() {
             shopPhone: me?.business?.phone ?? undefined, shopAddress: me?.business?.address ?? undefined,
             currency: me?.business?.currency,
             cashierName: me?.user.name, customerName: undefined,
-            lines: [{ name: "Test print · 80mm paper", quantity: 1, unitPrice: 10000 }, { name: "Sample item with a longer name", quantity: 2, unitPrice: 2500 }],
+            lines: [{ name: documentPaper === "a5" ? "Test print · A5 paper" : "Test print · 80mm paper", quantity: 1, unitPrice: 10000 }, { name: "Sample item with a longer name", quantity: 2, unitPrice: 2500 }],
             subtotal: 15000, discount: 0, total: 15000, paid: 15000, change: 0, credit: 0,
-          }, null, "roll");
+          }, null, documentPaper);
         }}>
           <Printer size={16} className="mr-1 inline" />Test print
         </Button>
