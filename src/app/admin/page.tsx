@@ -7,6 +7,7 @@ import { Button, Card, ConfirmDialog, Input, Modal, Segmented, Select, Spinner, 
 import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, pageSlice } from "@/components/AdminUi";
 import { ActionsMenu } from "@/components/ActionsMenu";
 import { fmtDateTime } from "@/lib/format";
+import { deviceInfo } from "@/lib/deviceInfo";
 import dynamic from "next/dynamic";
 
 // Each tab is its own chunk, loaded when opened: the overview carries recharts
@@ -61,6 +62,8 @@ interface AdminStats {
     registeredToday: boolean;
     hasValidSession: boolean;
     lastSessionAt: string | null;
+    lastIp: string | null;
+    lastUserAgent: string | null;
     createdAt: string;
   }[];
   activityLogs: {
@@ -73,6 +76,8 @@ interface AdminStats {
     module: string;
     resourceType: string | null;
     reason: string | null;
+    ip: string | null;
+    userAgent: string | null;
     createdAt: string;
   }[];
   updatedAt: string;
@@ -88,6 +93,27 @@ const stats = [
 ] as const;
 
 type UserAction = "enable" | "disable" | "signout" | "reset";
+
+/** Exact time in Myanmar, with seconds: "25 Dec 2026, 14:27:23". */
+const fmtExact = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", {
+    timeZone: "Asia/Yangon", day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  });
+
+/** "Redmi Note 8 Pro" over "Android 14 · Chrome 131", raw string as tooltip. */
+function DeviceCell({ userAgent, ip }: { userAgent?: string | null; ip?: string | null }) {
+  const device = deviceInfo(userAgent);
+  if (!device && !ip) return <span className="text-gray-400 dark:text-zinc-500">—</span>;
+  return (
+    <span className="block leading-tight" title={userAgent ?? undefined}>
+      {device && <span className="block font-medium">{device.device}</span>}
+      <span className="block text-[11px] text-gray-500 dark:text-zinc-400">
+        {[device?.os, device?.browser, ip].filter(Boolean).join(" · ")}
+      </span>
+    </span>
+  );
+}
 
 export default function AdminPage() {
   // null until the first response arrives, so the page does not flash empty figures.
@@ -213,7 +239,9 @@ export default function AdminPage() {
     !needle ||
     user.username.toLowerCase().includes(needle) ||
     user.name.toLowerCase().includes(needle) ||
-    user.businessName.toLowerCase().includes(needle)
+    user.businessName.toLowerCase().includes(needle) ||
+    user.lastIp?.includes(needle) ||
+    deviceInfo(user.lastUserAgent)?.device.toLowerCase().includes(needle)
   );
   const userPaging = pageSlice(visibleUsers, userPage, 20);
   const named = data?.detailed ?? false;
@@ -226,7 +254,9 @@ export default function AdminPage() {
       log.userDisplayName?.toLowerCase().includes(activityNeedle) ||
       log.businessName?.toLowerCase().includes(activityNeedle) ||
       log.module.toLowerCase().includes(activityNeedle) ||
-      log.resourceType?.toLowerCase().includes(activityNeedle))
+      log.resourceType?.toLowerCase().includes(activityNeedle) ||
+      log.ip?.includes(activityNeedle) ||
+      deviceInfo(log.userAgent)?.device.toLowerCase().includes(activityNeedle))
   );
   const activityPaging = pageSlice(visibleActivity, activityPage, 30);
   const current = ALL_TABS.find((t) => t.key === tab) ?? ALL_TABS[0];
@@ -433,6 +463,12 @@ export default function AdminPage() {
                           <span>Session: {user.hasValidSession ? "ရှိ" : "မရှိ"}</span>
                           <span className="tabular-nums">မှတ်ပုံတင်: {fmtDateTime(user.createdAt)}</span>
                         </p>
+                        {user.lastSessionAt && (
+                          <p className="text-xs text-gray-500 dark:text-zinc-400">
+                            နောက်ဆုံး ဝင်: <span className="tabular-nums">{fmtExact(user.lastSessionAt)}</span>
+                            <DeviceCell userAgent={user.lastUserAgent} ip={user.lastIp} />
+                          </p>
+                        )}
                         {userButtons(user)}
                       </article>
                     ))}
@@ -446,7 +482,7 @@ export default function AdminPage() {
                           <th className="font-medium">ပိုင်ရှင်</th>
                           <th className="font-medium">Username</th>
                           <th className="font-medium">အကောင့်</th>
-                          <th className="font-medium">Session</th>
+                          <th className="font-medium">နောက်ဆုံး Session · Device / IP</th>
                           <th className="font-medium">မှတ်ပုံတင်</th>
                           <th className="font-medium">လုပ်ဆောင်ချက်</th>
                         </tr>
@@ -458,7 +494,11 @@ export default function AdminPage() {
                             <td>{user.name}</td>
                             <td className="font-mono font-semibold text-brand-700 dark:text-brand-400">{user.username}</td>
                             <td><AdminPill tone={user.active ? "green" : "red"}>{user.active ? "ဖွင့်ထား" : "ပိတ်ထား"}</AdminPill></td>
-                            <td><AdminPill tone={user.hasValidSession ? "brand" : "gray"}>{user.hasValidSession ? "Session ရှိ" : "Session မရှိ"}</AdminPill></td>
+                            <td>
+                              <AdminPill tone={user.hasValidSession ? "brand" : "gray"}>{user.hasValidSession ? "Session ရှိ" : "Session မရှိ"}</AdminPill>
+                              {user.lastSessionAt && <span className="mt-0.5 block text-[11px] tabular-nums text-gray-500 dark:text-zinc-400">{fmtExact(user.lastSessionAt)}</span>}
+                              <DeviceCell userAgent={user.lastUserAgent} ip={user.lastIp} />
+                            </td>
                             <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(user.createdAt)}</td>
                             <td>{userButtons(user)}</td>
                           </tr>
@@ -477,7 +517,7 @@ export default function AdminPage() {
               hint="ဆိုင်အားလုံး၏ နောက်ဆုံး လုပ်ဆောင်ချက် ၅၀၀ ခု။"
               actions={
                 <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                  <AdminSearch value={activityQuery} onChange={(v) => { setActivityQuery(v); setActivityPage(1); }} placeholder="Username, ဆိုင်, module ရှာမည်" className="sm:w-64" />
+                  <AdminSearch value={activityQuery} onChange={(v) => { setActivityQuery(v); setActivityPage(1); }} placeholder="Username, ဆိုင်, device, IP ရှာမည်" className="sm:w-64" />
                   <div className="w-44">
                     <Select value={activityAction} onChange={(event) => { setActivityAction(event.target.value); setActivityPage(1); }} aria-label="Action">
                       <option value="">Action အားလုံး</option>
@@ -495,12 +535,13 @@ export default function AdminPage() {
                       <article key={log.id} className="space-y-0.5 px-2.5 py-2">
                         <div className="flex items-center justify-between gap-2">
                           <AdminPill tone="brand">{log.action}</AdminPill>
-                          <span className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{fmtDateTime(log.createdAt)}</span>
+                          <span className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">{fmtExact(log.createdAt)}</span>
                         </div>
                         <p className="truncate text-sm font-medium">{log.businessName ?? "-"}</p>
                         <p className="truncate text-xs text-gray-500 dark:text-zinc-400">
                           {[log.userDisplayName, log.username, log.module, log.resourceType].filter(Boolean).join(" · ")}
                         </p>
+                        <p className="text-xs text-gray-500 dark:text-zinc-400"><DeviceCell userAgent={log.userAgent} ip={log.ip} /></p>
                       </article>
                     ))}
                   </div>
@@ -513,20 +554,21 @@ export default function AdminPage() {
                           <th className="font-medium">အသုံးပြုသူ</th>
                           <th className="font-medium">Username</th>
                           <th className="font-medium">Action</th>
-                          <th className="font-medium">Module</th>
-                          <th className="font-medium">Resource</th>
+                          <th className="font-medium">Device / Browser / IP</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 dark:divide-night-800">
                         {activityPaging.rows.map((log) => (
                           <tr key={log.id} className="hover:bg-gray-50/70 dark:hover:bg-night-800/50">
-                            <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(log.createdAt)}</td>
+                            <td className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtExact(log.createdAt)}</td>
                             <td className="font-medium">{log.businessName}</td>
                             <td>{log.userDisplayName}</td>
                             <td className="font-mono font-semibold text-brand-700 dark:text-brand-400">{log.username}</td>
-                            <td><AdminPill tone="brand">{log.action}</AdminPill></td>
-                            <td>{log.module}</td>
-                            <td className="text-gray-500 dark:text-zinc-400">{log.resourceType ?? "-"}</td>
+                            <td>
+                              <AdminPill tone="brand">{log.action}</AdminPill>
+                              <span className="mt-0.5 block text-[11px] text-gray-500 dark:text-zinc-400">{[log.module, log.resourceType].filter(Boolean).join(" · ")}</span>
+                            </td>
+                            <td><DeviceCell userAgent={log.userAgent} ip={log.ip} /></td>
                           </tr>
                         ))}
                       </tbody>

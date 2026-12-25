@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
   if (!user) return failed;
 
   const ip = req.headers.get("x-forwarded-for") ?? undefined;
-  const userAgent = req.headers.get("user-agent") ?? undefined;
+  const userAgent = requestUserAgent(req.headers);
   const { token: sessionToken, expiresAt } = await createSession(user.id, { ip, userAgent });
   await audit(prisma, {
     businessId: user.businessId,

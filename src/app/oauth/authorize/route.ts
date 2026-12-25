@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { getAuthUser, can, type AuthUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
@@ -462,7 +463,7 @@ export async function POST(req: Request) {
       branchIds,
     },
     ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined,
-    userAgent: req.headers.get("user-agent") ?? undefined,
+    userAgent: requestUserAgent(req.headers),
   });
 
   const url = new URL(params.redirectUri as string);

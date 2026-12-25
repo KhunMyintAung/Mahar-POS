@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateMcp, MCP_RATE_LIMIT, rateLimitHeaders, type McpRateLimitStatus } from "@/lib/mcp/auth";
 import { handleMcpRequest, isSupportedProtocolVersion, MCP_PROTOCOL_VERSIONS, MCP_SERVER_INFO } from "@/lib/mcp/server";
@@ -161,7 +162,7 @@ type AuthOutcome =
 async function authenticate(req: NextRequest, requestId: string): Promise<AuthOutcome> {
   const auth = await authenticateMcp(req.headers, {
     ip: clientIp(req.headers),
-    userAgent: req.headers.get("user-agent") ?? undefined,
+    userAgent: requestUserAgent(req.headers),
   });
   if (auth.ok) return { ctx: auth.ctx, rateLimit: auth.rateLimit };
   if (auth.status === 429) {

@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { isTimeZone } from "@/lib/format";
 import { NextRequest, NextResponse } from "next/server";
 import { CURRENCIES } from "@/lib/currency";
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
     // Neither waits: a slow or missing mail service never holds up the new shop.
     sendWelcomeEmail({ to: input.email, name: owner.name, businessName: business.name, username: owner.username, currency: input.currency });
     notifyNewSignup({ businessName: business.name, email: input.email, username: owner.username, method: "Register form" });
-    const userAgent = req.headers.get("user-agent") ?? undefined;
+    const userAgent = requestUserAgent(req.headers);
     const { token, expiresAt } = await createSession(owner.id, { ip, userAgent });
 
     const res = NextResponse.json({

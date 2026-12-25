@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { handleError, parseBody } from "@/lib/api";
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
             resourceId: owner.businessId,
             reason: input.reason,
             ip,
-            userAgent: req.headers.get("user-agent") ?? undefined,
+            userAgent: requestUserAgent(req.headers),
           },
         });
       }

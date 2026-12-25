@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { z } from "zod";
 import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +21,7 @@ const MAX_PER_USER = 10;
 export const POST = withAuth(null, async ({ req, user }) => {
   if (!vapidPublicKey()) throw new ApiError(503, "Notifications are not set up on this server");
   const body = await parseBody(req, Subscription);
-  const userAgent = req.headers.get("user-agent")?.slice(0, 300) ?? null;
+  const userAgent = requestUserAgent(req.headers)?.slice(0, 600) ?? null;
   const data = { businessId: user.businessId, userId: user.id, p256dh: body.keys.p256dh, auth: body.keys.auth, userAgent };
   // The same browser signed in as someone else now gets that person's notices.
   await prisma.pushSubscription.upsert({ where: { endpoint: body.endpoint }, create: { endpoint: body.endpoint, ...data }, update: data });

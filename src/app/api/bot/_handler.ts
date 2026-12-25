@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateMcp } from "@/lib/mcp/auth";
 import { BOT_ENDPOINTS, handleBotRequest } from "@/lib/mcp/bot";
@@ -14,7 +15,7 @@ function errorJson(status: number, code: string, message: string, headers?: Reco
 export async function botRoute(req: NextRequest, endpoint: string) {
   const auth = await authenticateMcp(req.headers, {
     ip: clientIp(req.headers),
-    userAgent: req.headers.get("user-agent") ?? undefined,
+    userAgent: requestUserAgent(req.headers),
   });
   if (!auth.ok) {
     return errorJson(
@@ -59,7 +60,7 @@ export async function botRoute(req: NextRequest, endpoint: string) {
 export async function botIndex(req: NextRequest) {
   const auth = await authenticateMcp(req.headers, {
     ip: clientIp(req.headers),
-    userAgent: req.headers.get("user-agent") ?? undefined,
+    userAgent: requestUserAgent(req.headers),
   });
   if (!auth.ok) {
     return errorJson(auth.status, auth.status === 429 ? "rate_limited" : "unauthorized", auth.message);

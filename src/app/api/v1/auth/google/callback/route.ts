@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { deviceZone, ZONE_COOKIE } from "@/lib/zoneCookie";
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
   }
 
   const ip = req.headers.get("x-forwarded-for") ?? undefined;
-  const userAgent = req.headers.get("user-agent") ?? undefined;
+  const userAgent = requestUserAgent(req.headers);
 
   let identity;
   try {

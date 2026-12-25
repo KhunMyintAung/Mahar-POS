@@ -34,7 +34,7 @@ export async function createSession(userId: string, meta: { ip?: string; userAge
       tokenHash: hashToken(token),
       expiresAt,
       ip: meta.ip,
-      userAgent: meta.userAgent?.slice(0, 300),
+      userAgent: meta.userAgent?.slice(0, 600),
     },
   });
   return { token, expiresAt };

@@ -42,6 +42,12 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        // Ask Chrome for the exact device model/platform: its reduced
+        // User-Agent ("Android 10; K") hides the model, and the admin
+        // activity log must show which device really signed in.
+        { key: "Accept-CH", value: "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Full-Version-List" },
+        { key: "Critical-CH", value: "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Full-Version-List" },
+        { key: "Permissions-Policy", value: "ch-ua-model=(self), ch-ua-platform=(self), ch-ua-platform-version=(self), ch-ua-full-version-list=(self)" },
         // React dev mode needs eval(); send the strict CSP only in production
         ...(process.env.NODE_ENV === "production"
           ? [{

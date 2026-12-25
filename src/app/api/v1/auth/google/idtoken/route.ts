@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { deviceZone, ZONE_COOKIE } from "@/lib/zoneCookie";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
       return errorJson(401, "Google sign-in could not be completed. Please try again.");
     }
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined;
-    const userAgent = req.headers.get("user-agent") ?? undefined;
+    const userAgent = requestUserAgent(req.headers);
     const result = await signInWithGoogle(identity, { ip, userAgent, timezone: deviceZone(req.cookies.get(ZONE_COOKIE)?.value) });
     if (!result.ok) return errorJson(403, MESSAGES[result.reason]);
 

@@ -1,3 +1,4 @@
+import { requestUserAgent } from "@/lib/requestContext";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     const { username, password } = await parseBody(req, schema);
     const ip = req.headers.get("x-forwarded-for") ?? undefined;
-    const userAgent = req.headers.get("user-agent") ?? undefined;
+    const userAgent = requestUserAgent(req.headers);
 
     const user = await prisma.user.findFirst({
       where: {

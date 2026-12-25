@@ -47,7 +47,7 @@ export async function audit(
       after: safeJson(entry.after),
       reason: entry.reason ? redactSecrets(entry.reason) : entry.reason,
       ip: entry.ip ?? request?.ip,
-      userAgent: (entry.userAgent ?? request?.userAgent)?.slice(0, 300),
+      userAgent: (entry.userAgent ?? request?.userAgent)?.slice(0, 600),
     },
   });
 }

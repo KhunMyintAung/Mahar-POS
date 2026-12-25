@@ -60,7 +60,7 @@ export async function GET() {
             where: { revokedAt: null, expiresAt: { gt: now } },
             orderBy: { createdAt: "desc" },
             take: 1,
-            select: { createdAt: true, expiresAt: true },
+            select: { createdAt: true, expiresAt: true, ip: true, userAgent: true },
           },
         },
       }) : Promise.resolve([]),
@@ -73,6 +73,8 @@ export async function GET() {
           action: true,
           module: true,
           resourceType: true,
+          ip: true,
+          userAgent: true,
           after: true,
           reason: true,
           createdAt: true,
@@ -113,6 +115,9 @@ export async function GET() {
             registeredToday: user.createdAt >= today,
             hasValidSession: user.sessions.length > 0,
             lastSessionAt: user.sessions[0]?.createdAt ?? null,
+            // Where the latest session signed in from (admin-only list).
+            lastIp: user.sessions[0]?.ip ?? null,
+            lastUserAgent: user.sessions[0]?.userAgent ?? null,
             createdAt: user.createdAt,
           })),
           // What happened is public; who it happened to is not. Without a signed-in
@@ -129,6 +134,9 @@ export async function GET() {
             resourceType: log.resourceType ?? loginMethod(log),
             // Free text a person typed; it can name anyone or anything.
             reason: detailed ? log.reason : null,
+            // Device/IP are as private as the names: admin only, never public.
+            ip: detailed ? log.ip : null,
+            userAgent: detailed ? log.userAgent : null,
             createdAt: log.createdAt,
           })),
           updatedAt: now.toISOString(),
