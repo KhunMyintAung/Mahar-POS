@@ -60,7 +60,7 @@ const RULES = [
   "A purchase is tagged Sale or Service; moving it between them is in a Danger zone and needs the permission to cancel purchases.",
   "Staff can never grant a permission they do not have themselves; an Admin cannot make themselves Owner; only the Owner can change the Owner's account; Settings are for the Owner.",
   "Cost price and profit are shown only to staff whose role allows it.",
-  "IMEI tracking is OFF by default: choosing a phone category does not tick it; the user ticks Track IMEI / serial only when they want per-phone IMEI. New items can carry opening stock (အစလက်ကျန်) so they sell at once, and at POS an out-of-stock item can be topped up inline (လက်ကျန် ထည့်မည်) by staff with stock permission.",
+  "IMEI tracking is OFF by default: choosing a phone category does not tick it; the user ticks Track IMEI / serial only when they want per-phone IMEI. New items can carry opening stock (အစလက်ကျန်) so they sell at once.",
   "Onboarding is short: add an item, make a sale, and for phone shops take in a repair; Close (x) always dismisses it.",
   "Pawn redemption interest can be reduced at redeem time (full/half quick buttons, discount note); reports count the interest actually collected, never above the calculated interest.",
   "A biller's type (Eload or TOPUP) is fixed on the biller; selling cannot switch it, it is recorded as the biller's type. Change the type by editing the biller.",
