@@ -513,22 +513,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   // sign-out at its end could not be found. Sound/theme live here on a phone too,
   // so the top bar keeps room for sign-out instead of clipping it off screen.
   const sidebarFooter = (
-    <div className="flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-3 py-2 dark:border-night-750 dark:bg-night-900">
+    <div className="flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-2 py-1 dark:border-night-750 dark:bg-night-900">
       {deviceShop ? (
-        <p className="flex min-h-9 flex-1 items-center gap-2.5 text-xs text-gray-500 dark:text-zinc-400">
-          <HardDrive size={16} />{"This device only"}
+        <p className="flex h-8 flex-1 items-center gap-1.5 px-1 text-xs text-gray-500 dark:text-zinc-400">
+          <HardDrive size={14} />{"This device only"}
         </p>
       ) : (
         <button
           type="button"
           onClick={logout}
-          className="flex min-h-9 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
+          className="flex h-8 items-center gap-1.5 rounded-md px-2 text-left text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
         >
-          <LogOut size={17} />Sign out
-          <span className="min-w-0 truncate text-xs font-normal text-gray-400 dark:text-zinc-500">{me.user.name} · {me.user.roleName}</span>
+          <LogOut size={15} />Sign out
         </button>
       )}
-      <span className="flex shrink-0 items-center lg:hidden">
+      <span className="ml-auto flex shrink-0 items-center lg:hidden">
         <SoundToggle />
         <ThemeToggle />
       </span>
@@ -625,7 +624,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     onClick={logout}
                     aria-label="Sign out"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"
-                    title={`Sign out (${me.user.name} · ${me.user.roleName})`}
+                    title="Sign out"
                   >
                     <LogOut size={18} />
                   </button>
