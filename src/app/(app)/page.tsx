@@ -152,18 +152,15 @@ export default function DashboardPage() {
         </>
       )}
       <CityPrompt />
-      <PageHeader
-        title={<>Dashboard</>}
-        lead={(
-          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2 sm:flex sm:flex-none">
-            <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} className="min-w-0" />
-            <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="branch-filter min-w-0">
-              <option value="">All branches</option>
-              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </Select>
-          </div>
-        )}
-      />
+      {/* Date + branch sit in the header beside the language switch, so the
+          cards below start at the top instead of under a filter row. */}
+      <PageHeader title={<>Dashboard</>}>
+        <Input type="date" aria-label={fmtBusinessDay(data.date)} value={date || data.date} onChange={(e) => setDate(e.target.value)} className="h-9 min-h-9 w-[7.3rem] px-1.5 text-xs sm:w-40 sm:px-3 sm:text-sm" />
+        <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="branch-filter h-9 min-h-9 w-[6.8rem] px-1.5 text-xs sm:w-44 sm:px-3 sm:text-sm">
+          <option value="">All branches</option>
+          {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </Select>
+      </PageHeader>
 
       {isChristmasSeason() && (
         <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#2E9E63] via-[#3FAE72] to-[#C4554D] px-3 py-2 text-white dark:from-[#1E5C3D] dark:via-[#256B47] dark:to-[#7A3A36]">

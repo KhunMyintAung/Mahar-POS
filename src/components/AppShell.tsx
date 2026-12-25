@@ -599,7 +599,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </button>
                 {/* The page's name. A page with a <PageHeader> puts its own here (a
                     customer's name, say), and the menu name steps aside for it. */}
-                <div ref={setTitleSlot} className="flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden">
+                <div ref={setTitleSlot} className={cn("flex min-w-0 items-center [&:has(.page-title)>.menu-title]:hidden", pathname === homeHref && "hidden min-[520px]:flex")}>
                   <span className="menu-title truncate text-base font-bold leading-tight text-gray-900 dark:text-zinc-100">{pageName}</span>
                 </div>
               </div>
@@ -607,7 +607,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   keep the bar for their name. All of them are in the menu too. A first page
                   other than the Dashboard (Repairs, with its tabs) needs the bar on a phone,
                   so there they show on a wide screen only. */}
-              <div className="ml-auto flex min-w-0 max-w-[64vw] items-center gap-1 sm:max-w-none sm:gap-1.5">
+              <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
                 <div ref={setActionsSlot} className="flex min-w-0 max-w-full items-center" />
               {pathname === homeHref && (
               <div className={cn("shrink-0 items-center gap-1", homeHref === "/" ? "flex" : "hidden lg:flex")}>
@@ -622,7 +622,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     type="button"
                     onClick={logout}
                     aria-label="Sign out"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"
+                    className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50 sm:flex"
                     title="Sign out"
                   >
                     <LogOut size={18} />
