@@ -7,11 +7,12 @@ import { Button, Card, ConfirmDialog, Select, Spinner, Table, Empty, useToast } 
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth } from "@/components/AppShell";
 import { loginMethod } from "@/lib/loginMethod";
+import { deviceInfo } from "@/lib/deviceInfo";
 import { undoOffer } from "@/lib/auditUndoOffer";
 
 interface Log {
   id: string; action: string; module: string; resourceType?: string; resourceId?: string;
-  before?: string; after?: string; reason?: string; ip?: string; createdAt: string;
+  before?: string; after?: string; reason?: string; ip?: string; userAgent?: string; createdAt: string;
   user?: { name: string; username: string };
 }
 interface Data { logs: Log[]; total: number; page: number; pageSize: number; undone?: string[] }
@@ -75,13 +76,30 @@ export default function AuditPage() {
       {data.logs.length === 0 ? (
         <Card><Empty message="No audit entries" /></Card>
       ) : (
-        <Table grid dense headers={["Time", "User", "Action", "Module", "Resource", "Reason", ""]}>
-          {data.logs.map((l) => (
+        <Table grid dense headers={["Time", "User", "Action", "Device / Browser", "IP", "Resource", "Reason", ""]}>
+          {data.logs.map((l) => {
+            const device = deviceInfo(l.userAgent);
+            return (
             <tr key={l.id}>
               <td className="whitespace-nowrap px-2.5 py-1.5 text-xs tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(l.createdAt)}</td>
               <td className="px-2.5 py-1.5 text-xs">{l.user?.name ?? "—"}</td>
-              <td className="px-2.5 py-1.5 text-xs font-semibold">{l.action}</td>
-              <td className="px-2.5 py-1.5 text-xs">{l.module}</td>
+              <td className="px-2.5 py-1.5 text-xs">
+                <span className="font-semibold">{l.action}</span>
+                <span className="block text-[11px] text-gray-500 dark:text-zinc-400">{l.module}</span>
+              </td>
+              <td className="px-2.5 py-1.5 text-xs" title={l.userAgent ?? undefined}>
+                {device ? (
+                  <>
+                    <span className="font-medium">{device.device}</span>
+                    <span className="block text-[11px] text-gray-500 dark:text-zinc-400">
+                      {[device.os, device.browser].filter(Boolean).join(" · ")}
+                    </span>
+                  </>
+                ) : "—"}
+              </td>
+              <td className="whitespace-nowrap px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-gray-600 dark:text-zinc-300">
+                {l.ip?.split(",")[0]?.trim() || "—"}
+              </td>
               <td className="px-2.5 py-1.5 text-xs">{l.resourceType ?? loginMethod(l) ?? ""}</td>
               <td className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{l.reason ?? ""}</td>
               <td className="px-2.5 py-1.5">
@@ -102,7 +120,8 @@ export default function AuditPage() {
                 )}
               </td>
             </tr>
-          ))}
+            );
+          })}
         </Table>
       )}
 

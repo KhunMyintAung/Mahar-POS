@@ -1,5 +1,6 @@
 import { prisma, Tx } from "./prisma";
 import { isSecretField, redactSecrets } from "./redact";
+import { currentRequest } from "./requestContext";
 
 function safeJson(v: unknown): string | undefined {
   if (v === undefined || v === null) return undefined;
@@ -30,6 +31,9 @@ export async function audit(
     userAgent?: string;
   }
 ) {
+  // Where it came from: what the caller named, else the request being served,
+  // so the activity log can show time, IP, device and browser for every action.
+  const request = currentRequest();
   return db.auditLog.create({
     data: {
       businessId: entry.businessId,
@@ -42,8 +46,8 @@ export async function audit(
       before: safeJson(entry.before),
       after: safeJson(entry.after),
       reason: entry.reason ? redactSecrets(entry.reason) : entry.reason,
-      ip: entry.ip,
-      userAgent: entry.userAgent?.slice(0, 300),
+      ip: entry.ip ?? request?.ip,
+      userAgent: (entry.userAgent ?? request?.userAgent)?.slice(0, 300),
     },
   });
 }

@@ -1,4 +1,5 @@
 import { inShopZone } from "./shopZone";
+import { inRequestContext, requestInfo } from "./requestContext";
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError, ZodType } from "zod";
 import { getAuthUser, can, AuthUser } from "./auth";
@@ -48,7 +49,8 @@ export function withAuth(perm: Permission | null, handler: Handler) {
       }
       const params = props?.params ? await props.params : {};
       // In the shop's own time zone, so "today" and each day's range are that shop's.
-      return await inShopZone(user.businessId, () => handler({ req, user, params }));
+      return await inRequestContext(requestInfo(req.headers), () =>
+        inShopZone(user.businessId, () => handler({ req, user, params })));
     } catch (e) {
       return handleError(e);
     }

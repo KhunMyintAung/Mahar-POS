@@ -301,6 +301,7 @@ const MM: Record<string, string> = {
   "Mobile phone shop & repair": "ဖုန်းဆိုင်နှင့် ပြင်ဆင်မှု",
   "Job": "အလုပ်နံပါတ်",
   "Device": "ဖုန်း",
+  "Device / Browser": "စက် / Browser",
   "Problem": "ချွတ်ယွင်းချက်",
   "Charge": "ဝန်ဆောင်ခ",
   "Brand": "အမှတ်တံဆိပ်",
@@ -1996,6 +1997,9 @@ const MM: Record<string, string> = {
   "Note under the prices": "ဈေးနှုန်းအောက်က မှတ်ချက်",
   "The shop page shows a Game Top-up button that opens this link. Empty: no button.": "ဆိုင် စာမျက်နှာတွင် ဂိမ်းဖြည့်ငွေ ခလုတ် ပြပြီး ဤ link ကို ဖွင့်မည်။ မထည့်ပါက ခလုတ် မပြပါ။",
   "Transfer & Cash-out": "ငွေလွှဲ / ငွေထုတ်",
+  "Kind": "အမျိုးအစား",
+  "Money flow": "ငွေစီးဆင်းမှု",
+  "KBZPay / Wave · Fee goes into income by itself": "KBZPay / Wave · ခ က ဝင်ငွေထဲ အလိုလို ဝင်မည်",
   "Customer transfer & cash-out": "ဝယ်သူ ငွေလွှဲ / ငွေထုတ်",
   "Owner withdrawal": "ဆိုင်ရှင် ငွေထုတ်ယူ",
   "Money transfer": "ငွေလွှဲပေး",
@@ -3032,14 +3036,14 @@ export function LanguageSwitch({ className }: { className?: string }) {
       )}
       aria-label="Language"
     >
-      <Languages size={15} className="mx-1 shrink-0 text-gray-500 dark:text-zinc-400" />
+      <Languages size={15} className="mx-1 hidden shrink-0 text-gray-500 dark:text-zinc-400 sm:block" />
       {LANGUAGES.map((item) => (
         <button
           key={item}
           type="button"
           onClick={() => setLanguage(item)}
           className={cn(
-            "h-[1.875rem] min-w-9 whitespace-nowrap rounded-md px-2 text-xs font-semibold leading-none",
+            "h-[1.875rem] min-w-8 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold leading-none sm:min-w-9 sm:px-2",
             language === item
               ? "bg-white text-brand-600 shadow-sm dark:bg-night-750 dark:text-brand-300"
               : "text-gray-500 dark:text-zinc-400"

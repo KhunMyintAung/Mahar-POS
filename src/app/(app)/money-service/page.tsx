@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, ArrowRight } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
@@ -45,6 +45,7 @@ function CustomerMoneyService() {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ kind: "TRANSFER" as Kind, accountWalletId: "", cashWalletId: "", feeWalletId: "", amount: "", fee: "", customerName: "", customerPhone: "", note: "" });
   const [voiding, setVoiding] = useState<Record_ | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [reason, setReason] = useState("");
   const { push } = useToast();
   const { hasPerm } = useAuth();
@@ -63,6 +64,7 @@ function CustomerMoneyService() {
     const account = wallets.find((w) => w.type === "MOBILE") ?? wallets.find((w) => w.type !== "CASH");
     const cash = wallets.find((w) => w.type === "CASH" && w.id !== account?.id) ?? wallets.find((w) => w.id !== account?.id);
     setForm({ kind, accountWalletId: account?.id ?? "", cashWalletId: cash?.id ?? "", feeWalletId: cash?.id ?? "", amount: "", fee: "", customerName: "", customerPhone: "", note: "" });
+    setShowDetails(false);
     setShowNew(true);
   }
 
@@ -111,8 +113,8 @@ function CustomerMoneyService() {
       <PageHeader
         title={<>Transfer &amp; Cash-out</>}
         lead={
-          <span className="text-sm text-gray-600 dark:text-zinc-300">
-            {"Customers' money transfers and cash-outs through KBZPay / Wave. The fee goes into income (Other income) by itself."}
+          <span className="text-xs text-gray-500 dark:text-zinc-400">
+            {"KBZPay / Wave · Fee goes into income by itself"}
           </span>
         }
       >
@@ -120,37 +122,53 @@ function CustomerMoneyService() {
         <Button variant="secondary" onClick={() => open("CASHOUT")}>Cash-out</Button>
       </PageHeader>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2">
         {(["TRANSFER", "CASHOUT"] as Kind[]).map((k) => {
           const t = today.find((x) => x.kind === k);
           return (
-            <Card key={k} className="p-3">
-              <div className="text-xs text-gray-500 dark:text-zinc-400">{`Today's ${k === "TRANSFER" ? "transfers" : "cash-outs"}`}</div>
-              <div className="truncate text-base font-bold tabular-nums">{fmtMoney(t?.amount ?? "0")}</div>
-              <div className="text-xs text-gray-500 dark:text-zinc-400">{t?.count ?? 0} × · <span>Fee</span> {fmtMoney(t?.fee ?? "0")}</div>
+            <Card key={k} className="min-w-0 p-2.5">
+              <div className="truncate text-[11px] leading-tight text-gray-500 dark:text-zinc-400">{`Today's ${k === "TRANSFER" ? "transfers" : "cash-outs"}`}</div>
+              <div className="truncate text-sm font-bold leading-snug tabular-nums sm:text-base">{fmtMoney(t?.amount ?? "0")}</div>
+              <div className="truncate text-[11px] leading-tight text-gray-500 dark:text-zinc-400">{t?.count ?? 0} × · <span>Fee</span> {fmtMoney(t?.fee ?? "0")}</div>
             </Card>
           );
         })}
-        <Card className="col-span-2 p-3 sm:col-span-1">
-          <div className="text-xs text-gray-500 dark:text-zinc-400">{"Today's fees (income)"}</div>
-          <div className="truncate text-base font-bold tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(feeTotal.toString())}</div>
+        <Card className="min-w-0 p-2.5">
+          <div className="truncate text-[11px] leading-tight text-gray-500 dark:text-zinc-400">{"Today's fees (income)"}</div>
+          <div className="truncate text-sm font-bold leading-snug tabular-nums text-brand-600 dark:text-brand-300 sm:text-base">{fmtMoney(feeTotal.toString())}</div>
+          <div className="truncate text-[11px] leading-tight text-gray-500 dark:text-zinc-400">{"Other income"}</div>
         </Card>
       </div>
 
       {records.length === 0 ? (
         <Card><Empty message="No transfers or cash-outs yet" /></Card>
       ) : (
-        <Table headers={["Txn", "Date", "Kind", "Customer", "KBZPay / Wave", "Cash", "Amount", "Fee", ""]} rightAlign={[6, 7]}>
+        <Table headers={["Txn", "Kind", "Money flow", "Amount", ""]} rightAlign={[3]}>
           {records.map((r) => (
             <tr key={r.id} className={cn(r.voidedAt && "text-gray-400 line-through")}>
-              <td className="px-2.5 py-1.5 text-xs">{r.txnNo}</td>
-              <td className="px-2.5 py-1.5 text-xs">{fmtDateTime(r.createdAt)}</td>
-              <td className="px-2.5 py-1.5 text-xs font-medium">{KIND_LABEL[r.kind]}</td>
-              <td className="px-2.5 py-1.5 text-xs">{[r.customerName, r.customerPhone].filter(Boolean).join(" · ") || "-"}</td>
-              <td className="px-2.5 py-1.5 text-xs">{walletName(r.accountWalletId)} {r.kind === "TRANSFER" ? "−" : "+"}</td>
-              <td className="px-2.5 py-1.5 text-xs">{walletName(r.cashWalletId)} {r.kind === "TRANSFER" ? "+" : "−"}</td>
-              <td className="px-2.5 py-1.5 text-right tabular-nums">{fmtMoney(r.amount)}</td>
-              <td className="px-2.5 py-1.5 text-right tabular-nums text-brand-600 dark:text-brand-300">{fmtMoney(r.fee)}</td>
+              <td className="px-2.5 py-1.5 text-xs">
+                <span className="font-medium">{r.txnNo}</span>
+                <span className="block text-[11px] tabular-nums text-gray-500 dark:text-zinc-400">{fmtDateTime(r.createdAt)}</span>
+              </td>
+              <td className="px-2.5 py-1.5 text-xs">
+                <span className="font-medium">{KIND_LABEL[r.kind]}</span>
+                <span className="block text-[11px] text-gray-500 dark:text-zinc-400">
+                  {[r.customerName, r.customerPhone].filter(Boolean).join(" · ") || "-"}
+                </span>
+              </td>
+              <td className="px-2.5 py-1.5 text-xs">
+                <span className="inline-flex max-w-full items-center gap-1">
+                  <span className="truncate">{r.kind === "TRANSFER" ? walletName(r.accountWalletId) : walletName(r.cashWalletId)}</span>
+                  <ArrowRight size={12} className="shrink-0 text-gray-400" />
+                  <span className="truncate">{r.kind === "TRANSFER" ? walletName(r.cashWalletId) : walletName(r.accountWalletId)}</span>
+                </span>
+              </td>
+              <td className="px-2.5 py-1.5 text-right tabular-nums">
+                <span className="font-semibold">{fmtMoney(r.amount)}</span>
+                <span className="block text-[11px] text-brand-600 dark:text-brand-300">
+                  <span>Fee</span> {fmtMoney(r.fee)}
+                </span>
+              </td>
               <td className="px-2.5 py-1.5">
                 {!r.voidedAt && hasPerm("wallet.reverse") && (
                   <Button size="sm" variant="ghost" onClick={() => { setVoiding(r); setReason(""); }}>Void</Button>
@@ -168,7 +186,7 @@ function CustomerMoneyService() {
             {busy ? "Saving..." : "Save"}
           </Button>
         </>}>
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <div className="flex gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-night-800">
             {(["TRANSFER", "CASHOUT"] as Kind[]).map((k) => (
               <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={cn("min-h-9 flex-1 whitespace-nowrap rounded-md px-2 font-medium transition", form.kind === k ? "bg-white shadow-sm dark:bg-night-700 dark:text-zinc-50" : "text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200")}>
@@ -176,7 +194,11 @@ function CustomerMoneyService() {
               </button>
             ))}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Input label="Amount" value={form.amount} inputMode="decimal" autoFocus onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="100000" />
+            <Input label="Fee (shop's income)" value={form.fee} inputMode="decimal" onChange={(e) => setForm({ ...form, fee: e.target.value })} placeholder="0" />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
             <Select label={transfer ? "Send from (KBZPay / Wave)" : "Received into (KBZPay / Wave)"} value={form.accountWalletId} onChange={(e) => setForm({ ...form, accountWalletId: e.target.value })}>
               <option value="">Choose…</option>
               {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>)}
@@ -185,16 +207,7 @@ function CustomerMoneyService() {
               <option value="">Choose…</option>
               {wallets.filter((w) => w.id !== form.accountWalletId).map((w) => <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>)}
             </Select>
-            <Input label="Amount" value={form.amount} inputMode="decimal" autoFocus onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="100000" />
-            <Input label="Fee (shop's income)" value={form.fee} inputMode="decimal" onChange={(e) => setForm({ ...form, fee: e.target.value })} placeholder="0" />
-            <Select label="Fee paid into" value={form.feeWalletId} onChange={(e) => setForm({ ...form, feeWalletId: e.target.value })}>
-              <option value="">Same as {transfer ? "cash taken into" : "cash paid out of"}</option>
-              {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>)}
-            </Select>
-            <Input label="Customer name" value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} />
-            <Input label="Customer phone" value={form.customerPhone} inputMode="tel" onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
           </div>
-          <Input label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           {amount > 0 && account && cash && (
             <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm dark:bg-night-800/60">
               {transfer ? (
@@ -218,6 +231,28 @@ function CustomerMoneyService() {
               )}
             </div>
           )}
+          <div>
+            <button
+              type="button"
+              aria-expanded={showDetails}
+              onClick={() => setShowDetails(!showDetails)}
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/10"
+            >
+              {showDetails ? "Hide details" : "Details"}
+              <span aria-hidden>{showDetails ? "−" : "+"}</span>
+            </button>
+            {showDetails && (
+              <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                <Input label="Customer name" value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} />
+                <Input label="Customer phone" value={form.customerPhone} inputMode="tel" onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
+                <Select label="Fee paid into" value={form.feeWalletId} onChange={(e) => setForm({ ...form, feeWalletId: e.target.value })}>
+                  <option value="">Same as {transfer ? "cash taken into" : "cash paid out of"}</option>
+                  {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} ({fmtMoney(w.currentBalance)})</option>)}
+                </Select>
+                <Input label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+              </div>
+            )}
+          </div>
         </div>
       </Modal>
 

@@ -506,20 +506,33 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         );
       })}
+    </nav>
+  );
+
+  // Pinned under the menu, never scrolled away: on a phone the menu is long and
+  // sign-out at its end could not be found. Sound/theme live here on a phone too,
+  // so the top bar keeps room for sign-out instead of clipping it off screen.
+  const sidebarFooter = (
+    <div className="flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-3 py-2 dark:border-night-750 dark:bg-night-900">
       {deviceShop ? (
-        <p className="mt-2 flex items-center gap-3 border-t border-gray-200 px-3 py-2 text-xs text-gray-500 dark:border-night-750 dark:text-zinc-400">
+        <p className="flex min-h-9 flex-1 items-center gap-2.5 text-xs text-gray-500 dark:text-zinc-400">
           <HardDrive size={16} />{"This device only"}
         </p>
       ) : (
-      <button
-        type="button"
-        onClick={logout}
-        className="mt-2 flex min-h-9 items-center gap-2.5 rounded-lg border-t border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:border-night-750 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
-      >
-        <LogOut size={17} />Sign out
-      </button>
+        <button
+          type="button"
+          onClick={logout}
+          className="flex min-h-9 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
+        >
+          <LogOut size={17} />Sign out
+          <span className="min-w-0 truncate text-xs font-normal text-gray-400 dark:text-zinc-500">{me.user.name} · {me.user.roleName}</span>
+        </button>
       )}
-    </nav>
+      <span className="flex shrink-0 items-center lg:hidden">
+        <SoundToggle />
+        <ThemeToggle />
+      </span>
+    </div>
   );
 
   const sidebarBrand = (
@@ -542,9 +555,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Desktop sidebar */}
           {/* Pinned to the screen and scrolled on its own, so the last items (Settings,
               Telegram) are reachable however many menu items a shop has turned on. */}
-          <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-gray-200 bg-white text-gray-900 dark:border-night-750 dark:bg-night-900 dark:text-zinc-100", !sidebarHidden && "lg:block")}>
-            <div className="border-b border-gray-200 p-4 dark:border-night-750">{sidebarBrand}</div>
-            {sidebar}
+          <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-gray-200 bg-white text-gray-900 dark:border-night-750 dark:bg-night-900 dark:text-zinc-100", !sidebarHidden && "lg:flex")}>
+            <div className="shrink-0 border-b border-gray-200 p-4 dark:border-night-750">{sidebarBrand}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
+            {sidebarFooter}
           </aside>
 
           {/* Mobile drawer */}
@@ -565,6 +579,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </div>
                 )}
                 <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
+                {sidebarFooter}
               </aside>
             </div>
           )}
@@ -598,12 +613,20 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div ref={setActionsSlot} className="flex min-w-0 max-w-full items-center" />
               {pathname === homeHref && (
               <div className={cn("shrink-0 items-center gap-1", homeHref === "/" ? "flex" : "hidden lg:flex")}>
-                <LanguageSwitch className="mr-1" />
-                <PwaInstall compact />
-                <SoundToggle />
-                <ThemeToggle />
+                <LanguageSwitch className="mr-0.5 sm:mr-1" />
+                <span className="hidden items-center gap-1 sm:flex">
+                  <PwaInstall compact />
+                  <SoundToggle />
+                  <ThemeToggle />
+                </span>
                 {!deviceShop && (
-                  <button onClick={logout} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-zinc-400 dark:hover:bg-night-800 dark:hover:text-zinc-50" title={`Sign out (${me.user.name} · ${me.user.roleName})`}>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    aria-label="Sign out"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"
+                    title={`Sign out (${me.user.name} · ${me.user.roleName})`}
+                  >
                     <LogOut size={18} />
                   </button>
                 )}

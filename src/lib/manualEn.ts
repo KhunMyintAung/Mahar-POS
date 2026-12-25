@@ -373,7 +373,7 @@ export const MANUAL_EN: Record<string, ManualText> = {
     title: "Audit Logs",
     description: "Who did what and when — look back over every sale, money movement, edit and deletion.",
     steps: [
-      { t: "Open Audit Logs", d: "Menu → Audit Logs. It shows TIME, USER, ACTION, MODULE, RESOURCE and REASON." },
+      { t: "Open Audit Logs", d: "Menu → Audit Logs. It shows the time, user, action, device model and browser, and the IP address." },
       { t: "Filter by module", d: "Change All modules to look at wallet, credit, repair, users and so on." },
       { t: "Reason", d: "The reason written for every Void, Reverse and Delete is shown under REASON. Deleted repairs stay here too." },
     ],
