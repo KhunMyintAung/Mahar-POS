@@ -509,23 +509,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     </nav>
   );
 
-  // Pinned under the menu, never scrolled away: on a phone the menu is long and
-  // sign-out at its end could not be found. Sound/theme live here on a phone too,
-  // so the top bar keeps room for sign-out instead of clipping it off screen.
+  // No sign-out in the sidebar (Mahar asked for it removed); it lives in the
+  // header. Sound/theme stay here on a phone, and device shops keep their label.
   const sidebarFooter = (
-    <div className="relative z-10 flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-2 py-1 dark:border-night-750 dark:bg-night-900">
-      {deviceShop ? (
+    <div className={cn("relative z-10 flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-2 py-1 dark:border-night-750 dark:bg-night-900", !deviceShop && "lg:hidden")}>
+      {deviceShop && (
         <p className="flex h-8 flex-1 items-center gap-1.5 px-1 text-xs text-gray-500 dark:text-zinc-400">
           <HardDrive size={14} />{"This device only"}
         </p>
-      ) : (
-        <button
-          type="button"
-          onClick={logout}
-          className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-gray-200 px-2.5 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-200 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
-        >
-          <LogOut size={15} />Sign out
-        </button>
       )}
       <span className="ml-auto flex shrink-0 items-center lg:hidden">
         <SoundToggle />
@@ -604,7 +595,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </div>
               </div>
               {/* Language, sound, theme and sign out live on the first page only; other pages
-                  keep the bar for their name. All of them are in the menu too. A first page
+                  keep the bar for their name. A first page
                   other than the Dashboard (Repairs, with its tabs) needs the bar on a phone,
                   so there they show on a wide screen only. */}
               <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
@@ -622,7 +613,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     type="button"
                     onClick={logout}
                     aria-label="Sign out"
-                    className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50 sm:flex"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"
                     title="Sign out"
                   >
                     <LogOut size={18} />
