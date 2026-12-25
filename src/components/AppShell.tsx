@@ -513,7 +513,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // sign-out at its end could not be found. Sound/theme live here on a phone too,
   // so the top bar keeps room for sign-out instead of clipping it off screen.
   const sidebarFooter = (
-    <div className="flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-2 py-1 dark:border-night-750 dark:bg-night-900">
+    <div className="sticky bottom-0 z-10 mt-auto flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-2 py-1 dark:border-night-750 dark:bg-night-900">
       {deviceShop ? (
         <p className="flex h-8 flex-1 items-center gap-1.5 px-1 text-xs text-gray-500 dark:text-zinc-400">
           <HardDrive size={14} />{"This device only"}
@@ -522,7 +522,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={logout}
-          className="flex h-8 items-center gap-1.5 rounded-md px-2 text-left text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-gray-200 px-2.5 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-200 dark:hover:bg-white/[0.04] dark:hover:text-zinc-50 [&>svg]:shrink-0"
         >
           <LogOut size={15} />Sign out
         </button>
@@ -541,7 +541,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <div className="min-w-0">
         <div className="truncate font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-brand-400">Mini POS</span></div>
-        <div className="truncate text-xs text-gray-500 dark:text-zinc-400">{me.user.name} · {me.user.roleName}</div>
       </div>
     </div>
   );
@@ -554,7 +553,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Desktop sidebar */}
           {/* Pinned to the screen and scrolled on its own, so the last items (Settings,
               Telegram) are reachable however many menu items a shop has turned on. */}
-          <aside className={cn("no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-gray-200 bg-white text-gray-900 dark:border-night-750 dark:bg-night-900 dark:text-zinc-100", !sidebarHidden && "lg:flex")}>
+          <aside className={cn("no-print sticky top-0 hidden h-dvh max-h-dvh w-60 shrink-0 flex-col border-r border-gray-200 bg-white text-gray-900 dark:border-night-750 dark:bg-night-900 dark:text-zinc-100", !sidebarHidden && "lg:flex")}>
             <div className="shrink-0 border-b border-gray-200 p-4 dark:border-night-750">{sidebarBrand}</div>
             <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
             {sidebarFooter}
@@ -563,7 +562,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Mobile drawer */}
           {drawer && (
             <div className="fixed inset-0 z-40 bg-black/50 dark:bg-black/70 lg:hidden" onClick={() => setDrawer(false)}>
-              <aside className="flex h-full w-[min(18rem,88vw)] flex-col overflow-hidden bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-night-900 dark:text-zinc-100" onClick={(e) => e.stopPropagation()}>
+              <aside className="flex h-dvh max-h-dvh w-[min(18rem,88vw)] flex-col overflow-hidden bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 dark:bg-night-900 dark:text-zinc-100" onClick={(e) => e.stopPropagation()}>
                 <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white p-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-night-750 dark:bg-night-900">
                   {sidebarBrand}
                   <button type="button" aria-label="Close menu" title="Close menu" onClick={() => setDrawer(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 dark:border-night-700 dark:text-zinc-100 dark:hover:bg-night-800"><X size={18} /></button>
