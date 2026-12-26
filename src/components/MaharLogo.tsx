@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { isChristmasSeason } from "@/lib/christmas";
+import { isNewYearSeason } from "@/lib/newYear";
 import maharMark from "../../public/mahar-mark.png";
 
 export const MAHAR_LOGO_SRC = "/mahar-pos-logo.png";
@@ -9,8 +9,8 @@ export const MAHAR_LOGO_SRC = "/mahar-pos-logo.png";
  *  the hashed static assets; a deployment that misses the public copy can no longer
  *  leave the login logo as a broken image. */
 
-/** Santa hat drawn over the logo's top-right corner during the Christmas theme. */
-function SantaHat({ size }: { size: number }) {
+/** Party hat drawn over the logo's top-right corner during the New Year theme. */
+function PartyHat({ size }: { size: number }) {
   const w = Math.max(16, Math.round(size * 0.62));
   return (
     <svg
@@ -20,8 +20,11 @@ function SantaHat({ size }: { size: number }) {
       height={Math.round(w * 0.83)}
       className="pointer-events-none absolute -right-[4%] -top-[24%] z-20 rotate-[16deg] overflow-visible drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]"
     >
-      <path d="M6 32 C8 16 20 6 34 4 C30 12 32 18 38 22 C30 24 24 30 22 34 Z" fill="#D92323" stroke="rgba(120,10,10,0.35)" strokeWidth="1" />
-      <circle cx="38" cy="23" r="5" fill="#fff" stroke="rgba(0,0,0,0.22)" strokeWidth="1.2" />
+      <path d="M8 34 L24 4 L38 32 Z" fill="#F7941D" stroke="rgba(146,64,14,0.35)" strokeWidth="1" />
+      <path d="M14 24 L33 22 L36 29 L11 31 Z" fill="#12A150" opacity="0.9" />
+      <circle cx="20" cy="18" r="2" fill="#fff" />
+      <circle cx="27" cy="27" r="1.8" fill="#FBBF24" />
+      <circle cx="24" cy="4" r="4" fill="#FBBF24" stroke="rgba(0,0,0,0.18)" strokeWidth="1" />
       <rect x="3" y="30" width="30" height="8" rx="4" transform="rotate(-8 18 34)" fill="#fff" stroke="rgba(0,0,0,0.22)" strokeWidth="1.2" />
     </svg>
   );
@@ -45,7 +48,7 @@ export function MaharLogo({ size, className, alt = "Mahar POS", festive = true }
           style={{ width: size, height: size }}
         />
       </span>
-      {festive && isChristmasSeason() && <SantaHat size={size} />}
+      {festive && isNewYearSeason() && <PartyHat size={size} />}
     </span>
   );
 }

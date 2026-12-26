@@ -62,7 +62,7 @@ const RULES = [
   "Cost price and profit are shown only to staff whose role allows it.",
   "IMEI tracking is OFF by default: choosing a phone category does not tick it; the user ticks Track IMEI / serial only when they want per-phone IMEI. New items can carry opening stock (အစလက်ကျန်) so they sell at once.",
   "Onboarding is short: add an item, make a sale, and for phone shops take in a repair; Close (x) always dismisses it.",
-  "Pawn redemption interest can be reduced at redeem time (full/half quick buttons, discount note); reports count the interest actually collected, never above the calculated interest.",
+  "Pawn redemption interest can be set to any amount at redeem time, below or above the calculated interest (full/half quick buttons, optional note); the total updates with the amount entered and reports count the interest actually collected.",
   "A biller's type (Eload or TOPUP) is fixed on the biller; selling cannot switch it, it is recorded as the biller's type. Change the type by editing the biller.",
   "Sales tax is optional and off by default (Settings, Sales, Tax): name, rate, exclusive or inclusive, per-sale toggle at POS, shown on the receipt and reports.",
   "Partner repairs: partner shops have their own link (/partner/CODE) seeing only their jobs without customer price; settlement picks jobs with the left checkboxes and the sticky total bar.",

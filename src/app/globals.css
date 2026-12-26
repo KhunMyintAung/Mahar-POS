@@ -602,56 +602,30 @@ html[lang="my"] :where(.uppercase, .tracking-wide, .tracking-wider, .tracking-wi
 }
 html[lang="my"] :where(h1, h2, h3) { line-height: 1.4; }
 
-/* Temporary Christmas theme (src/lib/christmas.ts) — light CSS snow on the login page. */
+/* Temporary New Year theme (src/lib/newYear.ts) — light CSS confetti. */
 /* Seamless loop: every layer tile is 140px tall and falls exactly one tile
    per cycle, so the animation never jumps or appears to stop. */
-@keyframes christmas-snow-fall {
+@keyframes new-year-confetti-fall {
   from { background-position: 0 0, 40px 35px, 90px 70px, 20px 105px; }
   to { background-position: 0 140px, 40px 175px, 90px 210px, 20px 245px; }
 }
-/* Light, thin flakes only — subtle on the pale login/dashboard backgrounds. */
-.christmas-snow {
+/* Small gold/green/orange specks only — subtle on pale backgrounds. */
+.new-year-confetti {
   pointer-events: none;
   opacity: .55;
   background-image:
-    radial-gradient(circle, rgba(255,255,255,.9) 1.2px, rgba(140,185,215,.35) 1.8px, transparent 2.4px),
-    radial-gradient(circle, rgba(150,195,225,.75) 1px, transparent 1.8px),
-    radial-gradient(circle, rgba(255,255,255,.85) 1.5px, rgba(140,185,215,.3) 2.1px, transparent 2.8px),
-    radial-gradient(circle, rgba(170,210,235,.7) .9px, transparent 1.6px);
+    radial-gradient(circle, rgba(251,191,36,.95) 1.4px, transparent 2.2px),
+    radial-gradient(circle, rgba(18,161,80,.8) 1.2px, transparent 2px),
+    radial-gradient(circle, rgba(247,148,29,.9) 1.5px, transparent 2.3px),
+    radial-gradient(circle, rgba(255,255,255,.9) 1.1px, transparent 1.9px);
   background-size: 150px 140px, 110px 140px, 190px 140px, 85px 140px;
-  animation: christmas-snow-fall 14s linear infinite;
+  animation: new-year-confetti-fall 14s linear infinite;
   will-change: background-position;
 }
-/* Dashboard snow sits above the cards (z-index in the page), still light. */
-.christmas-snow-dashboard {
-  opacity: .5;
-}
-/* Santa slides in from the right, dances a few seconds, slides out; ~25s cycle. */
-@keyframes christmas-santa-cycle {
-  0%, 10% { transform: translateX(130%) translateY(0) rotate(0deg); visibility: hidden; }
-  14% { transform: translateX(0) translateY(0) rotate(0deg); visibility: visible; }
-  18% { transform: translateX(0) translateY(-9px) rotate(-5deg); }
-  22% { transform: translateX(0) translateY(0) rotate(5deg); }
-  26% { transform: translateX(0) translateY(-9px) rotate(-5deg); }
-  30% { transform: translateX(0) translateY(0) rotate(5deg); }
-  34% { transform: translateX(0) translateY(-7px) rotate(-4deg); }
-  38% { transform: translateX(0) translateY(0) rotate(0deg); visibility: visible; }
-  43%, 100% { transform: translateX(130%) translateY(0) rotate(0deg); visibility: hidden; }
-}
-.christmas-santa {
-  visibility: hidden;
-  animation: christmas-santa-cycle 25s ease-in-out infinite;
-}
-@keyframes christmas-santa-wave {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-22deg); }
-}
-.christmas-santa-arm {
-  transform-origin: 56px 46px;
-  animation: christmas-santa-wave .55s ease-in-out infinite;
+/* Dashboard confetti sits above the cards (z-index in the page), still light. */
+.new-year-confetti-dashboard {
+  opacity: .45;
 }
 @media (prefers-reduced-motion: reduce) {
-  .christmas-snow { animation: none; }
-  .christmas-santa, .christmas-santa-arm { animation: none; }
-  .christmas-santa { display: none; }
+  .new-year-confetti { animation: none; }
 }

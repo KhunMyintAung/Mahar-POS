@@ -46,11 +46,12 @@ describe("pawn terms", () => {
     expect(pawnInterestDue(topped)).toBe(15_000_00n);
     expect(pawnInterest(250_000_00n, "2026-12-13", "2026-12-20")).toBe(12_500_00n);
   });
-  it("allows discounting interest down to zero but never above the calculated amount", () => {
+  it("allows any interest amount at redemption, below or above calculated", () => {
     expect(pawnInterestDiscount(500_000n, 500_000n)).toBe(0n);
     expect(pawnInterestDiscount(500_000n, 300_000n)).toBe(200_000n);
     expect(pawnInterestDiscount(500_000n, 0n)).toBe(500_000n);
-    expect(pawnInterestDiscount(500_000n, 500_001n)).toBeNull();
+    expect(pawnInterestDiscount(500_000n, 500_001n)).toBe(0n);
+    expect(pawnInterestDiscount(500_000n, 900_000n)).toBe(0n);
     expect(pawnInterestDiscount(500_000n, -1n)).toBeNull();
   });
 });

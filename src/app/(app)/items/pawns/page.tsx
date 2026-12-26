@@ -147,10 +147,11 @@ export default function PawnsPage() {
   const topUpMinor = decimal.test(topUpAmount) ? toMinor(topUpAmount) : 0n;
   const topUpPayouts = topUp ? splitPayouts(topUpMinor, topUpSplit, receiveWallet, topUpWallet2, topUpAmount1) : null;
   const adjustedInterest = decimal.test(redeemInterest) ? toMinor(redeemInterest) : null;
-  const interestDiscount = redemption && adjustedInterest !== null && adjustedInterest <= redemption.currentInterest
+  const interestDiscount = redemption && adjustedInterest !== null && adjustedInterest < redemption.currentInterest
     ? redemption.currentInterest - adjustedInterest : 0n;
-  const interestInvalid = action?.kind === "REDEEM" && Boolean(redemption)
-    && (adjustedInterest === null || adjustedInterest > (redemption?.currentInterest ?? 0n));
+  const interestExtra = redemption && adjustedInterest !== null && adjustedInterest > redemption.currentInterest
+    ? adjustedInterest - redemption.currentInterest : 0n;
+  const interestInvalid = action?.kind === "REDEEM" && Boolean(redemption) && adjustedInterest === null;
   const eligibleWallets = selected
     ? wallets.filter((wallet) => wallet.branchId === selected.branchId && wallet.currency === selected.currency)
     : [];
@@ -252,7 +253,7 @@ export default function PawnsPage() {
         amount: topUp ? topUpAmount : paymentAmount,
         payouts: topUp ? topUpPayouts : undefined,
         interestAmount: action.kind === "REDEEM" ? redeemInterest : undefined,
-        interestNote: action.kind === "REDEEM" && interestDiscount > 0n ? redeemNote.trim() || undefined : undefined,
+        interestNote: action.kind === "REDEEM" && (interestDiscount > 0n || interestExtra > 0n) ? redeemNote.trim() || undefined : undefined,
       };
       const { pawn, transaction } = await api<{ pawn: Pawn; transaction: PawnTransaction }>(`/api/v1/pawns/${action.pawn.id}`, {
         method: "PATCH",
@@ -410,11 +411,10 @@ export default function PawnsPage() {
               <Button variant="secondary" disabled={busy} onClick={() => setRedeemInterest(minorToDecimalString(redemption.currentInterest))}>Full interest</Button>
               <Button variant="secondary" disabled={busy} onClick={() => setRedeemInterest(minorToDecimalString(redemption.currentInterest / 2n))}>Half interest</Button>
             </div>
-            {interestInvalid && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Interest cannot be more than the calculated amount.</p>}
-            {interestDiscount > 0n && <>
-              <p className="text-sm tabular-nums"><span>Interest discount</span> · {fmtMoneyPlain(interestDiscount, action.pawn.currency)}</p>
-              <Input label="Discount note (optional)" maxLength={500} value={redeemNote} onChange={(event) => setRedeemNote(event.target.value)} />
-            </>}
+            {interestDiscount > 0n && <p className="text-sm tabular-nums"><span>Interest discount</span> · {fmtMoneyPlain(interestDiscount, action.pawn.currency)}</p>}
+            {interestExtra > 0n && <p className="text-sm tabular-nums"><span>Additional interest</span> · {fmtMoneyPlain(interestExtra, action.pawn.currency)}</p>}
+            {(interestDiscount > 0n || interestExtra > 0n) &&
+              <Input label={interestDiscount > 0n ? "Discount note (optional)" : "Interest note (optional)"} maxLength={500} value={redeemNote} onChange={(event) => setRedeemNote(event.target.value)} />}
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums">
               <dt>Total to collect</dt><dd className="font-semibold">{fmtMoneyPlain(redemption.balance + (adjustedInterest !== null && !interestInvalid ? adjustedInterest : redemption.currentInterest), action.pawn.currency)}</dd>
               {redemption.refundCredit + redemption.refundInterest > 0n && <><dt>Interest refund</dt><dd>{fmtMoneyPlain(redemption.refundCredit + redemption.refundInterest, action.pawn.currency)}</dd></>}

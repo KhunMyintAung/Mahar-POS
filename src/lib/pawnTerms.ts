@@ -104,11 +104,13 @@ export function pawnRedemption(pawn: PawnBalance, redeemDate: string) {
   };
 }
 
-/** Interest discount at redemption: the collected interest may be lowered
- * (never raised) below the calculated amount, down to zero. Returns the
- * discount, or null when the adjusted amount is out of range. */
+/** Interest discount at redemption: the collected interest may be set to any
+ * amount the shop chooses, below or above the calculated amount. Returns the
+ * discount (zero when collecting at or above calculated), or null only for a
+ * negative amount. */
 export function pawnInterestDiscount(calculated: bigint, adjusted: bigint): bigint | null {
-  return adjusted < 0n || adjusted > calculated ? null : calculated - adjusted;
+  if (adjusted < 0n) return null;
+  return adjusted < calculated ? calculated - adjusted : 0n;
 }
 
 /** How much more principal a top-up may add before hitting the advance limit

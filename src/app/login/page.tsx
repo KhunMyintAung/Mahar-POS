@@ -13,7 +13,7 @@ import { Eye, EyeOff, HardDrive } from "lucide-react";
 import { isDeviceShop } from "@/lib/device";
 import { useInstalledApp } from "@/lib/installedApp";
 import { useDeviceShopAllowed } from "@/lib/deviceShopAllowed";
-import { isChristmasSeason } from "@/lib/christmas";
+import { isNewYearSeason } from "@/lib/newYear";
 
 /** The username is kept on this device so the next sign-in only needs the password, which
  *  the browser's own password manager saves (never this page). */
@@ -83,19 +83,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className={`relative flex min-w-0 w-full flex-1 items-center justify-center overflow-x-hidden p-4 pt-16 ${isChristmasSeason() ? "bg-gradient-to-b from-[#E9F6EF] via-[#DDF1E6] to-[#F3EFE4] dark:from-[#12241B] dark:via-[#16281E] dark:to-[#1E2118]" : ""}`}>
-      {isChristmasSeason() && <div aria-hidden className="christmas-snow absolute inset-0" />}
+    <main className={`relative flex min-w-0 w-full flex-1 items-center justify-center overflow-x-hidden p-4 pt-16 ${isNewYearSeason() ? "bg-gradient-to-b from-[#E9F6EF] via-[#F6F0DC] to-[#FDF3E3] dark:from-[#12241B] dark:via-[#1E2418] dark:to-[#241E14]" : ""}`}>
+      {isNewYearSeason() && <div aria-hidden className="new-year-confetti absolute inset-0" />}
       <PageToggles className="absolute right-4 top-4 z-10" />
       <Card className="relative w-full max-w-sm">
-        {isChristmasSeason() && (
-          <div className="-mx-1 mb-4 overflow-hidden rounded-xl bg-gradient-to-r from-[#2E9E63] via-[#3FAE72] to-[#C4554D] px-3 py-2.5 text-center text-white">
+        {isNewYearSeason() && (
+          <div className="-mx-1 mb-4 overflow-hidden rounded-xl bg-gradient-to-r from-[#0C7A3B] via-[#12A150] to-[#F7941D] px-3 py-2.5 text-center text-white">
             <div aria-hidden className="mb-1 flex justify-center gap-2">
               {["#F7941D", "#fff", "#FBBF24", "#fff", "#F7941D"].map((c, i) => (
                 <span key={i} className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />
               ))}
             </div>
-            <p className="text-sm font-bold leading-snug">ခရစ္စမတ် ကြိုဆိုပါတယ်</p>
-            <p className="text-xs text-white/85">Merry Christmas — Mahar POS မှ ကြိုဆိုပါတယ်</p>
+            <p className="text-sm font-bold leading-snug">နှစ်သစ်ကူး ကြိုဆိုပါတယ်</p>
+            <p className="text-xs text-white/85">Happy New Year — Mahar POS မှ ကြိုဆိုပါတယ်</p>
           </div>
         )}
         <div className="mb-6 flex flex-col items-center gap-2 pt-5">

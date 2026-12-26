@@ -270,16 +270,19 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
     if (input.action === "REDEEM" && (redemption?.interestToCollect ?? 0n).toString() !== input.quotedInterest) {
       throw new ApiError(409, "The interest amount changed. Check the updated total before redeeming.");
     }
-    // Interest may be discounted at redemption (never raised): the adjusted
-    // amount replaces the calculated current interest, so the wallet ledger,
-    // interestPaid and interest-income reports all record what was collected.
+    // Interest may be set to any amount at redemption, below or above the
+    // calculated amount: the adjusted amount replaces the calculated current
+    // interest, so the wallet ledger, interestPaid and interest-income
+    // reports all record what was actually collected.
     const calculatedInterest = redemption?.currentInterest ?? 0n;
     const adjustedInterest = redeem && input.interestAmount !== undefined ? toMinor(input.interestAmount) : calculatedInterest;
     const interestDiscount = redeem ? pawnInterestDiscount(calculatedInterest, adjustedInterest) : 0n;
     if (interestDiscount === null) {
-      throw new ApiError(422, "အတိုးငွေကို တွက်ထားသောပမာဏထက် ပိုယူ၍ မရပါ။");
+      throw new ApiError(422, "အတိုးငွေ မှန်ကန်စွာ ထည့်ပါ။");
     }
-    const interestToCollect = (redemption?.interestToCollect ?? 0n) - interestDiscount;
+    const interestToCollect = redeem
+      ? (redemption?.interestToCollect ?? 0n) - calculatedInterest + adjustedInterest
+      : 0n;
     const interestNote = redeem ? input.interestNote?.trim() || undefined : undefined;
     const interestPaid = redeem ? (pawn.interestPaid ?? 0n) + interestToCollect - refundInterest : pawn.interestPaid;
     const status = redeem ? "REDEEMED" : "FORFEITED";
@@ -304,7 +307,7 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       principalReceived: redeem ? pawn.principal : 0n, interestReceived: interestToCollect,
       ...(redeem ? { calculatedInterest, adjustedInterest, interestDiscount, interestNote } : {}),
       walletId: wallet?.id, walletName: wallet?.name,
-    }, undefined, input.action === "FORFEIT" ? input.reason : interestDiscount > 0n ? interestNote : undefined);
+    }, undefined, input.action === "FORFEIT" ? input.reason : adjustedInterest !== calculatedInterest ? interestNote : undefined);
   });
 }
 
