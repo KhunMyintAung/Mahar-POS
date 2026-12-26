@@ -56,7 +56,7 @@ const RULES = [
   "Stock is valued at average cost; cancelling a purchase takes its price back out of the average cost.",
   "A transfer's fee is recorded as a Transfer Fee expense, and reversing the transfer reverses the fee too.",
   "Reports: a month is the sum of its days; profit sections add up to the total profit. Bill/top-up income is not counted twice.",
-  "Repair parts (Settings): either 'parts from stock' (parts are bought as a Service purchase and counted as expense when bought) or 'parts bought per job' (each job's parts cost is taken off on the day the job is paid). Daily repair profit = repair income (repairs paid plus service income entered as Other income) − that day's repair expense (Daily Service Expense) − per-job parts cost when parts are bought per job.",
+  "Repair parts (Settings): either 'Instock' (parts are bought as a Service purchase and counted as expense when bought) or 'Not instock' (each job's parts cost is taken off on the day the job is paid). Daily repair profit = repair income (repairs paid plus service income entered as Other income) − that day's repair expense (Daily Service Expense) − per-job parts cost when Not instock.",
   "A purchase is tagged Sale or Service; moving it between them is in a Danger zone and needs the permission to cancel purchases.",
   "Staff can never grant a permission they do not have themselves; an Admin cannot make themselves Owner; only the Owner can change the Owner's account; Settings are for the Owner.",
   "Cost price and profit are shown only to staff whose role allows it.",

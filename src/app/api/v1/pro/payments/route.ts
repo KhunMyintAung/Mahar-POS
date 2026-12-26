@@ -3,7 +3,7 @@ import { withAuth, json, parseBody, ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { notifyAuditFeed } from "@/lib/telegramNotify";
-import { PRO_MONTH_OPTIONS, proTotalMMK, proTotalTHB } from "@/lib/plan";
+import { PRO_MONTH_MAX, PRO_MONTH_MIN, proTotalMMK, proTotalTHB } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export const GET = withAuth(null, async ({ user }) => {
 
 const schema = z.object({
   tier: z.enum(["PRO", "FULL"]),
-  months: z.number().int().refine((m) => (PRO_MONTH_OPTIONS as readonly number[]).includes(m), "Pick 1, 3, 6 or 12 months"),
+  months: z.number().int().min(PRO_MONTH_MIN, "Pick at least 1 month").max(PRO_MONTH_MAX, "Pick at most 120 months"),
   method: z.enum(["KBZPAY", "PROMPAY"]),
   // The payment-slip screenshot as a resized data URL (the browser shrinks it first). Capped so a
   // full-size photo cannot be posted; resizeImage keeps it well under this.

@@ -355,8 +355,8 @@ function GrossMargin({ report, visibleRows, parts }: { report: Report; visibleRo
         </table>
       </div>
       <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-gray-500 dark:text-zinc-400">
-        {stockParts && <li>{"Repair parts count on the day they are bought (Settings → Repairs: From stock). A month that stocks up shows a lower Service margin, the next a higher one."}</li>}
-        {!stockParts && report.shown.service && <li>{"Repair parts count on the day the job is paid (Settings → Repairs: Bought per job)."}</li>}
+        {stockParts && <li>{"Repair parts count on the day they are bought (Settings → Repairs: Instock). A month that stocks up shows a lower Service margin, the next a higher one."}</li>}
+        {!stockParts && report.shown.service && <li>{"Repair parts count on the day the job is paid (Settings → Repairs: Not instock)."}</li>}
         {stockParts && byDay && <li>{"Day by day the margin swings with what was bought that day; read it by Month or Year."}</li>}
         {report.shown.sales && <li>{"Daily Sale Income typed as a day's total has no cost behind it unless the stock bought is put into expense, so its margin shows too high."}</li>}
       </ul>

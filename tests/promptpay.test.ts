@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { crc16, promptPayWithAmount } from "@/lib/promptpay";
 import { DEFAULT_ABOUT } from "@/lib/about";
-import { proTotalMMK, proTotalTHB, tierOf } from "@/lib/plan";
+import { isValidProMonths, proTotalMMK, proTotalTHB, tierOf } from "@/lib/plan";
 
 const STATIC = DEFAULT_ABOUT.promptPayPayload;
 
@@ -32,6 +32,28 @@ describe("pro pricing", () => {
     expect(proTotalMMK("PRO", 12)).toBe(170000);
     expect(proTotalMMK("FULL", 1)).toBe(50000);
     expect(proTotalMMK("FULL", 12)).toBe(590000);
+  });
+
+  it("sells any whole number of months, saving 5,000 Ks per full 6 months", () => {
+    expect(proTotalMMK("PRO", 2)).toBe(30000);
+    expect(proTotalMMK("PRO", 4)).toBe(60000);
+    expect(proTotalMMK("PRO", 5)).toBe(75000);
+    expect(proTotalMMK("PRO", 7)).toBe(100000); // 105,000 − 5,000
+    expect(proTotalMMK("PRO", 18)).toBe(255000); // 270,000 − 15,000
+    expect(proTotalMMK("FULL", 5)).toBe(250000);
+    expect(proTotalTHB("PRO", 2)).toBe(400);
+    expect(proTotalTHB("PRO", 7)).toBe(1350); // 1400 − 50
+    expect(proTotalTHB("FULL", 18)).toBe(5250); // 5400 − 150
+  });
+
+  it("accepts 1 to 120 whole months only", () => {
+    expect(isValidProMonths(1)).toBe(true);
+    expect(isValidProMonths(2)).toBe(true);
+    expect(isValidProMonths(120)).toBe(true);
+    expect(isValidProMonths(0)).toBe(false);
+    expect(isValidProMonths(121)).toBe(false);
+    expect(isValidProMonths(1.5)).toBe(false);
+    expect(isValidProMonths(Number.NaN)).toBe(false);
   });
 
   it("reads an unknown or empty tier as PRO", () => {

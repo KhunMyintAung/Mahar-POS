@@ -7,12 +7,12 @@ import { Card, CardTitle, DetailsToggle, Segmented, useToast } from "@/component
 import { DEFAULT_REPAIR_FLOW, parseRepairFlow, REPAIR_FLOW_KEY, type RepairFlow } from "@/lib/repairFlow";
 
 const PARTS: { v: RepairFlow["parts"]; title: string; body: string }[] = [
-  { v: "stock", title: "From stock", body: "Parts are bought into stock (Purchases, Bought for: Service) and picked from stock at Mark as paid. Their cost counted when bought, so Reports do not count it again." },
-  { v: "job", title: "Bought per job", body: "No parts stock: the part is bought for each job and its price typed in at Mark as paid. Reports take that cost off service profit on the day the job was paid." },
+  { v: "stock", title: "Instock", body: "Buy parts into stock first (Purchases: Service). Cost counts when bought." },
+  { v: "job", title: "Not instock", body: "Buy the part for each job. Type its price at Mark as paid; cost counts that day." },
 ];
 const MONEY: { v: RepairFlow["money"]; title: string; body: string }[] = [
-  { v: "job", title: "Taken on the job", body: "A deposit, Mark as paid and handing the phone back take the money into a wallet. It counts as Service income from there." },
-  { v: "record", title: "Record only", body: "The job keeps the charge and shows paid, but no money goes into a wallet. Type the day's repair money as Daily Service Income, so it counts once." },
+  { v: "job", title: "Taken on the job", body: "Deposit and payment go into a wallet as Service income." },
+  { v: "record", title: "Record only", body: "No wallet entry. Enter the day's repair money as Daily Service Income." },
 ];
 
 /** Settings → Repairs: how this shop gets its parts, which decides where their cost counts,

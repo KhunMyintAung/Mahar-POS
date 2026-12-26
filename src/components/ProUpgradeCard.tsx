@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sparkles, Check, Copy, Upload, Clock, X } from "lucide-react";
+import { Sparkles, Check, Copy, Upload, Clock, X, Minus, Plus } from "lucide-react";
 import { Button, Card, CardTitle, Modal, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { api } from "@/lib/client";
 import { resizeImage } from "@/lib/imageResize";
 import { fmtDateTime } from "@/lib/format";
-import { PRO_MONTH_OPTIONS, proTotalMMK, proTotalTHB, type ProTier } from "@/lib/plan";
+import { PRO_MONTH_MAX, PRO_MONTH_MIN, PRO_MONTH_OPTIONS, isValidProMonths, proTermSavingMMK, proTermSavingTHB, proTotalMMK, proTotalTHB, type ProTier } from "@/lib/plan";
 import { promptPayWithAmount } from "@/lib/promptpay";
 
 /** What Basic Plan adds over Free. */
@@ -149,7 +149,7 @@ function PayModal({ open, onClose, plan, onDone }: {
   const { push } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
   const [tier, setTier] = useState<ProTier>("PRO");
-  const [months, setMonths] = useState(1);
+  const [monthsText, setMonthsText] = useState("1");
   const [method, setMethod] = useState<"KBZPAY" | "PROMPAY">("KBZPAY");
   const [slip, setSlip] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -161,7 +161,7 @@ function PayModal({ open, onClose, plan, onDone }: {
   useEffect(() => {
     if (!open) return;
     const reset = setTimeout(() => {
-      setStep(1); setTier(plan.tier); setMonths(1); setMethod("KBZPAY"); setSlip(null); setBusy(false);
+      setStep(1); setTier(plan.tier); setMonthsText("1"); setMethod("KBZPAY"); setSlip(null); setBusy(false);
     }, 0);
     return () => clearTimeout(reset);
   }, [open, plan.tier]);
@@ -170,8 +170,11 @@ function PayModal({ open, onClose, plan, onDone }: {
   const baht = method === "PROMPAY";
   const unit = baht ? "THB" : "Ks";
   const monthly = baht ? plan.tierPriceTHB : plan.tierPriceMMK;
-  const savings = baht ? plan.termSavingTHB : plan.termSavingMMK;
-  const total = baht ? proTotalTHB(tier, months) : proTotalMMK(tier, months);
+  const months = Number(monthsText);
+  const monthsValid = monthsText.trim() !== "" && isValidProMonths(months);
+  const saving = monthsValid ? (baht ? proTermSavingTHB(months) : proTermSavingMMK(months)) : 0;
+  const total = monthsValid ? (baht ? proTotalTHB(tier, months) : proTotalMMK(tier, months)) : 0;
+  const setMonths = (m: number) => setMonthsText(String(Math.min(PRO_MONTH_MAX, Math.max(PRO_MONTH_MIN, m))));
   const copy = (text: string, what: string) => { navigator.clipboard?.writeText(text).then(() => push(`${what} copied`)).catch(() => {}); };
 
   async function pickSlip(file: File | undefined) {
@@ -186,6 +189,7 @@ function PayModal({ open, onClose, plan, onDone }: {
   }
 
   async function submit() {
+    if (!monthsValid) { push("Pick 1 to 120 months", "error"); return; }
     if (!slip) { push("Upload the payment screenshot first", "error"); return; }
     setBusy(true);
     try {
@@ -204,7 +208,7 @@ function PayModal({ open, onClose, plan, onDone }: {
   return (
     <Modal open={open} onClose={onClose} title={step === 1 ? "Upgrade your plan" : "Complete payment"}
       footer={step === 1
-        ? <Button onClick={() => setStep(2)}>Continue</Button>
+        ? <Button onClick={() => setStep(2)} disabled={!monthsValid}>Continue</Button>
         : <>
             <Button variant="secondary" onClick={() => setStep(1)}>Back</Button>
             <Button onClick={submit} disabled={busy || !slip}>{busy ? "Submitting…" : "Submit order"}</Button>
@@ -236,20 +240,41 @@ function PayModal({ open, onClose, plan, onDone }: {
 
           <div>
             <p className="mb-2 text-sm text-gray-600 dark:text-zinc-300">How long? It is added on top of any days you have left.</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {PRO_MONTH_OPTIONS.map((m) => {
-                const saving = savings[String(m)];
-                return (
-                  <button key={m} type="button" onClick={() => setMonths(m)}
-                    className={cn("rounded-xl border p-3 text-center transition",
-                      months === m ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:bg-brand-950/40" : "border-gray-200 hover:border-gray-300 dark:hover:border-night-700 dark:border-night-700")}>
-                    <div className="text-lg font-bold">{m}</div>
-                    <div className="text-xs text-gray-500 dark:text-zinc-400">{m === 1 ? "month" : "months"}</div>
-                    {saving ? <div className="mt-1 text-[11px] font-semibold text-green-600 dark:text-emerald-400">{`Save ${Number(saving).toLocaleString("en-US")}`}</div> : <div className="mt-1 text-[11px]">&nbsp;</div>}
-                  </button>
-                );
-              })}
+            <div className="flex items-stretch gap-2">
+              <button type="button" aria-label="One month less" disabled={!monthsValid || months <= PRO_MONTH_MIN}
+                onClick={() => setMonths(months - 1)}
+                className="grid w-11 shrink-0 place-items-center rounded-xl border border-gray-200 disabled:opacity-40 dark:border-night-700">
+                <Minus size={18} />
+              </button>
+              <label className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-brand-500 bg-brand-50 px-3 py-2 ring-2 ring-brand-500/20 dark:bg-brand-950/40">
+                <input type="number" inputMode="numeric" min={PRO_MONTH_MIN} max={PRO_MONTH_MAX} step={1}
+                  aria-label="Months" value={monthsText}
+                  onChange={(e) => setMonthsText(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+                  onBlur={() => { if (monthsValid) setMonths(months); }}
+                  className="w-16 bg-transparent text-center text-xl font-bold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                <span className="text-sm text-gray-500 dark:text-zinc-400">{months === 1 ? "month" : "months"}</span>
+              </label>
+              <button type="button" aria-label="One month more" disabled={monthsValid && months >= PRO_MONTH_MAX}
+                onClick={() => setMonths((monthsValid ? months : 0) + 1)}
+                className="grid w-11 shrink-0 place-items-center rounded-xl border border-gray-200 disabled:opacity-40 dark:border-night-700">
+                <Plus size={18} />
+              </button>
             </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {PRO_MONTH_OPTIONS.map((m) => (
+                <button key={m} type="button" onClick={() => setMonths(m)}
+                  className={cn("rounded-full border px-3 py-1 text-xs font-medium transition",
+                    monthsValid && months === m ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300" : "border-gray-200 text-gray-600 dark:border-night-700 dark:text-zinc-300")}>
+                  {`${m} ${m === 1 ? "month" : "months"}`}
+                </button>
+              ))}
+              {saving > 0 && (
+                <span className="ml-auto self-center text-xs font-semibold text-green-600 dark:text-emerald-400">
+                  {`Save ${saving.toLocaleString("en-US")} ${unit}`}
+                </span>
+              )}
+            </div>
+            {!monthsValid && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">Pick 1 to 120 months</p>}
           </div>
 
           <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 dark:bg-night-800/60">

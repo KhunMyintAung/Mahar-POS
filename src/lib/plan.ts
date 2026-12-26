@@ -21,11 +21,24 @@ export const TIER_DISPLAY_NAME: Record<ProTier, string> = { PRO: "Basic Plan", F
 /** The Basic Plan price, in kyat per month, shown on the upgrade screen. */
 export const PRO_PRICE_MMK = TIER_PRICE_MMK.PRO;
 
-/** The lengths a shop can buy at once, in months. */
+/** A shop can buy any whole number of months at once, from 1 up to this cap. */
+export const PRO_MONTH_MIN = 1;
+export const PRO_MONTH_MAX = 120;
+
+/** Quick-pick lengths shown beside the month stepper; any other length can be typed. */
 export const PRO_MONTH_OPTIONS = [1, 3, 6, 12] as const;
 
-/** What a longer term saves, in kyat off the total (any tier): 6 months and a year. */
+export function isValidProMonths(months: number): boolean {
+  return Number.isInteger(months) && months >= PRO_MONTH_MIN && months <= PRO_MONTH_MAX;
+}
+
+/** What a longer term saves, in kyat off the total (any tier): 5,000 Ks for every full
+ *  6 months bought, so 6 months saves 5,000 and a year saves 10,000. */
 export const TERM_SAVING_MMK: Record<number, number> = { 6: 5000, 12: 10000 };
+
+export function proTermSavingMMK(months: number): number {
+  return Math.floor(months / 6) * TERM_SAVING_MMK[6];
+}
 
 /** Reads a stored tier; anything but FULL is PRO (older shops and payments have none). */
 export function tierOf(value: string | null | undefined): ProTier {
@@ -35,7 +48,7 @@ export function tierOf(value: string | null | undefined): ProTier {
 /** The total to pay, in kyat, for `months` of a tier — the monthly price times the months, less
  *  the term saving. The server works this out itself; the client only shows it. */
 export function proTotalMMK(tier: ProTier, months: number): number {
-  return TIER_PRICE_MMK[tier] * months - (TERM_SAVING_MMK[months] ?? 0);
+  return TIER_PRICE_MMK[tier] * months - proTermSavingMMK(months);
 }
 
 /** Thai shops pay in baht by PromptPay, on a price list of their own (not a converted kyat price):
@@ -43,9 +56,14 @@ export function proTotalMMK(tier: ProTier, months: number): number {
 export const TIER_PRICE_THB: Record<ProTier, number> = { PRO: 200, FULL: 300 };
 export const TERM_SAVING_THB: Record<number, number> = { 6: 50, 12: 100 };
 
+/** Baht saving, same shape: 50 THB for every full 6 months (a year saves 100). */
+export function proTermSavingTHB(months: number): number {
+  return Math.floor(months / 6) * TERM_SAVING_THB[6];
+}
+
 /** The total to pay, in baht, for `months` of a tier — the Thai price list, same shape as the kyat one. */
 export function proTotalTHB(tier: ProTier, months: number): number {
-  return TIER_PRICE_THB[tier] * months - (TERM_SAVING_THB[months] ?? 0);
+  return TIER_PRICE_THB[tier] * months - proTermSavingTHB(months);
 }
 
 /** The date a trial that starts now runs until. */
