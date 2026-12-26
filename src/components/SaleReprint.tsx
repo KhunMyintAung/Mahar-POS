@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { SaleReceipt, SaleReceiptSlip, type ReceiptData } from "@/components/SaleReceipt";
 import { printSaleReceipt } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { warrantyUntil } from "@/lib/warranty";
 import { getDocumentPaper, usesA5Sheet, type DocumentPaper } from "@/lib/documentPaper";
 
@@ -21,7 +22,7 @@ export interface SavedSale {
   }[];
 }
 
-interface Shop { name?: string; logoUrl?: string | null; phone?: string | null; address?: string | null; currency?: string | null }
+interface Shop { name?: string; logoUrl?: string | null; phone?: string | null; address?: string | null; city?: string | null; currency?: string | null }
 
 /** Amounts come back in minor units; the slip prints whole kyat, as at the till. */
 const major = (minor: string) => Number(minor) / 100;
@@ -36,7 +37,7 @@ export function receiptForSale(s: SavedSale, shop?: Shop | null): ReceiptData {
     shopName: shop?.name ?? "Mahar Mini POS",
     shopLogo: shop?.logoUrl ?? undefined,
     shopPhone: shop?.phone ?? undefined,
-    shopAddress: shop?.address ?? undefined,
+    shopAddress: shopAddressLine(shop),
     currency: shop?.currency ?? undefined,
     customerName: s.customerName,
     customerAddress: s.customerAddress,

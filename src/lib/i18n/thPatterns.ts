@@ -62,6 +62,7 @@ export const TH_PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^(\d+) items?$/, (n) => `สินค้า ${n} รายการ`],
   [/^(\d+) item types? · (\d+) units$/, (n, q) => `สินค้า ${n} รายการ · รวม ${q} ชิ้น`],
   [/^Pro · (\d+) days? left$/, (n) => `Pro · เหลือ ${n} วัน`],
+  [/^(Basic Plan|Fully Access) · (\d+) days? left$/, (level, n) => `${level} · เหลือ ${n} วัน`],
   [/^Amount received now is more than the total \(([\d,]+) MMK\)\. Lower it, or choose Full\.$/, (amt) => `ยอดรับตอนนี้มากกว่ายอดรวม (${amt} MMK) กรุณาลดลงหรือเลือกชำระเต็ม`],
   [/^Time zone: (.+)$/, (tz) => `เขตเวลา - ${tz}`],
   [/^(\d+) item\(s\) · (\d+) label\(s\)$/, (items, labels) => `สินค้า ${items} รายการ · สติกเกอร์ ${labels} ดวง`],

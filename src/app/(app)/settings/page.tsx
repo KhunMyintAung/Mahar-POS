@@ -357,7 +357,13 @@ export default function SettingsPage() {
           </DetailsToggle>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-gray-500 dark:text-zinc-400">{`Time zone: ${data.business.timezone}`}</p>
-            <Button disabled={busy} onClick={() => save(() => api("/api/v1/settings", { method: "PATCH", body: biz }))}>Save profile</Button>
+            <Button disabled={busy} onClick={() => save(async () => {
+              await api("/api/v1/settings", { method: "PATCH", body: biz });
+              // Slips read the shop name, phone and address from the signed-in
+              // profile, so refresh it or a just-saved address stays off the
+              // slip (and the test print) until the page is reloaded.
+              await refreshAuth();
+            })}>Save profile</Button>
           </div>
         </div>
       </Card>

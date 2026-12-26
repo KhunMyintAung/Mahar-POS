@@ -13,14 +13,14 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/client";
 import { setShopTimeZone } from "@/lib/format";
-import { ToastProvider, cn, useToast } from "./ui";
+import { Modal, ToastProvider, cn, useToast } from "./ui";
 import { CLOUD_PRINT_EVENT, setCloudPrintAllowed, type CloudPrintNotice } from "@/lib/cloudPrintSend";
 import { PRINT_APP_EVENT, setThirdPartyPrintState, type PrintAppNotice } from "@/lib/thirdPartyPrintSend";
 import { PwaInstall } from "./PwaInstall";
 import { SoundToggle } from "./SoundToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageSwitch, useAccountLanguage, useShowCurrency } from "./LanguageProvider";
-import { isPhoneShop, type FeatureKey, type FeatureVisibility, type ModuleMode } from "@/lib/modules";
+import { BUSINESS_CATEGORY_LABELS, isPhoneShop, type BusinessCategory, type FeatureKey, type FeatureVisibility, type ModuleMode } from "@/lib/modules";
 import { isShopOwner } from "@/lib/permissions";
 import { NEW_EVENT } from "@/lib/useNewModal";
 import { TopBarActions, TopBarTitle } from "./PageHeader";
@@ -247,6 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useAccountLanguage(me?.user.id, me?.business?.currency);
   const [loading, setLoading] = useState(true);
   const [drawer, setDrawer] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   // Sidebar groups opened or closed by hand (by label); otherwise a group is open while
   // one of its pages is the one shown.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
@@ -532,6 +533,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <div className="min-w-0">
         <div className="truncate font-bold leading-tight">Mahar <span className="text-brand-600 dark:text-brand-400">Mini POS</span></div>
+        {!deviceShop && me.user.username && (
+          <button
+            type="button"
+            onClick={() => { setDrawer(false); setProfileOpen(true); }}
+            aria-label="Business profile"
+            title="Business profile"
+            className="-ml-1 flex max-w-full items-center gap-0.5 truncate rounded px-1 py-0.5 text-left text-[11px] font-medium leading-tight text-gray-500 hover:bg-gray-100 hover:text-brand-700 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-brand-300"
+          >
+            <span className="truncate">@{me.user.username}</span>
+            <ChevronDown size={11} className="shrink-0" />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -695,6 +708,49 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             )}
           </div>
+
+          <Modal open={profileOpen} onClose={() => setProfileOpen(false)} title="Business profile" compact>
+            <div className="flex items-center gap-3 pb-3">
+              {me.business?.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={me.business.logoUrl} alt="" className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain ring-1 ring-gray-200 dark:ring-night-700" />
+              ) : (
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white ring-2 ring-brand-500/40"><MaharLogo size={28} alt="Mahar POS" /></span>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-base font-bold leading-tight text-gray-900 dark:text-zinc-50">{me.business?.name || "Mahar Mini POS"}</p>
+                <p className="truncate text-xs leading-tight text-gray-500 dark:text-zinc-400">@{me.user.username}</p>
+              </div>
+            </div>
+            <dl className="divide-y divide-gray-100 border-t border-gray-100 text-[13px] dark:divide-night-750 dark:border-night-750">
+              {([
+                ["Name", me.user.name],
+                ["Username", me.user.username],
+                ["Role", me.user.roleName],
+                ["Business category", BUSINESS_CATEGORY_LABELS[me.modules.category as BusinessCategory] ?? me.modules.category],
+                ["Phone", me.business?.phone],
+                ["Address", me.business?.address],
+                ["City", me.business?.city],
+                ["Branches", me.branches.map((branch) => branch.name).join(", ")],
+                ["Currency", me.business?.currency],
+                ["Plan", me.plan ? (me.plan.plan === "PRO" ? `${me.plan.tier === "FULL" ? "Fully Access" : "Basic Plan"} · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left` : "Free") : null],
+              ] as [string, string | null | undefined][]).filter(([, value]) => value).map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 py-2">
+                  <dt className="text-gray-500 dark:text-zinc-400">{label}</dt>
+                  <dd className="min-w-0 break-words font-medium text-gray-900 dark:text-zinc-100">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {!deviceShop && hasPerm("settings.manage") && (
+              <Link
+                href="/settings#shop"
+                onClick={() => setProfileOpen(false)}
+                className="mt-3 flex h-9 items-center justify-center rounded-lg bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                Settings
+              </Link>
+            )}
+          </Modal>
         </div>
       </ToastProvider>
     </AuthCtx.Provider>

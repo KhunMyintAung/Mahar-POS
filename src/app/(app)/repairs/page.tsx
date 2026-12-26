@@ -17,6 +17,7 @@ import { useAuth, useCurrency } from "@/components/AppShell";
 import { useNewModal } from "@/lib/useNewModal";
 import { RepairVoucher, RepairVoucherSlip, type RepairVoucherData } from "@/components/RepairVoucher";
 import { openPrintWindow, printRepairVoucher } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { intakePrintPlan, repairAutoPrint } from "@/lib/repairPrint";
 import type { RepairVoucherSettings } from "@/lib/repairVoucherSettings";
 import { currencyLanguage, type AppLanguage } from "@/lib/currency";
@@ -303,7 +304,7 @@ export default function RepairsPage() {
       shopName: me?.business?.name ?? "Mahar Mini POS",
       shopLogo: me?.business?.logoUrl ?? undefined,
       shopPhone: me?.business?.phone ?? undefined,
-      shopAddress: me?.business?.address ?? undefined,
+      shopAddress: shopAddressLine(me?.business),
       customerName: job.customerName ?? undefined,
       customerPhone: job.customerPhone ?? undefined,
       deviceBrand: job.deviceBrand,

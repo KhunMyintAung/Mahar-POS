@@ -17,6 +17,7 @@ import {
 } from "@/lib/warranty";
 import { BarcodeScannerModal, scanningSupported } from "@/components/BarcodeScanner";
 import { printSaleReceipt } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { PageActions, PageHeader } from "@/components/PageHeader";
 import { useLanguage } from "@/components/LanguageProvider";
 import { BrandChip } from "@/components/BrandChip";
@@ -804,7 +805,7 @@ export default function PosPage() {
         shopName: me?.business?.name ?? "Mahar Mini POS",
         shopLogo: me?.business?.logoUrl ?? undefined,
         shopPhone: me?.business?.phone ?? undefined,
-        shopAddress: me?.business?.address ?? undefined,
+        shopAddress: shopAddressLine(me?.business),
         currency: me?.business?.currency,
         customerName: customers.find((c) => c.id === customerId)?.name,
         customerAddress: customers.find((c) => c.id === customerId)?.address ?? undefined,

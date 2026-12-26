@@ -6,6 +6,7 @@ import { Badge, Button, Input, Modal, Spinner, useToast } from "@/components/ui"
 import { api } from "@/lib/client";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { openPrintWindow, printPurchaseVoucher } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { useAuth, useCurrency } from "@/components/AppShell";
 
 interface PurchaseVoucherData {
@@ -14,7 +15,7 @@ interface PurchaseVoucherData {
   /** Paid in all; of it, at purchase (from walletName) and to the supplier since. */
   paidAmount: string; paidAtPurchase?: string; paidSince?: string;
   lines: { id: string; quantity: number; unitCost: string; lineTotal: string; imeis: string[]; item: { name: string; sku: string } }[];
-  business: { name: string; phone?: string | null; address?: string | null } | null;
+  business: { name: string; phone?: string | null; address?: string | null; city?: string | null } | null;
   supplierName: string | null; supplierPhone: string | null; walletName: string | null; createdByName: string | null;
   /** What it was bought for (its expense side), and whether it was a trade-in phone. */
   line?: "SALE" | "SERVICE" | null; tradeIn?: boolean;
@@ -72,7 +73,7 @@ export function PurchaseVoucherDialog({ purchaseId, onClose }: { purchaseId: str
               subtotal: n(data.subtotal), discount: n(data.discount), total: n(data.total), paid: n(data.paidAmount), paidSince: n(data.paidSince ?? "0"),
               reference: data.reference, notes: data.notes,
               lines: data.lines.map((l) => ({ name: l.item.name, quantity: l.quantity, unitCost: n(l.unitCost), lineTotal: n(l.lineTotal), imeis: l.imeis })),
-              shopName: data.business?.name ?? "", shopPhone: data.business?.phone, shopAddress: data.business?.address,
+              shopName: data.business?.name ?? "", shopPhone: data.business?.phone, shopAddress: shopAddressLine(data.business),
               currency: cur,
               supplierName: data.supplierName, supplierPhone: data.supplierPhone, walletName: data.walletName, createdByName: data.createdByName,
             }, win);
@@ -91,7 +92,7 @@ export function PurchaseVoucherDialog({ purchaseId, onClose }: { purchaseId: str
           <div className="text-center">
             <div className="text-base font-bold">{data.business?.name}</div>
             {data.business?.phone && <div className="text-xs">{data.business.phone}</div>}
-            {data.business?.address && <div className="text-xs">{data.business.address}</div>}
+            {shopAddressLine(data.business) && <div className="text-xs">{shopAddressLine(data.business)}</div>}
             <div className="mt-2 text-sm font-semibold">Purchase voucher</div>
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">

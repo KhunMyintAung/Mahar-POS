@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import { Button, Card, CardTitle, DetailsToggle, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { printRepairVoucher } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { cloudPrintActive } from "@/lib/cloudPrintSend";
 import { thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
 import {
@@ -56,7 +57,7 @@ export function RepairPrintCard() {
     void printRepairVoucher(repairTestSlip({
       name: shop?.name ?? "Mahar Mini POS",
       phone: shop?.phone ?? undefined,
-      address: shop?.address ?? undefined,
+      address: shopAddressLine(shop),
       currency: shop?.currency,
       cashier: me?.user.name,
     })).then((ok) => {

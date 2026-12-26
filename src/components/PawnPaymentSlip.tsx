@@ -8,12 +8,14 @@ import { Button, Modal, useToast } from "@/components/ui";
 import { fmtDateTime, fmtMoneyPlain } from "@/lib/format";
 import { PAWN_TRANSACTION_LABELS, type PawnReceiptItem, type PawnTransaction } from "@/lib/pawnTransactions";
 import { printElement } from "@/lib/printReceipt";
+import { shopAddressLine } from "@/lib/shopAddress";
 
-export function PawnPaymentSlip({ pawn, transaction, shopName, shopPhone, logo, branchName, printableRef }: {
+export function PawnPaymentSlip({ pawn, transaction, shopName, shopPhone, shopAddress, logo, branchName, printableRef }: {
   pawn: PawnReceiptItem;
   transaction: PawnTransaction;
   shopName?: string;
   shopPhone?: string | null;
+  shopAddress?: string;
   logo?: string | null;
   branchName?: string;
   printableRef: Ref<HTMLDivElement>;
@@ -30,6 +32,7 @@ export function PawnPaymentSlip({ pawn, transaction, shopName, shopPhone, logo, 
         {shopName && <p className="text-sm font-bold">{shopName}</p>}
         {branchName && <p>{branchName}</p>}
         {shopPhone && <p>{shopPhone}</p>}
+        {shopAddress && <p>{shopAddress}</p>}
         <p className="mt-1 font-bold">Pawn payment slip</p>
       </header>
       <dl className="grid break-inside-avoid grid-cols-2 gap-x-2 gap-y-1 border-b border-dashed border-gray-500 pb-2 [&_dd]:text-right">
@@ -79,7 +82,7 @@ export function PawnPaymentSlipDialog({ pawn, transaction, branchName, historyHr
     </>}>
       {transaction.walletName && <p className="mb-2 text-center text-sm"><span>Wallet</span> · {transaction.walletName}</p>}
       <PawnPaymentSlip pawn={pawn} transaction={transaction} branchName={branchName} printableRef={printable}
-        shopName={me?.business?.name} shopPhone={me?.business?.phone} logo={me?.business?.logoUrl} />
+        shopName={me?.business?.name} shopPhone={me?.business?.phone} shopAddress={shopAddressLine(me?.business)} logo={me?.business?.logoUrl} />
     </Modal>
   );
 }

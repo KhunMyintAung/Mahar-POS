@@ -16,6 +16,7 @@ import { minorToDecimalString, toMinor } from "@/lib/money";
 import { maxPawnPrincipal, pawnBalance, pawnDueDate, pawnInterestDue, pawnMonthlyInterest, pawnRedemption, pawnTopUpHeadroom, splitPawnInterestPayment, type PawnTerms } from "@/lib/pawnTerms";
 import type { PawnTransaction } from "@/lib/pawnTransactions";
 import { printElement } from "@/lib/printReceipt";
+import { shopAddressLine } from "@/lib/shopAddress";
 
 interface Wallet { id: string; name: string; branchId: string; currency: string }
 interface PawnList { rows: Pawn[]; wallets: Wallet[]; total: number; pageSize: number; today: string; terms: PawnTerms }
@@ -506,7 +507,7 @@ export default function PawnsPage() {
           if (printable.current) void printElement(printable.current).catch((error: Error) => push(error.message, "error"));
         }}>Print voucher</Button>
       }>
-        {voucher && <PawnVoucher pawn={voucher} shopName={me?.business?.name} shopPhone={me?.business?.phone}
+        {voucher && <PawnVoucher pawn={voucher} shopName={me?.business?.name} shopPhone={me?.business?.phone} shopAddress={shopAddressLine(me?.business)}
             branch={me?.branches.find((branch) => branch.id === voucher.branchId)?.name}
             printableRef={printable} />}
       </Modal>

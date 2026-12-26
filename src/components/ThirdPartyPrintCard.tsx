@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { Button, Card, DetailsToggle, Segmented, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { printSaleReceipt } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import {
   DEFAULT_THIRD_PARTY_PRINT, parseThirdPartyPrint, THIRD_PARTY_PRINT_KEY, type ThirdPartyApp, type ThirdPartyPrintSetting,
 } from "@/lib/thirdPartyPrint";
@@ -65,7 +66,7 @@ export function ThirdPartyPrintCard() {
       shopName: me?.business?.name ?? "Mahar Mini POS",
       currency,
       shopPhone: me?.business?.phone ?? undefined,
-      shopAddress: me?.business?.address ?? undefined,
+      shopAddress: shopAddressLine(me?.business),
       cashierName: me?.user.name,
       lines: [{ name: "Test print", quantity: 1, unitPrice: 1000 }],
       subtotal: 1000, discount: 0, total: 1000, paid: 1000, change: 0, credit: 0,

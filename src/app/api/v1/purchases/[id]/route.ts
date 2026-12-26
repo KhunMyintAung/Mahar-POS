@@ -13,7 +13,7 @@ export const GET = withAuth("purchase.view", async ({ user, params }) => {
   });
   if (!purchase || !canAccessBranch(user, purchase.branchId)) throw new ApiError(404, "Purchase not found");
   const [business, supplier, wallet, createdBy, serials] = await Promise.all([
-    prisma.business.findUnique({ where: { id: user.businessId }, select: { name: true, phone: true, address: true } }),
+    prisma.business.findUnique({ where: { id: user.businessId }, select: { name: true, phone: true, address: true, city: true } }),
     purchase.supplierId ? prisma.contact.findFirst({ where: { id: purchase.supplierId, businessId: user.businessId }, select: { name: true, phone: true } }) : null,
     purchase.walletId ? prisma.wallet.findFirst({ where: { id: purchase.walletId, businessId: user.businessId }, select: { name: true } }) : null,
     prisma.user.findUnique({ where: { id: purchase.createdById }, select: { name: true } }),

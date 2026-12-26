@@ -6,6 +6,7 @@ import { ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { fmtMoney } from "@/lib/format";
 import { maskedPay, netSalary, paySlipHtml } from "@/lib/payrollMath";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { printHtmlSlip } from "@/lib/slipPrint";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, cn, useToast } from "@/components/ui";
 import { PageActions, PageHeader } from "@/components/PageHeader";
@@ -788,6 +789,8 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
     const html = paySlipHtml({
       shopName: me?.business?.name ?? "Shop",
       shopLogo: me?.business?.logoUrl ?? undefined,
+      shopAddress: shopAddressLine(me?.business),
+      shopPhone: me?.business?.phone ?? undefined,
       staffName: r.staff.name,
       month,
       currency: cur,

@@ -8,6 +8,7 @@ import { Button, Input, Modal, Select, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
 import { REPAIR_STATUS_LABELS, REPAIR_STATUS_MM, type RepairStatus } from "@/lib/repairStatus";
 import { printRepairVoucher } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { currencyLanguage, type AppLanguage } from "@/lib/currency";
 import { playSuccess } from "@/lib/sound";
 import { parseRepairFlow, REPAIR_FLOW_KEY } from "@/lib/repairFlow";
@@ -99,7 +100,7 @@ export function RepairHandBack({ job, wallets, onClose, autoCollect = false, def
       shopName: me?.business?.name ?? "Mahar Mini POS",
       shopLogo: me?.business?.logoUrl ?? undefined,
       shopPhone: me?.business?.phone ?? undefined,
-      shopAddress: me?.business?.address ?? undefined,
+      shopAddress: shopAddressLine(me?.business),
       customerName: j.customerName ?? undefined,
       customerPhone: j.customerPhone ?? undefined,
       deviceBrand: j.deviceBrand,

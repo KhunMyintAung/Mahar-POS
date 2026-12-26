@@ -123,6 +123,9 @@ export interface PaySlip {
   shopName: string;
   /** Settings → Business logo, as a data URL. Printed above the shop name. */
   shopLogo?: string | null;
+  /** Settings → Business profile address (with city), under the shop name. */
+  shopAddress?: string;
+  shopPhone?: string | null;
   staffName: string;
   month: string;
   currency: string;
@@ -168,6 +171,7 @@ export function paySlipHtml(slip: PaySlip, language: AppLanguage = readAppLangua
 </style></head><body>
 ${logo}
 <h1>${esc(slip.shopName || "Shop")}</h1>
+${[slip.shopPhone, slip.shopAddress].filter(Boolean).length ? `<p class="who" style="margin-bottom:2px">${esc([slip.shopPhone, slip.shopAddress].filter(Boolean).join(" · "))}</p>` : ""}
 <h2>${esc(t.title)}</h2>
 <p class="who"><b>${esc(slip.staffName)}</b><br/>${esc(slipMonthLabel(slip.month, language))}</p>
 ${row(t.basic, slip.basic)}

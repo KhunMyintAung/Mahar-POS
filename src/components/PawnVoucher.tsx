@@ -16,10 +16,11 @@ export interface Pawn extends PawnTerms {
 
 export const PAWN_STATUS_LABELS = { ACTIVE: "Pawn held", REDEEMED: "Redeemed", FORFEITED: "Forfeited" } as const;
 
-export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }: {
+export function PawnVoucher({ pawn, shopName, shopPhone, shopAddress, branch, printableRef }: {
   pawn: Pawn;
   shopName?: string;
   shopPhone?: string | null;
+  shopAddress?: string;
   branch?: string;
   printableRef: Ref<HTMLDivElement>;
 }) {
@@ -40,6 +41,7 @@ export function PawnVoucher({ pawn, shopName, shopPhone, branch, printableRef }:
         <p className="font-bold">Pawn voucher</p>
         {branch && <p>{branch}</p>}
         {shopPhone && <p>{shopPhone}</p>}
+        {shopAddress && <p>{shopAddress}</p>}
       </header>
 
       <dl className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-1 border-b border-dashed border-gray-500 pb-2 [&_dd]:text-right">

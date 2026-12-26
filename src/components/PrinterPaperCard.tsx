@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import { Button, Card, CardTitle, DetailsToggle, Segmented, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
 import { printSaleReceipt } from "@/lib/slipPrint";
+import { shopAddressLine } from "@/lib/shopAddress";
 import { forgetLegacyPaperWidth } from "@/lib/printSettings";
 import { getDocumentPaper, setDocumentPaper, type DocumentPaper } from "@/lib/documentPaper";
 import { cloudPrintOnThisPhone, isPhoneDevice, setCloudPrintOnThisPhone } from "@/lib/cloudPrintSend";
@@ -64,7 +65,7 @@ export function PrinterPaperCard() {
           printSaleReceipt({
             txnNo: "TEST-0001", at: new Date().toISOString(),
             shopName: me?.business?.name ?? "Mahar Mini POS", shopLogo: me?.business?.logoUrl ?? undefined,
-            shopPhone: me?.business?.phone ?? undefined, shopAddress: me?.business?.address ?? undefined,
+            shopPhone: me?.business?.phone ?? undefined, shopAddress: shopAddressLine(me?.business),
             currency: me?.business?.currency,
             cashierName: me?.user.name, customerName: undefined,
             lines: [{ name: documentPaper === "a5" ? "Test print · A5 paper" : "Test print · 80mm paper", quantity: 1, unitPrice: 10000 }, { name: "Sample item with a longer name", quantity: 2, unitPrice: 2500 }],
