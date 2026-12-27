@@ -8,16 +8,35 @@ import { PRO_MONTH_MAX, PRO_MONTH_MIN, proTotalMMK, proTotalTHB } from "@/lib/pl
 export const dynamic = "force-dynamic";
 
 /** The shop's own Basic Plan payment requests, newest first, so the upgrade screen can show whether
- *  one is under review and the outcome of past ones. */
+ *  one is under review and the outcome of past ones. Also the plan extensions the operator
+ *  granted from the admin portal (exact months + days, the day it was extended and the new
+ *  end date), read from the audit rows those extensions wrote. */
 export const GET = withAuth(null, async ({ user }) => {
-  const payments = await prisma.proPayment.findMany({
+  const [payments, extensionRows] = await Promise.all([
+  prisma.proPayment.findMany({
     where: { businessId: user.businessId },
     orderBy: { createdAt: "desc" },
     take: 20,
     // The slip image is large and not needed in the list; left out on purpose.
     select: { id: true, months: true, tier: true, amountMinor: true, amountThb: true, method: true, status: true, note: true, reviewedAt: true, createdAt: true },
-  });
-  return json({ payments });
+  }),
+  prisma.auditLog.findMany({
+    where: { businessId: user.businessId, module: "admin", resourceType: "Business", resourceId: user.businessId },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { id: true, after: true, createdAt: true },
+  }),
+  ]);
+  const extensions = extensionRows.flatMap((row: { id: string; after: string | null; createdAt: Date }) => {
+    try {
+      const after = JSON.parse(row.after ?? "{}") as { proMonths?: unknown; proDays?: unknown; proUntil?: unknown };
+      const months = typeof after.proMonths === "number" ? after.proMonths : 0;
+      const days = typeof after.proDays === "number" ? after.proDays : 0;
+      if (months + days <= 0) return [];
+      return [{ id: row.id, months, days, proUntil: typeof after.proUntil === "string" ? after.proUntil : null, extendedAt: row.createdAt }];
+    } catch { return []; }
+  }).slice(0, 20);
+  return json({ payments, extensions });
 });
 
 const schema = z.object({

@@ -74,11 +74,20 @@ export function trialUntil(from: Date = new Date()): Date {
 /** Basic Plan's end date after adding `months`, built on whichever is later — now or the current end —
  *  so paying early never loses the days already in hand. Used by the admin extend and the
  *  approval of a shop's payment, so both move the date the same way. */
-export function extendProUntil(proUntil: Date | string | null | undefined, months: number, now: Date = new Date()): Date {
+/** An admin extension is exact: whole months plus whole days (either may be 0, not both
+ *  unless ending the plan). Days are capped at a year so a typo cannot grant a decade. */
+export const PRO_EXTEND_DAY_MAX = 366;
+export function isValidProExtension(months: number, days: number): boolean {
+  return Number.isInteger(months) && months >= 0 && months <= PRO_MONTH_MAX
+    && Number.isInteger(days) && days >= 0 && days <= PRO_EXTEND_DAY_MAX;
+}
+
+export function extendProUntil(proUntil: Date | string | null | undefined, months: number, now: Date = new Date(), days = 0): Date {
   const until = proUntil ? (proUntil instanceof Date ? proUntil : new Date(proUntil)) : null;
   const base = until && until.getTime() > now.getTime() ? until : now;
   const d = new Date(base);
   d.setMonth(d.getMonth() + months);
+  d.setDate(d.getDate() + days);
   return d;
 }
 

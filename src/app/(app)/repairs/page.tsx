@@ -674,7 +674,8 @@ export default function RepairsPage() {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Voucher no, customer, phone, brand, model or IMEI" className="min-h-9 w-full rounded-lg border border-gray-300 bg-white pr-3 pl-9 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400" />
             </label>
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-9 min-w-0 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:focus:border-brand-400 flex-1 sm:w-40 sm:flex-none">
-              <option value="">All statuses</option>
+              <option value="">In shop (not delivered)</option>
+              <option value="ALL">All statuses</option>
               <option value="WORKING">Working (all in work)</option>
               <option value="UNPAID">Not paid</option>
               <option value="RETURNED_UNFIXED">Cannot repair, handed back</option>
@@ -692,7 +693,7 @@ export default function RepairsPage() {
       {/* One slim strip: the month's counts and the month they are for, side by side. */}
       <div className="flex items-stretch overflow-hidden rounded-xl border border-gray-200/80 bg-white text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:bg-night-850 dark:shadow-none">
         {[
-          { label: "Total", value: summary.total, icon: Wrench, tone: "text-brand-600 dark:text-brand-300", status: "" },
+          { label: "Total", value: summary.total, icon: Wrench, tone: "text-brand-600 dark:text-brand-300", status: "ALL" },
           { label: "Working", value: summary.inWorkflow, icon: Clock3, tone: "text-amber-500", status: "WORKING" },
           { label: "Done", value: summary.completed, icon: CheckCircle2, tone: "text-brand-600 dark:text-brand-300", status: "DONE" },
           // Could not be repaired and still in the shop: shown once there is one, so it is not forgotten.
@@ -734,7 +735,7 @@ export default function RepairsPage() {
         )}
         {status !== "" && (
           <button type="button" onClick={() => setStatus("")} className={ROW_PILL + " gap-1 border border-gray-300 text-gray-600 dark:border-night-700 dark:text-zinc-300"}>
-            <X size={12} />Show all
+            <X size={12} />In shop (not delivered)
           </button>
         )}
       </div>}

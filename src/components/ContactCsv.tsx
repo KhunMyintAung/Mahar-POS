@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { ChevronDown, Download, Upload } from "lucide-react";
 import { api } from "@/lib/client";
 import { downloadCsv, rowsToCsv } from "@/lib/csv";
 import { CONTACT_TEMPLATE } from "@/lib/contactCsv";
@@ -23,6 +23,8 @@ export function ContactCsvTools({ type, label, onDone }: { type: "CUSTOMER" | "S
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ created: number; updated: number; rejected: { row: number; reason: string }[]; unknownColumns: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
   const { push } = useToast();
   const { hasPerm } = useAuth();
 
@@ -57,10 +59,29 @@ export function ContactCsvTools({ type, label, onDone }: { type: "CUSTOMER" | "S
 
   return (
     <>
-      <Button variant="secondary" onClick={() => void exportCsv()}><Download size={16} className="mr-1 inline" />Export CSV</Button>
-      {hasPerm("customer.manage") && (
-        <Button variant="secondary" onClick={() => { setOpen(true); setText(""); setResult(null); }}><Upload size={16} className="mr-1 inline" />Import CSV</Button>
-      )}
+      <Button variant="secondary" popoverTarget={menuId} aria-haspopup="menu"
+        onClick={(e) => {
+          const panel = menuRef.current;
+          if (!panel) return;
+          const a = e.currentTarget.getBoundingClientRect();
+          panel.style.left = `${Math.max(8, Math.min(a.right - 176, window.innerWidth - 184))}px`;
+          panel.style.top = `${a.bottom + 4}px`;
+        }}>
+        CSV<ChevronDown size={15} className="ml-1 inline" />
+      </Button>
+      <div ref={menuRef} id={menuId} popover="auto" role="menu"
+        className="animate-menu-in fixed inset-auto m-0 w-44 rounded-xl border border-gray-200 bg-white p-1 text-sm text-gray-700 shadow-lg dark:border-night-750 dark:bg-night-850 dark:text-zinc-200">
+        <button type="button" role="menuitem" className="flex min-h-9 w-full items-center rounded-lg px-2.5 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-night-800"
+          onClick={() => { menuRef.current?.hidePopover(); void exportCsv(); }}>
+          <Download size={15} className="mr-2 shrink-0" />Export CSV
+        </button>
+        {hasPerm("customer.manage") && (
+          <button type="button" role="menuitem" className="flex min-h-9 w-full items-center rounded-lg px-2.5 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-night-800"
+            onClick={() => { menuRef.current?.hidePopover(); setOpen(true); setText(""); setResult(null); }}>
+            <Upload size={15} className="mr-2 shrink-0" />Import CSV
+          </button>
+        )}
+      </div>
       <Modal open={open} onClose={() => setOpen(false)} title={`Import ${label.toLowerCase()} from a CSV`}
         footer={<>
           <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>

@@ -52,7 +52,11 @@ export const GET = withAuth("repair.view", async ({ req, user }) => {
       : status === "READY" ? { status: { in: READY_STATUSES } }
       : status === "UNPAID" ? OWES
       : status === "RETURNED_UNFIXED" ? { status: "DELIVERED", cannotRepair: true }
-      : status ? { status } : {}),
+      : status === "ALL" ? {}
+      : status ? { status }
+      // The everyday list is work still in the shop: handed-back (ပြန်ပေးပြီး) and cancelled
+      // jobs stay out of it. Picking Delivered / All statuses, or searching, still finds them.
+      : q ? {} : { status: { notIn: ["DELIVERED", "CANCELLED"] } }),
     ...(imei ? { imei: { equals: imei, mode: "insensitive" as const } } : {}),
     // ?listMonth=1: the list too is the month's intake, matching the counts above it.
     ...(sp.get("listMonth") === "1" ? { receivedAt: monthRangeUtc(month) } : {}),

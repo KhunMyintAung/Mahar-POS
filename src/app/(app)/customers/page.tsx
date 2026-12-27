@@ -106,19 +106,20 @@ export default function CustomersPage() {
         <Card><Empty message={q.trim() ? "No contact matches that search" : "No contacts yet"} actionLabel={!q.trim() && hasPerm("customer.manage") ? "New contact" : undefined} onAction={() => setShowNew(true)} /></Card>
       ) : (
         <Table headers={["Name", "Phone", "Type", "Sold / bought", ...(showRec ? ["They owe us"] : []), ...(showPay ? ["We owe them"] : []), "Notes"]}
+          hideOnMobile={[2, 4 + (showRec ? 1 : 0) + (showPay ? 1 : 0)]}
           rightAlign={[3, 4, ...(showRec && showPay ? [5] : [])]}>
           {shown.map((c) => (
             <tr key={c.id} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-night-800/50" onClick={() => router.push(`/customers/${c.id}`)}>
-              <td className="px-3 py-1.5 font-medium text-brand-600 dark:text-brand-300">{c.name}</td>
-              <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{c.phone ?? "—"}</td>
-              <td className="whitespace-nowrap px-3 py-1.5 text-xs">{c.type}{c.type === "SUPPLIER" && <span className="ml-1.5 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-night-800 dark:text-zinc-300">{c.supplierType === "SERVICE" ? "ဝန်ဆောင်မှု" : c.supplierType === "SALE" ? "ရောင်းရန် ပစ္စည်း" : "အမျိုးအစား မသတ်မှတ်"}</span>}</td>
+              <td className="max-w-[7.5rem] truncate px-2 py-1.5 font-medium text-brand-600 dark:text-brand-300 sm:max-w-none sm:px-3">{c.name}</td>
+              <td className="whitespace-nowrap px-2 py-1.5 tabular-nums sm:px-3">{c.phone ?? "—"}</td>
+              <td className="hidden whitespace-nowrap px-3 py-1.5 text-xs sm:table-cell">{c.type}{c.type === "SUPPLIER" && <span className="ml-1.5 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-night-800 dark:text-zinc-300">{c.supplierType === "SERVICE" ? "ဝန်ဆောင်မှု" : c.supplierType === "SALE" ? "ရောင်းရန် ပစ္စည်း" : "အမျိုးအစား မသတ်မှတ်"}</span>}</td>
               <td className="px-3 py-1.5 text-right text-xs tabular-nums">
                 {BigInt(c.sold) > 0n && <div>{fmtMoney(c.sold)}</div>}
                 {BigInt(c.bought) > 0n && <div className="text-gray-500 dark:text-zinc-400">{fmtMoney(c.bought)}</div>}
               </td>
               {showRec && <td className="px-3 py-1.5 text-right tabular-nums">{c.theyOwe && BigInt(c.theyOwe) > 0n ? <b className="text-amber-700 dark:text-amber-400">{fmtMoney(c.theyOwe)}</b> : "—"}</td>}
               {showPay && <td className="px-3 py-1.5 text-right tabular-nums">{c.weOwe && BigInt(c.weOwe) > 0n ? <b className="text-red-600 dark:text-red-400">{fmtMoney(c.weOwe)}</b> : "—"}</td>}
-              <td className="px-3 py-1.5 text-xs text-gray-500 dark:text-zinc-400">{c.notes ?? ""}</td>
+              <td className="hidden px-3 py-1.5 text-xs text-gray-500 dark:text-zinc-400 sm:table-cell">{c.notes ?? ""}</td>
             </tr>
           ))}
         </Table>

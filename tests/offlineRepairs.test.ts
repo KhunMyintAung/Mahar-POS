@@ -187,7 +187,11 @@ describe("the list with kept changes", () => {
     expect(filterJobs(jobs, { status: "UNPAID" }).map((j) => j.id)).toEqual(["2"]);
     expect(filterJobs(jobs, { status: "RETURNED_UNFIXED" }).map((j) => j.id)).toEqual(["3"]);
     expect(filterJobs(jobs, { q: "aung" }).map((j) => j.id)).toEqual(["1"]);
-    expect(filterJobs(jobs, { month: "2026-10" }).map((j) => j.id)).toEqual(["3"]);
+    // The everyday list hides handed-back/cancelled; All statuses and a search still find them.
+    expect(filterJobs(jobs, { month: "2026-10" }).map((j) => j.id)).toEqual([]);
+    expect(filterJobs(jobs, { status: "ALL", month: "2026-10" }).map((j) => j.id)).toEqual(["3"]);
+    expect(filterJobs(jobs, {}).map((j) => j.id)).toEqual(["1", "2", "4"]);
+    expect(filterJobs(jobs, { q: "MS0100" }).length).toBe(5);
     const s = summarize(jobs, "2026-11");
     expect([s.total, s.inWorkflow, s.completed, s.cancelled, s.unpaid]).toEqual([4, 1, 2, 1, 1]);
     // Each job in one count only: the counts add up to the total.

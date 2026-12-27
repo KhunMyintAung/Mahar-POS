@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
-import { ConfirmDialog, Segmented, cn } from "@/components/ui";
+import { Button, ConfirmDialog, Input, Modal, Segmented, cn } from "@/components/ui";
 import { ActionsMenu } from "@/components/ActionsMenu";
 import { AdminEmpty, AdminPager, AdminPill, AdminSearch, AdminSection, pageSlice } from "@/components/AdminUi";
 import { fmtDateTime } from "@/lib/format";
-import { extendProUntil } from "@/lib/plan";
+import { extendProUntil, isValidProExtension } from "@/lib/plan";
 
 interface Shop {
   id: string; name: string; phone: string | null; city: string | null; address: string | null; country: string; createdAt: string;
@@ -22,7 +22,9 @@ export function AdminShops() {
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [confirm, setConfirm] = useState<Shop | null>(null);
-  const [extendConfirm, setExtendConfirm] = useState<{ shop: Shop; months: number } | null>(null);
+  const [extendShop, setExtendShop] = useState<Shop | null>(null);
+  const [extendMonths, setExtendMonths] = useState("1");
+  const [extendDays, setExtendDays] = useState("0");
   const [cancelConfirm, setCancelConfirm] = useState<Shop | null>(null);
   const [busy, setBusy] = useState(false);
   const [planFilter, setPlanFilter] = useState<"all" | "PRO" | "FREE" | "locked">("all");
@@ -56,16 +58,16 @@ export function AdminShops() {
     }
   }
 
-  async function extend(shop: Shop, proMonths: number) {
+  async function extend(shop: Shop, proMonths: number, proDays = 0) {
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/shops/${shop.id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proMonths }),
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proMonths, proDays }),
       });
       const body = await res.json();
       if (!res.ok || !body.ok) throw new Error(body.error || "Failed");
       setShops(await load());
-      setExtendConfirm(null);
+      setExtendShop(null);
       setCancelConfirm(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
@@ -74,8 +76,11 @@ export function AdminShops() {
     }
   }
 
-  // The date Basic Plan would run to after adding these months (same rule as the server).
-  const resultingProUntil = (shop: Shop, months: number) => extendProUntil(shop.proUntil, months);
+  // The date Basic Plan would run to after adding these months + days (same rule as the server).
+  const extendMonthsN = Number(extendMonths);
+  const extendDaysN = Number(extendDays);
+  const extendValid = extendMonths.trim() !== "" && extendDays.trim() !== ""
+    && isValidProExtension(extendMonthsN, extendDaysN) && extendMonthsN + extendDaysN > 0;
 
   const needle = q.trim().toLowerCase();
   const shown = (shops ?? []).filter((s) =>
@@ -90,16 +95,14 @@ export function AdminShops() {
       compact
       label="လုပ်ဆောင်ချက်"
       options={[
-        { value: "extend1", label: "Basic Plan +1 လ တိုးမည်", disabled: busy },
-        { value: "extend12", label: "Basic Plan +1 နှစ် တိုးမည်", disabled: busy },
+        { value: "extend", label: "Plan တိုးမည် (လ + ရက်)", disabled: busy },
         { value: "cancel", label: "Plan ရပ်မည်", danger: true, disabled: busy, hidden: s.plan !== "PRO" },
         s.locked
           ? { value: "unlock", label: "ဆိုင် ပြန်ဖွင့်မည်", disabled: busy }
           : { value: "lock", label: "ဆိုင် ပိတ်မည်", danger: true, disabled: busy },
       ]}
       onPick={(value) => {
-        if (value === "extend1") setExtendConfirm({ shop: s, months: 1 });
-        else if (value === "extend12") setExtendConfirm({ shop: s, months: 12 });
+        if (value === "extend") { setExtendShop(s); setExtendMonths("1"); setExtendDays("0"); }
         else if (value === "cancel") setCancelConfirm(s);
         else setConfirm(s);
       }}
@@ -184,18 +187,48 @@ export function AdminShops() {
         confirmLabel={confirm?.locked ? "ပြန်ဖွင့်မည်" : "ပိတ်မည်"}
         danger={!confirm?.locked}
       />
-      <ConfirmDialog
-        open={Boolean(extendConfirm)}
-        onClose={() => setExtendConfirm(null)}
-        onConfirm={() => extendConfirm && extend(extendConfirm.shop, extendConfirm.months)}
-        title="Basic Plan တိုးမည်"
-        message={extendConfirm
-          ? `Add ${extendConfirm.months === 12 ? "1 year" : `${extendConfirm.months} month`} of Basic Plan to "${extendConfirm.shop.name}"? `
-            + `It is now ${extendConfirm.shop.plan === "PRO" ? `Basic Plan with ${extendConfirm.shop.proDaysLeft} day(s) left` : "Free"}. `
-            + `Basic Plan will run to ${fmtDateTime(resultingProUntil(extendConfirm.shop, extendConfirm.months).toISOString())}. Do this only after the shop has paid.`
-          : ""}
-        confirmLabel={extendConfirm?.months === 12 ? "1 နှစ် တိုးမည်" : "1 လ တိုးမည်"}
-      />
+      <Modal open={Boolean(extendShop)} onClose={() => setExtendShop(null)} title="Plan တိုးမည်"
+        footer={<>
+          <Button variant="secondary" onClick={() => setExtendShop(null)}>မလုပ်ပါ</Button>
+          <Button disabled={busy || !extendValid}
+            onClick={() => extendShop && extend(extendShop, extendMonthsN, extendDaysN)}>တိုးမည်</Button>
+        </>}>
+        {extendShop && (
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600 dark:text-zinc-300">
+              {extendShop.name} — {extendShop.plan === "PRO" ? `Basic Plan ${extendShop.proDaysLeft} ရက် ကျန်` : "Free"}
+              {extendShop.proUntil ? ` (${fmtDateTime(extendShop.proUntil)} အထိ)` : ""}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[{ m: 1, d: 0, label: "+1 လ" }, { m: 6, d: 0, label: "+6 လ" }, { m: 12, d: 0, label: "+1 နှစ်" }, { m: 0, d: 7, label: "+7 ရက်" }, { m: 0, d: 30, label: "+30 ရက်" }].map((c) => (
+                <button key={c.label} type="button"
+                  onClick={() => { setExtendMonths(String(c.m)); setExtendDays(String(c.d)); }}
+                  className={cn("h-8 rounded-full border px-3 text-xs font-medium",
+                    extendMonthsN === c.m && extendDaysN === c.d
+                      ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+                      : "border-gray-300 text-gray-600 dark:border-night-700 dark:text-zinc-300")}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Input label="လ (0–120)" inputMode="numeric" value={extendMonths}
+                onChange={(e) => setExtendMonths(e.target.value.replace(/[^0-9]/g, ""))} />
+              <Input label="ရက် (0–366)" inputMode="numeric" value={extendDays}
+                onChange={(e) => setExtendDays(e.target.value.replace(/[^0-9]/g, ""))} />
+            </div>
+            {extendValid ? (
+              <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800 dark:bg-green-950/40 dark:text-green-200">
+                {fmtDateTime(extendProUntil(extendShop.proUntil, extendMonthsN, new Date(), extendDaysN).toISOString())} အထိ ရပါမည်။
+                တိုးသည့်ရက်နှင့် မှတ်တမ်းကို ဆိုင်ဘက်မှာလည်း မြင်ရပါမည်။
+              </p>
+            ) : (
+              <p className="text-sm text-red-600 dark:text-red-400">လ သို့မဟုတ် ရက် အနည်းဆုံး တစ်ခု ထည့်ပါ။</p>
+            )}
+            <p className="text-xs text-gray-500 dark:text-zinc-400">ငွေရပြီးမှ တိုးပါ။ ကျန်ရက်ပေါ်မှာ ထပ်ပေါင်းပေးပါသည်။</p>
+          </div>
+        )}
+      </Modal>
       <ConfirmDialog
         open={Boolean(cancelConfirm)}
         onClose={() => setCancelConfirm(null)}

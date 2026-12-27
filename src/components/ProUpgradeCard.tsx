@@ -18,6 +18,10 @@ const FULL_EXTRAS = ["Unlimited data and photo input", "Quick support"];
 
 const LEVEL = { PRO: "Basic Plan", FULL: "Fully Access" } as const;
 
+interface Extension {
+  id: string; months: number; days: number; proUntil: string | null; extendedAt: string;
+}
+
 interface Payment {
   id: string; months: number; tier: ProTier; amountMinor: number; amountThb: number | null; method: string;
   status: "PENDING" | "APPROVED" | "REJECTED" | "VOIDED"; note: string | null;
@@ -42,10 +46,13 @@ export function ProUpgradeCard() {
   const plan = me?.plan;
   const { push } = useToast();
   const [payments, setPayments] = useState<Payment[] | null>(null);
+  const [extensions, setExtensions] = useState<Extension[]>([]);
   const [open, setOpen] = useState(false);
 
   const loadPayments = useCallback(() => {
-    api<{ payments: Payment[] }>("/api/v1/pro/payments").then((d) => setPayments(d.payments)).catch(() => setPayments([]));
+    api<{ payments: Payment[]; extensions?: Extension[] }>("/api/v1/pro/payments")
+      .then((d) => { setPayments(d.payments); setExtensions(d.extensions ?? []); })
+      .catch(() => setPayments([]));
   }, []);
   useEffect(loadPayments, [loadPayments]);
 
@@ -65,7 +72,7 @@ export function ProUpgradeCard() {
         ? "bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-200"
         : "bg-gray-50 text-gray-700 dark:bg-night-800/60 dark:text-zinc-200")}>
         {isPro
-          ? `You are on ${LEVEL[plan.tier]} — ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left.`
+          ? `You are on ${LEVEL[plan.tier]} — ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left${plan.proUntil ? `, until ${fmtDateTime(plan.proUntil)}` : ""}.`
           : "You are on Free. Upgrade to Basic Plan for detailed reports."}
       </div>
 
@@ -105,6 +112,20 @@ export function ProUpgradeCard() {
       ) : (
         <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-100">
           Contact the shop that gave you Mahar POS to pay for Basic Plan.
+        </div>
+      )}
+
+      {extensions.length > 0 && (
+        <div className="space-y-1 border-t border-gray-100 pt-3 dark:border-night-750">
+          <div className="text-xs font-semibold uppercase text-gray-500 dark:text-zinc-400">Plan extension history</div>
+          {extensions.slice(0, 5).map((x) => (
+            <div key={x.id} className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+              <span className="text-gray-600 dark:text-zinc-300">
+                {fmtDateTime(x.extendedAt)} · +{[x.months ? `${x.months} month${x.months === 1 ? "" : "s"}` : "", x.days ? `${x.days} day${x.days === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ")}
+              </span>
+              {x.proUntil && <span className="text-xs text-gray-500 dark:text-zinc-400">{`until ${fmtDateTime(x.proUntil)}`}</span>}
+            </div>
+          ))}
         </div>
       )}
 

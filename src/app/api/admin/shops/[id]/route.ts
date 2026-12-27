@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { isAdminRequest } from "@/lib/adminAccess";
-import { extendProUntil } from "@/lib/plan";
+import { extendProUntil, isValidProExtension } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
 
@@ -23,25 +23,29 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   return NextResponse.json({ ok: true, data: { id, locked: body.locked } });
 }
 
-/** Records a Pro payment: extends the shop's Pro by `proMonths` months from whichever is
- *  later — now or its current Pro end — so paying early never loses days. `proMonths: 0`
- *  ends Pro now (back to Free). Admin only. */
+/** Records a Pro payment: extends the shop's Pro by exactly `proMonths` months plus
+ *  `proDays` days from whichever is later — now or its current Pro end — so paying early
+ *  never loses days. Both 0 ends Pro now (back to Free). Admin only. The audit row is the
+ *  extension history the shop itself can see (date extended, length, new end date). */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   if (!(await isAdminRequest())) return NextResponse.json({ ok: false, error: "Not allowed" }, { status: 403 });
   const { id } = await ctx.params;
-  const body = (await req.json().catch(() => ({}))) as { proMonths?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { proMonths?: unknown; proDays?: unknown };
   const months = body.proMonths;
-  if (typeof months !== "number" || !Number.isInteger(months) || months < 0 || months > 120) {
-    return NextResponse.json({ ok: false, error: "proMonths must be a whole number of months" }, { status: 422 });
+  const days = body.proDays ?? 0;
+  if (typeof months !== "number" || typeof days !== "number" || !isValidProExtension(months, days)) {
+    return NextResponse.json({ ok: false, error: "proMonths (0-120) and proDays (0-366) must be whole numbers" }, { status: 422 });
   }
   const business = await prisma.business.findUnique({ where: { id }, select: { id: true, name: true, proUntil: true } });
   if (!business) return NextResponse.json({ ok: false, error: "Shop not found" }, { status: 404 });
   const now = new Date();
   // months 0 ends Pro now (back to Free); otherwise add on from whichever is later.
-  const proUntil: Date = months === 0 ? now : extendProUntil(business.proUntil, months, now);
+  const proUntil: Date = months === 0 && days === 0 ? now : extendProUntil(business.proUntil, months, now, days);
   await prisma.$transaction(async (tx) => {
     await tx.business.update({ where: { id }, data: { proUntil } });
-    await audit(tx, { businessId: id, action: "UPDATE", module: "admin", resourceType: "Business", resourceId: id, after: { proMonths: months, proUntil: proUntil?.toISOString() ?? null, by: "admin portal" } });
+    await audit(tx, { businessId: id, action: "UPDATE", module: "admin", resourceType: "Business", resourceId: id,
+      before: { proUntil: business.proUntil?.toISOString() ?? null },
+      after: { proMonths: months, proDays: days, proUntil: proUntil.toISOString(), by: "admin portal" } });
   });
   return NextResponse.json({ ok: true, data: { id, proUntil } });
 }

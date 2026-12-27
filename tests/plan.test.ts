@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planOf, isPro, proDaysLeft, trialUntil, TRIAL_DAYS, extendProUntil } from "@/lib/plan";
+import { planOf, isPro, proDaysLeft, trialUntil, TRIAL_DAYS, extendProUntil, isValidProExtension } from "@/lib/plan";
 
 const now = new Date("2026-11-18T00:00:00Z");
 const future = new Date("2026-12-01T00:00:00Z");
@@ -36,6 +36,16 @@ describe("freemium plan", () => {
     it("adds months onto the current end when Pro is still active (paying early keeps the days)", () => {
       // future is 2026-12-01; +1 month → 2027-01-01, not a month from today.
       expect(extendProUntil(future, 1, now).toISOString()).toBe("2027-01-01T00:00:00.000Z");
+    });
+
+    it("adds exact months plus days", () => {
+      expect(extendProUntil(future, 1, now, 15).toISOString()).toBe("2027-01-16T00:00:00.000Z");
+      expect(extendProUntil(null, 0, now, 7).toISOString()).toBe("2026-11-25T00:00:00.000Z");
+      expect(isValidProExtension(1, 15)).toBe(true);
+      expect(isValidProExtension(0, 0)).toBe(true);
+      expect(isValidProExtension(-1, 0)).toBe(false);
+      expect(isValidProExtension(0, 367)).toBe(false);
+      expect(isValidProExtension(1.5, 0)).toBe(false);
     });
 
     it("adds from today when Free or expired", () => {

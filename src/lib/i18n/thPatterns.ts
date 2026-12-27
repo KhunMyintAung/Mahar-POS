@@ -9,7 +9,7 @@ const total = (p: string) => (p === "Total" ? "รวม" : p);
 
 export const TH_PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   // Basic Plan screen.
-  [/^You are on (Basic Plan|Fully Access) — (\d+) days? left\.$/, (level, n) => `คุณใช้ ${level} อยู่ — เหลือ ${n} วัน`],
+  [/^You are on (Basic Plan|Fully Access) — (\d+) days? left(?:, until (.+))?\.$/, (level, n, until) => `คุณใช้ ${level} อยู่ — เหลือ ${n} วัน${until ? ` ถึง ${until}` : ""}`],
   [/^Your payment for (Basic Plan|Fully Access), (\d+) months? is being checked\. It turns on once it is confirmed\.$/, (level, n) => `กำลังตรวจสอบการชำระเงิน ${level} ${n} เดือน เมื่อยืนยันแล้วจะเปิดใช้งานทันที`],
   [/^Save ([\d,]+) (Ks|THB)$/, (n, unit) => `ประหยัด ${n} ${unit === "Ks" ? "จ๊าด" : "บาท"}`],
   [/^Save ([\d,]+)$/, (n) => `ประหยัด ${n}`],

@@ -184,8 +184,10 @@ export function Switch({ on, onChange, disabled, label }: { on: boolean; onChang
   );
 }
 
-export function Button({ children, onClick, type = "button", variant = "primary", disabled, className, size, title, "aria-label": ariaLabel }: {
-  children: ReactNode; onClick?: () => void; type?: "button" | "submit";
+export function Button({ children, onClick, type = "button", variant = "primary", disabled, className, size, title, popoverTarget, "aria-label": ariaLabel, "aria-haspopup": ariaHaspopup }: {
+  children: ReactNode; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void; type?: "button" | "submit";
+  /** Opens the popover with this id (a small menu), as ActionsMenu does. */
+  popoverTarget?: string; "aria-haspopup"?: React.AriaAttributes["aria-haspopup"];
   variant?: "primary" | "secondary" | "danger" | "ghost"; disabled?: boolean; className?: string;
   size?: "sm" | "md";
   /** For an icon-only button: what it does, for screen readers and on hover. */
@@ -203,7 +205,9 @@ export function Button({ children, onClick, type = "button", variant = "primary"
       onClick={onClick}
       disabled={disabled}
       title={title}
+      popoverTarget={popoverTarget}
       aria-label={ariaLabel}
+      aria-haspopup={ariaHaspopup}
       className={cn(
         "inline-flex items-center justify-center whitespace-nowrap rounded-lg font-medium leading-tight [&>svg]:shrink-0 disabled:cursor-not-allowed disabled:active:scale-100",
         size === "sm" ? "h-9 px-3 text-xs" : "h-10 px-4 text-sm",
@@ -316,8 +320,10 @@ function tableToCsv(table: HTMLTableElement, skipLast: boolean): string {
   return "﻿" + [head, ...rows].join("\r\n") + "\r\n";
 }
 
-export function Table({ headers, children, rightAlign, csv, grid, dense }: {
+export function Table({ headers, children, rightAlign, csv, grid, dense, hideOnMobile }: {
   headers: string[]; children: ReactNode; rightAlign?: number[];
+  /** Column indexes hidden below `sm` (the cells need the same `hidden sm:table-cell`). */
+  hideOnMobile?: number[];
   /** Rows and columns on a phone too (like Excel, scrolling sideways), instead of a card
    *  per row. */
   grid?: boolean;
@@ -377,7 +383,7 @@ export function Table({ headers, children, rightAlign, csv, grid, dense }: {
         <thead>
           <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500 dark:border-night-750 dark:bg-night-900 dark:text-zinc-400">
             {headers.map((h, i) => (
-              <th key={h + i} className={cn(dense ? "px-1.5 py-1 text-[10px]" : "px-2 py-1.5 text-[11px]", "font-semibold leading-tight", rightAlign?.includes(i) && "text-right")}>{h}</th>
+              <th key={h + i} className={cn(dense ? "px-1.5 py-1 text-[10px]" : "px-2 py-1.5 text-[11px]", "font-semibold leading-tight", rightAlign?.includes(i) && "text-right", hideOnMobile?.includes(i) && "hidden sm:table-cell")}>{h}</th>
             ))}
           </tr>
         </thead>

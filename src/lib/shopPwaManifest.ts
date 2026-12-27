@@ -4,7 +4,8 @@
  *  app, while /api/ goes elsewhere) serves them on the storefront domain too. */
 
 export const SHOP_PWA_THEME = "#0c7a3b";
-export const SHOP_PWA_BACKGROUND = "#eef2ec";
+// White, matching the icon background, so the splash shows no white square on a tint.
+export const SHOP_PWA_BACKGROUND = "#ffffff";
 export const SHOP_ICON_SIZES = [192, 512] as const;
 
 export function shopPwaPaths(slug: string) {

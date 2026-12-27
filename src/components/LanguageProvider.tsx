@@ -324,6 +324,7 @@ const MM: Record<string, string> = {
   "Repair updated": "ပြင်ဆင်မှု မှတ်တမ်း ပြင်ပြီးပါပြီ",
   "Handed back and paid": "ဖုန်းပြန်ပေးပြီး ငွေရှင်းပြီးပါပြီ",
   "All statuses": "အခြေအနေ အားလုံး",
+  "In shop (not delivered)": "ဆိုင်တွင် ရှိသေး (ပြန်မပေးရသေး)",
   "Take it in": "လက်ခံမည်",
   "RECEIVED": "လက်ခံပြီး",
   "IN_PROGRESS": "ပြုပြင်နေဆဲ",
@@ -401,6 +402,7 @@ const MM: Record<string, string> = {
   "Upgrade to Basic Plan": "Basic Plan သို့ အဆင့်မြှင့်မည်",
   "Contact the shop that gave you Mahar POS to pay for Basic Plan.": "Basic Plan ပေးချေရန် Mahar POS ပေးခဲ့သော ဆိုင်သို့ ဆက်သွယ်ပါ။",
   "Your payments": "သင့် ငွေပေးချေမှုများ",
+  "Plan extension history": "Plan တိုးထားမှု မှတ်တမ်း",
   "Under review": "စစ်ဆေးနေဆဲ",
   "Approved": "အတည်ပြုပြီး",
   "Not confirmed": "အတည်မပြုနိုင်ပါ",
@@ -2708,7 +2710,7 @@ const isOwnTranslation = (current: string, original: string) =>
 
 const MM_PATTERNS: Array<[RegExp, (...matches: string[]) => string]> = [
     // Basic Plan plan screen.
-    [/^You are on (Basic Plan|Fully Access) — (\d+) days? left\.$/, (level, n) => `သင်သည် ${level} တွင် ရှိပါသည် — ${n} ရက် ကျန်ပါသည်။`],
+    [/^You are on (Basic Plan|Fully Access) — (\d+) days? left(?:, until (.+))?\.$/, (level, n, until) => `သင်သည် ${level} တွင် ရှိပါသည် — ${n} ရက် ကျန်ပါသည်${until ? `၊ ${until} အထိ` : ""}။`],
     [/^Your payment for (Basic Plan|Fully Access), (\d+) months? is being checked\. It turns on once it is confirmed\.$/, (level, n) => `သင့် ${level} ${n} လ ငွေပေးချေမှုကို စစ်ဆေးနေပါသည်။ အတည်ပြုပြီးတာနှင့် ဖွင့်ပေးပါမည်။`],
     [/^Save ([\d,]+) (Ks|THB)$/, (n, unit) => `${n} ${unit === "Ks" ? "ကျပ်" : "ဘတ်"} သက်သာ`],
     [/^Save ([\d,]+)$/, (n) => `${n} သက်သာ`],

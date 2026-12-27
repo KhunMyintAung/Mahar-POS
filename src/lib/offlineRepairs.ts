@@ -227,7 +227,9 @@ export function filterJobs<J extends LocalJob>(jobs: J[], f: { q?: string; statu
     if (q && ![j.jobNo, j.customerName, j.customerPhone, j.deviceBrand, j.deviceModel, j.imei].some((v) => v?.toLowerCase().includes(q))) return false;
     if (f.month && !q && monthOf(j.receivedAt) !== f.month) return false;
     switch (f.status) {
-      case undefined: case "": return true;
+      // Same as the server: the everyday list hides handed-back/cancelled; a search finds them.
+      case undefined: case "": return Boolean(q) || (j.status !== "DELIVERED" && j.status !== "CANCELLED");
+      case "ALL": return true;
       case "WORKING": return BENCH_STATUSES.includes(j.status as never);
       case "READY": return READY_STATUSES.includes(j.status as never);
       case "UNPAID": return owes(j);
