@@ -132,6 +132,14 @@ function paintBorders(ctx: CanvasRenderingContext2D, rect: DOMRect, cs: CSSStyle
   }
 }
 
+/** An <img> from the label iframe belongs to that frame's window, so
+ *  `instanceof HTMLImageElement` (this window's class) is false for it and
+ *  the barcode bars were silently left out of the RawBT raster. Tag name
+ *  works across frames. */
+export function isPaintableImage(el: Element): el is HTMLImageElement {
+  return el.tagName === "IMG" && (el as HTMLImageElement).naturalWidth > 0;
+}
+
 function paint(el: Element, ctx: CanvasRenderingContext2D) {
   const cs = stylesOf(el);
   if (cs.display === "none" || cs.visibility === "hidden") return;
@@ -142,7 +150,7 @@ function paint(el: Element, ctx: CanvasRenderingContext2D) {
       ctx.fillStyle = bg;
       ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
     }
-    if (el instanceof HTMLImageElement && el.naturalWidth > 0) {
+    if (isPaintableImage(el)) {
       try { ctx.drawImage(el, rect.left, rect.top, rect.width, rect.height); } catch { /* a broken image stays blank */ }
     }
     paintBorders(ctx, rect, cs);
@@ -196,6 +204,9 @@ async function drawLaidOut(target: HTMLElement, dots = DOTS_80MM): Promise<SlipB
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const scale = fitted.width / root.width;
+  // No smoothing: a barcode module is ~2 dots wide, and smoothing greys it
+  // past the 1-bit cutoff so the bars vanish on paper.
+  ctx.imageSmoothingEnabled = false;
   ctx.setTransform(scale, 0, 0, scale, -root.left * scale, -root.top * scale);
   paint(target, ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -180,10 +180,12 @@ export function itemLabelsHtml(
   const text = (value: string) => value.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
   const stickers = stickerRows(items).flatMap((item) => Array.from({ length: copies }, () => item));
   const small = size.heightMm <= 20;
-  const namePx = small ? 10 : size.heightMm <= 30 ? 11 : size.heightMm <= 40 ? 13 : 15;
-  const pricePx = small ? 11 : size.heightMm <= 30 ? 12 : 14;
-  const codePx = small ? 8 : 9;
-  const barsMm = small ? 5 : size.heightMm <= 30 ? 8 : size.heightMm <= 40 ? 11 : 13;
+  // Fill the 20mm label: at 10/11px with 5mm bars the print sat small in
+  // the middle with bare label above and below.
+  const namePx = small ? 12.5 : size.heightMm <= 30 ? 11 : size.heightMm <= 40 ? 13 : 15;
+  const pricePx = small ? 14.5 : size.heightMm <= 30 ? 12 : 14;
+  const codePx = small ? 9.5 : 9;
+  const barsMm = small ? 6.5 : size.heightMm <= 30 ? 8 : size.heightMm <= 40 ? 11 : 13;
   const gapMm = Math.max(0, options?.gapMm ?? 0);
   const body = stickers.map((item) => {
     const title = stickerName(item);
@@ -191,12 +193,12 @@ export function itemLabelsHtml(
     const price = stickerPrice(item.sellingPrice, options?.currency);
     const bars = code ? code128DataUrl(code) : null;
     // Scale the bars to the sticker. A long code gets thinner bars rather than running off the roll.
-    const moduleMm = bars ? Math.min(0.42, (size.widthMm - 4) / bars.modules) : 0;
+    const moduleMm = bars ? Math.min(0.42, (size.widthMm - 2) / bars.modules) : 0;
     const barsWidth = bars ? Math.round(moduleMm * bars.modules * 10) / 10 : 0;
     const barsHtml = bars
       ? `<img class="bars" alt="" src="${bars.url}" style="width:${barsWidth}mm;height:${barsMm}mm"/>`
       : "";
-    const fitPx = small && title.length > 26 ? Math.max(7, Math.floor(namePx * 26 / title.length)) : namePx;
+    const fitPx = small && title.length > 22 ? Math.max(7, Math.floor(namePx * 22 / title.length)) : namePx;
     // Name, price, then the barcode with its number under the bars — the IMEI
     // itself on a phone label, the item barcode (or auto one) on the rest.
     return `<section class="label"><div class="inner"><h1 style="font-size:${fitPx}px">${text(title)}</h1>${price ? `<div class="price">${text(price)}</div>` : ""}${barsHtml}${code ? `<div class="code">${text(code)}</div>` : ""}</div></section>`;
