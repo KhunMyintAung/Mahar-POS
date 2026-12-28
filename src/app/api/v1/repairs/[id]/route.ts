@@ -9,6 +9,7 @@ import { loadRepairFlow } from "@/services/repairProfitService";
 import { after } from "next/server";
 import { notifyRepairWatchers } from "@/lib/repairWatch";
 import { isDuplicateOp, offlineAt, offlineOpSchema, priorOp, recordOp } from "@/lib/offlineOp";
+import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from "@/lib/idempotency";
 
 export const GET = withAuth("repair.view", async ({ user, params }) => {
   const job = await prisma.repairJob.findFirst({
@@ -31,6 +32,7 @@ const patchSchema = z.object({
   notes: z.string().trim().max(500).optional(),
   walletId: z.string().optional(),
   offline: offlineOpSchema.optional(),
+  clientRef: clientRefSchema,
 });
 
 export const PATCH = withAuth("repair.update", async ({ req, user, params }) => {
@@ -43,6 +45,8 @@ export const PATCH = withAuth("repair.update", async ({ req, user, params }) => 
   }
   const sameJob = () => prisma.repairJob.findFirst({ where: { id: params.id, businessId: user.businessId } });
   if (await priorOp(user.businessId, body.offline)) return json(await sameJob());
+  const attemptKind = `repair.status.${body.status}`;
+  if (await priorAttempt(attemptKind, user.businessId, body.clientRef)) return json({ ...(await sameJob()), duplicate: true });
   const at = body.offline ? offlineAt(body.offline) : undefined;
   const before = await prisma.repairJob.findFirst({ where: { id: params.id, businessId: user.businessId }, select: { status: true, paidAmount: true } });
   let job;
@@ -62,10 +66,12 @@ export const PATCH = withAuth("repair.update", async ({ req, user, params }) => 
       at,
       });
       await recordOp(tx, user.businessId, "repair.status", body.offline, changed.id);
+      await recordAttempt(tx, attemptKind, user.businessId, body.clientRef, changed.id);
       return changed;
     });
   } catch (error) {
     if (body.offline && isDuplicateOp(error)) return json(await sameJob());
+    if (body.clientRef && isDuplicateAttempt(error)) return json({ ...(await sameJob()), duplicate: true });
     throw error;
   }
   if (before && (before.status !== job.status || job.paidAmount !== before.paidAmount)) {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, Plus, Printer } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -172,11 +173,13 @@ function CreditContent() {
     }
   }
 
+  const collectAttempt = useAttemptRef();
   async function collect() {
     if (!payItem) return;
     setBusy(true);
     try {
-      await api(`${base}/${payItem.id}/payments`, { method: "POST", body: pay });
+      await api(`${base}/${payItem.id}/payments`, { method: "POST", body: { ...pay, clientRef: collectAttempt.clientRef() } });
+      collectAttempt.reset();
       push(isRec ? "Customer payment recorded" : "Payment recorded");
       setPayItem(null);
       setPay({ amount: "", walletId: "", notes: "" });

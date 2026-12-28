@@ -8,6 +8,7 @@ import { otherDayProblem } from "@/lib/backdate";
 import { BILLER_TXN_KINDS, recordBillerTxn } from "@/services/billerService";
 import { SALE_CHANNELS } from "@/lib/billerChannel";
 import { cardsTotal, parseCards, tallyCards } from "@/lib/billerCards";
+import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from "@/lib/idempotency";
 
 export const GET = withAuth("biller.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -81,6 +82,7 @@ const createSchema = z.object({
   cards: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(10000)).optional(),
   /** A sale: Eload or a top-up card. */
   channel: z.enum(SALE_CHANNELS).optional(),
+  clientRef: clientRefSchema,
 });
 
 export const POST = withAuth("biller.trade", async ({ req, user }) => {
@@ -89,7 +91,17 @@ export const POST = withAuth("biller.trade", async ({ req, user }) => {
   const dateProblem = body.date ? otherDayProblem(user.roleName, body.date, today) : null;
   if (dateProblem) throw new ApiError(403, dateProblem);
 
-  const txn = await prisma.$transaction((tx) =>
+  const alreadyMade = async () => {
+    const prior = await priorAttempt("biller.txn", user.businessId, body.clientRef);
+    if (!prior?.refId) return null;
+    const done = await prisma.billerTxn.findFirst({ where: { id: prior.refId, businessId: user.businessId } });
+    return done && json({ ...done, duplicate: true });
+  };
+  const replay = await alreadyMade();
+  if (replay) return replay;
+  let txn;
+  try {
+  txn = await prisma.$transaction((tx) =>
     recordBillerTxn(tx, {
       businessId: user.businessId,
       userId: user.id,
@@ -109,8 +121,18 @@ export const POST = withAuth("biller.trade", async ({ req, user }) => {
       const biller = await tx.biller.findUnique({ where: { id: record.billerId }, select: { type: true } });
       if (biller?.type !== "TOPUP_CARD") return record;
       return tx.billerTxn.update({ where: { id: record.id }, data: { cards: JSON.stringify(body.cards) } });
+    }).then(async (record) => {
+      await recordAttempt(tx, "biller.txn", user.businessId, body.clientRef, record.id);
+      return record;
     })
   );
+  } catch (error) {
+    if (body.clientRef && isDuplicateAttempt(error)) {
+      const replay = await alreadyMade();
+      if (replay) return replay;
+    }
+    throw error;
+  }
 
   return json(txn, { status: 201 });
 });

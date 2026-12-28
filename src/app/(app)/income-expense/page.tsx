@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, StatCard, Money, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -187,6 +188,7 @@ export default function IncomeExpensePage() {
     else void create();
   }
 
+  const entryAttempt = useAttemptRef();
   async function create() {
     setAskDate(null);
     setBusy(true);
@@ -211,8 +213,10 @@ export default function IncomeExpensePage() {
           description: form.description || undefined,
           reference: form.reference || undefined,
           supplierId: offerSupplier && form.supplierId ? form.supplierId : undefined,
+          clientRef: entryAttempt.clientRef(),
         },
       });
+      entryAttempt.reset();
       push(`${form.type === "INCOME" ? "Income" : "Expense"} recorded`);
       setShowNew(false);
       setNewCategory(false);

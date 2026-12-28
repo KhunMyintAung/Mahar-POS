@@ -4,6 +4,7 @@
 
 import { getNetMode } from "./netMode";
 import { deviceFetch, isDeviceShop } from "./device";
+import { dedupeInflight, mutationKey } from "./inflight";
 
 export class ApiClientError extends Error {
   constructor(message: string, public status: number, public details?: unknown) {
@@ -17,9 +18,20 @@ export class ApiClientError extends Error {
  *  how a created item or customer stayed invisible until a manual reload. */
 let lastMutationAt = 0;
 
-export async function api<T = unknown>(
+export function api<T = unknown>(
   path: string,
   /** timeoutMs: give up after this long; the failure is then a network error (TypeError). */
+  opts?: { method?: string; body?: unknown; timeoutMs?: number }
+): Promise<T> {
+  const method = opts?.method ?? "GET";
+  // A double tap on Save/Collect sends the identical change twice while the
+  // first is still in flight: join that send instead of recording it twice.
+  if (method !== "GET") return dedupeInflight(mutationKey(method, path, opts?.body), () => apiOnce<T>(path, opts));
+  return apiOnce<T>(path, opts);
+}
+
+async function apiOnce<T = unknown>(
+  path: string,
   opts?: { method?: string; body?: unknown; timeoutMs?: number }
 ): Promise<T> {
   const method = opts?.method ?? "GET";

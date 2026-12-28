@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Search, Trash2, X } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Badge, Table, Empty, cn, useToast } from "@/components/ui";
 import { Paginated } from "@/components/Pager";
@@ -273,6 +274,7 @@ export default function PurchasesPage() {
     }
   }
 
+  const purchaseAttempt = useAttemptRef();
   async function create(line: PurchaseLine) {
     if (saving.current) return;
     saving.current = true;
@@ -294,8 +296,10 @@ export default function PurchasesPage() {
           walletId: paid > 0 ? walletId : undefined,
           dueDate: unpaid > 0 && form.dueDate ? form.dueDate : undefined,
           line,
+          clientRef: purchaseAttempt.clientRef(),
         },
       });
+      purchaseAttempt.reset();
       // The answer just given becomes this supplier's type, so it is not asked again.
       const chosenSupplier = suppliers.find((x) => x.id === form.supplierId);
       if (chosenSupplier && !chosenSupplier.supplierType) {

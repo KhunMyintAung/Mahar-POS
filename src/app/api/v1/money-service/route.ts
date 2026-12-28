@@ -5,6 +5,7 @@ import { toMinor } from "@/lib/money";
 import { todayBusinessDate, dateRangeUtc } from "@/lib/dates";
 import { MONEY_SERVICE_KINDS, recordMoneyService } from "@/services/moneyService";
 import { moneyServiceNotice, notifyAuditFeed } from "@/lib/telegramNotify";
+import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from "@/lib/idempotency";
 
 /** Money transfers and cash-outs done for customers, newest first, with today's totals. */
 export const GET = withAuth("wallet.transfer", async ({ req, user }) => {
@@ -36,12 +37,23 @@ const schema = z.object({
   customerName: z.string().max(80).optional(),
   customerPhone: z.string().max(30).optional(),
   note: z.string().max(280).optional(),
+  clientRef: clientRefSchema,
 });
 
 export const POST = withAuth("wallet.transfer", async ({ req, user }) => {
   const body = await parseBody(req, schema);
-  const record = await prisma.$transaction((tx) =>
-    recordMoneyService(tx, {
+  const alreadyMade = async () => {
+    const prior = await priorAttempt("money.service", user.businessId, body.clientRef);
+    if (!prior?.refId) return null;
+    const done = await prisma.moneyService.findFirst({ where: { id: prior.refId, businessId: user.businessId } });
+    return done && json({ ...done, duplicate: true });
+  };
+  const replay = await alreadyMade();
+  if (replay) return replay;
+  let record;
+  try {
+  record = await prisma.$transaction(async (tx) => {
+    const made = await recordMoneyService(tx, {
       businessId: user.businessId,
       userId: user.id,
       kind: body.kind,
@@ -53,8 +65,17 @@ export const POST = withAuth("wallet.transfer", async ({ req, user }) => {
       customerName: body.customerName,
       customerPhone: body.customerPhone,
       note: body.note,
-    })
-  );
+    });
+    await recordAttempt(tx, "money.service", user.businessId, body.clientRef, made.id);
+    return made;
+  });
+  } catch (error) {
+    if (body.clientRef && isDuplicateAttempt(error)) {
+      const replay = await alreadyMade();
+      if (replay) return replay;
+    }
+    throw error;
+  }
   notifyAuditFeed(user.businessId, moneyServiceNotice({
     kind: record.kind, txnNo: record.txnNo, accountName: record.accountName, cashName: record.cashName,
     amount: record.amount, fee: record.fee, customer: [record.customerName, record.customerPhone].filter(Boolean).join(" "), createdByName: user.name,

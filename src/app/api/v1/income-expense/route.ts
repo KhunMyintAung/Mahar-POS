@@ -7,6 +7,7 @@ import { todayBusinessDate, isValidBusinessDate } from "@/lib/dates";
 import { otherDayProblem } from "@/lib/backdate";
 import { notifyAuditFeed, incomeExpenseNotice } from "@/lib/telegramNotify";
 import { createIncomeExpenseEntry } from "@/services/incomeExpenseService";
+import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from "@/lib/idempotency";
 
 export const GET = withAuth(null, async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -100,6 +101,7 @@ const schema = z.object({
   reference: z.string().optional(),
   description: z.string().optional(),
   supplierId: z.string().optional(),
+  clientRef: clientRefSchema,
 });
 
 export const POST = withAuth(null, async ({ req, user }) => {
@@ -113,8 +115,18 @@ export const POST = withAuth(null, async ({ req, user }) => {
   if (dateProblem) throw new ApiError(403, dateProblem);
   const amount = toMinor(body.amount);
 
-  const item = await prisma.$transaction((tx) =>
-    createIncomeExpenseEntry(tx, {
+  const alreadyMade = async () => {
+    const prior = await priorAttempt("income.expense", user.businessId, body.clientRef);
+    if (!prior?.refId) return null;
+    const done = await prisma.incomeExpense.findFirst({ where: { id: prior.refId, businessId: user.businessId } });
+    return done && json({ ...done, duplicate: true });
+  };
+  const replay = await alreadyMade();
+  if (replay) return replay;
+  let item;
+  try {
+  item = await prisma.$transaction(async (tx) => {
+    const made = await createIncomeExpenseEntry(tx, {
       businessId: user.businessId,
       branchId: body.branchId,
       userId: user.id,
@@ -126,8 +138,17 @@ export const POST = withAuth(null, async ({ req, user }) => {
       reference: body.reference,
       description: body.description,
       supplierId: body.supplierId || undefined,
-    })
-  );
+    });
+    await recordAttempt(tx, "income.expense", user.businessId, body.clientRef, made.id);
+    return made;
+  });
+  } catch (error) {
+    if (body.clientRef && isDuplicateAttempt(error)) {
+      const replay = await alreadyMade();
+      if (replay) return replay;
+    }
+    throw error;
+  }
   notifyAuditFeed(
     user.businessId,
     incomeExpenseNotice({

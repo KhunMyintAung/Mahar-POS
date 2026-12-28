@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation";
 import { Plus, ArrowLeftRight, SlidersHorizontal, Scale, Pencil, Trash2, MoreHorizontal, History, ArrowUpDown } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney } from "@/lib/format";
 import { minorToDecimalString, toMinor } from "@/lib/money";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, useToast } from "@/components/ui";
@@ -121,6 +122,8 @@ export default function WalletsPage() {
   const [showEdit, setShowEdit] = useState<Wallet | null>(null);
   const [showDelete, setShowDelete] = useState<Wallet | null>(null);
   const [busy, setBusy] = useState(false);
+  const transferAttempt = useAttemptRef();
+  const adjustAttempt = useAttemptRef();
   const [query, setQuery] = useState("");
   const [currencyFilter, setCurrencyFilter] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
@@ -401,8 +404,8 @@ export default function WalletsPage() {
           <Button
             disabled={busy || !transfer.sourceWalletId || !transfer.destWalletId || !transfer.amount || (!!crossCurrency && !transfer.rate)}
             onClick={() => run(
-              () => api("/api/v1/wallet-transfers", { method: "POST", body: { ...transfer, rate: crossCurrency ? transfer.rate : undefined } }),
-              () => { setShowTransfer(false); setTransfer({ sourceWalletId: "", destWalletId: "", amount: "", rate: "", fee: "0", notes: "" }); },
+              () => api("/api/v1/wallet-transfers", { method: "POST", body: { ...transfer, rate: crossCurrency ? transfer.rate : undefined, clientRef: transferAttempt.clientRef() } }),
+              () => { transferAttempt.reset(); setShowTransfer(false); setTransfer({ sourceWalletId: "", destWalletId: "", amount: "", rate: "", fee: "0", notes: "" }); },
               "Transfer completed"
             )}
           >{busy ? "Transferring…" : "Confirm transfer"}</Button>
@@ -445,8 +448,8 @@ export default function WalletsPage() {
             variant="danger"
             disabled={busy || !adjust.amount || adjust.reason.trim().length < 3}
             onClick={() => run(
-              () => api(`/api/v1/wallets/${showAdjust!.id}/adjust`, { method: "POST", body: adjust }),
-              () => setShowAdjust(null),
+              () => api(`/api/v1/wallets/${showAdjust!.id}/adjust`, { method: "POST", body: { ...adjust, clientRef: adjustAttempt.clientRef() } }),
+              () => { adjustAttempt.reset(); setShowAdjust(null); },
               "Balance adjusted"
             )}
           >Adjust balance</Button>

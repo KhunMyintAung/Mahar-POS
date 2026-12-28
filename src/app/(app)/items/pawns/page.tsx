@@ -10,6 +10,7 @@ import { PAWN_STATUS_LABELS as STATUS, PawnVoucher, type Pawn } from "@/componen
 import { PawnPaymentSlipDialog } from "@/components/PawnPaymentSlip";
 import { Button, Card, Empty, Input, Modal, Select, Spinner, Table, useToast } from "@/components/ui";
 import { ApiClientError, api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { isDeviceShop } from "@/lib/device";
 import { fmtMoneyPlain } from "@/lib/format";
 import { minorToDecimalString, toMinor } from "@/lib/money";
@@ -103,6 +104,7 @@ export default function PawnsPage() {
   const [editing, setEditing] = useState<Pawn | null>(null);
   const [editForm, setEditForm] = useState({ customerName: "", customerPhone: "", itemName: "", serial: "", condition: "", marketValue: "", dueDate: "" });
   const intakeId = useRef<string | null>(null);
+  const pawnActionAttempt = useAttemptRef();
   const printable = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -245,6 +247,7 @@ export default function PawnsPage() {
     setSavingError("");
     try {
       const body = {
+        clientRef: pawnActionAttempt.clientRef(),
         action: renewal ? (payInterest ? "RENEW_PAID" : "RENEW_UNPAID") : action.kind,
         walletId: chooseWallet ? receiveWallet : undefined,
         quotedVersion: action.pawn.version ?? 0,
@@ -265,6 +268,7 @@ export default function PawnsPage() {
       } else if (action.kind !== "FORFEIT") {
         setVoucher(pawn);
       }
+      pawnActionAttempt.reset();
       setAction(null);
       setReload((value) => value + 1);
     } catch (error) {

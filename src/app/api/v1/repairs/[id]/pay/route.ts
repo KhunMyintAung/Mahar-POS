@@ -8,6 +8,7 @@ import { normalizeCostItems } from "@/lib/repairCostItems";
 import { notifyAuditFeed, repairStatusNotice } from "@/lib/telegramNotify";
 import { isDuplicateOp, offlineAt, offlineOpSchema, priorOp, recordOp } from "@/lib/offlineOp";
 import { takeRepairParts } from "@/services/repairPartsService";
+import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from "@/lib/idempotency";
 
 /** Mark as paid: collect whatever is left of the charge into a wallet. */
 
@@ -27,6 +28,7 @@ const schema = z.object({
   parts: z.array(z.object({ itemId: z.string().min(1), quantity: z.number().int().min(1).max(99) })).max(40).optional(),
   walletId: z.string().optional(),
   offline: offlineOpSchema.optional(),
+  clientRef: clientRefSchema,
 });
 
 export const POST = withAuth("repair.update", async ({ req, user, params }) => {
@@ -37,6 +39,7 @@ export const POST = withAuth("repair.update", async ({ req, user, params }) => {
   if (body.parts?.length && !user.permissions.includes("stock.adjust")) throw new ApiError(403, "You don't have permission for that.");
   const sameJob = () => prisma.repairJob.findFirst({ where: { id: params.id, businessId: user.businessId } });
   if (await priorOp(user.businessId, body.offline)) return json(await sameJob());
+  if (await priorAttempt("repair.pay", user.businessId, body.clientRef)) return json({ ...(await sameJob()), duplicate: true });
   const at = body.offline ? offlineAt(body.offline) : undefined;
   const before = await prisma.repairJob.findFirst({ where: { id: params.id, businessId: user.businessId }, select: { status: true, paidAmount: true } });
   let job;
@@ -55,10 +58,12 @@ export const POST = withAuth("repair.update", async ({ req, user, params }) => {
       at,
       });
       await recordOp(tx, user.businessId, "repair.pay", body.offline, paid.id);
+      await recordAttempt(tx, "repair.pay", user.businessId, body.clientRef, paid.id);
       return paid;
     });
   } catch (error) {
     if (body.offline && isDuplicateOp(error)) return json(await sameJob());
+    if (body.clientRef && isDuplicateAttempt(error)) return json({ ...(await sameJob()), duplicate: true });
     throw error;
   }
   if (before && job.paidAmount !== before.paidAmount) {

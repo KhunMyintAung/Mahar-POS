@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, Search, Smartphone, UserRound, Wallet as WalletIcon, Wrench, X, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Empty, Input, Select, Modal, Spinner, Table, cn, useToast } from "@/components/ui";
 import { normalizeImei } from "@/lib/imeiInput";
@@ -380,6 +381,7 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
   const [walletId, setWalletId] = useState("");
   const [onCredit, setOnCredit] = useState(false);
   const [busy, setBusy] = useState(false);
+  const tradeInAttempt = useAttemptRef();
   const { push } = useToast();
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -423,8 +425,10 @@ export function NewTradeInModal({ open, onClose, onSaved, items, wallets, branch
           walletId: onCredit ? undefined : wallet,
           line: "SALE",
           notes: "Trade-in",
+          clientRef: tradeInAttempt.clientRef(),
         },
       });
+      tradeInAttempt.reset();
       push("Trade-in recorded — waiting for QC");
       onSaved({ id: saved.id, txnNo: saved.txnNo, paid: onCredit ? "0" : toMinor(price).toString() });
     } catch (e) {

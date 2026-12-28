@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Badge, Table, Empty, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
@@ -65,13 +66,15 @@ export default function TransfersPage() {
   const crossCurrency = Boolean(source && destination && source.currency !== destination.currency);
   const walletName = (id: string) => wallets.find((wallet) => wallet.id === id)?.name ?? "-";
 
+  const transferAttempt = useAttemptRef();
   async function create() {
     setBusy(true);
     try {
       await api("/api/v1/wallet-transfers", {
         method: "POST",
-        body: { ...form, rate: crossCurrency ? form.rate : undefined },
+        body: { ...form, rate: crossCurrency ? form.rate : undefined, clientRef: transferAttempt.clientRef() },
       });
+      transferAttempt.reset();
       push("Transfer completed");
       setShowNew(false);
       setForm(EMPTY_FORM);

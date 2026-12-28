@@ -4,6 +4,7 @@ import { shopZone } from "@/lib/dates";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { roundUpBill } from "@/lib/billRound";
 import { canRecordOtherDay } from "@/lib/backdate";
 import { OtherDayConfirm } from "@/components/OtherDayConfirm";
@@ -359,6 +360,7 @@ export default function BillersPage() {
     else void applyTrade();
   }
 
+  const tradeAttempt = useAttemptRef();
   async function applyTrade() {
     if (!trading) return;
     setAskDate(null);
@@ -379,8 +381,10 @@ export default function BillersPage() {
           // The cards tapped, when they still make up the amount (the amount may have been typed over).
           cards: trading.biller.type === "TOPUP_CARD" && (trading.kind === "SALE" || trading.kind === "TOPUP") && Object.keys(trade.cards).length > 0
             && Object.entries(trade.cards).reduce((a, [k, n]) => a + Number(k) * n, 0) === face ? trade.cards : undefined,
+          clientRef: tradeAttempt.clientRef(),
         },
       });
+      tradeAttempt.reset();
       push(KIND_LABEL[trading.kind] ?? "Saved");
       // A float purchase paid in cash: add it to expense, asking first unless told not to.
       if (trading.kind === "TOPUP" && cash > 0 && trade.walletId) {

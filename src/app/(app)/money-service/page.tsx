@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeftRight, ArrowRight } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, cn, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -68,10 +69,12 @@ function CustomerMoneyService() {
     setShowNew(true);
   }
 
+  const moneyAttempt = useAttemptRef();
   async function save() {
     setBusy(true);
     try {
-      await api("/api/v1/money-service", { method: "POST", body: { ...form, fee: form.fee || "0" } });
+      await api("/api/v1/money-service", { method: "POST", body: { ...form, fee: form.fee || "0", clientRef: moneyAttempt.clientRef() } });
+      moneyAttempt.reset();
       push(form.kind === "TRANSFER" ? "Money transfer recorded" : "Cash-out recorded");
       setShowNew(false);
       load();

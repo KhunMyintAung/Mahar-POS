@@ -9,6 +9,7 @@ import { nextNumber } from "@/lib/sequence";
 import { assertDateOpen } from "./closeGuard";
 import { postLedger } from "./walletService";
 import { toPawnTransaction } from "./pawnTransactionService";
+import { idempotencyKey, recordAttempt } from "@/lib/idempotency";
 
 export interface PawnPayout { walletId: string; amount: string }
 
@@ -45,7 +46,7 @@ export type PawnAction = ({ action: "REDEEM"; walletId: string; quotedInterest: 
   | { action: "FORFEIT"; reason: string; walletId?: string }
   | { action: "PAY_INTEREST"; walletId: string; amount: string; quotedVersion: number }
   | { action: "TOP_UP"; amount: string; payouts: PawnPayout[]; quotedVersion: number })
-  & { quotedVersion?: number };
+  & { quotedVersion?: number; clientRef?: string };
 
 async function pawnWallet(tx: Tx, user: AuthUser, walletId: string, pawn?: { branchId: string; currency: string }) {
   const wallet = await tx.wallet.findFirst({
@@ -145,9 +146,23 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
     throw new ApiError(403, "Only the owner can extend or close an overdue pawn");
   }
   const date = todayBusinessDate();
-  return prisma.$transaction(async (tx) => {
+  const attemptKind = `pawn.${input.action.toLowerCase()}`;
+  try {
+  return await prisma.$transaction(async (tx) => {
     const pawn = await tx.pawn.findFirst({ where: { id, businessId: user.businessId, ...branchScope(user) } });
     if (!pawn) throw new ApiError(404, "Pawn not found");
+    // Same attempt sent again (double tap / lost reply): answer with the
+    // transaction already recorded, even though the pawn may now be closed.
+    if (input.clientRef) {
+      const prior = await tx.clientOp.findUnique({
+        where: { clientRef: idempotencyKey(attemptKind, user.businessId, input.clientRef) },
+      });
+      if (prior?.refId) {
+        const entry = await tx.auditLog.findUnique({ where: { id: prior.refId } });
+        if (entry) return { ...pawn, transaction: toPawnTransaction(entry), duplicate: true };
+        throw new ApiError(409, "This transaction was already recorded; please refresh");
+      }
+    }
     if (pawn.status !== "ACTIVE") throw new ApiError(409, "This pawn is already closed");
     const effectiveDue = pawn.graceUntil ?? pawn.dueDate;
     const unchanged = { id, status: "ACTIVE", version: pawn.version };
@@ -161,6 +176,7 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
     const creditDescription = `Prepaid interest · ${pawn.txnNo}`;
     async function saveTransaction(after: unknown, before?: unknown, reason?: string) {
       const entry = await audit(tx, { ...auditContext, before, after, reason });
+      await recordAttempt(tx, attemptKind, user.businessId, input.clientRef, entry.id);
       const updated = await tx.pawn.findUniqueOrThrow({ where: { id } });
       return { ...updated, transaction: toPawnTransaction(entry) };
     }
@@ -309,6 +325,17 @@ export async function changePawn(user: AuthUser, id: string, input: PawnAction) 
       walletId: wallet?.id, walletName: wallet?.name,
     }, undefined, input.action === "FORFEIT" ? input.reason : adjustedInterest !== calculatedInterest ? interestNote : undefined);
   });
+  } catch (error) {
+    // Racing second send lost on the attempt key: its transaction rolled
+    // back, so answer with the winner's recorded transaction.
+    if (input.clientRef && (error as { code?: string })?.code === "P2002") {
+      const prior = await prisma.clientOp.findUnique({
+        where: { clientRef: idempotencyKey(attemptKind, user.businessId, input.clientRef) },
+      });
+      if (prior) return changePawn(user, id, input);
+    }
+    throw error;
+  }
 }
 
 /** Fix pawn details. Principal and interest never change here: extra money

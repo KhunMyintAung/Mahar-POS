@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createTransfer } from "@/services/walletService";
 import { notifyAuditFeed, transferNotice } from "@/lib/telegramNotify";
 import { todayBusinessDate, dateRangeUtc } from "@/lib/dates";
+import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from "@/lib/idempotency";
 
 export const GET = withAuth("wallet.view", async ({ req, user }) => {
   const { skip, take, page, pageSize } = pagination(req);
@@ -45,6 +46,7 @@ const schema = z.object({
   fee: z.string().default("0"),
   reference: z.string().optional(),
   notes: z.string().optional(),
+  clientRef: clientRefSchema,
 });
 
 export const POST = withAuth("wallet.transfer", async ({ req, user }) => {
@@ -52,8 +54,18 @@ export const POST = withAuth("wallet.transfer", async ({ req, user }) => {
   if (body.sourceWalletId === body.destWalletId)
     throw new ApiError(422, "Source and destination wallets must differ");
 
-  const result = await prisma.$transaction((tx) =>
-    createTransfer(tx, {
+  const alreadyMade = async () => {
+    const prior = await priorAttempt("wallet.transfer", user.businessId, body.clientRef);
+    if (!prior?.refId) return null;
+    const done = await prisma.walletTransfer.findFirst({ where: { id: prior.refId, businessId: user.businessId } });
+    return done && json({ ...done, duplicate: true });
+  };
+  const replay = await alreadyMade();
+  if (replay) return replay;
+  let result;
+  try {
+  result = await prisma.$transaction(async (tx) => {
+    const made = await createTransfer(tx, {
       businessId: user.businessId,
       userId: user.id,
       sourceWalletId: body.sourceWalletId,
@@ -63,8 +75,17 @@ export const POST = withAuth("wallet.transfer", async ({ req, user }) => {
       fee: body.fee,
       reference: body.reference,
       notes: body.notes,
-    })
-  );
+    });
+    await recordAttempt(tx, "wallet.transfer", user.businessId, body.clientRef, made.id);
+    return made;
+  });
+  } catch (error) {
+    if (body.clientRef && isDuplicateAttempt(error)) {
+      const replay = await alreadyMade();
+      if (replay) return replay;
+    }
+    throw error;
+  }
   const [source, dest] = await Promise.all([
     prisma.wallet.findFirst({
       where: { id: result.sourceWalletId, businessId: user.businessId },

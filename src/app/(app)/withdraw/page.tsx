@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { MinusCircle } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Select, Modal, Spinner, Table, Empty, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
@@ -63,6 +64,7 @@ export default function WithdrawPage() {
 
   useEffect(load, [load]);
 
+  const withdrawAttempt = useAttemptRef();
   async function create() {
     setBusy(true);
     try {
@@ -75,8 +77,10 @@ export default function WithdrawPage() {
           walletId: form.walletId,
           date: form.date || undefined,
           description: form.description || undefined,
+          clientRef: withdrawAttempt.clientRef(),
         },
       });
+      withdrawAttempt.reset();
       push("Withdrawal recorded");
       setShowNew(false);
       setForm(EMPTY_FORM);

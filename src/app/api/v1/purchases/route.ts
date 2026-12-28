@@ -12,6 +12,7 @@ import { toMinor } from "@/lib/money";
 import { createPurchase } from "@/services/posService";
 import { todayBusinessDate, isValidBusinessDate } from "@/lib/dates";
 import { withPaymentsSince } from "@/lib/purchasePaid";
+import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from "@/lib/idempotency";
 
 export const GET = withAuth("purchase.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
@@ -99,16 +100,28 @@ const schema = z.object({
   tradeIn: z.boolean().optional(),
   /** Who sold it, for a trade-in: found by phone (or name) among contacts, or added. */
   seller: z.object({ name: z.string().trim().min(1).max(120), phone: z.string().trim().max(40).optional() }).optional(),
+  // The form's id for this attempt: a double tap / retry records it once.
+  clientRef: clientRefSchema,
 }).refine((body) => body.newTradeInPhone ? body.tradeIn && !body.lines.length : body.lines.length > 0, "Choose the phone model");
 
 export const POST = withAuth("purchase.create", async ({ req, user }) => {
   const body = await parseBody(req, schema);
   await assertBranchAccess(user, body.branchId);
+  const alreadyMade = async () => {
+    const prior = await priorAttempt("purchase.create", user.businessId, body.clientRef);
+    if (!prior?.refId) return null;
+    const done = await prisma.purchase.findFirst({ where: { id: prior.refId, businessId: user.businessId } });
+    return done && json({ ...done, duplicate: true });
+  };
+  const replay = await alreadyMade();
+  if (replay) return replay;
 
   if (body.tradeIn && !body.supplierId && !body.seller) throw new ApiError(422, "Enter the seller's name");
   if (body.newTradeInPhone && !can(user, "item.manage")) throw new ApiError(403, "You do not have permission to create items");
 
-  const purchase = await prisma.$transaction(async (tx) => {
+  let purchase;
+  try {
+  purchase = await prisma.$transaction(async (tx) => {
     let supplierId = body.supplierId;
     if (body.tradeIn && !supplierId && body.seller) {
       const phone = body.seller.phone || undefined;
@@ -185,7 +198,15 @@ export const POST = withAuth("purchase.create", async ({ req, user }) => {
       const expiresAt = expiryDate(l.expiresAt);
       if (expiresAt) await tx.item.updateMany({ where: { id: l.itemId, businessId: user.businessId }, data: { expiresAt } });
     }
+    await recordAttempt(tx, "purchase.create", user.businessId, body.clientRef, created.id);
     return created;
   });
+  } catch (error) {
+    if (body.clientRef && isDuplicateAttempt(error)) {
+      const replay = await alreadyMade();
+      if (replay) return replay;
+    }
+    throw error;
+  }
   return json(purchase, { status: 201 });
 });

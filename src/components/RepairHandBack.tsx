@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Printer } from "lucide-react";
 import { api } from "@/lib/client";
+import { useAttemptRef } from "@/lib/useAttemptRef";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { Button, Input, Modal, Select, useToast } from "@/components/ui";
 import { useAuth, useCurrency } from "@/components/AppShell";
@@ -43,6 +44,7 @@ export function RepairHandBack({ job, wallets, onClose, autoCollect = false, def
   const [charge, setCharge] = useState("");
   const [walletId, setWalletId] = useState("");
   const [busy, setBusy] = useState(false);
+  const handBackAttempt = useAttemptRef();
   const mmk = wallets.filter((w) => w.currency === cur);
   // Record only (Settings → Repairs): handing back takes no money into a wallet.
   const [recordOnly, setRecordOnly] = useState(false);
@@ -133,8 +135,10 @@ export function RepairHandBack({ job, wallets, onClose, autoCollect = false, def
           status: "DELIVERED",
           finalCost: chargeKyat > 0 ? String(chargeKyat) : Number(current.finalCost) > 0 ? String(kyat(current.finalCost)) : undefined,
           walletId: effectiveBalance > 0 && !recordOnly ? walletId : undefined,
+          clientRef: handBackAttempt.clientRef(),
         },
       });
+      handBackAttempt.reset();
       playSuccess();
       push(`${current.jobNo} handed back`);
       setCurrent({ ...current, ...updated, trackToken: current.trackToken });
