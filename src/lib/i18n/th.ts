@@ -2601,6 +2601,7 @@ export const TH: Record<string, string> = {
   "Label size": "ขนาดสติกเกอร์",
   "How many": "จำนวน",
   "Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name. The roll is 80mm.": "จำนวนต่อสินค้าหนึ่งรายการ พิมพ์ชื่อสติกเกอร์ บาร์โค้ด และราคาขาย ถ้าไม่มีชื่อสติกเกอร์จะใช้ชื่อสินค้า ม้วนกระดาษกว้าง 80 มม.",
+  "Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name.": "จำนวนต่อสินค้าหนึ่งรายการ พิมพ์ชื่อสติกเกอร์ บาร์โค้ด และราคาขาย ถ้าไม่มีชื่อสติกเกอร์จะใช้ชื่อสินค้า",
   "Adds another barcode": "เพิ่มบาร์โค้ดอีกอัน",
   "Show salaries": "แสดงเงินเดือน",
   "Show salary": "แสดงเงินเดือน",

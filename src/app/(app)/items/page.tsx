@@ -22,7 +22,7 @@ import { CategoryManager, type MetaCategory, type MetaUnit } from "@/components/
 import { repriced, validRule, type RepriceDirection, type RepriceMode, type RepriceRule } from "@/lib/reprice";
 import { PageHeader } from "@/components/PageHeader";
 import { groupByModel, priceSpan, variantLabel, variantName } from "@/lib/variants";
-import { LABEL_SIZES, itemMatchesQuery, labelCopies, parseBarcodeList, parseTagList, stickerName } from "@/lib/itemMaster";
+import { LABEL_SIZES, itemLabelsHtml, itemMatchesQuery, labelCopies, labelSizeOf, parseBarcodeList, parseTagList, stickerName } from "@/lib/itemMaster";
 import { printStickers } from "@/lib/printLabels";
 import { StockAdjustModal, StockMovements, type StockLevel } from "@/components/StockTools";
 import { StockTransfers } from "@/components/StockTransfers";
@@ -128,7 +128,8 @@ export default function ItemsPage() {
   const [showImport, setShowImport] = useState(false);
   /** Stickers for one item, or for every item in the category on screen. */
   const [labelJob, setLabelJob] = useState<null | { mode: "item" | "category"; itemId?: string }>(null);
-  const [labelSizeId, setLabelSizeId] = useState<string>(LABEL_SIZES[1].id);
+  const [labelSizeId, setLabelSizeId] = useState<string>(() =>
+    labelSizeOf(typeof window === "undefined" ? null : window.localStorage.getItem("mahar-label-size")).id);
   const [labelQty, setLabelQty] = useState("1");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -1192,7 +1193,7 @@ export default function ItemsPage() {
             <div className="space-y-3">
               <p className="text-sm font-medium">{where}</p>
               <p className="text-sm text-gray-500 dark:text-zinc-400">{`${batch.length} item(s) · ${total} label(s)`}</p>
-              <Select label="Label size" value={labelSizeId} onChange={(e) => setLabelSizeId(e.target.value)}>
+              <Select label="Label size" value={labelSizeId} onChange={(e) => { setLabelSizeId(e.target.value); window.localStorage.setItem("mahar-label-size", e.target.value); }}>
                 {LABEL_SIZES.map((s) => (
                   <option key={s.id} value={s.id}>{`${s.widthMm} × ${s.heightMm} mm`}</option>
                 ))}
@@ -1206,7 +1207,13 @@ export default function ItemsPage() {
                 value={labelQty}
                 onChange={(e) => setLabelQty(e.target.value.replace(/\D/g, "").slice(0, 2))}
               />
-              <p className="text-xs text-gray-500 dark:text-zinc-400">Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name. The roll is 80mm.</p>
+              {batch[0] && (() => { const size = labelSizeOf(labelSizeId); return (
+                <div className="flex justify-center">
+                  <iframe title="Label preview" srcDoc={itemLabelsHtml([{ name: batch[0].name, labelName: batch[0].labelName, barcode: batch[0].barcode, sku: batch[0].sku, sellingPrice: batch[0].sellingPrice }], { sizeId: labelSizeId, copies: 1, autoPrint: false, currency })}
+                    style={{ width: `${size.widthMm}mm`, height: `${size.heightMm}mm` }}
+                    className="rounded border border-gray-300 bg-white dark:border-zinc-700" />
+                </div> ); })()}
+              <p className="text-xs text-gray-500 dark:text-zinc-400">Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name.</p>
             </div>
           </Modal>
         );

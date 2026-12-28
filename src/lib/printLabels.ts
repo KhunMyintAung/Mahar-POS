@@ -1,22 +1,29 @@
 "use client";
 
-/** Barcode stickers for the YAEN APrinter M810 (80mm roll).
+/** Barcode stickers for the YAEN APrinter M810 label rolls.
  *
- *  A computer, and a USB printer, use the usual print window. A phone uses the
- *  same path as a slip: Android RawBT gets a picture, an iPhone shares that
- *  picture. The M810's own text fonts are ASCII only, so Myanmar on a sticker
- *  has to be a picture too.
+ *  The page is one label at its exact size (50x20mm and the rest), never an
+ *  80mm slip page: that printed shifted right, clipped, and split across two
+ *  labels. A computer and a USB printer use the print window at that page
+ *  size. A phone uses the same path as a slip: Android RawBT gets a picture
+ *  drawn at the label's own width (400 dots for 50mm) with the liner gap
+ *  between copies, an iPhone shares that picture. The M810's own text fonts
+ *  are ASCII only, so Myanmar on a sticker has to be a picture too.
  */
 
 import { cloudPrintActive, sendToCloudPrinter } from "@/lib/cloudPrintSend";
-import { itemLabelsHtml, type StickerItem } from "@/lib/itemMaster";
+import { itemLabelsHtml, labelSizeOf, type StickerItem } from "@/lib/itemMaster";
 import { sendSlipToPhone, thirdPartyPrintActive } from "@/lib/thirdPartyPrintSend";
+
+/** Liner gap between labels on the roll, in mm. */
+export const LABEL_GAP_MM = 2;
 
 export async function printStickers(
   items: readonly StickerItem[],
   options: { sizeId: string; copies: string | number; currency: string },
 ): Promise<void> {
   if (typeof window === "undefined" || items.length === 0) return;
+  const size = labelSizeOf(options.sizeId);
   const html = itemLabelsHtml(items, { ...options, autoPrint: false });
   const title = "Labels";
   if (cloudPrintActive()) {
@@ -24,7 +31,10 @@ export async function printStickers(
     return;
   }
   if (thirdPartyPrintActive()) {
-    await sendSlipToPhone(title, { html });
+    // One continuous picture: copies are spaced by the liner gap and the feed
+    // after is that gap only, so each copy lands on its own label.
+    const rasterHtml = itemLabelsHtml(items, { ...options, autoPrint: false, gapMm: LABEL_GAP_MM });
+    await sendSlipToPhone(title, { html: rasterHtml, widthMm: size.widthMm, feedDots: LABEL_GAP_MM * 8 });
     return;
   }
   const popup = window.open("", "_blank", "width=420,height=640");

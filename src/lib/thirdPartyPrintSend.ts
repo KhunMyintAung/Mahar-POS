@@ -56,22 +56,22 @@ function notify(detail: PrintAppNotice) {
   window.dispatchEvent(new CustomEvent<PrintAppNotice>(PRINT_APP_EVENT, { detail }));
 }
 
-function openRawbt(raster: Uint8Array) {
+function openRawbt(raster: Uint8Array, feedDots?: number) {
   const link = document.createElement("a");
-  link.href = rawbtHandoff("", raster);
+  link.href = rawbtHandoff("", raster, feedDots);
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   link.remove();
 }
 
-async function pictureOf(source: { node?: HTMLElement | null; html?: string; text?: string }): Promise<SlipBitmap | null> {
+async function pictureOf(source: { node?: HTMLElement | null; html?: string; text?: string; widthMm?: number }): Promise<SlipBitmap | null> {
   if (source.node) {
     const shot = await snapshotSlip(source.node);
     if (shot) return shot;
   }
   if (source.html) {
-    const shot = await snapshotHtml(source.html);
+    const shot = await snapshotHtml(source.html, { widthMm: source.widthMm });
     if (shot) return shot;
   }
   if (source.text) {
@@ -86,7 +86,7 @@ const IOS_HINT = "The slip picture was shared. Open it in a Bluetooth printer ap
 /** Hand the preview (or the same slip page) to the phone. `app` overrides the saved choice. */
 export async function sendSlipToPhone(
   title: string,
-  source: { node?: HTMLElement | null; html?: string; text?: string },
+  source: { node?: HTMLElement | null; html?: string; text?: string; widthMm?: number; feedDots?: number },
   app?: ThirdPartyApp,
 ): Promise<boolean> {
   const chosen = app ?? setting.app;
@@ -121,7 +121,7 @@ export async function sendSlipToPhone(
     return false;
   }
   try {
-    openRawbt(shot.raster);
+    openRawbt(shot.raster, source.feedDots);
     notify({ ok: true, message: "Sent to the print app" });
     return true;
   } catch {

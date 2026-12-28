@@ -41,8 +41,25 @@ describe("master item search, stickers and barcodes", () => {
     expect(html).toContain("Oppo F19 / Reno 4 (TL BLACK TFT)");
     expect(html).toContain("1111111111111");
     expect(html).not.toContain(lcd.name);
-    expect(html).toContain("size: 80mm 30mm");
+    expect(html).toContain("size: 50mm 20mm");
     expect(html).toContain("width: 50mm");
+    expect(html).not.toContain("80mm");
+  });
+
+  it("prints one 50x20 label exact size, centred name, IMEI code and price", () => {
+    const html = itemLabelsHtml(
+      [{ name: "Tecno Go 3 4GB 128", barcode: "3551908727128", sellingPrice: "64000000" }],
+      { sizeId: "50x20", copies: 2, autoPrint: false, gapMm: 2 },
+    );
+    expect(html).toContain("@page { size: 50mm 20mm; margin: 0; }");
+    expect(html).toContain(".label { width: 50mm; height: 20mm;");
+    expect(html).toContain("text-align: center");
+    expect(html).toContain("Tecno Go 3 4GB 128");
+    expect(html).toContain("3551908727128");
+    expect(html).toContain("640,000 KS");
+    expect(html).toContain(".label + .label { margin-top: 2mm; }");
+    expect(html.match(/<section class="label">/g)).toHaveLength(2);
+    expect(html).not.toContain("80mm");
   });
 
   it("prints a category with the sticker name, the chosen size, and the chosen number of each", () => {

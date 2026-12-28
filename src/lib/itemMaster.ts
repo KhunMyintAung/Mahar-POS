@@ -76,9 +76,11 @@ export function stickerName(item: { name: string; labelName?: string | null }): 
   return item.labelName?.trim() || item.name;
 }
 
-/** Sizes for the YAEN APrinter M810, an 80mm roll. The width is the sticker;
- *  the roll itself stays 80mm, so a narrower sticker sits in the middle. */
+/** Label rolls for the YAEN APrinter M810. The page is the label itself, exact
+ *  width and height: a 50x20 roll is 50mm wide, not an 80mm page with the
+ *  sticker centred on it, which printed shifted right and clipped. */
 export const LABEL_SIZES = [
+  { id: "50x20", widthMm: 50, heightMm: 20 },
   { id: "40x30", widthMm: 40, heightMm: 30 },
   { id: "50x30", widthMm: 50, heightMm: 30 },
   { id: "60x40", widthMm: 60, heightMm: 40 },
@@ -87,7 +89,7 @@ export const LABEL_SIZES = [
 ] as const;
 
 export function labelSizeOf(id: string | null | undefined): (typeof LABEL_SIZES)[number] {
-  return LABEL_SIZES.find((s) => s.id === id) ?? LABEL_SIZES[1];
+  return LABEL_SIZES.find((s) => s.id === id) ?? LABEL_SIZES[0];
 }
 
 /** How many copies of each sticker. Blank or nonsense becomes 1; the roll is not asked for hundreds. */
@@ -127,19 +129,23 @@ export function stickerPrice(value: string | number | bigint | null | undefined,
 }
 
 /** One sheet of stickers. Every copy uses the sticker name, then the item name when there is none,
- *  then a Code 128 barcode and the selling price. The page is the 80mm roll; each sticker is the
- *  chosen height, so the M810 feeds one label at a time. */
+ *  then a Code 128 barcode and the selling price. Each page is one label at its exact size, so
+ *  name, code and price stay centred on that label. gapMm adds the liner gap between labels for
+ *  a continuous raster (RawBT), where there is no page break to advance to the next label. */
 export function itemLabelsHtml(
   items: readonly StickerItem[],
-  options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean; currency?: string },
+  options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean; currency?: string; gapMm?: number },
 ): string {
   const size = labelSizeOf(options?.sizeId);
   const copies = labelCopies(options?.copies);
   const text = (value: string) => value.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
   const stickers = items.flatMap((item) => Array.from({ length: copies }, () => item));
-  const namePx = size.heightMm <= 30 ? 11 : size.heightMm <= 40 ? 13 : 15;
-  const pricePx = size.heightMm <= 30 ? 12 : 14;
-  const barsMm = size.heightMm <= 30 ? 8 : size.heightMm <= 40 ? 11 : 13;
+  const small = size.heightMm <= 20;
+  const namePx = small ? 10 : size.heightMm <= 30 ? 11 : size.heightMm <= 40 ? 13 : 15;
+  const pricePx = small ? 11 : size.heightMm <= 30 ? 12 : 14;
+  const codePx = small ? 8 : 9;
+  const barsMm = small ? 5 : size.heightMm <= 30 ? 8 : size.heightMm <= 40 ? 11 : 13;
+  const gapMm = Math.max(0, options?.gapMm ?? 0);
   const body = stickers.map((item) => {
     const title = stickerName(item);
     const code = stickerCode(item);
@@ -151,19 +157,22 @@ export function itemLabelsHtml(
     const barsHtml = bars
       ? `<img class="bars" alt="" src="${bars.url}" style="width:${barsWidth}mm;height:${barsMm}mm"/>`
       : "";
-    return `<section class="label"><div class="inner"><h1>${text(title)}</h1>${barsHtml}${code ? `<div class="code">${text(code)}</div>` : ""}${price ? `<div class="price">${text(price)}</div>` : ""}</div></section>`;
+    const fitPx = small && title.length > 26 ? Math.max(7, Math.floor(namePx * 26 / title.length)) : namePx;
+    return `<section class="label"><div class="inner"><h1 style="font-size:${fitPx}px">${text(title)}</h1>${barsHtml}${code ? `<div class="code">${text(code)}</div>` : ""}${price ? `<div class="price">${text(price)}</div>` : ""}</div></section>`;
   }).join("");
   const print = options?.autoPrint === false ? "" : "<script>window.onload=function(){window.print();}</script>";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${text(stickers[0] ? stickerName(stickers[0]) : "Labels")}</title>
 <style>
-  @page { size: 80mm ${size.heightMm}mm; margin: 0; }
-  body { margin: 0; width: 80mm; font-family: Arial, "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", sans-serif; color: #000; background: #fff; }
-  .label { width: 80mm; height: ${size.heightMm}mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; }
-  .inner { width: ${size.widthMm}mm; max-width: 76mm; text-align: center; padding: 0.6mm 1mm; }
-  h1 { font-size: ${namePx}px; line-height: 1.15; margin: 0; font-weight: 700; }
-  .bars { display: block; margin: 0.4mm auto 0; image-rendering: pixelated; image-rendering: crisp-edges; }
-  .code { font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: 0.3px; line-height: 1.1; }
-  .price { font-size: ${pricePx}px; font-weight: 700; line-height: 1.1; margin-top: 0.3mm; }
+  @page { size: ${size.widthMm}mm ${size.heightMm}mm; margin: 0; }
+  html, body { margin: 0; padding: 0; }
+  body { width: ${size.widthMm}mm; font-family: Arial, "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", sans-serif; color: #000; background: #fff; }
+  .label { width: ${size.widthMm}mm; height: ${size.heightMm}mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; }
+  .label + .label { margin-top: ${gapMm}mm; }
+  .inner { width: 100%; box-sizing: border-box; text-align: center; padding: ${small ? "0.4mm 1.5mm" : "0.6mm 1.5mm"}; }
+  h1 { line-height: 1.15; margin: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bars { display: block; margin: ${small ? "0.2mm" : "0.4mm"} auto 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .code { font-family: ui-monospace, monospace; font-size: ${codePx}px; letter-spacing: 0.3px; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+  .price { font-size: ${pricePx}px; font-weight: 700; line-height: 1.1; margin-top: ${small ? "0.1mm" : "0.3mm"}; white-space: nowrap; overflow: hidden; }
 </style></head><body>
 ${body}
 ${print}

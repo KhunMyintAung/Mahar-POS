@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTextReceipt, rawbtUrl, WIDTH_80MM } from "@/lib/thermalReceipt";
-import { DOTS_80MM, dotsForPaper, escposRaster, fitRaster, monoFromRgba, printerSetup, rawbtHandoff, rawbtImageUrl } from "@/lib/rawbtImage";
+import { DOTS_80MM, dotsForPaper, dotsForWidthMm, escposRaster, fitRaster, monoFromRgba, printerSetup, rawbtHandoff, rawbtImageUrl } from "@/lib/rawbtImage";
 import type { ReceiptData } from "@/components/SaleReceipt";
 
 const sale: ReceiptData = {
@@ -62,6 +62,15 @@ describe("RawBT image payload", () => {
     expect([...bytes.slice(setup, setup + 4)]).toEqual([0x1d, 0x76, 0x30, 0x30]);
     expect(bytes.subarray(2).toString("utf8")).not.toContain("ဖုန်းကြိုး");
     expect(rawbtHandoff(text, null)).toBe(rawbtUrl(text));
+  });
+
+  it("draws a 50mm label at 400 dots and feeds only the liner gap after it", () => {
+    expect(dotsForWidthMm(50)).toBe(400);
+    const raster = escposRaster(new Uint8Array(400 * 160), 400, 160);
+    const bytes = Buffer.from(rawbtHandoff("", raster, 16).slice("rawbt:base64,".length), "base64");
+    const setup = printerSetup(400);
+    expect([...bytes.slice(0, setup.length)]).toEqual([...setup]);
+    expect([...bytes.slice(-3)]).toEqual([0x1b, 0x4a, 16]);
   });
 
   it("turns dark canvas pixels into black and leaves white paper blank", () => {

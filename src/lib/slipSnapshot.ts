@@ -7,7 +7,7 @@
  *  once it has been laid out) and draws it at the 80mm head: 576 dots across.
  */
 
-import { DOTS_80MM, escposRaster, fitRaster, monoFromRgba, monoRgba } from "@/lib/rawbtImage";
+import { DOTS_80MM, dotsForWidthMm, escposRaster, fitRaster, monoFromRgba, monoRgba } from "@/lib/rawbtImage";
 import { canvasFont, scriptRuns, textClusters, type FontChoice } from "@/lib/slipText";
 
 export interface SlipBitmap {
@@ -182,12 +182,12 @@ async function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
 }
 
 /** Draw an element that is already in a document and has been laid out. */
-async function drawLaidOut(target: HTMLElement): Promise<SlipBitmap | null> {
+async function drawLaidOut(target: HTMLElement, dots = DOTS_80MM): Promise<SlipBitmap | null> {
   await waitImages(target);
   try { await (target.ownerDocument.defaultView ?? window).document.fonts.ready; } catch { /* draw with the face already loaded */ }
   const root = target.getBoundingClientRect();
   if (root.width < 2 || root.height < 2) return null;
-  const fitted = fitRaster(root.width, root.height, DOTS_80MM);
+  const fitted = fitRaster(root.width, root.height, dots);
   const canvas = document.createElement("canvas");
   canvas.width = fitted.width;
   canvas.height = fitted.height;
@@ -235,12 +235,14 @@ export async function snapshotSlip(node: HTMLElement): Promise<SlipBitmap | null
   }
 }
 
-/** Lay a slip page out at 80mm and photograph it. Scripts in the page are not run. */
-export async function snapshotHtml(html: string): Promise<SlipBitmap | null> {
+/** Lay a slip page out at 80mm and photograph it. Scripts in the page are not run.
+ *  A label passes its own width: the page is laid out at that width and drawn at
+ *  8 dots per mm, so a 50x20 label is a 400x160 picture, not an 80mm slip. */
+export async function snapshotHtml(html: string, options?: { widthMm?: number }): Promise<SlipBitmap | null> {
   if (typeof document === "undefined") return null;
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
-  frame.style.cssText = "position:fixed;left:-200vw;top:0;width:80mm;height:1200px;border:0;background:#fff;";
+  frame.style.cssText = `position:fixed;left:-200vw;top:0;width:${options?.widthMm ?? 80}mm;height:1200px;border:0;background:#fff;`;
   document.body.appendChild(frame);
   try {
     const doc = frame.contentDocument;
@@ -253,8 +255,8 @@ export async function snapshotHtml(html: string): Promise<SlipBitmap | null> {
       doc.body.style.margin = "0";
       doc.body.style.background = "#fff";
       doc.body.style.color = "#111";
-      doc.body.style.width = "70mm";
-      doc.body.style.margin = "0 auto";
+      doc.body.style.width = options?.widthMm ? `${options.widthMm}mm` : "70mm";
+      doc.body.style.margin = options?.widthMm ? "0" : "0 auto";
     }
     await waitImages(doc);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -262,7 +264,7 @@ export async function snapshotHtml(html: string): Promise<SlipBitmap | null> {
     if (doc.body) frame.style.height = `${Math.max(doc.body.scrollHeight, 1)}px`;
     // Painted in the frame, so the slip's own <style> still applies. Moving the
     // body into the app page would drop that style and the picture would not match.
-    return doc.body ? await drawLaidOut(doc.body) : null;
+    return doc.body ? await drawLaidOut(doc.body, options?.widthMm ? dotsForWidthMm(options.widthMm) : DOTS_80MM) : null;
   } finally {
     frame.remove();
   }

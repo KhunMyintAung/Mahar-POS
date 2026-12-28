@@ -18,6 +18,12 @@ export function dotsForPaper(): number {
   return DOTS_80MM;
 }
 
+/** Dots across a label of this width. The head is 203dpi, 8 dots per mm, so a
+ *  50mm label is a 400-dot picture, left aligned on the roll the guides hold. */
+export function dotsForWidthMm(widthMm: number): number {
+  return Math.max(8, Math.round(widthMm * 8 / 8) * 8);
+}
+
 /** Scale a laid-out slip so the printer head is full. Width is always 576 dots. */
 export function fitRaster(cssWidth: number, cssHeight: number, dots = DOTS_80MM): { width: number; height: number } {
   if (!(cssWidth > 0) || !(cssHeight > 0)) throw new Error("Slip has no size");
@@ -129,9 +135,13 @@ export function rasterWidthDots(raster: Uint8Array): number {
 
 /** The rawbt: link for a raster. The head is set to the picture's width, then the
  *  picture, then a short feed. There is no ESC t 255 text selector: the bytes are a picture. */
-export function rawbtImageUrl(raster: Uint8Array, widthDots = rasterWidthDots(raster)): string {
+export function rawbtImageUrl(raster: Uint8Array, widthDots = rasterWidthDots(raster), feedDots?: number): string {
   const setup = printerSetup(widthDots);
-  const feed = new Uint8Array([0x1b, 0x64, 0x03]);
+  // A slip feeds a few lines to tear off. A label feeds only its liner gap, so
+  // the next job starts at the top of the next label, not part way down it.
+  const feed = feedDots === undefined
+    ? new Uint8Array([0x1b, 0x64, 0x03])
+    : new Uint8Array([0x1b, 0x4a, Math.max(0, Math.min(255, Math.round(feedDots)))]);
   const all = new Uint8Array(setup.length + raster.length + feed.length);
   all.set(setup, 0);
   all.set(raster, setup.length);
@@ -140,8 +150,8 @@ export function rawbtImageUrl(raster: Uint8Array, widthDots = rasterWidthDots(ra
 }
 
 /** What RawBT is handed. A raster when one was drawn; the old text link only when it was not. */
-export function rawbtHandoff(text: string, raster: Uint8Array | null): string {
-  if (raster && raster.byteLength > 0) return rawbtImageUrl(raster);
+export function rawbtHandoff(text: string, raster: Uint8Array | null, feedDots?: number): string {
+  if (raster && raster.byteLength > 0) return rawbtImageUrl(raster, rasterWidthDots(raster), feedDots);
   return rawbtUrl(text);
 }
 
