@@ -22,8 +22,8 @@ import { CategoryManager, type MetaCategory, type MetaUnit } from "@/components/
 import { repriced, validRule, type RepriceDirection, type RepriceMode, type RepriceRule } from "@/lib/reprice";
 import { PageHeader } from "@/components/PageHeader";
 import { groupByModel, priceSpan, variantLabel, variantName } from "@/lib/variants";
-import { LABEL_SIZES, itemLabelsHtml, itemMatchesQuery, labelCopies, labelSizeOf, parseBarcodeList, parseTagList, stickerCode, stickerName, stickerRows } from "@/lib/itemMaster";
-import { printStickers } from "@/lib/printLabels";
+import { LABEL_SIZES, itemLabelsHtml, itemMatchesQuery, labelCalibration, labelCopies, labelSizeOf, parseBarcodeList, parseTagList, stickerCode, stickerName, stickerRows } from "@/lib/itemMaster";
+import { loadLabelCalibration, printStickers, saveLabelCalibration } from "@/lib/printLabels";
 import { StockAdjustModal, StockMovements, type StockLevel } from "@/components/StockTools";
 import { StockTransfers } from "@/components/StockTransfers";
 import { StockCounts } from "@/components/StockCounts";
@@ -133,6 +133,10 @@ export default function ItemsPage() {
   const [labelSizeId, setLabelSizeId] = useState<string>(() =>
     labelSizeOf(typeof window === "undefined" ? null : window.localStorage.getItem("mahar-label-size")).id);
   const [labelQty, setLabelQty] = useState("1");
+  /** Label roll calibration on this device: liner gap and vertical offset, mm. */
+  const [labelGap, setLabelGap] = useState(() => String(loadLabelCalibration().gapMm));
+  const [labelOffset, setLabelOffset] = useState(() => String(loadLabelCalibration().offsetMm));
+  const calibration = labelCalibration({ gapMm: labelGap, offsetMm: labelOffset });
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("ALL");
@@ -1179,7 +1183,7 @@ export default function ItemsPage() {
                   onClick={() => {
                     void printStickers(
                       batch.map(stickerOf),
-                      { sizeId: labelSizeId, copies: labelQty, currency },
+                      { sizeId: labelSizeId, copies: labelQty, currency, calibration },
                     ).then(() => setLabelJob(null)).catch((e) => push(e instanceof Error ? e.message : "Failed", "error"));
                   }}
                 >
@@ -1205,9 +1209,21 @@ export default function ItemsPage() {
                 value={labelQty}
                 onChange={(e) => setLabelQty(e.target.value.replace(/\D/g, "").slice(0, 2))}
               />
+              <div className="grid grid-cols-2 gap-2">
+                <Input label="Gap (mm)" type="number" step="0.5" min={0} max={10} inputMode="decimal" value={labelGap}
+                  onChange={(e) => { setLabelGap(e.target.value); saveLabelCalibration(labelCalibration({ gapMm: e.target.value, offsetMm: labelOffset })); }} />
+                <Input label="Offset (mm)" type="number" step="0.5" min={-10} max={10} inputMode="decimal" value={labelOffset}
+                  onChange={(e) => { setLabelOffset(e.target.value); saveLabelCalibration(labelCalibration({ gapMm: labelGap, offsetMm: e.target.value })); }} />
+              </div>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">{"Gap is the space between labels. Offset moves print up (-) or down (+) so it lands on the label. Saved on this device."}</p>
+              <Button variant="secondary" className="w-full" onClick={() => {
+                void printStickers([{ name: "TEST LABEL", barcode: "123456789012", sellingPrice: "100000" }],
+                  { sizeId: labelSizeId, copies: 1, currency, calibration })
+                  .catch((e) => push(e instanceof Error ? e.message : "Failed", "error"));
+              }}>Print test label</Button>
               {batch[0] && (() => { const size = labelSizeOf(labelSizeId); return (
                 <div className="flex justify-center">
-                  <iframe title="Label preview" srcDoc={itemLabelsHtml([stickerRows([stickerOf(batch[0])])[0]], { sizeId: labelSizeId, copies: 1, autoPrint: false, currency })}
+                  <iframe title="Label preview" srcDoc={itemLabelsHtml([stickerRows([stickerOf(batch[0])])[0]], { sizeId: labelSizeId, copies: 1, autoPrint: false, currency, offsetMm: calibration.offsetMm })}
                     style={{ width: `${size.widthMm}mm`, height: `${size.heightMm}mm` }}
                     className="rounded border border-gray-300 bg-white dark:border-zinc-700" />
                 </div> ); })()}

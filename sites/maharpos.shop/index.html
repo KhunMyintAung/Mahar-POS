@@ -160,6 +160,8 @@ html[lang=my] .checks li::before{top:.8em}
 .shop .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 .shop .meta{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 .shop .city{color:var(--deep);font-weight:700}
+.paid{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:999px;padding:0 7px;font-size:11px;font-weight:700;line-height:1.7;white-space:nowrap}
+.paid svg{width:12px;height:12px;flex-shrink:0}
 .pin{display:inline-block;width:11px;height:11px;margin-right:3px;vertical-align:-1px}
 .more{margin-top:16px;text-align:center}
 .empty{padding:24px;text-align:center;color:var(--mute);background:#fff;border:1px dashed var(--line);border-radius:12px}
@@ -754,7 +756,8 @@ details[open] summary::after{transform:translateY(-50%) rotate(180deg)}
     box.innerHTML = list.length ? list.slice(0, shown).map(function (s) {
       var where = place(s);
       var av = s.logo ? '<img src="' + esc(s.logo.replace(/^https:\/\/app\.maharpos\.shop/, "")) + '" alt="" loading="lazy" width="42" height="42">' : esc(s.name.trim().charAt(0).toUpperCase());
-      return '<div class="shop"><div class="av">' + av + '</div><div class="tx"><div class="nm">' + esc(s.name) + '</div><div class="meta">' +
+      var paid = s.paid ? '<span class="paid" title="Paid plan"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.8 14.5 4l3.3-.3 1 3.1 2.9 1.6-1.4 3 1.4 3-2.9 1.6-1 3.1-3.3-.3L12 21.2 9.5 19l-3.3.3-1-3.1-2.9-1.6 1.4-3-1.4-3 2.9-1.6 1-3.1 3.3.3Z"/><path d="m9.2 12.3 2 2 3.8-4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' + (s.planTier === "FULL" ? "Fully Access" : "Basic Plan") + "</span>" : "";
+      return '<div class="shop"><div class="av">' + av + '</div><div class="tx"><div class="nm">' + esc(s.name) + paid + '</div><div class="meta">' +
         (where ? '<span class="city"><svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><use href="#i-pin"/></svg>' + esc(where) + "</span> · " : "") +
         esc(word(TYPE, s.businessType)) + "</div></div></div>";
     }).join("") : '<div class="empty">' + UI[lang].none + "</div>";

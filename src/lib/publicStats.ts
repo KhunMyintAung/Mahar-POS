@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { adminUsers } from "./adminAccess";
 import { parseModuleAccess } from "./modules";
 import { shopCountry } from "./shopCountry";
+import { isPaidPlan, planOf, tierOf } from "./plan";
 
 /** Figures and shop lists for the public landing page (maharpos.shop), in the same shape the
  *  old app served, so the page needs no change. Only what a shop already shows the public
@@ -24,18 +25,29 @@ const TYPE_LABEL: Record<string, string> = {
 interface ShopRow {
   id: string; slug: string; name: string; logo: string; location: string; country: string; businessType: string;
   description: string; verified: boolean; status: "active"; createdAt: Date;
+  /** Paid-plan badge: a bought period on record, not the free trial. */
+  paid: boolean; planTier: "PRO" | "FULL";
 }
 
 /** Every shop with at least one account switched on, newest first. */
 async function activeShops(): Promise<ShopRow[]> {
   return cached("shops", async () => {
-    const [businesses, users, modules, items, sales] = await Promise.all([
-      prisma.business.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true, address: true, logoUrl: true, currency: true, timezone: true, createdAt: true } }),
+    const [businesses, users, modules, items, sales, payments, extensions] = await Promise.all([
+      prisma.business.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true, address: true, logoUrl: true, currency: true, timezone: true, createdAt: true, proUntil: true, proTier: true } }),
       prisma.user.findMany({ where: { deletedAt: null }, select: { businessId: true, active: true, email: true } }),
       prisma.systemSetting.findMany({ where: { key: "modules" }, select: { businessId: true, value: true } }),
       prisma.item.groupBy({ by: ["businessId"], where: { deletedAt: null }, _count: true }),
       prisma.sale.groupBy({ by: ["businessId"], where: { deletedAt: null, status: "COMPLETED" }, _count: true }),
+      prisma.proPayment.groupBy({ by: ["businessId"], where: { status: "APPROVED" }, _count: true }),
+      prisma.auditLog.findMany({ where: { module: "admin", resourceType: "Business" }, select: { businessId: true, after: true } }),
     ]);
+    const paidRecord = new Set(payments.map((r) => r.businessId));
+    for (const row of extensions) {
+      try {
+        const after = JSON.parse(row.after ?? "{}") as { proMonths?: unknown; proDays?: unknown };
+        if ((typeof after.proMonths === "number" ? after.proMonths : 0) + (typeof after.proDays === "number" ? after.proDays : 0) > 0) paidRecord.add(row.businessId);
+      } catch { /* not an extension row */ }
+    }
     const admins = new Set(adminUsers());
     const kind = new Map(modules.map((m) => {
       try { return [m.businessId, parseModuleAccess(JSON.parse(m.value)).category] as const; } catch { return [m.businessId, "CUSTOM"] as const; }
@@ -58,6 +70,8 @@ async function activeShops(): Promise<ShopRow[]> {
         verified: users.some((u) => u.businessId === b.id && u.email && admins.has(u.email.toLowerCase())),
         status: "active" as const,
         createdAt: b.createdAt,
+        paid: isPaidPlan(planOf(b.proUntil), paidRecord.has(b.id)),
+        planTier: tierOf(b.proTier),
       }));
   });
 }
@@ -77,9 +91,8 @@ export async function publicStats() {
     return {
       ok: true,
       activeShops: shops.length,
-      // No paid plans yet: shops in their first month count as on trial.
-      trialShops: shops.filter((s) => s.createdAt >= monthAgo).length,
-      paidShops: 0,
+      trialShops: shops.filter((s) => s.createdAt >= monthAgo && !s.paid).length,
+      paidShops: shops.filter((s) => s.paid).length,
       registeredShops, users, products, sales, repairs, dailyClosings,
       locations: new Set(shops.map((s) => s.location.trim().toLowerCase()).filter(Boolean)).size,
       countries: new Set(shops.map((s) => s.country).filter(Boolean)).size,
@@ -98,7 +111,7 @@ export async function publicShops(opts: { page: number; limit: number; search: s
   const start = (opts.page - 1) * opts.limit;
   return {
     ok: true, page: opts.page, limit: opts.limit, total: filtered.length,
-    shops: filtered.slice(start, start + opts.limit).map((s) => ({ id: s.id, slug: s.slug, name: s.name, logo: s.logo, location: s.location, country: s.country, businessType: s.businessType, description: s.description, verified: s.verified, status: s.status })),
+    shops: filtered.slice(start, start + opts.limit).map((s) => ({ id: s.id, slug: s.slug, name: s.name, logo: s.logo, location: s.location, country: s.country, businessType: s.businessType, description: s.description, verified: s.verified, status: s.status, paid: s.paid, planTier: s.planTier })),
   };
 }
 

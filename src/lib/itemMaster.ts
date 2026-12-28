@@ -94,6 +94,23 @@ export function labelSizeOf(id: string | null | undefined): (typeof LABEL_SIZES)
 }
 
 /** How many copies of each sticker. Blank or nonsense becomes 1; the roll is not asked for hundreds. */
+/** Printer calibration for a label roll: the liner gap between labels and a
+ *  vertical shift, both in mm, so print lands on the label not the liner.
+ *  Gap 0-10mm, offset -10..10mm (negative moves print up). */
+export interface LabelCalibration { gapMm: number; offsetMm: number }
+export const DEFAULT_LABEL_CALIBRATION: LabelCalibration = { gapMm: 2, offsetMm: 0 };
+export function labelCalibration(value: unknown): LabelCalibration {
+  const raw = (value ?? {}) as Partial<Record<keyof LabelCalibration, unknown>>;
+  const num = (v: unknown, fallback: number, min: number, max: number) => {
+    const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 10) / 10)) : fallback;
+  };
+  return {
+    gapMm: num(raw.gapMm, DEFAULT_LABEL_CALIBRATION.gapMm, 0, 10),
+    offsetMm: num(raw.offsetMm, DEFAULT_LABEL_CALIBRATION.offsetMm, -10, 10),
+  };
+}
+
 export function labelCopies(value: string | number | null | undefined): number {
   const n = typeof value === "number" ? value : parseInt(String(value ?? ""), 10);
   if (!Number.isFinite(n) || n < 1) return 1;
@@ -173,7 +190,7 @@ export function stickerPrice(value: string | number | bigint | null | undefined,
  *  a continuous raster (RawBT), where there is no page break to advance to the next label. */
 export function itemLabelsHtml(
   items: readonly StickerItem[],
-  options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean; currency?: string; gapMm?: number },
+  options?: { sizeId?: string; copies?: string | number; autoPrint?: boolean; currency?: string; gapMm?: number; offsetMm?: number },
 ): string {
   const size = labelSizeOf(options?.sizeId);
   const copies = labelCopies(options?.copies);
@@ -186,7 +203,7 @@ export function itemLabelsHtml(
   const pricePx = small ? 14.5 : size.heightMm <= 30 ? 12 : 14;
   const codePx = small ? 9.5 : 9;
   const barsMm = small ? 6.5 : size.heightMm <= 30 ? 8 : size.heightMm <= 40 ? 11 : 13;
-  const gapMm = Math.max(0, options?.gapMm ?? 0);
+  const { gapMm, offsetMm } = labelCalibration({ gapMm: options?.gapMm ?? 0, offsetMm: options?.offsetMm ?? 0 });
   const body = stickers.map((item) => {
     const title = stickerName(item);
     const code = stickerCode(item);
@@ -211,7 +228,7 @@ export function itemLabelsHtml(
   body { width: ${size.widthMm}mm; font-family: Arial, "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", sans-serif; color: #000; background: #fff; }
   .label { width: ${size.widthMm}mm; height: ${size.heightMm}mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; }
   .label + .label { margin-top: ${gapMm}mm; }
-  .inner { width: 100%; box-sizing: border-box; text-align: center; padding: ${small ? "0.4mm 1.5mm" : "0.6mm 1.5mm"}; }
+  .inner { transform: translateY(${offsetMm}mm); width: 100%; box-sizing: border-box; text-align: center; padding: ${small ? "0.4mm 1.5mm" : "0.6mm 1.5mm"}; }
   h1 { line-height: 1.15; margin: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bars { display: block; margin: ${small ? "0.2mm" : "0.4mm"} auto 0; image-rendering: pixelated; image-rendering: crisp-edges; }
   .code { font-family: ui-monospace, monospace; font-size: ${codePx}px; letter-spacing: 0.3px; line-height: 1.1; white-space: nowrap; overflow: hidden; }

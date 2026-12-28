@@ -191,9 +191,6 @@ export default function PosPage() {
     }
     return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [items]);
-  // A scanned barcode no item has yet: pick the product it belongs to and it is saved on it.
-  const [newBarcode, setNewBarcode] = useState<string | null>(null);
-  const [barcodeSearch, setBarcodeSearch] = useState("");
   const [flashId, setFlashId] = useState<string | null>(null);
   const [bump, setBump] = useState(0);
   // Every IMEI on the shelf in this branch, by item, for the picker and for scanning.
@@ -614,36 +611,6 @@ export default function PosPage() {
     setReceipt(null);
   }
 
-  /** A code that looks like a printed barcode (no spaces, 6 or more characters) and that
-   *  someone allowed to edit items scanned: offer to put it on an existing product. */
-  function offerBarcode(code: string): boolean {
-    const text = code.trim();
-    if (!hasPerm("item.manage") || !/^[A-Za-z0-9-]{6,40}$/.test(text)) return false;
-    setBarcodeSearch("");
-    setNewBarcode(text);
-    return true;
-  }
-
-  async function saveBarcode(item: Item) {
-    if (!newBarcode) return;
-    try {
-      await api(`/api/v1/items/${item.id}`, { method: "PATCH", body: { addBarcode: newBarcode } });
-      const owned = [item.barcode, ...(item.extraBarcodes ?? [])].some((c) => c?.toLowerCase() === newBarcode.toLowerCase());
-      const updated = !item.barcode
-        ? { ...item, barcode: newBarcode }
-        : owned
-          ? item
-          : { ...item, extraBarcodes: [...(item.extraBarcodes ?? []), newBarcode] };
-      setItems((current) => current?.map((it) => (it.id === item.id ? updated : it)) ?? current);
-      setNewBarcode(null);
-      setQ("");
-      addToCart(updated);
-      push(`Barcode saved on ${item.name}`, "success");
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Could not save the barcode", "error");
-    }
-  }
-
   function scan(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key !== "Enter") return;
     if (addByCode(q)) {
@@ -654,7 +621,7 @@ export default function PosPage() {
     const code = q;
     void openRepairByCode(code).then((found) => {
       if (found) setQ("");
-      else if (offerBarcode(code)) setQ("");
+      else push(`No item with code ${code.trim()}`, "error");
     });
   }
 
@@ -1054,7 +1021,7 @@ export default function PosPage() {
                 <button
                   key={flashing ? `${item.id}-flash` : item.id}
                   onClick={() => addToCart(item)}
-                  disabled={available <= 0 && !(hasPerm("item.manage") && hasPerm("stock.adjust"))}
+                  disabled={available <= 0}
                   // Full name on hover / long-press; the tile itself shows two lines so a row
                   // of parts with long compatibility lists stays the height of a short one.
                   title={`${item.name}\n${item.sku}`}
@@ -1591,36 +1558,6 @@ export default function PosPage() {
         )}
       </Modal>
       <WarrantyCardDialog receipt={cardFor} onClose={() => setCardFor(null)} settings={warrantySettings} />
-      <Modal open={Boolean(newBarcode)} onClose={() => setNewBarcode(null)} title="New barcode" footer={
-          <Button variant="secondary" onClick={() => setNewBarcode(null)}>Cancel</Button>
-        }>
-        {newBarcode && (() => {
-          const needle = barcodeSearch.trim().toLowerCase();
-          const matches = (items ?? [])
-            .filter((it) => !needle || itemMatchesQuery(needle, it))
-            .slice(0, 30);
-          return (
-            <div className="space-y-2">
-              <p className="text-sm leading-snug text-gray-600 dark:text-zinc-300">
-                <span>{"No item has this barcode yet:"}</span> <b className="font-mono">{newBarcode}</b>
-              </p>
-              <p className="text-xs text-gray-500 dark:text-zinc-400">{"Pick the product it belongs to. It is saved on that item, so the next scan finds it."}</p>
-              <Input label="Find the item" value={barcodeSearch} autoFocus onChange={(e) => setBarcodeSearch(e.target.value)} />
-              <ul className="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200 dark:divide-night-750 dark:border-night-750">
-                {matches.map((it) => (
-                  <li key={it.id}>
-                    <button type="button" onClick={() => void saveBarcode(it)} className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-brand-50 dark:hover:bg-night-800">
-                      <span className="min-w-0 truncate">{it.name}</span>
-                      {it.barcode && <span className="shrink-0 text-[11px] text-gray-500 dark:text-zinc-400">Adds another barcode</span>}
-                    </button>
-                  </li>
-                ))}
-                {matches.length === 0 && <li className="px-3 py-3 text-center text-sm text-gray-500 dark:text-zinc-400">{"No item found"}</li>}
-              </ul>
-            </div>
-          );
-        })()}
-      </Modal>
       {/* The camera stays open across scans: a basket is many items, and closing it after
           each one would mean re-opening it for every single line. */}
       <BarcodeScannerModal
@@ -1631,7 +1568,6 @@ export default function PosPage() {
           if (!addByCode(code)) {
             void openRepairByCode(code).then((found) => {
               if (found) setScanning(false);
-              else if (offerBarcode(code)) setScanning(false);
               else push(`No item with code ${code}`, "error");
             });
           }

@@ -38,6 +38,12 @@ import type { PartnerShopSettings } from "@/lib/partnerShopSettings";
 const DEVICE_OFF: FeatureKey[] = ["onlineShop", "telegram", "users"];
 import { listQueued, syncQueued } from "@/lib/offlineSales";
 
+/** "khun myint aung" as both name and username: one line in the profile, not two. */
+const sameIdentity = (a?: string | null, b?: string | null) => {
+  const norm = (v?: string | null) => (v ?? "").trim().replace(/^@/, "").replace(/\s+/g, " ").toLowerCase();
+  return norm(a) !== "" && norm(a) === norm(b);
+};
+
 interface Me {
   pawnEnabled?: boolean;
   /** Non-owner login linked to a staff record: My Salary shows their own pay. */
@@ -742,7 +748,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 ["Branches", me.branches.map((branch) => branch.name).join(", ")],
                 ["Currency", me.business?.currency],
                 ["Plan", me.plan ? (me.plan.plan === "PRO" ? `${me.plan.tier === "FULL" ? "Fully Access" : "Basic Plan"} · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left` : "Free") : null],
-              ] as [string, string | null | undefined][]).filter(([, value]) => value).map(([label, value]) => (
+              ] as [string, string | null | undefined][]).filter(([label, value]) => value && !(label === "Username" && sameIdentity(me.user.name, me.user.username))).map(([label, value]) => (
                 <div key={label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 py-2">
                   <dt className="text-gray-500 dark:text-zinc-400">{label}</dt>
                   <dd className="min-w-0 break-words font-medium text-gray-900 dark:text-zinc-100">{value}</dd>

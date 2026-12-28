@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Tx } from "@/lib/prisma";
 import {
-  findItemByCode, itemLabelHtml, itemLabelsHtml, itemMatchesQuery, itemTextSearch, labelCopies, parseBarcodeList, parseTagList, scanDeduction, stickerCode, stickerName, stickerPrice, stickerRows, autoBarcode,
+  findItemByCode, itemLabelHtml, itemLabelsHtml, itemMatchesQuery, itemTextSearch, labelCalibration, labelCopies, parseBarcodeList, parseTagList, scanDeduction, stickerCode, stickerName, stickerPrice, stickerRows, autoBarcode,
 } from "@/lib/itemMaster";
 import { addBarcode, assertBarcodeFree, setExtraBarcodes, setModelTags } from "@/services/itemAliasService";
 
@@ -60,6 +60,16 @@ describe("master item search, stickers and barcodes", () => {
     expect(html).toContain(".label + .label { margin-top: 2mm; }");
     expect(html.match(/<section class="label">/g)).toHaveLength(2);
     expect(html).not.toContain("80mm");
+  });
+
+  it("calibrates gap and offset, clamped, into the label html", () => {
+    expect(labelCalibration({ gapMm: "3.5", offsetMm: "-1.5" })).toEqual({ gapMm: 3.5, offsetMm: -1.5 });
+    expect(labelCalibration({ gapMm: 99, offsetMm: -99 })).toEqual({ gapMm: 10, offsetMm: -10 });
+    expect(labelCalibration(null)).toEqual({ gapMm: 2, offsetMm: 0 });
+    const html = itemLabelsHtml([{ name: "Test", barcode: "123456" }],
+      { sizeId: "50x20", copies: 2, autoPrint: false, gapMm: 3.5, offsetMm: -1.5 });
+    expect(html).toContain(".label + .label { margin-top: 3.5mm; }");
+    expect(html).toContain("transform: translateY(-1.5mm)");
   });
 
   it("prints a category with the sticker name, the chosen size, and the chosen number of each", () => {
