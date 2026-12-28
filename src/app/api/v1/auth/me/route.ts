@@ -2,7 +2,7 @@ import { withAuth, json } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { gateProFeatures, isPhoneShop, parseModuleAccess } from "@/lib/modules";
 import { parsePawnSettings, PAWN_SETTINGS_KEY } from "@/lib/pawnTerms";
-import { planOf, proDaysLeft, tierOf, PRO_PRICE_MMK, TIER_PRICE_MMK, TERM_SAVING_MMK, TIER_PRICE_THB, TERM_SAVING_THB } from "@/lib/plan";
+import { isPaidPlan, planOf, proDaysLeft, tierOf, PRO_PRICE_MMK, TIER_PRICE_MMK, TERM_SAVING_MMK, TIER_PRICE_THB, TERM_SAVING_THB } from "@/lib/plan";
 import { proPayInfo } from "@/lib/proPay";
 import { appEdition, EDITION_COOKIE } from "@/lib/edition";
 import { cloudPrintEnabled } from "@/lib/cloudPrint";
@@ -58,8 +58,28 @@ export const GET = withAuth(null, async ({ req, user }) => {
   // Freemium: Pro while proUntil is in the future (a paid period or the free trial). On Free,
   // the Pro-only features are turned off so the app hides them.
   const planName = planOf(business?.proUntil);
+  // Paid badge: a bought period on record (approved payment or operator extension),
+  // not the free trial. Only checked while on a plan; Free never carries the badge.
+  let paid = false;
+  if (planName === "PRO") {
+    const [approvedPayments, extensionRows] = await Promise.all([
+      prisma.proPayment.count({ where: { businessId: user.businessId, status: "APPROVED" } }),
+      prisma.auditLog.findMany({
+        where: { businessId: user.businessId, module: "admin", resourceType: "Business", resourceId: user.businessId },
+        orderBy: { createdAt: "desc" }, take: 50, select: { after: true },
+      }),
+    ]);
+    const extended = extensionRows.some((row: { after: string | null }) => {
+      try {
+        const after = JSON.parse(row.after ?? "{}") as { proMonths?: unknown; proDays?: unknown };
+        return (typeof after.proMonths === "number" ? after.proMonths : 0) + (typeof after.proDays === "number" ? after.proDays : 0) > 0;
+      } catch { return false; }
+    });
+    paid = isPaidPlan(planName, approvedPayments > 0 || extended);
+  }
   const plan = {
     plan: planName,
+    paid,
     proUntil: business?.proUntil ?? null,
     daysLeft: proDaysLeft(business?.proUntil),
     priceMMK: PRO_PRICE_MMK,

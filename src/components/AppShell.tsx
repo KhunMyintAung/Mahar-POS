@@ -25,6 +25,7 @@ import { isShopOwner } from "@/lib/permissions";
 import { NEW_EVENT } from "@/lib/useNewModal";
 import { TopBarActions, TopBarTitle } from "./PageHeader";
 import { PlanBanner } from "./PlanBanner";
+import { PaidBadge } from "./PaidBadge";
 import { clearOfflineCaches, getNetMode, offlineReadyAt, prepareOffline, tellServiceWorker } from "@/lib/netMode";
 import { OFFLINE_EXTRA_URLS, posDataUrls } from "@/lib/posData";
 import { listRepairOps, syncRepairs, topUpNumbers } from "@/lib/offlineRepairs";
@@ -59,7 +60,7 @@ interface Me {
   edition: "FULL" | "PLAY";
   /** Freemium: Pro while proUntil is in the future (a paid period or the free trial). */
   plan?: {
-    plan: "FREE" | "PRO"; proUntil: string | null; daysLeft: number; priceMMK: number;
+    plan: "FREE" | "PRO"; paid?: boolean; proUntil: string | null; daysLeft: number; priceMMK: number;
     tier: "PRO" | "FULL"; tierPriceMMK: Record<"PRO" | "FULL", number>; termSavingMMK: Record<string, number>;
     tierPriceTHB: Record<"PRO" | "FULL", number>; termSavingTHB: Record<string, number>;
     pay: {
@@ -542,6 +543,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="-ml-1 flex max-w-full items-center gap-0.5 truncate rounded px-1 py-0.5 text-left text-[11px] font-medium leading-tight text-gray-500 hover:bg-gray-100 hover:text-brand-700 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-brand-300"
           >
             <span className="truncate">@{me.user.username}</span>
+            <PaidBadge plan={me.plan} iconOnly />
             <ChevronDown size={11} className="shrink-0" />
           </button>
         )}
@@ -718,8 +720,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white ring-2 ring-brand-500/40"><MaharLogo size={28} alt="Mahar POS" /></span>
               )}
               <div className="min-w-0">
-                <p className="truncate text-base font-bold leading-tight text-gray-900 dark:text-zinc-50">{me.business?.name || "Mahar Mini POS"}</p>
-                <p className="truncate text-xs leading-tight text-gray-500 dark:text-zinc-400">@{me.user.username}</p>
+                <p className="flex min-w-0 items-center gap-1.5 text-base font-bold leading-tight text-gray-900 dark:text-zinc-50">
+                  <span className="truncate">{me.business?.name || "Mahar Mini POS"}</span>
+                  <PaidBadge plan={me.plan} />
+                </p>
+                <p className="flex items-center gap-1 truncate text-xs leading-tight text-gray-500 dark:text-zinc-400">
+                  <span className="truncate">@{me.user.username}</span>
+                  <PaidBadge plan={me.plan} iconOnly />
+                </p>
               </div>
             </div>
             <dl className="divide-y divide-gray-100 border-t border-gray-100 text-[13px] dark:divide-night-750 dark:border-night-750">

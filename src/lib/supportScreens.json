@@ -2165,6 +2165,7 @@
   {
    "path": "/settings",
    "labels": [
+    "Fully Access (အပြည့်အဝ) (Fully Access)",
     "Google Sheet",
     "Instock ထားသည် (Instock)",
     "Instock မထားပါ (Not instock)",
@@ -2231,6 +2232,7 @@
     "ဝက်ဘ်ဆိုက် ခလုတ် စာသား (Website button text)",
     "ဝန်ဆောင်မှု (Services)",
     "ဝဘ်ဆိုက် (Website)",
+    "ဝယ်ယူထားသော Plan (Paid plan)",
     "သိမ်းနေသည်… (Saving…)",
     "သိမ်းပြီးပါပြီ (Saved)",
     "အကောင့် (Account)",

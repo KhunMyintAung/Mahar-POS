@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planOf, isPro, proDaysLeft, trialUntil, TRIAL_DAYS, extendProUntil, isValidProExtension } from "@/lib/plan";
+import { planOf, isPro, proDaysLeft, trialUntil, TRIAL_DAYS, extendProUntil, isValidProExtension, isPaidPlan } from "@/lib/plan";
 
 const now = new Date("2026-11-18T00:00:00Z");
 const future = new Date("2026-12-01T00:00:00Z");
@@ -18,6 +18,13 @@ describe("freemium plan", () => {
   it("accepts an ISO string as well as a Date", () => {
     expect(planOf("2026-12-01T00:00:00Z", now)).toBe("PRO");
     expect(planOf("2026-11-01T00:00:00Z", now)).toBe("FREE");
+  });
+
+  it("badges only a paid plan: on a plan with a bought record, never trial or Free", () => {
+    expect(isPaidPlan("PRO", true)).toBe(true);
+    expect(isPaidPlan("PRO", false)).toBe(false); // free trial
+    expect(isPaidPlan("FREE", true)).toBe(false); // expired
+    expect(isPaidPlan("FREE", false)).toBe(false);
   });
 
   it("counts whole Pro days left, 0 once expired", () => {

@@ -458,6 +458,7 @@ export const TH: Record<string, string> = {
   "No phones entered yet": "ยังไม่ได้กรอกเครื่อง",
   "IMEI of a phone you found": "IMEI ของเครื่องที่พบ",
   "Fully Access": "Fully Access (เข้าถึงเต็มรูปแบบ)",
+  "Paid plan": "แผนที่ชำระแล้ว",
   "Plan": "แพ็กเกจ",
   "Free": "ฟรี",
   "Mini Mart / retail shop": "มินิมาร์ท / ร้านค้าปลีก",

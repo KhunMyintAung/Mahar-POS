@@ -473,6 +473,7 @@ const MM: Record<string, string> = {
   "No phones entered yet": "ဖုန်း မထည့်ရသေးပါ",
   "IMEI of a phone you found": "တွေ့တဲ့ ဖုန်းရဲ့ IMEI",
   "Fully Access": "Fully Access (အပြည့်အဝ)",
+  "Paid plan": "ဝယ်ယူထားသော Plan",
   "Plan": "အစီအစဉ်",
   "Free": "အခမဲ့",
   "Mini Mart / retail shop": "Mini Mart / လက်လီဆိုင်",

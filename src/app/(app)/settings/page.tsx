@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { Bot, ChevronRight, LayoutList, LocateFixed, MapPin, MessageCircle, Plug, Search, ShieldCheck, ShoppingCart, Sparkles, Store, TriangleAlert, UserCircle, Wrench } from "lucide-react";
 import { Button, Card, CardTitle, DetailsToggle, Input, Spinner, Switch, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
+import { PaidBadge } from "@/components/PaidBadge";
 import { RepairFlowCard } from "@/components/RepairFlowCard";
 import { CurrencyCard } from "@/components/CurrencyCard";
 import { TaxSettingsCard } from "@/components/TaxSettingsCard";
@@ -286,6 +287,7 @@ export default function SettingsPage() {
         >
           <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-brand-800 dark:text-brand-300">
             <Sparkles size={16} className="shrink-0" />Mahar POS Basic Plan
+            <PaidBadge plan={me.plan} />
           </span>
           <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs tabular-nums text-brand-700 dark:text-brand-300">
             {me.plan.plan === "PRO"
@@ -297,7 +299,7 @@ export default function SettingsPage() {
       )}
       {showUpgrade && <ProUpgradeCard />}
       <Card>
-        <CardTitle icon={Store} title="Business profile" className="mb-2" />
+        <CardTitle icon={Store} title="Business profile" className="mb-2"><PaidBadge plan={me?.plan} /></CardTitle>
         <div className="space-y-2.5">
           <Input label="Business name" value={biz.name} onChange={(e) => setBiz({ ...biz, name: e.target.value })} />
           <div className="grid gap-2.5 sm:grid-cols-2">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles, Check, Copy, Upload, Clock, X, Minus, Plus } from "lucide-react";
 import { Button, Card, CardTitle, Modal, cn, useToast } from "@/components/ui";
 import { useAuth } from "@/components/AppShell";
+import { PaidBadge } from "@/components/PaidBadge";
 import { api } from "@/lib/client";
 import { resizeImage } from "@/lib/imageResize";
 import { fmtDateTime } from "@/lib/format";
@@ -71,9 +72,12 @@ export function ProUpgradeCard() {
       <div className={cn("rounded-lg px-3 py-2 text-sm", isPro
         ? "bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-200"
         : "bg-gray-50 text-gray-700 dark:bg-night-800/60 dark:text-zinc-200")}>
-        {isPro
-          ? `You are on ${LEVEL[plan.tier]} — ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left${plan.proUntil ? `, until ${fmtDateTime(plan.proUntil)}` : ""}.`
-          : "You are on Free. Upgrade to Basic Plan for detailed reports."}
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span>{isPro
+            ? `You are on ${LEVEL[plan.tier]} — ${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left${plan.proUntil ? `, until ${fmtDateTime(plan.proUntil)}` : ""}.`
+            : "You are on Free. Upgrade to Basic Plan for detailed reports."}</span>
+          <PaidBadge plan={plan} />
+        </span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
