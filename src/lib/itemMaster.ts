@@ -7,6 +7,7 @@ import { matchesWords, searchWords, wordForms } from "@/lib/searchWords";
  *  every barcode that should take stock from this same item. */
 
 export interface AliasItem {
+  id?: string;
   name: string;
   sku?: string | null;
   barcode?: string | null;
@@ -50,7 +51,7 @@ export function itemMatchesQuery(query: string, item: AliasItem): boolean {
 }
 
 function codesOf(item: AliasItem): string[] {
-  return [item.sku, item.barcode, ...(item.extraBarcodes ?? [])]
+  return [item.sku, item.barcode, ...(item.extraBarcodes ?? []), item.id ? autoBarcode(item) : null]
     .map((code) => code?.trim().toLowerCase())
     .filter((code): code is string => Boolean(code));
 }
@@ -100,20 +101,58 @@ export function labelCopies(value: string | number | null | undefined): number {
 }
 
 export interface StickerItem {
+  id?: string;
   name: string;
   labelName?: string | null;
   barcode?: string | null;
+  extraBarcodes?: readonly string[] | null;
   /** Used as the barcode only when the item has none. Scanning already matches a SKU. */
   sku?: string | null;
+  /** One phone unit: its IMEI is the barcode on its label. */
+  imei?: string | null;
+  /** In-stock IMEIs of a phone item: one label per IMEI. Other items leave this empty. */
+  imeis?: readonly string[] | null;
   /** Selling price in minor units, the same value the item list formats. */
   sellingPrice?: string | number | bigint | null;
 }
 
-/** The code a scan already finds this item by: its barcode, or its SKU when it has no barcode. */
-export function stickerCode(item: { barcode?: string | null; sku?: string | null }): string {
-  const barcode = item.barcode?.trim() ?? "";
-  if (barcode) return barcode;
-  return item.sku?.trim() ?? "";
+/** The barcode made up for an item the shop never gave one, so its label still
+ *  carries bars a scanner reads back to this same item (codeMatchesItem knows
+ *  it too). From the item id, so it never changes between prints. */
+export function autoBarcode(item: { id?: string | null; name?: string | null }): string {
+  const fromId = (item.id ?? "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 12);
+  if (fromId) return `MP${fromId}`;
+  let hash = 0x811c9dc5;
+  for (const ch of item.name ?? "") {
+    hash ^= ch.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `MP${hash.toString(36).toUpperCase().padStart(7, "0")}`;
+}
+
+const encodable = (code: string) => code !== "" && code128DataUrl(code) !== null;
+
+/** What a label's bars encode, always something a scanner reads: a phone's
+ *  IMEI first, then the item's barcode, an extra barcode, its SKU, and last
+ *  the auto barcode when none was entered (or none can be drawn as bars). */
+export function stickerCode(item: StickerItem): string {
+  const candidates = [
+    (item.imei ?? "").replace(/[\s-]/g, ""),
+    item.barcode?.trim() ?? "",
+    ...(item.extraBarcodes ?? []).map((code) => code.trim()),
+    item.sku?.trim() ?? "",
+  ];
+  return candidates.find(encodable) ?? autoBarcode(item);
+}
+
+/** The labels to print: a phone item becomes one label per in-stock IMEI,
+ *  every other item one label with its barcode (auto when none was entered). */
+export function stickerRows(items: readonly StickerItem[]): StickerItem[] {
+  return items.flatMap((item) => {
+    const imeis = [...new Set((item.imeis ?? []).map((imei) => imei.replace(/[\s-]/g, "")).filter(Boolean))];
+    if (item.imei || imeis.length === 0) return [item];
+    return imeis.map((imei) => ({ ...item, imei, imeis: undefined }));
+  });
 }
 
 const STICKER_CURRENCY = { MMK: "KS", THB: "BTH", USD: "US" };
@@ -139,7 +178,7 @@ export function itemLabelsHtml(
   const size = labelSizeOf(options?.sizeId);
   const copies = labelCopies(options?.copies);
   const text = (value: string) => value.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
-  const stickers = items.flatMap((item) => Array.from({ length: copies }, () => item));
+  const stickers = stickerRows(items).flatMap((item) => Array.from({ length: copies }, () => item));
   const small = size.heightMm <= 20;
   const namePx = small ? 10 : size.heightMm <= 30 ? 11 : size.heightMm <= 40 ? 13 : 15;
   const pricePx = small ? 11 : size.heightMm <= 30 ? 12 : 14;
@@ -158,7 +197,9 @@ export function itemLabelsHtml(
       ? `<img class="bars" alt="" src="${bars.url}" style="width:${barsWidth}mm;height:${barsMm}mm"/>`
       : "";
     const fitPx = small && title.length > 26 ? Math.max(7, Math.floor(namePx * 26 / title.length)) : namePx;
-    return `<section class="label"><div class="inner"><h1 style="font-size:${fitPx}px">${text(title)}</h1>${barsHtml}${code ? `<div class="code">${text(code)}</div>` : ""}${price ? `<div class="price">${text(price)}</div>` : ""}</div></section>`;
+    // Name, price, then the barcode with its number under the bars — the IMEI
+    // itself on a phone label, the item barcode (or auto one) on the rest.
+    return `<section class="label"><div class="inner"><h1 style="font-size:${fitPx}px">${text(title)}</h1>${price ? `<div class="price">${text(price)}</div>` : ""}${barsHtml}${code ? `<div class="code">${text(code)}</div>` : ""}</div></section>`;
   }).join("");
   const print = options?.autoPrint === false ? "" : "<script>window.onload=function(){window.print();}</script>";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${text(stickers[0] ? stickerName(stickers[0]) : "Labels")}</title>

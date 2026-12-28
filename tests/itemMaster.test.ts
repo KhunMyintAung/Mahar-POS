@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Tx } from "@/lib/prisma";
 import {
-  findItemByCode, itemLabelHtml, itemLabelsHtml, itemMatchesQuery, itemTextSearch, labelCopies, parseBarcodeList, parseTagList, scanDeduction, stickerCode, stickerName, stickerPrice,
+  findItemByCode, itemLabelHtml, itemLabelsHtml, itemMatchesQuery, itemTextSearch, labelCopies, parseBarcodeList, parseTagList, scanDeduction, stickerCode, stickerName, stickerPrice, stickerRows, autoBarcode,
 } from "@/lib/itemMaster";
 import { addBarcode, assertBarcodeFree, setExtraBarcodes, setModelTags } from "@/services/itemAliasService";
 
@@ -95,9 +95,9 @@ describe("master item search, stickers and barcodes", () => {
     expect(html).not.toContain(">GLASS<");
     expect(stickerPrice("350050")).toBe("3,500.50 KS");
     expect(stickerPrice("")).toBe("");
-    expect(stickerCode({ barcode: " 885 ", sku: "GLASS" })).toBe("885");
-    expect(stickerCode({ barcode: "", sku: " GLASS " })).toBe("GLASS");
-    expect(stickerCode({ barcode: null, sku: null })).toBe("");
+    expect(stickerCode({ name: "x", barcode: " 885 ", sku: "GLASS" })).toBe("885");
+    expect(stickerCode({ name: "x", barcode: "", sku: " GLASS " })).toBe("GLASS");
+    expect(stickerCode({ name: "Screw", barcode: null, sku: null })).toBe(autoBarcode({ name: "Screw" }));
 
     const skuOnly = itemLabelsHtml(
       [{ name: "Screw", barcode: null, sku: "SCR-1", sellingPrice: "50000" }],
@@ -108,9 +108,8 @@ describe("master item search, stickers and barcodes", () => {
     expect(skuOnly).toContain("500");
 
     const plain = itemLabelsHtml([{ name: "Screw", barcode: "မဟာ", sku: "SCR-1", sellingPrice: "100" }], { autoPrint: false });
-    expect(plain).not.toContain('class="bars"');
-    expect(plain).toContain("မဟာ");
-    expect(plain).not.toContain("SCR-1");
+    expect(plain).toContain('class="bars"');
+    expect(plain).toContain("SCR-1");
   });
 
   it.each([
@@ -190,5 +189,27 @@ describe("saving tags and barcodes on the item", () => {
     });
     await setExtraBarcodes(tx as unknown as Tx, { businessId: "b", itemId: "lcd", codes: ["222", "111"], primary: "111" });
     expect(tx.itemBarcode.createMany).toHaveBeenCalledWith({ data: [{ businessId: "b", itemId: "lcd", code: "222" }] });
+  });
+
+  it("prints name, price, then barcode; phones one IMEI label each, others auto barcode", () => {
+    const phone = { id: "p1", name: "Tecno Go 3 4GB 128", barcode: "8850001", sku: "TEC-1", sellingPrice: "64000000", imeis: ["355190872712801", "355190872712819"] };
+    expect(stickerRows([phone]).map((r) => r.imei)).toEqual(["355190872712801", "355190872712819"]);
+    const html = itemLabelsHtml([phone], { sizeId: "50x20", copies: 1, autoPrint: false });
+    expect(html.match(/<section class="label">/g)).toHaveLength(2);
+    expect(html).toContain("355190872712801");
+    expect(html).toContain("355190872712819");
+    expect(html).not.toContain("8850001");
+    const first = html.split('<section class="label">')[1];
+    expect(first.indexOf("Tecno Go 3")).toBeLessThan(first.indexOf("640,000 KS"));
+    expect(first.indexOf("640,000 KS")).toBeLessThan(first.indexOf('class="bars"'));
+    expect(first.indexOf('class="bars"')).toBeLessThan(first.indexOf("355190872712801"));
+
+    const noCode = { id: "abc-123", name: "Cover", barcode: null, sku: null, sellingPrice: "500000" };
+    const auto = itemLabelsHtml([noCode], { autoPrint: false });
+    expect(auto).toContain('class="bars"');
+    expect(auto).toContain(autoBarcode(noCode));
+    expect(stickerRows([noCode])).toHaveLength(1);
+    // Scanning the auto barcode finds the same item again.
+    expect(findItemByCode([noCode], autoBarcode(noCode))?.id).toBe("abc-123");
   });
 });

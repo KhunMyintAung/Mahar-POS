@@ -38,6 +38,12 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
         // Only what the screens read of a level: which branch, how many.
         stockLevels: { select: { branchId: true, quantity: true } },
         barcodes: { select: { code: true }, orderBy: { code: "asc" as const } },
+        // In-stock phone units, so a label prints one IMEI barcode per phone.
+        serials: {
+          where: { businessId: user.businessId, status: "IN_STOCK", ...branchScope(user) },
+          select: { imei: true },
+          orderBy: { imei: "asc" as const },
+        },
         modelTags: { select: { name: true }, orderBy: { name: "asc" as const } },
         purchaseLines: showLatest ? {
           where: { purchase: { businessId: user.businessId, status: "COMPLETED", deletedAt: null, ...branchScope(user) } },
@@ -64,8 +70,8 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     ? { ...it, category: { ...it.category, parentName: ancestorPath(it.category.parentId, catById) } }
     : it));
   // A cashier or technician gets 0 for the cost price: the page shows "—" for them.
-  const shown = withParent.map(({ purchaseLines, ...rest }) => {
-    const item = withAliases(rest);
+  const shown = withParent.map(({ purchaseLines, serials, ...rest }) => {
+    const item = { ...withAliases(rest), imeis: serials.map((s) => s.imei) };
     if (!seeCost) return { ...item, costPrice: 0n };
     return showLatest ? { ...item, latestPurchasePrice: purchaseLines?.[0]?.unitCost ?? null } : item;
   });

@@ -22,7 +22,7 @@ import { CategoryManager, type MetaCategory, type MetaUnit } from "@/components/
 import { repriced, validRule, type RepriceDirection, type RepriceMode, type RepriceRule } from "@/lib/reprice";
 import { PageHeader } from "@/components/PageHeader";
 import { groupByModel, priceSpan, variantLabel, variantName } from "@/lib/variants";
-import { LABEL_SIZES, itemLabelsHtml, itemMatchesQuery, labelCopies, labelSizeOf, parseBarcodeList, parseTagList, stickerName } from "@/lib/itemMaster";
+import { LABEL_SIZES, itemLabelsHtml, itemMatchesQuery, labelCopies, labelSizeOf, parseBarcodeList, parseTagList, stickerCode, stickerName, stickerRows } from "@/lib/itemMaster";
 import { printStickers } from "@/lib/printLabels";
 import { StockAdjustModal, StockMovements, type StockLevel } from "@/components/StockTools";
 import { StockTransfers } from "@/components/StockTransfers";
@@ -50,6 +50,8 @@ interface Item {
   compatibleModels?: string[];
   /** Barcodes besides the main one; each sells this same item. */
   extraBarcodes?: string[];
+  /** In-stock phone units: one label per IMEI. */
+  imeis?: string[];
   /** Best before (a mini mart's food, drinks, medicine), as an ISO date. */
   expiresAt?: string | null;
   /** A second-hand phone: its condition and battery health (%). */
@@ -709,7 +711,7 @@ export default function ItemsPage() {
                   <div className="whitespace-normal break-words font-medium">{it.name}</div>
                   <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 dark:text-zinc-400">
                     <span>{`SKU ${it.sku}`}</span>
-                    {it.barcode && <span>{`Barcode ${it.barcode}`}</span>}
+                    <span>{`Barcode ${stickerCode(it)}`}</span>
                     <span>{`Category ${catLabel(it.categoryId, it.category?.name) ?? "—"}`}</span>
                     <span><span>Last purchase price</span> {purchasePriceText(it)} · <span>Price</span> {fmtMoney(it.sellingPrice)}</span>
                     {it.trackStock !== false && <span>{`Min stock ${it.minStock}`}</span>}
@@ -987,6 +989,7 @@ export default function ItemsPage() {
               />
               <BarcodeInput
                 label="Barcode"
+                placeholder="Auto if left empty"
                 value={form.barcode}
                 onChange={(barcode) => setForm({ ...form, barcode })}
               />
@@ -1160,7 +1163,8 @@ export default function ItemsPage() {
         const one = labelJob?.mode === "item" ? items.find((it) => it.id === labelJob.itemId) ?? null : null;
         const batch = labelJob?.mode === "category" ? shownItems : one ? [one] : [];
         const copies = labelCopies(labelQty);
-        const total = batch.length * copies;
+        const stickerOf = (it: Item) => ({ id: it.id, name: it.name, labelName: it.labelName, barcode: it.barcode, extraBarcodes: it.extraBarcodes, sku: it.sku, imeis: it.trackSerial ? it.imeis : undefined, sellingPrice: it.sellingPrice });
+        const total = stickerRows(batch.map(stickerOf)).length * copies;
         const where = labelJob?.mode === "category" ? (category === "ALL" ? "All" : category) : one ? stickerName(one) : "";
         return (
           <Modal
@@ -1174,13 +1178,7 @@ export default function ItemsPage() {
                   disabled={batch.length === 0}
                   onClick={() => {
                     void printStickers(
-                      batch.map((it) => ({
-                        name: it.name,
-                        labelName: it.labelName,
-                        barcode: it.barcode,
-                        sku: it.sku,
-                        sellingPrice: it.sellingPrice,
-                      })),
+                      batch.map(stickerOf),
                       { sizeId: labelSizeId, copies: labelQty, currency },
                     ).then(() => setLabelJob(null)).catch((e) => push(e instanceof Error ? e.message : "Failed", "error"));
                   }}
@@ -1209,11 +1207,11 @@ export default function ItemsPage() {
               />
               {batch[0] && (() => { const size = labelSizeOf(labelSizeId); return (
                 <div className="flex justify-center">
-                  <iframe title="Label preview" srcDoc={itemLabelsHtml([{ name: batch[0].name, labelName: batch[0].labelName, barcode: batch[0].barcode, sku: batch[0].sku, sellingPrice: batch[0].sellingPrice }], { sizeId: labelSizeId, copies: 1, autoPrint: false, currency })}
+                  <iframe title="Label preview" srcDoc={itemLabelsHtml([stickerRows([stickerOf(batch[0])])[0]], { sizeId: labelSizeId, copies: 1, autoPrint: false, currency })}
                     style={{ width: `${size.widthMm}mm`, height: `${size.heightMm}mm` }}
                     className="rounded border border-gray-300 bg-white dark:border-zinc-700" />
                 </div> ); })()}
-              <p className="text-xs text-gray-500 dark:text-zinc-400">Copies of each item. The sticker name, a barcode and the selling price are printed. The long name is used when there is no sticker name.</p>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">Copies of each label. Name, price and barcode are printed; a phone prints one label per IMEI, and an item with no barcode gets an auto barcode.</p>
             </div>
           </Modal>
         );
