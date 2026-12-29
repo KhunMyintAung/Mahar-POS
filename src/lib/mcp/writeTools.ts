@@ -15,7 +15,12 @@ import { assertBarcodeFree } from "@/services/itemAliasService";
 import { moveStock } from "@/services/stockService";
 import { createSale, createPurchase, cancelSaleOrPurchase } from "@/services/posService";
 import { computeTax, loadTaxSettings } from "@/lib/tax";
-import { collectReceivable, payPayable } from "@/services/creditService";
+import { collectReceivable, createPayable, createReceivable, payPayable } from "@/services/creditService";
+import { CURRENCIES } from "@/lib/currency";
+import {
+  decodeItemImageBase64, fetchItemImageUrl, ItemImageError,
+  MCP_MAX_IMAGE_BYTES, MCP_MAX_IMAGES_PER_ITEM,
+} from "./itemImage";
 import { createTransfer, postLedger } from "@/services/walletService";
 import { recordBillerTxn } from "@/services/billerService";
 import { createIncomeExpenseEntry } from "@/services/incomeExpenseService";
@@ -178,6 +183,7 @@ const ALIAS_PAIRS: [string, string][] = [
   ["fromWalletId", "from"], ["toWalletId", "to"],
   ["note", "notes"], ["saleId", "id"],
   ["include_inactive", "includeInactive"],
+  ["date", "creditDate"], ["date", "payableDate"],
 ];
 
 function aliasConflict(args: Record<string, unknown>): string | null {
@@ -672,7 +678,7 @@ function define<S extends z.ZodType>(def: {
         return await def.run(ctx, args as z.infer<S>);
       } catch (e) {
         if (e instanceof McpToolError) throw e;
-        if (e instanceof ApiError || e instanceof MoneyError) throw new McpToolError(e.message);
+        if (e instanceof ApiError || e instanceof MoneyError || e instanceof ItemImageError) throw new McpToolError(e.message);
         throw e;
       }
     },
@@ -686,7 +692,7 @@ function define<S extends z.ZodType>(def: {
 function itemOut(item: {
   id: string; name: string; sku: string; barcode: string | null; categoryId: string | null;
   costPrice: bigint; sellingPrice: bigint; active: boolean; trackStock: boolean; trackSerial: boolean;
-  minStock: number; description: string | null; unitId?: string | null;
+  minStock: number; description: string | null; unitId?: string | null; onlineVisible?: boolean;
 }, categoryName?: string | null, unitName?: string | null) {
   return {
     id: item.id, name: item.name, sku: item.sku, barcode: item.barcode,
@@ -695,6 +701,7 @@ function itemOut(item: {
     costPrice: out(item.costPrice), sellingPrice: out(item.sellingPrice),
     active: item.active, trackStock: item.trackStock, trackSerial: item.trackSerial,
     minStock: item.minStock, description: item.description,
+    onlineVisible: item.onlineVisible ?? false,
   };
 }
 
@@ -744,6 +751,7 @@ const createItem = define({
     barcode: jStr(), sku: jStr("Generated from the name when omitted"),
     openingStock: jInt("Units put on the shelf at creation"), branchId: jStr("Branch for openingStock"),
     description: jStr(), minStock: jInt(), trackStock: jBool("False = unlimited quantity, no stock counted"),
+    onlineVisible: jBool("True = show in the Online Shop (default false)"),
     clientRef: jClientRef,
   }, ["name"]),
   schema: z.strictObject({
@@ -753,7 +761,7 @@ const createItem = define({
     barcode: text(64).optional(), sku: text(64).optional(),
     openingStock: z.number().int().min(0).max(1_000_000).optional(), branchId: idArg.optional(),
     description: text(1000).optional(), minStock: z.number().int().min(0).max(1_000_000).optional(),
-    trackStock: z.boolean().optional(), clientRef: clientRefArg,
+    trackStock: z.boolean().optional(), onlineVisible: z.boolean().optional(), clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     const userId = await actorId(ctx);
@@ -777,7 +785,7 @@ const createItem = define({
           barcode: args.barcode?.trim() || null, categoryId, unitId: unit?.id ?? null,
           costPrice: minor(args.costPrice ?? 0), sellingPrice: minor(args.sellingPrice ?? 0),
           description: args.description, minStock: args.minStock ?? 0,
-          trackStock: args.trackStock ?? true,
+          trackStock: args.trackStock ?? true, onlineVisible: args.onlineVisible ?? false,
         },
       });
       let stock: number | undefined;
@@ -806,7 +814,7 @@ const createItem = define({
 const updateItem = define({
   name: "update_item",
   title: "Update item",
-  description: "Update an item: name, prices, barcode/SKU, category, unit/unitId (null clears), active, description, minStock, trackStock. Only passed fields change. Pass clientRef to make a retry safe.",
+  description: "Update an item: name, prices, barcode/SKU, category, unit/unitId (null clears), active, description, minStock, trackStock, onlineVisible (show/hide in Online Shop). Only passed fields change. Pass clientRef to make a retry safe.",
   scope: "write",
   inputSchema: jObj({
     id: jStr("Item id"), name: jStr(), category: jStr("Category name, created if new"),
@@ -817,7 +825,8 @@ const updateItem = define({
     sellingPrice: jMoney(), price: jMoney("Alias of sellingPrice"),
     barcode: { type: ["string", "null"], description: "Null clears the barcode" },
     sku: jStr(), active: jBool(), description: { type: ["string", "null"] },
-    minStock: jInt(), trackStock: jBool(), clientRef: jClientRef,
+    minStock: jInt(), trackStock: jBool(),
+    onlineVisible: jBool("True = show in the Online Shop, false = hide"), clientRef: jClientRef,
   }, ["id"]),
   schema: z.strictObject({
     id: idArg, name: text(200).min(1).optional(), category: text(200).optional(),
@@ -828,7 +837,7 @@ const updateItem = define({
     barcode: text(64).nullable().optional(), sku: text(64).min(1).optional(),
     active: z.boolean().optional(), description: text(1000).nullable().optional(),
     minStock: z.number().int().min(0).max(1_000_000).optional(), trackStock: z.boolean().optional(),
-    clientRef: clientRefArg,
+    onlineVisible: z.boolean().optional(), clientRef: clientRefArg,
   }),
   run: async (ctx, args) => {
     await actorId(ctx);
@@ -866,6 +875,7 @@ const updateItem = define({
       if (args.description !== undefined) data.description = args.description;
       if (args.minStock !== undefined) data.minStock = args.minStock;
       if (args.trackStock !== undefined) data.trackStock = args.trackStock;
+      if (args.onlineVisible !== undefined) data.onlineVisible = args.onlineVisible;
       if (Object.keys(data).length === 0) throw new McpToolError("Nothing to update: pass at least one field besides id");
       const item = await tx.item.update({ where: { id: before.id }, data });
       const category = item.categoryId
@@ -879,6 +889,330 @@ const updateItem = define({
         after: {
           name: item.name, sku: item.sku,
           changes: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "bigint" ? out(v) : v])),
+          ...idemAfter(args.clientRef, result, args),
+        },
+      });
+      return idemReturn(args.clientRef, result);
+    });
+  },
+});
+
+const uploadItemImage = define({
+  name: "upload_item_image",
+  title: "Upload item image",
+  description: `Add a photo to an item for the Online Shop (max ${MCP_MAX_IMAGES_PER_ITEM} per item, JPEG/PNG/WebP, at most ${MCP_MAX_IMAGE_BYTES / 1024} KB — resize first). Pass exactly one of dataUrl, imageBase64 (+ optional mimeType), or imageUrl (public http/https only). onlineVisible:true also publishes the item in the same call. Pass clientRef to make a retry safe (a retry adds no second copy).`,
+  scope: "write",
+  inputSchema: jObj({
+    itemId: jStr("Item id"),
+    dataUrl: { type: "string", maxLength: Math.ceil(MCP_MAX_IMAGE_BYTES * 1.4) + 100, description: "data:image/jpeg|png|webp;base64,..." },
+    imageBase64: { type: "string", maxLength: Math.ceil(MCP_MAX_IMAGE_BYTES * 1.4) + 100, description: "Raw base64 image bytes (no data: prefix)" },
+    mimeType: { type: "string", enum: ["image/jpeg", "image/png", "image/webp"], description: "Declared type for imageBase64; must match the bytes" },
+    imageUrl: { type: "string", maxLength: 2048, description: "Public http/https image URL to fetch (private/local addresses refused)" },
+    onlineVisible: jBool("Also set Online Shop visibility in the same call"),
+    clientRef: jClientRef,
+  }, ["itemId"]),
+  schema: z.strictObject({
+    itemId: idArg,
+    dataUrl: z.string().min(1).max(Math.ceil(MCP_MAX_IMAGE_BYTES * 1.4) + 100).optional(),
+    imageBase64: z.string().min(1).max(Math.ceil(MCP_MAX_IMAGE_BYTES * 1.4) + 100).optional(),
+    mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]).optional(),
+    imageUrl: z.string().trim().min(1).max(2048).optional(),
+    onlineVisible: z.boolean().optional(), clientRef: clientRefArg,
+  }).refine((a) => [a.dataUrl, a.imageBase64, a.imageUrl].filter(Boolean).length === 1,
+    "Pass exactly one of dataUrl, imageBase64, imageUrl")
+    .refine((a) => !a.mimeType || Boolean(a.imageBase64),
+      "mimeType is only for imageBase64 (dataUrl and imageUrl carry their own type)"),
+  run: async (ctx, args) => {
+    await actorId(ctx);
+    // A replay must not fetch the URL again (it may have changed or gone).
+    const replay = await idemReplay(prisma, ctx, "upload_item_image", args.clientRef, args);
+    if (replay) return replay;
+    const source = args.imageUrl ? "url" : args.dataUrl ? "dataUrl" : "base64";
+    const decoded = args.imageUrl
+      ? await fetchItemImageUrl(args.imageUrl)
+      : decodeItemImageBase64((args.dataUrl ?? args.imageBase64)!, args.mimeType);
+    return idempotentTx(ctx, "upload_item_image", args.clientRef, args, async (tx) => {
+      // Lock the item row while counting, as the app upload does, so two
+      // uploads at once cannot both pass the limit or take the same sort.
+      await tx.$queryRaw`SELECT "id" FROM "Item" WHERE "id" = ${args.itemId} FOR UPDATE`;
+      const item = await requireItem(tx, ctx.businessId, args.itemId);
+      const existing = await tx.itemImage.findMany({
+        where: { itemId: item.id }, select: { sort: true },
+      });
+      if (existing.length >= MCP_MAX_IMAGES_PER_ITEM) {
+        throw new McpToolError(
+          `${item.name} already has ${MCP_MAX_IMAGES_PER_ITEM} photos (the maximum); delete one in Online Shop settings first`);
+      }
+      const sort = existing.reduce((max, i) => Math.max(max, i.sort), -1) + 1;
+      const image = await tx.itemImage.create({
+        data: { businessId: ctx.businessId, itemId: item.id, mime: decoded.mime, data: decoded.data, sort },
+        select: { id: true },
+      });
+      const onlineVisible = args.onlineVisible ?? item.onlineVisible;
+      if (args.onlineVisible !== undefined && args.onlineVisible !== item.onlineVisible) {
+        await tx.item.update({ where: { id: item.id }, data: { onlineVisible: args.onlineVisible } });
+      }
+      const result = {
+        itemId: item.id, item: item.name, sku: item.sku,
+        imageId: image.id, imageUrl: `/api/public/item-image/${image.id}`,
+        mime: decoded.mime, bytes: decoded.data.length, sort,
+        imageCount: existing.length + 1, onlineVisible,
+        ...(onlineVisible && !item.active
+          ? { warning: "Item is inactive, so the Online Shop will not show it until it is active" } : {}),
+      };
+      await idemRecord(tx, ctx, "upload_item_image", args.clientRef, image.id);
+      await auditMcp(tx, ctx, "upload_item_image", {
+        resourceType: "ItemImage", resourceId: image.id,
+        after: {
+          item: item.name, sku: item.sku, source, mime: decoded.mime,
+          bytes: decoded.data.length, onlineVisible, ...idemAfter(args.clientRef, result, args),
+        },
+      });
+      return idemReturn(args.clientRef, result);
+    });
+  },
+});
+
+const setItemOnlineVisibility = define({
+  name: "set_item_online_visibility",
+  title: "Set item Online Shop visibility",
+  description: "Show or hide one item (itemId) or many (itemIds, up to 500) in the Online Shop. All ids must belong to this business or nothing changes. Pass clientRef to make a retry safe.",
+  scope: "write",
+  inputSchema: jObj({
+    itemId: jStr("One item id"),
+    itemIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 500, description: "Many item ids (alternative to itemId)" },
+    onlineVisible: jBool("True = show in the Online Shop, false = hide"),
+    clientRef: jClientRef,
+  }, ["onlineVisible"]),
+  schema: z.strictObject({
+    itemId: idArg.optional(),
+    itemIds: z.array(idArg).min(1).max(500).optional(),
+    onlineVisible: z.boolean(), clientRef: clientRefArg,
+  }).refine((a) => Boolean(a.itemId) !== Boolean(a.itemIds),
+    "Pass exactly one of itemId or itemIds"),
+  run: async (ctx, args) => {
+    await actorId(ctx);
+    const ids = [...new Set(args.itemIds ?? [args.itemId!])];
+    return idempotentTx(ctx, "set_item_online_visibility", args.clientRef, args, async (tx) => {
+      const items = await tx.item.findMany({
+        where: { id: { in: ids }, businessId: ctx.businessId, deletedAt: null },
+        select: { id: true, name: true, sku: true, active: true, onlineVisible: true },
+      });
+      if (items.length !== ids.length) {
+        const found = new Set(items.map((i) => i.id));
+        const missing = ids.filter((id) => !found.has(id));
+        throw new McpToolError(
+          `${missing.length} item id(s) not found in this business (first: ${missing[0]}); nothing was changed`);
+      }
+      const changed = items.filter((i) => i.onlineVisible !== args.onlineVisible);
+      if (changed.length) {
+        await tx.item.updateMany({
+          where: { id: { in: changed.map((i) => i.id) }, businessId: ctx.businessId },
+          data: { onlineVisible: args.onlineVisible },
+        });
+      }
+      const inactiveShown = args.onlineVisible ? items.filter((i) => !i.active).length : 0;
+      const result = {
+        onlineVisible: args.onlineVisible, requested: ids.length,
+        updated: changed.length, alreadySet: ids.length - changed.length,
+        ...(ids.length <= 50
+          ? { items: items.map((i) => ({ id: i.id, name: i.name, sku: i.sku, active: i.active, onlineVisible: args.onlineVisible })) }
+          : {}),
+        ...(inactiveShown
+          ? { warning: `${inactiveShown} item(s) are inactive, so the Online Shop will not show them until active` } : {}),
+      };
+      await idemRecord(tx, ctx, "set_item_online_visibility", args.clientRef, ids[0]);
+      await auditMcp(tx, ctx, "set_item_online_visibility", {
+        resourceType: "Item", resourceId: ids[0],
+        after: {
+          onlineVisible: args.onlineVisible, itemIds: ids, updated: changed.length,
+          ...idemAfter(args.clientRef, result, args),
+        },
+      });
+      return idemReturn(args.clientRef, result);
+    });
+  },
+});
+
+// --- Credit / payable creation (receivable + payable loans) ----------------
+
+const personArg = z.strictObject({
+  name: text(120).min(1), phone: text(40).optional(),
+});
+const jPerson = (what: string) => ({
+  type: "object",
+  properties: { name: jStr(), phone: jStr("Matched to an existing contact with this phone, else saved as a new contact") },
+  required: ["name"], additionalProperties: false,
+  description: `Someone not saved yet (${what}); alternative to the contact id`,
+});
+const jCurrency = {
+  type: "string", enum: [...CURRENCIES],
+  description: "Defaults to the shop currency; a walletId must be in this currency",
+};
+
+/** The contact a credit/payable belongs to: an existing id (branch-checked),
+ *  or a person saved now (found again by phone), as the app routes do. */
+async function resolveDebtContact(
+  tx: Tx, ctx: McpContext,
+  opts: { contactId?: string; person?: { name: string; phone?: string }; type: "DEBTOR" | "CREDITOR"; branchId: string; currency: string; what: string },
+) {
+  if (opts.contactId) {
+    const contact = await requireContact(tx, ctx.businessId, opts.contactId, opts.what);
+    if (!contact.active) throw new McpToolError(`${opts.what} ${contact.name} is inactive`);
+    assertBranchInScope(ctx, contact.branchId, opts.what);
+    return contact;
+  }
+  const person = opts.person!;
+  const phone = person.phone?.trim() || null;
+  const known = phone
+    ? await tx.contact.findFirst({ where: { businessId: ctx.businessId, phone, deletedAt: null } })
+    : null;
+  if (known) {
+    if (!known.active) throw new McpToolError(`${opts.what} ${known.name} is inactive`);
+    assertBranchInScope(ctx, known.branchId, opts.what);
+    return known;
+  }
+  return tx.contact.create({
+    data: {
+      businessId: ctx.businessId, branchId: opts.branchId, name: person.name.trim(),
+      phone, type: opts.type, currency: opts.currency,
+    },
+  });
+}
+
+/** The wallet a loan moves through — only when named (never guessed), and it
+ *  must hold the record's currency so the ledger amount means the same. */
+async function debtWallet(
+  ctx: McpContext, tx: Tx, walletId: string | undefined, branchId: string, currency: string,
+) {
+  if (!walletId) return undefined;
+  const wallet = await pickWallet(ctx, tx, { walletId, branchId });
+  if (wallet.currency !== currency) {
+    throw new McpToolError(`Wallet ${wallet.name} is ${wallet.currency}, but this record is ${currency}`);
+  }
+  return wallet;
+}
+
+const createCredit = define({
+  name: "create_credit",
+  title: "Create credit (receivable)",
+  description: "Record money a customer/person owes the shop (a receivable): a credit sale or opening balance (no walletId, no cash moves), or a cash loan handed out (walletId = wallet the cash left, taken out now). customerId or person{name,phone}. Amount in currency units. Collect later with collect_credit. Pass clientRef to make a retry safe.",
+  scope: "write",
+  inputSchema: jObj({
+    customerId: jStr("Customer/debtor contact id"), person: jPerson("the borrower"),
+    amount: jPosMoney(), branchId: jStr(),
+    walletId: jStr("Cash loan only: wallet the cash was handed out from"),
+    date: jDate("Credit date YYYY-MM-DD, defaults to today"), creditDate: jDate("Alias of date"),
+    dueDate: jDate("Due date YYYY-MM-DD"), currency: jCurrency,
+    reference: jStr(), notes: jStr(), note: jStr("Alias of notes"), clientRef: jClientRef,
+  }, ["amount"]),
+  schema: z.strictObject({
+    customerId: idArg.optional(), person: personArg.optional(),
+    amount: posMoney, branchId: idArg.optional(), walletId: idArg.optional(),
+    date: dateArg.optional(), creditDate: dateArg.optional(), dueDate: dateArg.optional(),
+    currency: z.enum(CURRENCIES).optional(),
+    reference: text(200).optional(), notes: text(1000).optional(), note: text(1000).optional(),
+    clientRef: clientRefArg,
+  }).refine((a) => Boolean(a.customerId) !== Boolean(a.person),
+    "Pass exactly one of customerId or person")
+    .refine((a) => !a.dueDate || a.dueDate >= (a.date ?? a.creditDate ?? todayBusinessDate()),
+      "dueDate cannot be before the credit date"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const branchId = await requireBranchId(ctx, args.branchId);
+    const date = args.date ?? args.creditDate ?? todayBusinessDate();
+    return idempotentTx(ctx, "create_credit", args.clientRef, args, async (tx) => {
+      const currency = args.currency ?? await businessCurrency(ctx.businessId, tx);
+      const customer = await resolveDebtContact(tx, ctx, {
+        contactId: args.customerId, person: args.person, type: "DEBTOR",
+        branchId, currency, what: "Customer",
+      });
+      const wallet = await debtWallet(ctx, tx, args.walletId, branchId, currency);
+      const rec = await createReceivable(tx, {
+        businessId: ctx.businessId, branchId, userId, customerId: customer.id,
+        amount: minor(args.amount), currency, creditDate: date, dueDate: args.dueDate,
+        reference: args.reference?.trim() || undefined,
+        notes: (args.notes ?? args.note)?.trim() || undefined,
+        walletId: wallet?.id,
+      });
+      const result = {
+        id: rec.id, txnNo: rec.txnNo, branchId, customerId: customer.id, customer: customer.name,
+        amount: out(rec.originalAmount), remainingAmount: out(rec.remainingAmount),
+        currency: rec.currency, creditDate: rec.creditDate, dueDate: rec.dueDate,
+        status: rec.status, walletId: wallet?.id ?? null,
+        kind: wallet ? "cash_loan" : "credit_record",
+      };
+      await idemRecord(tx, ctx, "create_credit", args.clientRef, rec.id);
+      await auditMcp(tx, ctx, "create_credit", {
+        branchId, resourceType: "Receivable", resourceId: rec.id,
+        after: {
+          txnNo: rec.txnNo, customer: customer.name, amount: args.amount, currency,
+          wallet: wallet?.name ?? null, dueDate: args.dueDate ?? null,
+          ...idemAfter(args.clientRef, result, args),
+        },
+      });
+      return idemReturn(args.clientRef, result);
+    });
+  },
+});
+
+const createPayableTool = define({
+  name: "create_payable",
+  title: "Create payable (debt / loan owed by the shop)",
+  description: "Record money the shop owes a supplier/lender (a payable/debt): supplier credit or an opening balance (no walletId, no cash moves), or a cash loan received (walletId = wallet the borrowed cash went into, added now). supplierId or person{name,phone}. Amount in currency units. Repay later with pay_supplier. Pass clientRef to make a retry safe.",
+  scope: "write",
+  inputSchema: jObj({
+    supplierId: jStr("Supplier/creditor contact id"), person: jPerson("the lender"),
+    amount: jPosMoney(), branchId: jStr(),
+    walletId: jStr("Cash loan only: wallet the borrowed cash was received into"),
+    date: jDate("Payable date YYYY-MM-DD, defaults to today"), payableDate: jDate("Alias of date"),
+    dueDate: jDate("Due date YYYY-MM-DD"), currency: jCurrency,
+    category: jStr(), reference: jStr(), notes: jStr(), note: jStr("Alias of notes"),
+    clientRef: jClientRef,
+  }, ["amount"]),
+  schema: z.strictObject({
+    supplierId: idArg.optional(), person: personArg.optional(),
+    amount: posMoney, branchId: idArg.optional(), walletId: idArg.optional(),
+    date: dateArg.optional(), payableDate: dateArg.optional(), dueDate: dateArg.optional(),
+    currency: z.enum(CURRENCIES).optional(), category: text(120).optional(),
+    reference: text(200).optional(), notes: text(1000).optional(), note: text(1000).optional(),
+    clientRef: clientRefArg,
+  }).refine((a) => Boolean(a.supplierId) !== Boolean(a.person),
+    "Pass exactly one of supplierId or person")
+    .refine((a) => !a.dueDate || a.dueDate >= (a.date ?? a.payableDate ?? todayBusinessDate()),
+      "dueDate cannot be before the payable date"),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    const branchId = await requireBranchId(ctx, args.branchId);
+    const date = args.date ?? args.payableDate ?? todayBusinessDate();
+    return idempotentTx(ctx, "create_payable", args.clientRef, args, async (tx) => {
+      const currency = args.currency ?? await businessCurrency(ctx.businessId, tx);
+      const supplier = await resolveDebtContact(tx, ctx, {
+        contactId: args.supplierId, person: args.person, type: "CREDITOR",
+        branchId, currency, what: "Supplier",
+      });
+      const wallet = await debtWallet(ctx, tx, args.walletId, branchId, currency);
+      const pay = await createPayable(tx, {
+        businessId: ctx.businessId, branchId, userId, supplierId: supplier.id,
+        amount: minor(args.amount), currency, payableDate: date, dueDate: args.dueDate,
+        category: args.category?.trim() || undefined,
+        reference: args.reference?.trim() || undefined,
+        notes: (args.notes ?? args.note)?.trim() || undefined,
+        walletId: wallet?.id,
+      });
+      const result = {
+        id: pay.id, txnNo: pay.txnNo, branchId, supplierId: supplier.id, supplier: supplier.name,
+        amount: out(pay.originalAmount), remainingAmount: out(pay.remainingAmount),
+        currency: pay.currency, payableDate: pay.payableDate, dueDate: pay.dueDate,
+        status: pay.status, walletId: wallet?.id ?? null,
+        kind: wallet ? "cash_loan" : "payable_record",
+      };
+      await idemRecord(tx, ctx, "create_payable", args.clientRef, pay.id);
+      await auditMcp(tx, ctx, "create_payable", {
+        branchId, resourceType: "Payable", resourceId: pay.id,
+        after: {
+          txnNo: pay.txnNo, supplier: supplier.name, amount: args.amount, currency,
+          wallet: wallet?.name ?? null, dueDate: args.dueDate ?? null,
           ...idemAfter(args.clientRef, result, args),
         },
       });
@@ -1796,7 +2130,7 @@ const paySupplier = define({
         payables = [pay];
       } else {
         const supplier = await requireContact(tx, ctx.businessId, args.supplierId!, "Supplier");
-        if (supplier.type !== "SUPPLIER") throw new McpToolError("supplierId is not a supplier contact");
+        if (supplier.type !== "SUPPLIER" && supplier.type !== "CREDITOR") throw new McpToolError("supplierId is not a supplier or creditor contact");
         supplierName = supplier.name;
         const branchId = args.branchId ? await requireBranchId(ctx, args.branchId, tx) : undefined;
         payables = await tx.payable.findMany({
@@ -2712,7 +3046,8 @@ const exportReportCsv = define({
 
 export const writeTools: McpToolDef[] = [
   // write
-  createItem, updateItem, adjustStock,
+  createItem, updateItem, uploadItemImage, setItemOnlineVisibility, adjustStock,
+  createCredit, createPayableTool,
   contactCreateTool("create_customer", "CUSTOMER"), contactUpdateTool("update_customer", "Customer"),
   contactCreateTool("create_supplier", "SUPPLIER"), contactUpdateTool("update_supplier", "Supplier"),
   incomeExpenseTool("record_expense", "EXPENSE"), incomeExpenseTool("record_income", "INCOME"),

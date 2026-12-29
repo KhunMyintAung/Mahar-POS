@@ -78,6 +78,76 @@ export async function createReceivable(
   return rec;
 }
 
+/** Record a new payable — money the business now owes a supplier or lender.
+ *
+ *  Two shapes, mirroring createReceivable:
+ *   - Supplier credit / an opening balance: omit walletId, no cash moved.
+ *   - A cash loan: pass walletId and the borrowed amount is posted INTO that
+ *     wallet immediately, so the balance matches the money received. Repaying
+ *     it later goes through payPayable, which only files an expense when the
+ *     payable came from a stock purchase, so a loan repayment is not expensed. */
+export async function createPayable(
+  tx: Tx,
+  opts: {
+    businessId: string;
+    branchId: string;
+    userId: string;
+    supplierId: string;
+    amount: bigint;
+    currency: string;
+    payableDate: string;
+    dueDate?: string;
+    category?: string;
+    reference?: string;
+    notes?: string;
+    /** Wallet the borrowed cash was received into. Omit for supplier credit. */
+    walletId?: string;
+  }
+) {
+  if (opts.amount <= 0n) throw new ApiError(422, "Amount must be greater than zero");
+  const supplier = await tx.contact.findUnique({ where: { id: opts.supplierId } });
+  if (!supplier || supplier.businessId !== opts.businessId || supplier.deletedAt)
+    throw new ApiError(404, "Supplier not found");
+
+  const txnNo = await nextNumber(tx, opts.businessId, "PAYABLE");
+  const pay = await tx.payable.create({
+    data: {
+      txnNo,
+      businessId: opts.businessId,
+      branchId: opts.branchId,
+      supplierId: opts.supplierId,
+      originalAmount: opts.amount,
+      remainingAmount: opts.amount,
+      currency: opts.currency,
+      payableDate: opts.payableDate,
+      dueDate: opts.dueDate,
+      category: opts.category,
+      reference: opts.reference,
+      notes: opts.notes,
+      createdById: opts.userId,
+    },
+  });
+  if (opts.walletId) {
+    await postLedger(tx, {
+      businessId: opts.businessId,
+      walletId: opts.walletId,
+      direction: "DEBIT",
+      amount: opts.amount,
+      refType: "PAYABLE_BORROW",
+      refId: pay.id,
+      description: `Cash borrowed for ${txnNo} (${supplier.name})`,
+      createdById: opts.userId,
+    });
+  }
+
+  await audit(tx, {
+    businessId: opts.businessId, userId: opts.userId, branchId: opts.branchId,
+    action: "CREATE", module: "payable", resourceType: "Payable", resourceId: pay.id,
+    after: { txnNo, supplier: supplier.name, amount: opts.amount, walletId: opts.walletId ?? null },
+  });
+  return pay;
+}
+
 export async function collectReceivable(
   tx: Tx,
   opts: { receivableId: string; amount: bigint; walletId: string; date: string; notes?: string; userId: string; businessId: string }

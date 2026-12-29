@@ -242,7 +242,9 @@ object schema. In categories, the server offers:
   - `list_stock_transfers` — branch-to-branch transfers with lines and value.
   - `list_trade_ins` — second-hand phones bought in, with each unit's IMEI
     and QC state.
-- **Write (18)** — `create_item`, `update_item`, `adjust_stock`,
+- **Write (22)** — `create_item`, `update_item`, `upload_item_image`,
+  `set_item_online_visibility`, `create_credit`, `create_payable`,
+  `adjust_stock`,
   `create_customer`, `update_customer`, `create_supplier`, `update_supplier`,
   `record_expense`,
   `record_income`, `create_repair`, `update_repair_status`,
@@ -259,6 +261,24 @@ object schema. In categories, the server offers:
     payables first.
   - `pay_repair` — collect a repair payment without delivering the job
     (full balance by default, or a part payment).
+  - `upload_item_image` — add an Online Shop photo to an item: exactly one of
+    `dataUrl`, `imageBase64` (+ optional `mimeType`), or `imageUrl` (public
+    http/https only; private/local hosts and non-default ports are refused,
+    redirects re-checked). JPEG/PNG/WebP, at most 400 KB, max 4 per item;
+    the bytes must really be the declared format. `onlineVisible: true`
+    publishes the item in the same call. `set_item_online_visibility`
+    (`itemId` or `itemIds` up to 500) shows/hides items in bulk, and
+    `update_item`/`create_item` also take `onlineVisible`. `list_items`
+    filters with `online_visible` and items carry `onlineVisible`,
+    `imageCount` and `images` urls.
+  - `create_credit` / `create_payable` — record a new receivable/payable:
+    `customerId`/`supplierId` or `person: {name, phone}` (saved as a
+    DEBTOR/CREDITOR, matched by phone), `amount`, optional `branchId`,
+    `date`, `dueDate`, `currency`, `reference`, `notes`. Without `walletId`
+    it is a record only (credit sale, supplier credit, opening balance);
+    with `walletId` it is a cash loan — money leaves that wallet
+    (`create_credit`) or enters it (`create_payable`) immediately. Collect
+    with `collect_credit`, repay with `pay_supplier`.
 - **Sale (3)** — `create_sale` (idempotency `clientRef` required),
   `cancel_sale` (destructive), `collect_credit`.
   - **Tax (အခွန်):** `create_sale` takes optional `apply_tax` — omit it to

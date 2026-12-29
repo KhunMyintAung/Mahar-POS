@@ -459,6 +459,8 @@ const itemSelect = {
   costPrice: true, sellingPrice: true, currency: true, minStock: true,
   active: true, trackStock: true, trackSerial: true, condition: true,
   fitsModel: true, batteryHealth: true, expiresAt: true, description: true,
+  onlineVisible: true,
+  images: { select: { id: true }, orderBy: [{ sort: "asc" as const }, { createdAt: "asc" as const }] },
   category: { select: { id: true, name: true } },
   unit: { select: { id: true, name: true } },
 } as const;
@@ -469,7 +471,8 @@ type ItemRow = {
   sellingPrice: bigint; currency: string; minStock: number; active: boolean;
   trackStock: boolean; trackSerial: boolean; condition: string | null;
   fitsModel: string | null; batteryHealth: number | null; expiresAt: Date | null;
-  description: string | null;
+  description: string | null; onlineVisible: boolean;
+  images: { id: string }[];
   category: { id: string; name: string } | null;
   unit: { id: string; name: string } | null;
   stockLevels: { branchId: string; quantity: number }[];
@@ -500,6 +503,9 @@ function itemOut(it: ItemRow, names: Map<string, string>) {
     batteryHealth: it.batteryHealth,
     expiresAt: it.expiresAt ? it.expiresAt.toISOString().slice(0, 10) : null,
     description: it.description,
+    onlineVisible: it.onlineVisible,
+    imageCount: it.images.length,
+    images: it.images.map((im) => ({ id: im.id, url: `/api/public/item-image/${im.id}` })),
     totalStock,
     lowStock: it.trackStock && it.minStock > 0 && totalStock < it.minStock,
     stockByBranch: it.stockLevels.map((l) => ({
@@ -514,12 +520,13 @@ const listItems = tool({
   name: "list_items",
   title: "List items",
   description:
-    "Search the item catalogue by name, SKU, barcode, model or fitted-model tag. Optionally filter by category (id or exact name, including its sub-categories), branch stock, or low stock only. Paginated with limit/offset (nextOffset/hasMore in the result). Prices in currency units; totalStock is summed over the branches in scope.",
+    "Search the item catalogue by name, SKU, barcode, model or fitted-model tag. Optionally filter by category (id or exact name, including its sub-categories), branch stock, low stock only, or Online Shop visibility (online_visible). Each item carries onlineVisible, imageCount and image urls. Paginated with limit/offset (nextOffset/hasMore in the result). Prices in currency units; totalStock is summed over the branches in scope.",
   inputSchema: jObj({
     search: jStr("Text to match against name, SKU, barcode, model and tags"),
     category: jStr("Category id or exact category name; sub-categories are included"),
     branchId: jBranch,
     low_stock_only: jBool("Only items whose stock in scope is below their minimum"),
+    online_visible: jBool("True = only items shown in the Online Shop; false = only hidden items"),
     ...jInactive("items"),
     limit: jLimit,
     offset: jOffset,
@@ -530,6 +537,7 @@ const listItems = tool({
     category: z.string().trim().min(1).max(200).optional(),
     branchId: branchArg,
     low_stock_only: z.boolean().default(false),
+    online_visible: z.boolean().optional(),
     ...inactiveArg,
     limit: limitArg,
     offset: offsetArg,
@@ -556,6 +564,7 @@ const listItems = tool({
       businessId: ctx.businessId,
       deletedAt: null,
       ...(wantsInactive(args) ? {} : { active: true }),
+      ...(args.online_visible !== undefined ? { onlineVisible: args.online_visible } : {}),
       ...(and.length ? { AND: and } : {}),
     };
     const query = {
@@ -594,7 +603,7 @@ const getItem = tool({
   name: "get_item",
   title: "Get item",
   description:
-    "One item by id, SKU or barcode (including extra barcodes), with per-branch stock and in-stock serials/IMEIs for serial-tracked items.",
+    "One item by id, SKU or barcode (including extra barcodes), with per-branch stock, Online Shop visibility and photos (onlineVisible, imageCount, images), and in-stock serials/IMEIs for serial-tracked items.",
   inputSchema: jObj(
     { id: jStr("Item id"), code: jStr("SKU or barcode") },
   ),
