@@ -3,11 +3,12 @@ import { isNewYearSeason } from "@/lib/newYear";
 import maharMark from "../../public/mahar-mark.png";
 
 export const MAHAR_LOGO_SRC = "/mahar-pos-logo.png";
-/** Icon-only mark (green/orange, no wordmark) — fills a square box without cropping,
- *  so it stays clearly visible on white cards and in dark mode alike. Import it
- *  statically (the file also lives at public/mahar-mark.png) so Next emits it with
- *  the hashed static assets; a deployment that misses the public copy can no longer
- *  leave the login logo as a broken image. */
+/** Icon-only mark (green/orange, no wordmark) — the real transparent PNG file
+ *  (public/mahar-mark.png), imported statically so Next emits it with the hashed
+ *  static assets; a deployment that misses the public copy can no longer leave
+ *  the login/create logo as a broken image. Rendered with no background box of
+ *  its own, so the PNG's transparency shows instead of a white square; a caller
+ *  that wants a tile passes its own bg class. */
 
 /** Party hat drawn over the logo's top-right corner during the New Year theme. */
 function PartyHat({ size }: { size: number }) {
@@ -36,7 +37,7 @@ export function MaharLogo({ size, className, alt = "Mahar POS", festive = true }
       className={`relative inline-flex aspect-square shrink-0 items-center justify-center overflow-visible leading-none ${className ?? ""}`}
       style={{ width: size, height: size, minWidth: size, minHeight: size, maxWidth: size, maxHeight: size }}
     >
-      <span className="absolute inset-0 aspect-square overflow-hidden rounded-[inherit] bg-white ring-1 ring-black/5 dark:ring-white/10">
+      <span className="absolute inset-0 aspect-square overflow-hidden rounded-[inherit]">
         <Image
           src={maharMark}
           alt={alt}

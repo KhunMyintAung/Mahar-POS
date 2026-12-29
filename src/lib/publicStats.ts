@@ -25,29 +25,25 @@ const TYPE_LABEL: Record<string, string> = {
 interface ShopRow {
   id: string; slug: string; name: string; logo: string; location: string; country: string; businessType: string;
   description: string; verified: boolean; status: "active"; createdAt: Date;
-  /** Paid-plan badge: a bought period on record, not the free trial. */
+  /** Paid-plan badge: a real approved payment on record — not the free trial,
+   *  and not an operator/admin extension (granted time is not a purchase). */
   paid: boolean; planTier: "PRO" | "FULL";
 }
 
 /** Every shop with at least one account switched on, newest first. */
 async function activeShops(): Promise<ShopRow[]> {
   return cached("shops", async () => {
-    const [businesses, users, modules, items, sales, payments, extensions] = await Promise.all([
+    const [businesses, users, modules, items, sales, payments] = await Promise.all([
       prisma.business.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true, address: true, logoUrl: true, currency: true, timezone: true, createdAt: true, proUntil: true, proTier: true } }),
       prisma.user.findMany({ where: { deletedAt: null }, select: { businessId: true, active: true, email: true } }),
       prisma.systemSetting.findMany({ where: { key: "modules" }, select: { businessId: true, value: true } }),
       prisma.item.groupBy({ by: ["businessId"], where: { deletedAt: null }, _count: true }),
       prisma.sale.groupBy({ by: ["businessId"], where: { deletedAt: null, status: "COMPLETED" }, _count: true }),
       prisma.proPayment.groupBy({ by: ["businessId"], where: { status: "APPROVED" }, _count: true }),
-      prisma.auditLog.findMany({ where: { module: "admin", resourceType: "Business" }, select: { businessId: true, after: true } }),
     ]);
-    const paidRecord = new Set(payments.map((r) => r.businessId));
-    for (const row of extensions) {
-      try {
-        const after = JSON.parse(row.after ?? "{}") as { proMonths?: unknown; proDays?: unknown };
-        if ((typeof after.proMonths === "number" ? after.proMonths : 0) + (typeof after.proDays === "number" ? after.proDays : 0) > 0) paidRecord.add(row.businessId);
-      } catch { /* not an extension row */ }
-    }
+    // Only a real approved payment counts as paid. An admin extension audit row
+    // must not badge a shop (e.g. One Mobile showed Basic Plan without paying).
+    const approvedPaymentShops = new Set(payments.map((r) => r.businessId));
     const admins = new Set(adminUsers());
     const kind = new Map(modules.map((m) => {
       try { return [m.businessId, parseModuleAccess(JSON.parse(m.value)).category] as const; } catch { return [m.businessId, "CUSTOM"] as const; }
@@ -70,7 +66,7 @@ async function activeShops(): Promise<ShopRow[]> {
         verified: users.some((u) => u.businessId === b.id && u.email && admins.has(u.email.toLowerCase())),
         status: "active" as const,
         createdAt: b.createdAt,
-        paid: isPaidPlan(planOf(b.proUntil), paidRecord.has(b.id)),
+        paid: isPaidPlan(planOf(b.proUntil), approvedPaymentShops.has(b.id)),
         planTier: tierOf(b.proTier),
       }));
   });

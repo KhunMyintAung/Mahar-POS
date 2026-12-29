@@ -102,11 +102,12 @@ export function isPro(proUntil: Date | string | null | undefined, now: Date = ne
   return planOf(proUntil, now) === "PRO";
 }
 
-/** A paid plan (the profile badge): currently on Basic/Fully Access AND a bought period
- *  is on record — an approved payment or an operator extension. The free trial alone
- *  (proUntil in the future, nothing bought) and Free/expired get no badge. */
-export function isPaidPlan(plan: Plan, hasPaidRecord: boolean): boolean {
-  return plan === "PRO" && hasPaidRecord;
+/** A paid plan (the profile badge): currently on Basic/Fully Access AND a real
+ *  approved payment is on record. The free trial alone (proUntil in the future,
+ *  nothing bought), an operator/admin extension, and Free/expired get no badge —
+ *  an extension is granted time, not a purchase. */
+export function isPaidPlan(plan: Plan, hasApprovedPayment: boolean): boolean {
+  return plan === "PRO" && hasApprovedPayment;
 }
 
 /** Whole days of Basic Plan left (0 when expired or never set); for the "expires in N days" notice. */

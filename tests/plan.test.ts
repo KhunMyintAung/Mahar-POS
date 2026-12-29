@@ -20,9 +20,9 @@ describe("freemium plan", () => {
     expect(planOf("2026-11-01T00:00:00Z", now)).toBe("FREE");
   });
 
-  it("badges only a paid plan: on a plan with a bought record, never trial or Free", () => {
-    expect(isPaidPlan("PRO", true)).toBe(true);
-    expect(isPaidPlan("PRO", false)).toBe(false); // free trial
+  it("badges only a paid plan: on a plan with an approved payment, never trial, admin extension or Free", () => {
+    expect(isPaidPlan("PRO", true)).toBe(true); // approved payment on record
+    expect(isPaidPlan("PRO", false)).toBe(false); // free trial, or admin-extended with no payment
     expect(isPaidPlan("FREE", true)).toBe(false); // expired
     expect(isPaidPlan("FREE", false)).toBe(false);
   });

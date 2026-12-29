@@ -58,24 +58,15 @@ export const GET = withAuth(null, async ({ req, user }) => {
   // Freemium: Pro while proUntil is in the future (a paid period or the free trial). On Free,
   // the Pro-only features are turned off so the app hides them.
   const planName = planOf(business?.proUntil);
-  // Paid badge: a bought period on record (approved payment or operator extension),
-  // not the free trial. Only checked while on a plan; Free never carries the badge.
+  // Paid badge: only a real approved payment counts — not the free trial, and
+  // not an operator/admin extension (granted time is not a purchase). Only
+  // checked while on a plan; Free never carries the badge.
   let paid = false;
   if (planName === "PRO") {
-    const [approvedPayments, extensionRows] = await Promise.all([
-      prisma.proPayment.count({ where: { businessId: user.businessId, status: "APPROVED" } }),
-      prisma.auditLog.findMany({
-        where: { businessId: user.businessId, module: "admin", resourceType: "Business", resourceId: user.businessId },
-        orderBy: { createdAt: "desc" }, take: 50, select: { after: true },
-      }),
-    ]);
-    const extended = extensionRows.some((row: { after: string | null }) => {
-      try {
-        const after = JSON.parse(row.after ?? "{}") as { proMonths?: unknown; proDays?: unknown };
-        return (typeof after.proMonths === "number" ? after.proMonths : 0) + (typeof after.proDays === "number" ? after.proDays : 0) > 0;
-      } catch { return false; }
+    const approvedPayments = await prisma.proPayment.count({
+      where: { businessId: user.businessId, status: "APPROVED" },
     });
-    paid = isPaidPlan(planName, approvedPayments > 0 || extended);
+    paid = isPaidPlan(planName, approvedPayments > 0);
   }
   const plan = {
     plan: planName,
