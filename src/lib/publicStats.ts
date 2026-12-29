@@ -25,8 +25,9 @@ const TYPE_LABEL: Record<string, string> = {
 interface ShopRow {
   id: string; slug: string; name: string; logo: string; location: string; country: string; businessType: string;
   description: string; verified: boolean; status: "active"; createdAt: Date;
-  /** Paid-plan badge: a real approved payment on record — not the free trial,
-   *  and not an operator/admin extension (granted time is not a purchase). */
+  /** Paid-plan badge: the shop bought its plan (approved payment, or the operator's
+   *  paidBadge mark for a direct KPay purchase) — not the free trial, and not a
+   *  free/granted admin extension. */
   paid: boolean; planTier: "PRO" | "FULL";
 }
 
@@ -34,16 +35,19 @@ interface ShopRow {
 async function activeShops(): Promise<ShopRow[]> {
   return cached("shops", async () => {
     const [businesses, users, modules, items, sales, payments] = await Promise.all([
-      prisma.business.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true, address: true, logoUrl: true, currency: true, timezone: true, createdAt: true, proUntil: true, proTier: true } }),
+      prisma.business.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, city: true, address: true, logoUrl: true, currency: true, timezone: true, createdAt: true, proUntil: true, proTier: true, paidBadge: true } }),
       prisma.user.findMany({ where: { deletedAt: null }, select: { businessId: true, active: true, email: true } }),
       prisma.systemSetting.findMany({ where: { key: "modules" }, select: { businessId: true, value: true } }),
       prisma.item.groupBy({ by: ["businessId"], where: { deletedAt: null }, _count: true }),
       prisma.sale.groupBy({ by: ["businessId"], where: { deletedAt: null, status: "COMPLETED" }, _count: true }),
       prisma.proPayment.groupBy({ by: ["businessId"], where: { status: "APPROVED" }, _count: true }),
     ]);
-    // Only a real approved payment counts as paid. An admin extension audit row
-    // must not badge a shop (e.g. One Mobile showed Basic Plan without paying).
-    const approvedPaymentShops = new Set(payments.map((r) => r.businessId));
+    // Only a bought plan counts as paid: an approved payment, or the operator's
+    // paidBadge mark. A plain admin extension audit row must not badge a shop
+    // (e.g. One Mobile showed Basic Plan without paying), while shops that paid
+    // direct (KPay) and were extended by hand keep their badge via the mark.
+    const boughtShops = new Set(payments.map((r) => r.businessId));
+    for (const b of businesses) if (b.paidBadge) boughtShops.add(b.id);
     const admins = new Set(adminUsers());
     const kind = new Map(modules.map((m) => {
       try { return [m.businessId, parseModuleAccess(JSON.parse(m.value)).category] as const; } catch { return [m.businessId, "CUSTOM"] as const; }
@@ -66,7 +70,7 @@ async function activeShops(): Promise<ShopRow[]> {
         verified: users.some((u) => u.businessId === b.id && u.email && admins.has(u.email.toLowerCase())),
         status: "active" as const,
         createdAt: b.createdAt,
-        paid: isPaidPlan(planOf(b.proUntil), approvedPaymentShops.has(b.id)),
+        paid: isPaidPlan(planOf(b.proUntil), boughtShops.has(b.id)),
         planTier: tierOf(b.proTier),
       }));
   });

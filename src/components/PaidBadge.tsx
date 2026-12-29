@@ -4,8 +4,8 @@ import { BadgeCheck } from "lucide-react";
 import { cn } from "./ui";
 
 /** The paid-plan profile badge: a gold check beside the shop/username, shown only for a
- *  shop on a paid plan (plan.paid — a real approved payment, not the free trial,
- *  not an admin extension, and not Free).
+ *  shop that bought its plan (plan.paid — approved payment or the operator's paid
+ *  mark; not the free trial, not a free extension, and not Free).
  *  `iconOnly` is the compact sidebar form next to the small @username. */
 export function PaidBadge({ plan, iconOnly = false, className }: {
   plan?: { paid?: boolean; tier?: "PRO" | "FULL" } | null;

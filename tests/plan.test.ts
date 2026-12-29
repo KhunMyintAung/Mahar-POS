@@ -20,9 +20,9 @@ describe("freemium plan", () => {
     expect(planOf("2026-11-01T00:00:00Z", now)).toBe("FREE");
   });
 
-  it("badges only a paid plan: on a plan with an approved payment, never trial, admin extension or Free", () => {
-    expect(isPaidPlan("PRO", true)).toBe(true); // approved payment on record
-    expect(isPaidPlan("PRO", false)).toBe(false); // free trial, or admin-extended with no payment
+  it("badges only a bought plan: approved payment or operator paid mark, never trial, free extension or Free", () => {
+    expect(isPaidPlan("PRO", true)).toBe(true); // approved payment, or paidBadge mark (direct KPay purchase)
+    expect(isPaidPlan("PRO", false)).toBe(false); // free trial, or free/granted extension with no paid mark
     expect(isPaidPlan("FREE", true)).toBe(false); // expired
     expect(isPaidPlan("FREE", false)).toBe(false);
   });

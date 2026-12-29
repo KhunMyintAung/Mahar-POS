@@ -49,6 +49,11 @@ model Business {
   proRemindedOn DateTime?
   /// The paid level — PRO or FULL (Fully Access). Null reads as PRO (a trial or an older shop).
   proTier   String?
+  /// The operator has confirmed this shop bought its plan (paid outside the slip flow,
+  /// e.g. KPay direct, then extended from the admin portal). Only bought shops carry the
+  /// paid badge; a trial or a free/granted extension never sets this. An approved
+  /// ProPayment also badges the shop even when this is false.
+  paidBadge Boolean  @default(false)
 
   branches Branch[]
   users    User[]

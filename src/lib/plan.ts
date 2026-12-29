@@ -102,12 +102,13 @@ export function isPro(proUntil: Date | string | null | undefined, now: Date = ne
   return planOf(proUntil, now) === "PRO";
 }
 
-/** A paid plan (the profile badge): currently on Basic/Fully Access AND a real
- *  approved payment is on record. The free trial alone (proUntil in the future,
- *  nothing bought), an operator/admin extension, and Free/expired get no badge —
- *  an extension is granted time, not a purchase. */
-export function isPaidPlan(plan: Plan, hasApprovedPayment: boolean): boolean {
-  return plan === "PRO" && hasApprovedPayment;
+/** A paid plan (the profile badge): currently on Basic/Fully Access AND a
+ *  bought record is on file: an approved payment, or the operator's paidBadge mark
+ *  for a shop that paid outside the slip flow (KPay direct) and was extended from
+ *  the admin portal. The free trial alone (proUntil in the future, nothing bought),
+ *  a free/granted admin extension with no paid mark, and Free/expired get no badge. */
+export function isPaidPlan(plan: Plan, hasBoughtRecord: boolean): boolean {
+  return plan === "PRO" && hasBoughtRecord;
 }
 
 /** Whole days of Basic Plan left (0 when expired or never set); for the "expires in N days" notice. */

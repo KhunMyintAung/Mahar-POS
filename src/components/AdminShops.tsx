@@ -12,7 +12,7 @@ interface Shop {
   id: string; name: string; phone: string | null; city: string | null; address: string | null; country: string; createdAt: string;
   owner: { name: string; email: string | null; username: string } | null;
   users: number; locked: boolean; lastLoginAt: string | null; sales: number; repairs: number;
-  plan: "FREE" | "PRO"; tier: "PRO" | "FULL"; proUntil: string | null; proDaysLeft: number;
+  plan: "FREE" | "PRO"; tier: "PRO" | "FULL"; proUntil: string | null; proDaysLeft: number; paidBadge: boolean;
 }
 
 /** Every shop on the service, for the admin: who owns it, how much it is used, and a
@@ -25,6 +25,7 @@ export function AdminShops() {
   const [extendShop, setExtendShop] = useState<Shop | null>(null);
   const [extendMonths, setExtendMonths] = useState("1");
   const [extendDays, setExtendDays] = useState("0");
+  const [extendPaid, setExtendPaid] = useState(true);
   const [cancelConfirm, setCancelConfirm] = useState<Shop | null>(null);
   const [busy, setBusy] = useState(false);
   const [planFilter, setPlanFilter] = useState<"all" | "PRO" | "FREE" | "locked">("all");
@@ -58,17 +59,35 @@ export function AdminShops() {
     }
   }
 
-  async function extend(shop: Shop, proMonths: number, proDays = 0) {
+  async function extend(shop: Shop, proMonths: number, proDays = 0, paidBadge?: boolean) {
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/shops/${shop.id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proMonths, proDays }),
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(paidBadge === undefined ? { proMonths, proDays } : { proMonths, proDays, paidBadge }),
       });
       const body = await res.json();
       if (!res.ok || !body.ok) throw new Error(body.error || "Failed");
       setShops(await load());
       setExtendShop(null);
       setCancelConfirm(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Flip only the paid badge mark (bought vs granted), plan dates untouched.
+  async function toggleBadge(shop: Shop) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/shops/${shop.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paidBadge: !shop.paidBadge }),
+      });
+      const body = await res.json();
+      if (!res.ok || !body.ok) throw new Error(body.error || "Failed");
+      setShops(await load());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -88,7 +107,10 @@ export function AdminShops() {
     (!needle || [s.name, s.owner?.email, s.owner?.username, s.owner?.name, s.phone, s.city, s.address, s.country].some((v) => v?.toLowerCase().includes(needle))));
   const paging = pageSlice(shown, page, 20);
   const planPill = (s: Shop) => (
-    <AdminPill tone={s.plan === "PRO" ? "brand" : "gray"}>{s.plan === "PRO" && s.tier === "FULL" ? "FULL" : s.plan}{s.plan === "PRO" ? ` · ${s.proDaysLeft} ရက်` : ""}</AdminPill>
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <AdminPill tone={s.plan === "PRO" ? "brand" : "gray"}>{s.plan === "PRO" && s.tier === "FULL" ? "FULL" : s.plan}{s.plan === "PRO" ? ` · ${s.proDaysLeft} ရက်` : ""}</AdminPill>
+      {s.plan === "PRO" && s.paidBadge && <AdminPill tone="brand">Paid badge</AdminPill>}
+    </span>
   );
   const shopActions = (s: Shop) => (
     <ActionsMenu
@@ -96,13 +118,15 @@ export function AdminShops() {
       label="လုပ်ဆောင်ချက်"
       options={[
         { value: "extend", label: "Plan တိုးမည် (လ + ရက်)", disabled: busy },
+        { value: "badge", label: s.paidBadge ? "Paid badge ဖျောက်မည်" : "Paid badge ပြမည် (ဝယ်သုံး)", disabled: busy },
         { value: "cancel", label: "Plan ရပ်မည်", danger: true, disabled: busy, hidden: s.plan !== "PRO" },
         s.locked
           ? { value: "unlock", label: "ဆိုင် ပြန်ဖွင့်မည်", disabled: busy }
           : { value: "lock", label: "ဆိုင် ပိတ်မည်", danger: true, disabled: busy },
       ]}
       onPick={(value) => {
-        if (value === "extend") { setExtendShop(s); setExtendMonths("1"); setExtendDays("0"); }
+        if (value === "extend") { setExtendShop(s); setExtendMonths("1"); setExtendDays("0"); setExtendPaid(s.paidBadge); }
+        else if (value === "badge") void toggleBadge(s);
         else if (value === "cancel") setCancelConfirm(s);
         else setConfirm(s);
       }}
@@ -191,7 +215,7 @@ export function AdminShops() {
         footer={<>
           <Button variant="secondary" onClick={() => setExtendShop(null)}>မလုပ်ပါ</Button>
           <Button disabled={busy || !extendValid}
-            onClick={() => extendShop && extend(extendShop, extendMonthsN, extendDaysN)}>တိုးမည်</Button>
+            onClick={() => extendShop && extend(extendShop, extendMonthsN, extendDaysN, extendPaid)}>တိုးမည်</Button>
         </>}>
         {extendShop && (
           <div className="space-y-3">
@@ -225,6 +249,12 @@ export function AdminShops() {
             ) : (
               <p className="text-sm text-red-600 dark:text-red-400">လ သို့မဟုတ် ရက် အနည်းဆုံး တစ်ခု ထည့်ပါ။</p>
             )}
+            <div className="space-y-1.5">
+              <Segmented value={extendPaid ? "paid" : "free"} ariaLabel="Paid badge"
+                options={[{ value: "paid", label: "ဝယ်သုံးသည် — badge ပြမည်" }, { value: "free", label: "အခမဲ့ တိုးပေးသည် — badge မပြပါ" }]}
+                onChange={(v) => setExtendPaid(v === "paid")} />
+              <p className="text-xs text-gray-500 dark:text-zinc-400">ဝယ်သုံးဆိုင်ပဲ paid badge ပေါ်ပါမည်။ Trial နဲ့ အခမဲ့ တိုးပေးထားတာဆို badge မပေါ်ပါ။</p>
+            </div>
             <p className="text-xs text-gray-500 dark:text-zinc-400">ငွေရပြီးမှ တိုးပါ။ ကျန်ရက်ပေါ်မှာ ထပ်ပေါင်းပေးပါသည်။</p>
           </div>
         )}

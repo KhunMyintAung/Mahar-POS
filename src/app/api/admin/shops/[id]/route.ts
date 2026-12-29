@@ -26,11 +26,31 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 /** Records a Pro payment: extends the shop's Pro by exactly `proMonths` months plus
  *  `proDays` days from whichever is later — now or its current Pro end — so paying early
  *  never loses days. Both 0 ends Pro now (back to Free). Admin only. The audit row is the
- *  extension history the shop itself can see (date extended, length, new end date). */
+ *  extension history the shop itself can see (date extended, length, new end date).
+ *  `paidBadge` marks whether the shop bought this time (paid outside the slip flow,
+ *  e.g. KPay direct): only bought shops carry the paid badge, so a free/granted
+ *  extension must send paidBadge:false. Sent alone (no proMonths), it only flips the
+ *  badge mark without touching the plan dates — the correction path for a shop whose
+ *  purchase was recorded as a plain extension, or a granted shop wrongly badged. */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   if (!(await isAdminRequest())) return NextResponse.json({ ok: false, error: "Not allowed" }, { status: 403 });
   const { id } = await ctx.params;
-  const body = (await req.json().catch(() => ({}))) as { proMonths?: unknown; proDays?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { proMonths?: unknown; proDays?: unknown; paidBadge?: unknown };
+  if (body.paidBadge !== undefined && typeof body.paidBadge !== "boolean") {
+    return NextResponse.json({ ok: false, error: "paidBadge must be true or false" }, { status: 422 });
+  }
+  // Badge-mark correction only: no extension, plan dates untouched.
+  if (body.proMonths === undefined && typeof body.paidBadge === "boolean") {
+    const shop = await prisma.business.findUnique({ where: { id }, select: { id: true, paidBadge: true } });
+    if (!shop) return NextResponse.json({ ok: false, error: "Shop not found" }, { status: 404 });
+    await prisma.$transaction(async (tx) => {
+      await tx.business.update({ where: { id }, data: { paidBadge: body.paidBadge as boolean } });
+      await audit(tx, { businessId: id, action: "UPDATE", module: "admin", resourceType: "Business", resourceId: id,
+        before: { paidBadge: shop.paidBadge },
+        after: { paidBadge: body.paidBadge, by: "admin portal" } });
+    });
+    return NextResponse.json({ ok: true, data: { id, paidBadge: body.paidBadge } });
+  }
   const months = body.proMonths;
   const days = body.proDays ?? 0;
   if (typeof months !== "number" || typeof days !== "number" || !isValidProExtension(months, days)) {
@@ -41,11 +61,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const now = new Date();
   // months 0 ends Pro now (back to Free); otherwise add on from whichever is later.
   const proUntil: Date = months === 0 && days === 0 ? now : extendProUntil(business.proUntil, months, now, days);
+  // Ending the plan clears the paid mark; extending sets it from the operator's
+  // bought/free choice, and an old client that sends nothing leaves it as it was.
+  const paidBadge = months === 0 && days === 0 ? false
+    : typeof body.paidBadge === "boolean" ? body.paidBadge : undefined;
   await prisma.$transaction(async (tx) => {
-    await tx.business.update({ where: { id }, data: { proUntil } });
+    await tx.business.update({ where: { id }, data: { proUntil, ...(paidBadge === undefined ? {} : { paidBadge }) } });
     await audit(tx, { businessId: id, action: "UPDATE", module: "admin", resourceType: "Business", resourceId: id,
       before: { proUntil: business.proUntil?.toISOString() ?? null },
-      after: { proMonths: months, proDays: days, proUntil: proUntil.toISOString(), by: "admin portal" } });
+      after: { proMonths: months, proDays: days, proUntil: proUntil.toISOString(), ...(paidBadge === undefined ? {} : { paidBadge }), by: "admin portal" } });
   });
-  return NextResponse.json({ ok: true, data: { id, proUntil } });
+  return NextResponse.json({ ok: true, data: { id, proUntil, ...(paidBadge === undefined ? {} : { paidBadge }) } });
 }

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   if (!(await isAdminRequest())) return NextResponse.json({ ok: false, error: "Not allowed" }, { status: 403 });
   const [businesses, users, sales, repairs, lastLogins] = await Promise.all([
-    prisma.business.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, phone: true, city: true, address: true, currency: true, timezone: true, createdAt: true, proUntil: true, proTier: true } }),
+    prisma.business.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, phone: true, city: true, address: true, currency: true, timezone: true, createdAt: true, proUntil: true, proTier: true, paidBadge: true } }),
     prisma.user.findMany({ where: { deletedAt: null }, select: { businessId: true, name: true, email: true, username: true, active: true, role: { select: { name: true } }, createdAt: true } }),
     prisma.sale.groupBy({ by: ["businessId"], where: { deletedAt: null, status: "COMPLETED" }, _count: true }),
     prisma.repairJob.groupBy({ by: ["businessId"], where: { deletedAt: null }, _count: true }),
@@ -36,6 +36,7 @@ export async function GET() {
       tier: tierOf(b.proTier),
       proUntil: b.proUntil,
       proDaysLeft: proDaysLeft(b.proUntil),
+      paidBadge: b.paidBadge,
     };
   });
   return NextResponse.json({ ok: true, data: { shops } });

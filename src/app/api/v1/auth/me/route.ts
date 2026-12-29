@@ -17,7 +17,7 @@ export const GET = withAuth(null, async ({ req, user }) => {
   const [business, branches, myStaff, settings] = await Promise.all([
     prisma.business.findUnique({
       where: { id: user.businessId },
-      select: { name: true, phone: true, address: true, city: true, currency: true, timezone: true, logoUrl: true, proUntil: true, proTier: true },
+      select: { name: true, phone: true, address: true, city: true, currency: true, timezone: true, logoUrl: true, proUntil: true, proTier: true, paidBadge: true },
     }),
     prisma.branch.findMany({
       where: {
@@ -58,12 +58,13 @@ export const GET = withAuth(null, async ({ req, user }) => {
   // Freemium: Pro while proUntil is in the future (a paid period or the free trial). On Free,
   // the Pro-only features are turned off so the app hides them.
   const planName = planOf(business?.proUntil);
-  // Paid badge: only a real approved payment counts — not the free trial, and
-  // not an operator/admin extension (granted time is not a purchase). Only
-  // checked while on a plan; Free never carries the badge.
+  // Paid badge: only a shop that bought its plan — an approved payment, or the
+  // operator's paidBadge mark (paid outside the slip flow, e.g. KPay direct, then
+  // extended from the admin portal). Not the free trial, and not a free/granted
+  // extension. Only checked while on a plan; Free never carries the badge.
   let paid = false;
   if (planName === "PRO") {
-    const approvedPayments = await prisma.proPayment.count({
+    const approvedPayments = business?.paidBadge ? 1 : await prisma.proPayment.count({
       where: { businessId: user.businessId, status: "APPROVED" },
     });
     paid = isPaidPlan(planName, approvedPayments > 0);
