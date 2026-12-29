@@ -48,9 +48,11 @@ cp -a .next/standalone "$OUT/bundle/app"
 rm -rf "$OUT/bundle/app/public"
 cp -a public "$OUT/bundle/app/public"
 cp -a prisma "$OUT/bundle/prisma"
+mkdir -p "$OUT/bundle/app/sites"
+cp -a sites/. "$OUT/bundle/app/sites/"
 printf 'commit %s\n' "$COMMIT" > "$OUT/bundle/app/RELEASE"
 APP="$OUT/bundle/app"
-[[ -f "$APP/server.js" && -f "$APP/public/mahar-mark.png" && -f "$APP/public/mahar-icon-192.png" && -f "$APP/public/mahar-icon-512.png" && -f "$APP/public/manifest.webmanifest" && -f "$APP/public/sw.js" && -f "$APP/public/mahar-pos-official-logo.png" && -f "$APP/public/mahar-pos-logo.svg" && -f "$APP/public/device/engine.js" && -f "$APP/public/device/manifest.json" && -d "$APP/.next/static" ]]
+[[ -f "$APP/sites/maharpos.shop/index.html" && -f "$APP/server.js" && -f "$APP/public/mahar-mark.png" && -f "$APP/public/mahar-icon-192.png" && -f "$APP/public/mahar-icon-512.png" && -f "$APP/public/manifest.webmanifest" && -f "$APP/public/sw.js" && -f "$APP/public/mahar-pos-official-logo.png" && -f "$APP/public/mahar-pos-logo.svg" && -f "$APP/public/device/engine.js" && -f "$APP/public/device/manifest.json" && -d "$APP/.next/static" ]]
 if find "$OUT/bundle" -type f -name '.env*' ! -name '.env.example' | grep -q .; then
   echo 'Refusing a bundle with an environment file.' >&2
   exit 1

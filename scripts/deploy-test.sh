@@ -96,6 +96,11 @@ for asset in mahar-mark.png mahar-icon-192.png mahar-icon-512.png manifest.webma
 done
 cp src/RELEASE bundle/app/RELEASE
 cp -r src/prisma bundle/prisma
+# Landing sites ride inside the bundle; without them the deploy's landing copy
+# silently no-ops and maharpos.shop keeps serving the old page (no paid badge).
+mkdir -p bundle/app/sites
+cp -r src/sites/. bundle/app/sites/
+[ -f bundle/app/sites/maharpos.shop/index.html ] || { echo "Bundle is missing sites/maharpos.shop/index.html" >&2; exit 1; }
 tar -czf bundle.tar.gz -C bundle app prisma && rm -rf bundle
 # The build cache only speeds the next build; the disk here is nearly full, so it goes.
 rm -rf src/.next/cache

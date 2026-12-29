@@ -16,7 +16,7 @@ Live: https://app.maharpos.shop · Landing: https://maharpos.shop · User guides
 ## အဓိကလုပ်ဆောင်ချက်များ
 
 - **Sale POS** — Barcode Scan၊ Walk-in / ဖောက်သည်ရွေး၊ Cash + Wallet ခွဲပေးချေ၊
-  80mm / 58mm Thermal Voucher (PDF ဖိုင်အမည် = Voucher နံပါတ်)
+  80mm Thermal / A5 Voucher (PDF ဖိုင်အမည် = Voucher နံပါတ်)
 - **ပစ္စည်း၊ Stock နှင့် IMEI** — ဖုန်းတစ်လုံးချင်း IMEI ဖြင့် ဝယ်/ရောင်း/ရှာ၊ အဝယ်နှင့် FOC၊
   Stock မှတ်တမ်း (နေ့/လ)၊ Supplier
 - **ဖုန်းဆိုင်လုပ်ငန်း** — Repair Job (စရံ၊ Status၊ QR ဖြင့် ဖောက်သည်ခြေရာခံ)၊ ဖုန်းဖြည့် Biller
