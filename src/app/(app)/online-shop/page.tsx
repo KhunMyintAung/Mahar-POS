@@ -12,6 +12,7 @@ import { useAuth, useCurrency } from "@/components/AppShell";
 import { PageActions, PageHeader } from "@/components/PageHeader";
 import { Pager, usePaged } from "@/components/Pager";
 import { matchesWords } from "@/lib/searchWords";
+import { imageThumbUrl, type ItemImageRef } from "@/lib/itemImageUrl";
 
 /** Online ဆိုင်: ဆိုင်၏ public စာမျက်နှာမှ ဝယ်သူများ ပို့သော အော်ဒါများ၊ ထိုစာမျက်နှာတွင်
  *  ပြထားသော ပစ္စည်းများနှင့် ဓာတ်ပုံများ၊ ဆိုင် လိပ်စာနှင့် စာသားများ။ */
@@ -24,7 +25,7 @@ interface Order {
 }
 interface Product {
   id: string; name: string; sku: string; price: string; onlineVisible: boolean;
-  description: string; category: string; stock: number; images: string[];
+  description: string; category: string; stock: number; images: ItemImageRef[];
 }
 interface ShopSettings {
   slug: string; suggestedSlug: string; shopPhone: string;
@@ -54,7 +55,7 @@ const STATUS: Record<Order["status"], { label: string; tone: string }> = {
   CANCELLED: { label: "ပယ်ဖျက်ပြီး", tone: "bg-gray-100 text-gray-600 dark:bg-night-800 dark:text-zinc-400" },
 };
 
-const imageUrl = (id: string) => `/api/public/item-image/${id}`;
+const imageUrl = (im: ItemImageRef, width = 1200) => imageThumbUrl(im.url, width);
 const field = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-700 dark:bg-night-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 sm:text-sm";
 const selectField = "min-h-9 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-night-750 dark:bg-night-850 dark:text-zinc-100 sm:text-sm";
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -726,7 +727,7 @@ function ProductsTab({ onCounts }: { onCounts: (visible: number, total: number) 
                       <button type="button" onClick={() => setOpen(expanded ? null : item.id)} className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-night-800" aria-label={`${item.name} ဓာတ်ပုံနှင့် အသေးစိတ်`}>
                         {item.images[0]
                           // eslint-disable-next-line @next/next/no-img-element -- served by our own route; nothing for next/image to optimise
-                          ? <img src={imageUrl(item.images[0])} alt="" className="h-full w-full object-cover" loading="lazy" />
+                          ? <img src={imageUrl(item.images[0], 200)} alt="" className="h-full w-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
                           : <ImagePlus size={20} className="text-gray-400" />}
                         {item.images.length > 1 && <span className="absolute bottom-0.5 right-0.5 rounded bg-black/60 px-1 text-[10px] font-medium leading-tight tabular-nums text-white">{item.images.length}</span>}
                       </button>
@@ -792,12 +793,14 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
   const [uploading, setUploading] = useState(false);
   const [description, setDescription] = useState(item.description);
   const [preview, setPreview] = useState(0);
+  const [imageLink, setImageLink] = useState("");
   const [lightbox, setLightbox] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { push } = useToast();
   const { phoneShop } = useAuth();
 
-  const previewId = item.images[Math.min(preview, Math.max(0, item.images.length - 1))];
+  const previewImg = item.images[Math.min(preview, Math.max(0, item.images.length - 1))];
+  const previewId = previewImg?.id;
 
   // ဓာတ်ပုံ တင်ရန်: POST /api/v1/online-shop/products/{id} { dataUrl } (ရှိပြီးသား endpoint)။
   async function addPhotos(files: FileList | null) {
@@ -809,8 +812,8 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
     try {
       for (const file of [...files].slice(0, room)) {
         const dataUrl = await resizeImage(file);
-        const created = await api<{ id: string }>(`/api/v1/online-shop/products/${item.id}`, { method: "POST", body: { dataUrl } });
-        images = [...images, created.id];
+        const created = await api<ItemImageRef>(`/api/v1/online-shop/products/${item.id}`, { method: "POST", body: { dataUrl } });
+        images = [...images, created];
         onChange({ images });
       }
       push("ဓာတ်ပုံ တင်ပြီး");
@@ -822,11 +825,26 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
     }
   }
 
+  async function addImageLink() {
+    const link = imageLink.trim();
+    if (!link) return;
+    if (item.images.length >= 4) { push("ဓာတ်ပုံ ၄ ပုံ ပြည့်နေပြီ", "error"); return; }
+    setUploading(true);
+    try {
+      const created = await api<ItemImageRef>(`/api/v1/online-shop/products/${item.id}`, { method: "POST", body: { imageUrl: link } });
+      onChange({ images: [...item.images, created] });
+      setImageLink("");
+      push("ပုံ link ထည့်ပြီး");
+    } catch (e) {
+      push(e instanceof Error ? e.message : "ပုံ link ထည့်၍ မရပါ", "error");
+    } finally { setUploading(false); }
+  }
+
   async function remove(id: string) {
     if (!window.confirm("ဒီဓာတ်ပုံကို ဖျက်မလား?")) return;
     try {
       await api(`/api/v1/online-shop/images/${id}`, { method: "DELETE" });
-      onChange({ images: item.images.filter((x) => x !== id) });
+      onChange({ images: item.images.filter((x) => x.id !== id) });
       setPreview(0);
     } catch (e) {
       push(e instanceof Error ? e.message : "မအောင်မြင်ပါ", "error");
@@ -836,7 +854,7 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
   async function makeFirst(id: string) {
     try {
       await api(`/api/v1/online-shop/images/${id}`, { method: "PATCH", body: { first: true } });
-      onChange({ images: [id, ...item.images.filter((x) => x !== id)] });
+      onChange({ images: [...item.images.filter((x) => x.id === id), ...item.images.filter((x) => x.id !== id)] });
       setPreview(0);
     } catch (e) {
       push(e instanceof Error ? e.message : "မအောင်မြင်ပါ", "error");
@@ -856,12 +874,12 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
 
   return (
     <div className="space-y-2.5 rounded-xl border border-gray-100 bg-gray-50/60 p-2.5 dark:border-night-750 dark:bg-night-800/40">
-      {previewId ? (
+      {previewImg ? (
         <button type="button" onClick={() => setLightbox(true)} className="relative block w-full overflow-hidden rounded-lg bg-gray-100 dark:bg-night-800" aria-label="ဓာတ်ပုံ အကြီး ကြည့်ရန်">
           {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
-          <img src={imageUrl(previewId)} alt="" className="aspect-[16/10] w-full object-contain sm:aspect-[21/9]" />
-          {item.images.indexOf(previewId) === 0 && <span className="absolute left-2 top-2 whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white">ပင်မပုံ</span>}
-          <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium leading-tight tabular-nums text-white">{item.images.indexOf(previewId) + 1} / {item.images.length}</span>
+          <img src={imageUrl(previewImg, 800)} alt="" referrerPolicy="no-referrer" className="aspect-[16/10] w-full object-contain sm:aspect-[21/9]" />
+          {preview === 0 && <span className="absolute left-2 top-2 whitespace-nowrap rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white">ပင်မပုံ</span>}
+          <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium leading-tight tabular-nums text-white">{preview + 1} / {item.images.length}</span>
         </button>
       ) : (
         <div className="flex aspect-[16/7] w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-gray-300 text-sm text-gray-500 dark:border-night-750 dark:text-zinc-400">
@@ -870,11 +888,11 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {item.images.map((id, i) => (
-          <div key={id} className={cn("relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-2 dark:bg-night-800", id === previewId ? "ring-brand-500" : "ring-transparent")}>
+        {item.images.map((im, i) => (
+          <div key={im.id} className={cn("relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-2 dark:bg-night-800", im.id === previewId ? "ring-brand-500" : "ring-transparent")}>
             <button type="button" onClick={() => setPreview(i)} className="block h-full w-full" aria-label={`ဓာတ်ပုံ ${i + 1} ကြည့်ရန်`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
-              <img src={imageUrl(id)} alt="" className="h-full w-full object-cover" loading="lazy" />
+              <img src={imageUrl(im, 200)} alt="" className="h-full w-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
             </button>
             {i === 0 && <span className="absolute left-0.5 top-0.5 whitespace-nowrap rounded bg-black/60 px-1 py-px text-[9px] font-medium leading-tight text-white">ပင်မ</span>}
           </div>
@@ -893,14 +911,20 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
       </div>
       {canEdit && previewId && (
         <div className="flex flex-wrap gap-2">
-          {item.images.indexOf(previewId) > 0 && (
+          {preview > 0 && (
             <Button size="sm" variant="secondary" className="min-h-9" onClick={() => makeFirst(previewId)}><Star size={14} className="mr-1 inline" />ပင်မပုံ လုပ်မည်</Button>
           )}
           <Button size="sm" variant="ghost" className="min-h-9 text-red-600 dark:text-red-400" onClick={() => remove(previewId)}><Trash2 size={14} className="mr-1 inline" />ဒီပုံ ဖျက်မည်</Button>
         </div>
       )}
       <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} />
-      <p className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">ဓာတ်ပုံ {item.images.length} / ၄ ပုံ။ ပထမပုံက ဆိုင် စာမျက်နှာတွင် ပင်မပုံ ဖြစ်သည်။ တင်မီ အရွယ်အစား လျှော့ပေးသည်။</p>
+      {canEdit && item.images.length < 4 && (
+        <div className="flex gap-2">
+          <Input value={imageLink} onChange={(e) => setImageLink(e.target.value)} placeholder="Google Drive / ပုံ link ထည့်ပါ" className="min-w-0 flex-1" />
+          <Button size="sm" variant="secondary" className="min-h-9 shrink-0" disabled={uploading || !imageLink.trim()} onClick={addImageLink}>Link ထည့်မည်</Button>
+        </div>
+      )}
+      <p className="text-xs tabular-nums text-gray-500 dark:text-zinc-400">ဓာတ်ပုံ {item.images.length} / ၄ ပုံ။ ပထမပုံက ဆိုင် စာမျက်နှာတွင် ပင်မပုံ ဖြစ်သည်။ Link ပုံက database ထဲ မသိမ်းဘဲ link ပဲ သိမ်းသည် (Drive ကို anyone with the link ဖွင့်ထားပါ)။</p>
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-zinc-300">အသေးစိတ် (ဝယ်သူ မြင်ရမည်)</span>
         <textarea
@@ -918,7 +942,7 @@ function ProductEditor({ item, canEdit, onChange }: { item: Product; canEdit: bo
       {lightbox && previewId && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/85 p-3" role="dialog" aria-label="ဓာတ်ပုံ အကြီး" onClick={() => setLightbox(false)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route */}
-          <img src={imageUrl(previewId)} alt="" className="max-h-[86vh] max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+          <img src={previewImg ? imageUrl(previewImg) : ""} alt="" referrerPolicy="no-referrer" className="max-h-[86vh] max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
           <button type="button" aria-label="ပိတ်ရန်" onClick={() => setLightbox(false)} className="absolute right-3 top-3 flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/15 text-white"><X size={20} /></button>
           {item.images.length > 1 && (
             <>

@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       ],
       apple: [{ url: pwa.icon(192), sizes: "192x192", type: "image/png" }],
     },
-    openGraph: first ? { images: [{ url: `/api/public/item-image/${first}` }] } : undefined,
+    openGraph: first ? { images: [{ url: first.url }] } : undefined,
   };
 }
 

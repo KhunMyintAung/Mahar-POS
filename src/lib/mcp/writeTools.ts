@@ -21,6 +21,7 @@ import {
   decodeItemImageBase64, fetchItemImageUrl, ItemImageError,
   MCP_MAX_IMAGE_BYTES, MCP_MAX_IMAGES_PER_ITEM,
 } from "./itemImage";
+import { normalizeExternalImageUrl } from "@/lib/itemImageUrl";
 import { createTransfer, postLedger } from "@/services/walletService";
 import { recordBillerTxn } from "@/services/billerService";
 import { createIncomeExpenseEntry } from "@/services/incomeExpenseService";
@@ -900,14 +901,15 @@ const updateItem = define({
 const uploadItemImage = define({
   name: "upload_item_image",
   title: "Upload item image",
-  description: `Add a photo to an item for the Online Shop (max ${MCP_MAX_IMAGES_PER_ITEM} per item, JPEG/PNG/WebP, at most ${MCP_MAX_IMAGE_BYTES / 1024} KB — resize first). Pass exactly one of dataUrl, imageBase64 (+ optional mimeType), or imageUrl (public http/https only). onlineVisible:true also publishes the item in the same call. Pass clientRef to make a retry safe (a retry adds no second copy).`,
+  description: `Add a photo to an item for the Online Shop (max ${MCP_MAX_IMAGES_PER_ITEM} per item). Pass exactly one of: externalImageUrl (link only, no bytes stored — Google Drive share link, a link/IMAGE formula from a Google Sheet cell, or any public https image; Drive file must be shared anyone-with-the-link), dataUrl, imageBase64 (+ optional mimeType), or imageUrl (fetched and stored, JPEG/PNG/WebP at most ${MCP_MAX_IMAGE_BYTES / 1024} KB). onlineVisible:true also publishes the item in the same call. Pass clientRef to make a retry safe.`,
   scope: "write",
   inputSchema: jObj({
     itemId: jStr("Item id"),
     dataUrl: { type: "string", maxLength: Math.ceil(MCP_MAX_IMAGE_BYTES * 1.4) + 100, description: "data:image/jpeg|png|webp;base64,..." },
     imageBase64: { type: "string", maxLength: Math.ceil(MCP_MAX_IMAGE_BYTES * 1.4) + 100, description: "Raw base64 image bytes (no data: prefix)" },
     mimeType: { type: "string", enum: ["image/jpeg", "image/png", "image/webp"], description: "Declared type for imageBase64; must match the bytes" },
-    imageUrl: { type: "string", maxLength: 2048, description: "Public http/https image URL to fetch (private/local addresses refused)" },
+    imageUrl: { type: "string", maxLength: 2048, description: "Public http/https image URL to fetch and store (private/local addresses refused)" },
+    externalImageUrl: { type: "string", maxLength: 2048, description: "Image link stored as-is, no bytes in the database: Google Drive share link, Google Sheet cell link/=IMAGE(...) formula, or public https image URL" },
     onlineVisible: jBool("Also set Online Shop visibility in the same call"),
     clientRef: jClientRef,
   }, ["itemId"]),
@@ -917,9 +919,10 @@ const uploadItemImage = define({
     imageBase64: z.string().min(1).max(Math.ceil(MCP_MAX_IMAGE_BYTES * 1.4) + 100).optional(),
     mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]).optional(),
     imageUrl: z.string().trim().min(1).max(2048).optional(),
+    externalImageUrl: z.string().trim().min(1).max(2048).optional(),
     onlineVisible: z.boolean().optional(), clientRef: clientRefArg,
-  }).refine((a) => [a.dataUrl, a.imageBase64, a.imageUrl].filter(Boolean).length === 1,
-    "Pass exactly one of dataUrl, imageBase64, imageUrl")
+  }).refine((a) => [a.dataUrl, a.imageBase64, a.imageUrl, a.externalImageUrl].filter(Boolean).length === 1,
+    "Pass exactly one of dataUrl, imageBase64, imageUrl, externalImageUrl")
     .refine((a) => !a.mimeType || Boolean(a.imageBase64),
       "mimeType is only for imageBase64 (dataUrl and imageUrl carry their own type)"),
   run: async (ctx, args) => {
@@ -927,8 +930,12 @@ const uploadItemImage = define({
     // A replay must not fetch the URL again (it may have changed or gone).
     const replay = await idemReplay(prisma, ctx, "upload_item_image", args.clientRef, args);
     if (replay) return replay;
-    const source = args.imageUrl ? "url" : args.dataUrl ? "dataUrl" : "base64";
-    const decoded = args.imageUrl
+    const source = args.externalImageUrl ? "external" : args.imageUrl ? "url" : args.dataUrl ? "dataUrl" : "base64";
+    const externalUrl = args.externalImageUrl ? normalizeExternalImageUrl(args.externalImageUrl) : null;
+    if (args.externalImageUrl && !externalUrl) {
+      throw new McpToolError("externalImageUrl is not a usable image link. Paste a Google Drive share link (shared anyone-with-the-link), the image link or =IMAGE(...) formula from a Google Sheet cell, or a public https image URL — a spreadsheet link itself is not an image");
+    }
+    const decoded = externalUrl ? null : args.imageUrl
       ? await fetchItemImageUrl(args.imageUrl)
       : decodeItemImageBase64((args.dataUrl ?? args.imageBase64)!, args.mimeType);
     return idempotentTx(ctx, "upload_item_image", args.clientRef, args, async (tx) => {
@@ -945,7 +952,9 @@ const uploadItemImage = define({
       }
       const sort = existing.reduce((max, i) => Math.max(max, i.sort), -1) + 1;
       const image = await tx.itemImage.create({
-        data: { businessId: ctx.businessId, itemId: item.id, mime: decoded.mime, data: decoded.data, sort },
+        data: externalUrl
+          ? { businessId: ctx.businessId, itemId: item.id, url: externalUrl, sort }
+          : { businessId: ctx.businessId, itemId: item.id, mime: decoded!.mime, data: decoded!.data, sort },
         select: { id: true },
       });
       const onlineVisible = args.onlineVisible ?? item.onlineVisible;
@@ -954,8 +963,9 @@ const uploadItemImage = define({
       }
       const result = {
         itemId: item.id, item: item.name, sku: item.sku,
-        imageId: image.id, imageUrl: `/api/public/item-image/${image.id}`,
-        mime: decoded.mime, bytes: decoded.data.length, sort,
+        imageId: image.id, imageUrl: externalUrl ?? `/api/public/item-image/${image.id}`,
+        external: Boolean(externalUrl),
+        mime: decoded?.mime ?? null, bytes: decoded?.data.length ?? 0, sort,
         imageCount: existing.length + 1, onlineVisible,
         ...(onlineVisible && !item.active
           ? { warning: "Item is inactive, so the Online Shop will not show it until it is active" } : {}),
@@ -964,8 +974,8 @@ const uploadItemImage = define({
       await auditMcp(tx, ctx, "upload_item_image", {
         resourceType: "ItemImage", resourceId: image.id,
         after: {
-          item: item.name, sku: item.sku, source, mime: decoded.mime,
-          bytes: decoded.data.length, onlineVisible, ...idemAfter(args.clientRef, result, args),
+          item: item.name, sku: item.sku, source, mime: decoded?.mime ?? null,
+          bytes: decoded?.data.length ?? 0, onlineVisible, ...idemAfter(args.clientRef, result, args),
         },
       });
       return idemReturn(args.clientRef, result);

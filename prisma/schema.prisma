@@ -1286,15 +1286,17 @@ model PlatformSetting {
   updatedAt DateTime @updatedAt
 }
 
-/// A photo of an item for the Online Shop. Resized in the browser before upload, so each is
-/// small (about 100 KB) and kept in the database with the rest of the shop's books.
+/// A photo of an item for the Online Shop. Either resized in the browser before upload
+/// (small, about 100 KB, bytes in mime/data) or an external link only (url set, no bytes:
+/// a Google Drive / public https image the customer's browser loads directly).
 model ItemImage {
   id         String   @id @default(uuid())
   businessId String
   itemId     String
   item       Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  mime       String
-  data       Bytes
+  mime       String?
+  data       Bytes?
+  url        String?
   sort       Int      @default(0)
   createdAt  DateTime @default(now())
 

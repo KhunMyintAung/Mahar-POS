@@ -1,6 +1,7 @@
 import { withAuth, json, pagination } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { countPublishedItems, stockByItem } from "@/lib/onlineShop";
+import { itemImageRef } from "@/lib/itemImageUrl";
 
 /** Every active item, with whether it is shown online and its photos, for the Products tab.
  *  ?page=&pageSize= pages through them (pageSize at most 1000); with neither, the whole
@@ -20,7 +21,7 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
       select: {
         id: true, name: true, sku: true, sellingPrice: true, onlineVisible: true, description: true,
         category: { select: { name: true } },
-        images: { select: { id: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] },
+        images: { select: { id: true, url: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] },
       },
       orderBy: [{ onlineVisible: "desc" }, { name: "asc" }],
       ...(paged ? { skip, take } : {}),
@@ -31,7 +32,7 @@ export const GET = withAuth("item.view", async ({ req, user }) => {
     items: items.map((i) => ({
       id: i.id, name: i.name, sku: i.sku, price: i.sellingPrice, onlineVisible: i.onlineVisible,
       description: i.description ?? "", category: i.category?.name ?? "",
-      stock: stock.get(i.id) ?? 0, images: i.images.map((im) => im.id),
+      stock: stock.get(i.id) ?? 0, images: i.images.map(itemImageRef),
     })),
     total,
     publishedCount,

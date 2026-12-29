@@ -9,8 +9,9 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new NextResponse(null, { status: 404 });
-  const image = await prisma.itemImage.findUnique({ where: { id }, select: { mime: true, data: true } });
-  if (!image || !/^image\/(jpeg|webp|png)$/.test(image.mime)) return new NextResponse(null, { status: 404 });
+  const image = await prisma.itemImage.findUnique({ where: { id }, select: { mime: true, data: true, url: true } });
+  if (image?.url) return NextResponse.redirect(image.url, 302);
+  if (!image?.data || !image.mime || !/^image\/(jpeg|webp|png)$/.test(image.mime)) return new NextResponse(null, { status: 404 });
   return new NextResponse(new Uint8Array(image.data), {
     headers: {
       "Content-Type": image.mime,

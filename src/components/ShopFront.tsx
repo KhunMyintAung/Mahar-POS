@@ -7,13 +7,14 @@ import { fmtMoney } from "@/lib/format";
 import { cn } from "@/components/ui";
 import { groupByModel, priceSpan, variantLabel, type ModelGroup } from "@/lib/variants";
 import { PwaInstall } from "@/components/PwaInstall";
+import { imageThumbUrl, type ItemImageRef } from "@/lib/itemImageUrl";
 
 /** The customer's side of the Online Shop: the shop's items as cards with photos, price and
  *  stock; a cart; and a short form (name, phone, address) that sends the order. Written in
  *  Myanmar first, for the shop's own customers. */
 
 interface ShopItem {
-  id: string; name: string; description: string; category: string; price: string; stock: number; images: string[]; model: string; variant: string;
+  id: string; name: string; description: string; category: string; price: string; stock: number; images: ItemImageRef[]; model: string; variant: string;
   /** Parent of a sub-category ("Phone" for Second), so a second-hand phone is not grouped. */
   parentCategory?: string;
   /** An IMEI phone is one unit: its own card, never a colour/GB variant of another. */
@@ -25,7 +26,7 @@ interface ShopInfo {
   cover: string; mapHref: string; links: ShopLink[]; gameTopupUrl: string;
 }
 
-const imageUrl = (id: string) => `/api/public/item-image/${id}`;
+const imageUrl = (im: ItemImageRef, width = 1200) => imageThumbUrl(im.url, width);
 /** Each site's own name and colour, so a customer knows the button at a glance. */
 const LINK_STYLE: Record<ShopLink["kind"], { label: string; className: string }> = {
   facebook: { label: "Facebook", className: "bg-[#1877F2]" },
@@ -304,7 +305,7 @@ export function ShopFront({ slug, shop, items: firstPage, total: firstTotal, tot
             </div>
             {featured.images[0] && (
               // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
-              <img src={imageUrl(featured.images[0])} alt={featured.name} className="h-36 w-full rounded-[18px] object-cover sm:h-44 sm:w-56" />
+              <img src={imageUrl(featured.images[0], 800)} alt={featured.name} loading="lazy" referrerPolicy="no-referrer" className="h-36 w-full rounded-[18px] object-cover sm:h-44 sm:w-56" />
             )}
           </div>
         </section>
@@ -332,7 +333,7 @@ export function ShopFront({ slug, shop, items: firstPage, total: firstTotal, tot
                     <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#F4F6F0] dark:bg-night-800">
                       {c.thumb
                         // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
-                        ? <img src={imageUrl(c.thumb)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        ? <img src={imageThumbUrl(c.thumb, 400)} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                         : <ShoppingBag size={24} className="text-brand-600" />}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -440,7 +441,7 @@ export function ShopFront({ slug, shop, items: firstPage, total: firstTotal, tot
               <button type="button" onClick={() => setViewing(g)} className="relative aspect-square overflow-hidden rounded-[14px] bg-[#F4F6F0] dark:bg-night-800">
                 {cover
                   // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
-                  ? <img src={imageUrl(cover)} alt={g.model} loading="lazy" className="h-full w-full object-cover" />
+                  ? <img src={imageUrl(cover, 400)} alt={g.model} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                   : <ShoppingBag size={32} className="absolute inset-0 m-auto text-brand-600/50" />}
                 <span className={cn("absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-bold", out ? "bg-[#141613]/85 text-white" : stock <= 3 && stock < UNLIMITED_STOCK ? "bg-amber-100/95 text-amber-800" : "bg-white/95 text-brand-700")}>{out ? "ကုန်သွားပါပြီ" : stock <= 3 && stock < UNLIMITED_STOCK ? `ကျန် ${stock} ခုသာ` : "ရနိုင်သည်"}</span>
                 {many && <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#141613]">{g.items.length} မျိုး</span>}
@@ -592,15 +593,15 @@ function ItemSheet({ group, cart, onQty, onClose }: {
       <div className="aspect-square bg-[#F4F6F0] dark:bg-night-800">
         {item.images[shown]
           // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
-          ? <img src={imageUrl(item.images[shown])} alt={item.name} className="h-full w-full object-contain" />
+          ? <img src={imageUrl(item.images[shown])} alt={item.name} referrerPolicy="no-referrer" className="h-full w-full object-contain" />
           : <ShoppingBag size={48} className="m-auto h-full text-gray-300" />}
       </div>
       {item.images.length > 1 && (
         <div className="flex gap-2 overflow-x-auto px-4 pt-3">
-          {item.images.map((id, i) => (
-            <button key={id} type="button" onClick={() => setShown(i)} className={cn("h-16 w-16 shrink-0 overflow-hidden rounded-2xl ring-2", i === shown ? "ring-brand-600" : "ring-transparent")}>
+          {item.images.map((im, i) => (
+            <button key={im.id} type="button" onClick={() => setShown(i)} className={cn("h-16 w-16 shrink-0 overflow-hidden rounded-2xl ring-2", i === shown ? "ring-brand-600" : "ring-transparent")}>
               {/* eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route */}
-              <img src={imageUrl(id)} alt="" className="h-full w-full object-cover" />
+              <img src={imageUrl(im, 200)} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
@@ -754,7 +755,7 @@ function Checkout({ slug, lines, total, onQty, onClose, onDone }: {
                       <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#F4F6F0] dark:bg-night-800">
                         {item.images[0]
                           // eslint-disable-next-line @next/next/no-img-element -- photos come from our own image route
-                          ? <img src={imageUrl(item.images[0])} alt="" className="h-full w-full object-cover" />
+                          ? <img src={imageUrl(item.images[0], 200)} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                           : <ShoppingBag size={22} className="text-brand-600/50" />}
                       </div>
                       <div className="min-w-0 flex-1">

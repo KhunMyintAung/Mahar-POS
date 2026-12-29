@@ -67,7 +67,7 @@ export function storefrontProducts(items: ShopItem[], q: StorefrontQuery) {
       productType: category?.kind ?? "",
       active: true,
       ecommerceDetail: { visible: true, description: first.description, featured: false },
-      ecommerceImages: g.items.flatMap((i) => i.images).map((id) => ({ id, url: `/api/public/item-image/${id}` })),
+      ecommerceImages: g.items.flatMap((i) => i.images).map((im) => ({ id: im.id, url: im.url })),
       variants: g.items.map((i) => ({
         id: i.id,
         variantName: g.items.length > 1 ? variantLabel(i) : "Default",

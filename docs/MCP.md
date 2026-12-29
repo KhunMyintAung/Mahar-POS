@@ -262,10 +262,13 @@ object schema. In categories, the server offers:
   - `pay_repair` — collect a repair payment without delivering the job
     (full balance by default, or a part payment).
   - `upload_item_image` — add an Online Shop photo to an item: exactly one of
-    `dataUrl`, `imageBase64` (+ optional `mimeType`), or `imageUrl` (public
-    http/https only; private/local hosts and non-default ports are refused,
-    redirects re-checked). JPEG/PNG/WebP, at most 400 KB, max 4 per item;
-    the bytes must really be the declared format. `onlineVisible: true`
+    `externalImageUrl` (link only, no bytes stored — Google Drive share link
+    shared anyone-with-the-link, a Google Sheet cell link or `=IMAGE(...)`
+    formula, or any public https image; preferred so data stays small),
+    `dataUrl`, `imageBase64` (+ optional `mimeType`), or `imageUrl` (fetched
+    and stored; public http/https only, private/local hosts and non-default
+    ports refused, redirects re-checked). Stored bytes are JPEG/PNG/WebP, at
+    most 400 KB, max 4 per item; the bytes must really be the declared format. `onlineVisible: true`
     publishes the item in the same call. `set_item_online_visibility`
     (`itemId` or `itemIds` up to 500) shows/hides items in bulk, and
     `update_item`/`create_item` also take `onlineVisible`. `list_items`

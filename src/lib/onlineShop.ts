@@ -1,6 +1,7 @@
 import { UNLIMITED_STOCK } from "./unlimitedStock";
 import { ancestorPath, type CategoryNode } from "./categoryTree";
 import { searchWords, wordForms } from "./searchWords";
+import { itemImageRef } from "./itemImageUrl";
 import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 
@@ -268,7 +269,7 @@ export async function publicShop(slug: string) {
     select: {
       id: true, name: true, description: true, sellingPrice: true, model: true, variant: true, trackSerial: true,
       category: { select: { name: true, parentId: true } },
-      images: { select: { id: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] },
+      images: { select: { id: true, url: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] },
     },
     orderBy: { name: "asc" },
   });
@@ -293,7 +294,7 @@ export async function publicShop(slug: string) {
       variant: i.variant ?? "",
       price: i.sellingPrice,
       stock: Math.max(0, stock.get(i.id) ?? 0),
-      images: i.images.map((im) => im.id),
+      images: i.images.map(itemImageRef),
     })),
   };
 }
@@ -322,7 +323,7 @@ export function parseShopCatalogQuery(q: URLSearchParams): ShopCatalogQuery {
 const SHOP_ITEM_SELECT = {
   id: true, name: true, description: true, sellingPrice: true, model: true, variant: true, trackSerial: true,
   category: { select: { name: true, parentId: true } },
-  images: { select: { id: true }, orderBy: [{ sort: "asc" as const }, { createdAt: "asc" as const }] },
+  images: { select: { id: true, url: true }, orderBy: [{ sort: "asc" as const }, { createdAt: "asc" as const }] },
 };
 
 /** One page of the storefront catalogue, however many items/categories the shop has:
@@ -368,7 +369,7 @@ export async function publicShopCatalog(slug: string, query: ShopCatalogQuery) {
     }),
     prisma.item.findMany({
       where: { ...publishedItemWhere(business.id), categoryId: { not: null }, images: { some: {} } },
-      select: { categoryId: true, images: { select: { id: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }], take: 1 } },
+      select: { categoryId: true, images: { select: { id: true, url: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }], take: 1 } },
       orderBy: { name: "asc" },
       distinct: ["categoryId"],
     }),
@@ -396,11 +397,11 @@ export async function publicShopCatalog(slug: string, query: ShopCatalogQuery) {
     variant: i.variant ?? "",
     price: i.sellingPrice,
     stock: Math.max(0, stock.get(i.id) ?? 0),
-    images: i.images.map((im) => im.id),
+    images: i.images.map(itemImageRef),
   });
   const items = rows.map(shape);
   const featured = featuredRows.map(shape).find((i) => i.stock > 0) ?? items.find((i) => i.stock > 0) ?? null;
-  const thumbByCat = new Map(thumbs.map((t) => [t.categoryId, t.images[0]?.id]));
+  const thumbByCat = new Map(thumbs.map((t) => [t.categoryId, t.images[0] ? itemImageRef(t.images[0]).url : ""]));
   const categories = grouped
     .flatMap((g) => {
       const name = g.categoryId ? catById.get(g.categoryId)?.name : "";

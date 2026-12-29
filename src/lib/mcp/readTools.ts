@@ -460,7 +460,7 @@ const itemSelect = {
   active: true, trackStock: true, trackSerial: true, condition: true,
   fitsModel: true, batteryHealth: true, expiresAt: true, description: true,
   onlineVisible: true,
-  images: { select: { id: true }, orderBy: [{ sort: "asc" as const }, { createdAt: "asc" as const }] },
+  images: { select: { id: true, url: true }, orderBy: [{ sort: "asc" as const }, { createdAt: "asc" as const }] },
   category: { select: { id: true, name: true } },
   unit: { select: { id: true, name: true } },
 } as const;
@@ -472,7 +472,7 @@ type ItemRow = {
   trackStock: boolean; trackSerial: boolean; condition: string | null;
   fitsModel: string | null; batteryHealth: number | null; expiresAt: Date | null;
   description: string | null; onlineVisible: boolean;
-  images: { id: string }[];
+  images: { id: string; url: string | null }[];
   category: { id: string; name: string } | null;
   unit: { id: string; name: string } | null;
   stockLevels: { branchId: string; quantity: number }[];
@@ -505,7 +505,7 @@ function itemOut(it: ItemRow, names: Map<string, string>) {
     description: it.description,
     onlineVisible: it.onlineVisible,
     imageCount: it.images.length,
-    images: it.images.map((im) => ({ id: im.id, url: `/api/public/item-image/${im.id}` })),
+    images: it.images.map((im) => ({ id: im.id, url: im.url ?? `/api/public/item-image/${im.id}`, external: Boolean(im.url) })),
     totalStock,
     lowStock: it.trackStock && it.minStock > 0 && totalStock < it.minStock,
     stockByBranch: it.stockLevels.map((l) => ({

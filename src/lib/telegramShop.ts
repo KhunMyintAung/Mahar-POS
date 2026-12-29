@@ -348,7 +348,7 @@ async function showItem(chatId: string, shop: Shop, state: State, item: Item) {
   else if (item.stock > 0) rows.push([btn(inCart ? `+ ထပ်ထည့် (ခြင်းထဲ ${inCart})` : "+ ခြင်းတောင်းထဲ ထည့်မည်", `s:add:${item.id}`)]);
   rows.push([btn(`ခြင်းတောင်း (${cartCount(state)})`, "s:cart"), btn("ပင်မ", "s:home")]);
   if (item.images[0]) {
-    await sendPhoto(chatId, `${appUrl()}/api/public/item-image/${item.images[0]}`, { caption, replyMarkup: keyboard(rows) });
+    await sendPhoto(chatId, item.images[0].external ? item.images[0].url : `${appUrl()}${item.images[0].url}`, { caption, replyMarkup: keyboard(rows) });
   } else {
     await sendMessage(chatId, caption, { replyMarkup: keyboard(rows) });
   }
