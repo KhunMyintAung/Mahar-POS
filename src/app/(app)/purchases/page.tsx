@@ -19,17 +19,16 @@ import { NewTradeInModal, TradeInList } from "@/components/TradeIn";
 import { QuickItemModal } from "@/components/QuickItemModal";
 import { itemMatchesQuery } from "@/lib/itemMaster";
 import { purchaseLineChosen, purchaseLineDefault, purchasePurposeAsk, type PurchaseLine } from "@/lib/purchasePurpose";
+import { purchaseMatchesQuery, purchaseSearchTerm } from "@/lib/purchaseSearch";
 
 
 interface Purchase {
   id: string; txnNo: string; date: string; total: string; paidAmount: string;
-  paymentStatus: string; status: string; supplierId?: string | null; supplierName?: string; createdAt: string;
+  paymentStatus: string; status: string; supplierId?: string | null; supplierName?: string; reference?: string | null; createdAt: string;
   /** A second-hand phone bought from a customer. */
   tradeIn?: boolean;
   /** The expense it was recorded as, if any: goods to sell or repair parts. */
   expenseLine?: "SALE" | "SERVICE" | null;
-  /** Its own expense record exists (from "Add to expense"), so it can be voided. */
-  expenseVoidable?: boolean;
   /** What it was bought for; on credit, its expense goes in on that side as the supplier is paid. */
   line?: "SALE" | "SERVICE" | null;
   lines: { id: string; quantity: number; unitCost: string; item: { name: string } }[];
@@ -56,8 +55,6 @@ export default function PurchasesPage() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [showNew, setShowNew] = useNewModal();
-  const [cancelTarget, setCancelTarget] = useState<Purchase | null>(null);
-  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
   const { hasPerm, defaultBranchId, phoneShop, featureEnabled, me } = useAuth();
@@ -94,6 +91,21 @@ export default function PurchasesPage() {
   // Finding a purchase in the list: by voucher, supplier or item, and by whether it is paid.
   const [listQuery, setListQuery] = useState("");
   const [payFilter, setPayFilter] = useState<"all" | "PAID" | "due">("all");
+  // A search looks across every day and supplier, on the server, so an old
+  // voucher (PUR-000011) is found even when it is not on the day shown and
+  // not among the first page of purchases loaded for the list.
+  const searchTerm = purchaseSearchTerm(listQuery);
+  const [searchResult, setSearchResult] = useState<{ key: string; purchases: Purchase[] } | null>(null);
+  useEffect(() => {
+    if (!searchTerm) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api<{ purchases: Purchase[] }>(`/api/v1/purchases?pageSize=1000&q=${encodeURIComponent(searchTerm)}`)
+        .then((d) => { if (live) setSearchResult({ key: searchTerm, purchases: d.purchases }); })
+        .catch(() => {});
+    }, 250);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [searchTerm]);
   // A page that fits the screen: fewer on a phone, more on a wide monitor.
   const [pageSize, setPageSize] = useState(20);
   useEffect(() => {
@@ -158,17 +170,19 @@ export default function PurchasesPage() {
     return m;
   }, [purchases, supplierExpense, day, supplierAllTime]);
   const basePurchases = (purchases ?? []).filter((p) => inPeriod(p.date) && (!supplierFilterId || p.supplierId === supplierFilterId));
-  const shownPurchases = basePurchases
+  const serverSearch = searchTerm && searchResult?.key === searchTerm ? searchResult.purchases : null;
+  const searchSource = serverSearch ?? (purchases ?? []);
+  const shownPurchases = (searchTerm ? searchSource : basePurchases)
     .filter((p) => {
       if (payFilter === "PAID" && (p.status === "CANCELLED" || p.paymentStatus !== "PAID")) return false;
       if (payFilter === "due" && (p.status === "CANCELLED" || p.paymentStatus === "PAID")) return false;
-      const q = listQuery.trim().toLowerCase();
-      return !q || p.txnNo.toLowerCase().includes(q) || (p.supplierName ?? "").toLowerCase().includes(q)
-        || p.lines.some((l) => l.item.name.toLowerCase().includes(q));
+      // The server already matched voucher/supplier/item/reference; until its
+      // answer lands, match the loaded purchases the same way, every day.
+      return !searchTerm || serverSearch !== null || purchaseMatchesQuery(p, searchTerm);
     })
     // Newest first, whatever order they arrived in.
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const listFiltered = Boolean(listQuery.trim()) || payFilter !== "all";
+  const listFiltered = Boolean(searchTerm) || payFilter !== "all";
   // What the list on screen adds up to (cancelled purchases left out).
   const summary = (() => {
     let count = 0, total = 0n, paidSum = 0n, due = 0n, dueCount = 0;
@@ -256,24 +270,6 @@ export default function PurchasesPage() {
     }
   }
 
-  // "Add to expense" pressed by mistake: void that expense record (no money moves).
-  const [voidExpense, setVoidExpense] = useState<Purchase | null>(null);
-  const [voidReason, setVoidReason] = useState("");
-  async function confirmVoidExpense() {
-    if (!voidExpense) return;
-    setBusy(true);
-    try {
-      await api(`/api/v1/purchases/${voidExpense.id}/expense/void`, { method: "POST", body: { reason: voidReason } });
-      push(`${voidExpense.txnNo} taken out of expense`);
-      setVoidExpense(null); setVoidReason("");
-      load();
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const purchaseAttempt = useAttemptRef();
   async function create(line: PurchaseLine) {
     if (saving.current) return;
@@ -335,21 +331,6 @@ export default function PurchasesPage() {
     void create(purposeAsk === "hidden" ? "SALE" : purchaseLineChosen(forLine));
   }
 
-  async function cancel() {
-    if (!cancelTarget) return;
-    setBusy(true);
-    try {
-      await api(`/api/v1/purchases/${cancelTarget.id}/cancel`, { method: "POST", body: { reason } });
-      push("Purchase cancelled");
-      setCancelTarget(null); setReason("");
-      load();
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (!purchases) return <Spinner />;
 
   const dueOf = (p: Purchase) => BigInt(p.total) - BigInt(p.paidAmount);
@@ -362,18 +343,12 @@ export default function PurchasesPage() {
       )}
     </>
   );
+  // History is read-only here: no Cancel / Void expense on a saved purchase.
+  // Undoing one from the list rewrites stock, wallet and expense reports for
+  // days already reported, so only the voucher can be opened.
   const rowActions = (p: Purchase) => (
     <div className="flex flex-wrap justify-end gap-1">
       <Button size="sm" variant="secondary" className="min-h-9 sm:min-h-8" onClick={() => setVoucherFor(p.id)}>Voucher</Button>
-      {/* No "Add to expense" here: a paid purchase goes into expense by itself when
-          it is saved, and pressing it on an older day changed reports already given
-          (the shop asked for it to be removed). A mistaken one can be voided. */}
-      {p.expenseVoidable && hasPerm("purchase.cancel") && (
-        <Button size="sm" variant="ghost" className="min-h-9 sm:min-h-8" onClick={() => { setVoidReason(""); setVoidExpense(p); }}>Void expense</Button>
-      )}
-      {p.status === "COMPLETED" && hasPerm("purchase.cancel") && (
-        <Button size="sm" variant="ghost" className="min-h-9 sm:min-h-8" onClick={() => setCancelTarget(p)}>Cancel</Button>
-      )}
     </div>
   );
 
@@ -412,7 +387,9 @@ export default function PurchasesPage() {
 
       {tab === "purchases" && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
+          <span className={`flex flex-wrap items-center gap-1.5 ${searchTerm ? "opacity-40" : ""}`} title={searchTerm ? "Searching every day" : undefined}>
+            <DayPicker day={day} allDates={allDates} onDay={setDay} onAllDates={setAllDates} />
+          </span>
           <div className="relative min-w-36 flex-1 basis-36 sm:max-w-56">
             <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
@@ -483,9 +460,9 @@ export default function PurchasesPage() {
 
       {shownPurchases.length === 0 ? (
         <Card><Empty
-          message={listFiltered && basePurchases.length > 0 ? "ရှာထားတာ / စစ်ထားတာနဲ့ ကိုက်တဲ့ အဝယ် မရှိပါ" : supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"}
-          actionLabel={listFiltered && basePurchases.length > 0 ? "Filter ရှင်းမည်" : hasPerm("purchase.create") ? "New purchase" : undefined}
-          onAction={listFiltered && basePurchases.length > 0 ? () => { setListQuery(""); setPayFilter("all"); } : () => openNew(supplierFilter ?? undefined)}
+          message={listFiltered && (searchTerm || basePurchases.length > 0) ? "ရှာထားတာ / စစ်ထားတာနဲ့ ကိုက်တဲ့ အဝယ် မရှိပါ" : supplierFilter ? "No purchases from this supplier yet" : allDates ? "No purchases yet" : "No purchases on this day"}
+          actionLabel={listFiltered && (searchTerm || basePurchases.length > 0) ? "Filter ရှင်းမည်" : hasPerm("purchase.create") ? "New purchase" : undefined}
+          onAction={listFiltered && (searchTerm || basePurchases.length > 0) ? () => { setListQuery(""); setPayFilter("all"); } : () => openNew(supplierFilter ?? undefined)}
         /></Card>
       ) : (
         <Paginated rows={shownPurchases} size={pageSize} resetKey={`${supplierFilterId}|${allDates ? "" : day}|${payFilter}|${listQuery}|${pageSize}`}>{(pageRows) => (<>
@@ -839,28 +816,6 @@ export default function PurchasesPage() {
         </div>
       </Modal>
 
-      <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title={`Cancel ${cancelTarget?.txnNo}`}
-        footer={<>
-          <Button variant="secondary" onClick={() => setCancelTarget(null)}>Close</Button>
-          <Button variant="danger" onClick={cancel} disabled={busy || reason.trim().length < 3}>Cancel purchase</Button>
-        </>}>
-        <div className="space-y-3">
-          <p className="text-sm text-gray-600 dark:text-zinc-300">Stock and wallet payment are reversed. Logged in the audit trail.</p>
-          <Input label="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
-        </div>
-      </Modal>
-
-      <Modal open={!!voidExpense} onClose={() => setVoidExpense(null)} title="Void expense"
-        footer={<>
-          <Button variant="secondary" onClick={() => setVoidExpense(null)}>Close</Button>
-          <Button variant="danger" onClick={confirmVoidExpense} disabled={busy || voidReason.trim().length < 3}>Void expense</Button>
-        </>}>
-        <div className="space-y-3">
-          <p className="text-sm font-medium">{voidExpense?.txnNo}</p>
-          <p className="text-sm text-gray-600 dark:text-zinc-300">Only the expense record is taken out. The purchase, its stock and the wallet stay as they are. Logged in the audit trail.</p>
-          <Input label="Reason (required)" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} />
-        </div>
-      </Modal>
 
       {/* Last, so it opens over the purchase form when added from there. */}
       {quickItem !== null && (

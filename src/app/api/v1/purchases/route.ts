@@ -17,12 +17,26 @@ import { clientRefSchema, isDuplicateAttempt, priorAttempt, recordAttempt } from
 export const GET = withAuth("purchase.view", async ({ req, user }) => {
   const sp = req.nextUrl.searchParams;
   const { skip, take, page, pageSize } = pagination(req, 50);
+  // A search (voucher no such as PUR-000011, reference, supplier or item)
+  // looks across every day: no date is applied here, so an old voucher is
+  // found and its voucher can be opened from the result.
+  const query = sp.get("q")?.trim().slice(0, 160);
+  const match = query ? { contains: query.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const } : null;
+  const matchingSuppliers = match ? await prisma.contact.findMany({
+    where: { businessId: user.businessId, name: match },
+    select: { id: true },
+  }) : [];
   const where = {
     businessId: user.businessId,
     deletedAt: null,
     ...branchScope(user),
     ...(sp.get("status") ? { status: sp.get("status")! } : {}),
-    ...(sp.get("q") ? { OR: [{ txnNo: { contains: sp.get("q")!, mode: "insensitive" as const } }, { reference: { contains: sp.get("q")!, mode: "insensitive" as const } }] } : {}),
+    ...(match ? { OR: [
+      { txnNo: match },
+      { reference: match },
+      { supplierId: { in: matchingSuppliers.map(({ id }) => id) } },
+      { lines: { some: { item: { name: match } } } },
+    ] } : {}),
   };
   const [purchases, total, agg] = await Promise.all([
     prisma.purchase.findMany({
@@ -60,7 +74,7 @@ export const GET = withAuth("purchase.view", async ({ req, user }) => {
   const laterOf = new Map(paidLater.map((g) => [g.fromPurchaseId, g._sum.amount ?? 0n]));
   const lineOf = new Map(expenses.map((e) => [e.purchaseId, serviceCat && e.categoryId === serviceCat.id ? "SERVICE" : "SALE"]));
   return json({
-    purchases: withPaid.map((p) => ({ ...p, supplierName: p.supplierId ? byId.get(p.supplierId) : undefined, expenseLine: lineOf.get(p.id) ?? (laterOf.has(p.id) ? (p.line === "SERVICE" ? "SERVICE" : "SALE") : null), expenseVoidable: lineOf.has(p.id), line: p.line ?? null })),
+    purchases: withPaid.map((p) => ({ ...p, supplierName: p.supplierId ? byId.get(p.supplierId) : undefined, expenseLine: lineOf.get(p.id) ?? (laterOf.has(p.id) ? (p.line === "SERVICE" ? "SERVICE" : "SALE") : null), line: p.line ?? null })),
     total, page, pageSize,
     totalAmount: agg._sum.total ?? 0n,
   });

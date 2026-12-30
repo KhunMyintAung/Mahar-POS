@@ -50,14 +50,14 @@ function menuText(): string {
 
 /** How the money features work, as the app does it. */
 const RULES = [
-  "Mistakes are never deleted: a sale, purchase, transfer or income/expense entry is undone with Void, Cancel or Reverse, with a reason, and the record stays in the history and the Audit Logs.",
+  "Mistakes are never deleted. A saved purchase and the Audit Logs are read-only history: they cannot be cancelled or undone from the history, so reports do not change. Other entries (sale, transfer, income/expense) are undone with Void, Cancel or Reverse, with a reason, and stay in the history.",
   "Every change to a wallet balance (Cash, KPay, Wave and other wallets) goes through one ledger, so balances always match their history.",
   "An expense counts on the day the money is actually paid. A purchase on credit becomes expense only as the supplier is paid (Credit & Payable), on the day of each payment.",
-  "Stock is valued at average cost; cancelling a purchase takes its price back out of the average cost.",
+  "Stock is valued at average cost.",
   "A transfer's fee is recorded as a Transfer Fee expense, and reversing the transfer reverses the fee too.",
   "Reports: a month is the sum of its days; profit sections add up to the total profit. Bill/top-up income is not counted twice.",
   "Repair parts (Settings): either 'Instock' (parts are bought as a Service purchase and counted as expense when bought) or 'Not instock' (each job's parts cost is taken off on the day the job is paid). Daily repair profit = repair income (repairs paid plus service income entered as Other income) − that day's repair expense (Daily Service Expense) − per-job parts cost when Not instock.",
-  "A purchase is tagged Sale or Service; moving it between them is in a Danger zone and needs the permission to cancel purchases.",
+  "A purchase is tagged Sale or Service when it is saved.",
   "Staff can never grant a permission they do not have themselves; an Admin cannot make themselves Owner; only the Owner can change the Owner's account; Settings are for the Owner.",
   "Cost price and profit are shown only to staff whose role allows it.",
   "IMEI tracking is OFF by default: choosing a phone category does not tick it; the user ticks Track IMEI / serial only when they want per-phone IMEI. New items can carry opening stock (အစလက်ကျန်) so they sell at once.",

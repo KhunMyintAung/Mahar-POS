@@ -244,6 +244,7 @@ export const TH: Record<string, string> = {
   "Undone from the audit log": "ย้อนกลับจากบันทึกการใช้งาน",
   "Undo this action?": "ย้อนกลับรายการนี้?",
   "This puts back the stock, wallet and records that action changed. It is written to the audit log.": "คืนสต็อก กระเป๋าเงิน และรายการที่รายการนี้เปลี่ยน และบันทึกลงบันทึกการใช้งาน",
+  "History cannot be undone. A saved record stays as it is so reports do not change.": "ย้อนกลับประวัติไม่ได้ รายการที่บันทึกแล้วจะคงเดิม เพื่อไม่ให้รายงานเปลี่ยน",
   "Only the shop owner can undo an action.": "เฉพาะเจ้าของร้านที่ย้อนกลับรายการได้",
   "This action was already undone.": "รายการนี้ถูกย้อนกลับแล้ว",
   "This action cannot be undone.": "รายการนี้ย้อนกลับไม่ได้",

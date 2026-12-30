@@ -266,6 +266,7 @@ const MM: Record<string, string> = {
   "Undone from the audit log": "စစ်ဆေးမှတ်တမ်းမှ ပြန်ပြင်သည်",
   "Undo this action?": "ဤလုပ်ဆောင်ချက်ကို ပြန်ပြင်မလား?",
   "This puts back the stock, wallet and records that action changed. It is written to the audit log.": "ဤလုပ်ဆောင်ချက် ပြောင်းခဲ့သော ကုန်လက်ကျန်၊ ငွေစာရင်းနှင့် မှတ်တမ်းများကို ပြန်ထားမည်။ စစ်ဆေးမှတ်တမ်းတွင် ရေးထားမည်။",
+  "History cannot be undone. A saved record stays as it is so reports do not change.": "မှတ်တမ်းကို ပြန်ပြင်လို့ မရပါ။ report မမှားအောင် သိမ်းထားသော မှတ်တမ်းကို အတိုင်းပဲ ထားပါသည်။",
   "Only the shop owner can undo an action.": "ဆိုင်ပိုင်ရှင်သာ လုပ်ဆောင်ချက်ကို ပြန်ပြင်နိုင်သည်။",
   "This action was already undone.": "ဤလုပ်ဆောင်ချက်ကို ပြန်ပြင်ပြီးသား ဖြစ်သည်။",
   "This action cannot be undone.": "ဤလုပ်ဆောင်ချက်ကို ပြန်ပြင်၍ မရပါ။",

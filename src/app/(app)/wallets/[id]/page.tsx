@@ -35,7 +35,6 @@ const VOID_ACTIONS: Record<string, { endpoint: (id: string) => string; permissio
   EXPENSE: { endpoint: (id) => `/api/v1/income-expense/${id}/reverse`, permission: "wallet.reverse", verb: "void" },
   WITHDRAW: { endpoint: (id) => `/api/v1/income-expense/${id}/reverse`, permission: "wallet.reverse", verb: "void" },
   SALE: { endpoint: (id) => `/api/v1/sales/${id}/cancel`, permission: "sale.cancel", verb: "cancel" },
-  PURCHASE: { endpoint: (id) => `/api/v1/purchases/${id}/cancel`, permission: "purchase.cancel", verb: "cancel" },
 };
 
 /** Burmese name for a ledger entry kind; unknown kinds keep their raw name. */

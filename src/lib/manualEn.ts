@@ -265,14 +265,14 @@ export const MANUAL_EN: Record<string, ManualText> = {
   },
   "purchasing-flow": {
     title: "Purchases and suppliers",
-    description: "Buy goods from a supplier, pay in full, in part or later, enter IMEIs and expiry dates, add a purchase to expenses, and cancel a purchase.",
+    description: "Buy goods from a supplier, pay in full, in part or later, enter IMEIs and expiry dates, add a purchase to expenses, and open a saved purchase voucher.",
     steps: [
       { t: "New purchase", d: "Purchases → New purchase. Choose the Supplier (New supplier for a new one)." },
       { t: "Add items", d: "Find or scan an item in 'Search or scan an item to add' and enter Qty and Unit cost. For IMEI phones enter the IMEIs; for food, the Expiry date." },
       { t: "Payment", d: "Enter a Discount, then Paid now and Pay from wallet. The rest is recorded as Owed to supplier, and a Due date can be set. If nothing has been paid yet, a Supplier must be chosen." },
       { t: "Adding to expenses", d: "When you buy something that is not for sale the app asks 'Add to expense?' — Yes, add to expense records it as an expense." },
       { t: "Save", d: "Saving raises the stock and updates the cost price." },
-      { t: "Cancelling", d: "For a wrong purchase press Cancel purchase and write the reason — the stock and the money are put right." },
+      { t: "History", d: "A saved purchase stays as it is — it cannot be cancelled or undone from the history, so reports do not change. Open its voucher to check it." },
       { t: "Supplier list", d: "The Suppliers tab shows, for each supplier, how much was bought, expenses and what is still unpaid." },
     ],
   },

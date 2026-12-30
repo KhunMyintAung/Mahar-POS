@@ -3,31 +3,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
-import { Button, Card, ConfirmDialog, Select, Spinner, Table, Empty, useToast } from "@/components/ui";
+import { Button, Card, Select, Spinner, Table, Empty, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
-import { useAuth } from "@/components/AppShell";
 import { loginMethod } from "@/lib/loginMethod";
 import { deviceInfo } from "@/lib/deviceInfo";
-import { undoOffer } from "@/lib/auditUndoOffer";
 
 interface Log {
   id: string; action: string; module: string; resourceType?: string; resourceId?: string;
   before?: string; after?: string; reason?: string; ip?: string; userAgent?: string; createdAt: string;
   user?: { name: string; username: string };
 }
-interface Data { logs: Log[]; total: number; page: number; pageSize: number; undone?: string[] }
+interface Data { logs: Log[]; total: number; page: number; pageSize: number }
 
 export default function AuditPage() {
   const [data, setData] = useState<Data | null>(null);
   const [page, setPage] = useState(1);
   const [moduleFilter, setModuleFilter] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [undoId, setUndoId] = useState<string | null>(null);
-  const [selectedUndo, setSelectedUndo] = useState("");
-  const [undoing, setUndoing] = useState(false);
   const { push } = useToast();
-  const { me } = useAuth();
-  const owner = me?.user.roleName === "Owner";
 
   const load = useCallback(() => {
     const params = new URLSearchParams({ page: String(page) });
@@ -36,26 +29,8 @@ export default function AuditPage() {
   }, [page, moduleFilter, push]);
   useEffect(load, [load]);
 
-  async function runUndo(id: string) {
-    if (!owner || undoing) return;
-    setUndoing(true);
-    try {
-      const r = await api<{ summary: string }>(`/api/v1/audit-logs/${id}/undo`, { method: "POST", body: { confirm: true } });
-      push(r.summary || "Undone");
-      setSelectedUndo("");
-      load();
-    } catch (e) {
-      push(e instanceof Error ? e.message : "Failed", "error");
-    } finally {
-      setUndoing(false);
-    }
-  }
-
   if (!data) return <Spinner />;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
-  const undone = new Set(data.undone);
-  const reversible = owner ? data.logs.filter((log) => !undone.has(log.id) && undoOffer(log).can) : [];
-  const selected = reversible.find((log) => log.id === selectedUndo);
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
@@ -131,35 +106,6 @@ export default function AuditPage() {
           <span className="whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-zinc-400">Page {page} of {pages}</span>
           <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
-      )}
-      {owner && (
-        <details className="rounded-lg border border-red-200 bg-white px-3 py-2 dark:border-red-500/30 dark:bg-night-850">
-          <summary className="flex min-h-9 cursor-pointer items-center text-sm font-semibold text-red-700 dark:text-red-300">Danger zone — owner only</summary>
-          {reversible.length ? (
-            <div className="mt-2 flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <Select label="Audit entry to undo" value={selected?.id ?? ""} disabled={undoing} onChange={(event) => setSelectedUndo(event.target.value)}>
-                  <option value="">Choose an audit entry</option>
-                  {reversible.map((log) => (
-                    <option key={log.id} value={log.id}>
-                      {[fmtDateTime(log.createdAt), log.action, log.resourceType ?? log.module, log.resourceId?.slice(0, 8), log.user?.name, log.id.slice(0, 8)].filter(Boolean).join(" · ")}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <Button variant="danger" disabled={!selected || undoing} onClick={() => { if (selected) setUndoId(selected.id); }}>Undo</Button>
-            </div>
-          ) : <p className="mt-2 text-xs text-gray-500 dark:text-zinc-400">No reversible actions on this page</p>}
-          <ConfirmDialog
-            open={!!undoId}
-            danger
-            title="Undo this action?"
-            confirmLabel="Undo"
-            message={<p>This puts back the stock, wallet and records that action changed. It is written to the audit log.</p>}
-            onClose={() => setUndoId(null)}
-            onConfirm={() => { if (undoId) void runUndo(undoId); }}
-          />
-        </details>
       )}
     </div>
   );

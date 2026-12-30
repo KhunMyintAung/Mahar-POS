@@ -586,7 +586,7 @@ function CountSheet({ id, onBack }: { id: string; onBack: () => void }) {
         </div>}
       >
         <div className="space-y-3 text-sm">
-          <p className="text-gray-600 dark:text-zinc-300">The stock of every counted item becomes what was counted. The shop owner can undo this from the audit log if it was a mistake.</p>
+          <p className="text-gray-600 dark:text-zinc-300">The stock of every counted item becomes what was counted. This cannot be undone.</p>
           {variances.length === 0 ? (
             <p className="rounded-lg bg-green-50 px-3 py-2 text-green-800 dark:bg-green-950/40 dark:text-green-300">Nothing will change: every counted item matches the books.</p>
           ) : (

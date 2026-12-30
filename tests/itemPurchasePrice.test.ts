@@ -154,7 +154,7 @@ it("gates both detailed report APIs for Free shops", async () => {
   expect((await report(request, context)).status).toBe(200);
 });
 
-it("keeps audit undo owner-only and marks entries undone across audit filters", async () => {
+it("blocks audit undo for everyone, owner included, so history cannot rewrite reports", async () => {
   const businessId = state.user.businessId;
   const entry = await state.db.auditLog.create({
     data: { businessId, action: "CREATE", module: "audit-test", resourceType: "Item" },
@@ -169,7 +169,12 @@ it("keeps audit undo owner-only and marks entries undone across audit filters", 
     method: "POST", body: JSON.stringify({ confirm: true }),
   }), context);
   expect(rejected.status).toBe(403);
-  expect((await (await auditLogs(list, context)).json()).data).toMatchObject({ total: 1, undone: [] });
-  state.user = { ...state.user, roleName: "Owner" };
-  expect((await (await auditLogs(list, context)).json()).data).toMatchObject({ total: 1, undone: [entry.id] });
+  state.user = { ...state.user, roleName: "Owner", permissions: ["audit.view"] };
+  const ownerRejected = await undoLog(new NextRequest(`http://localhost/api/v1/audit-logs/${entry.id}/undo`, {
+    method: "POST", body: JSON.stringify({ confirm: true }),
+  }), context);
+  expect(ownerRejected.status).toBe(403);
+  const listed = (await (await auditLogs(list, context)).json()).data;
+  expect(listed).toMatchObject({ total: 1 });
+  expect(listed.undone).toBeUndefined();
 });
