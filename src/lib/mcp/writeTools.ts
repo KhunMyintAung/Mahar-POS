@@ -478,6 +478,29 @@ async function categoryIdForName(
   return made.id;
 }
 
+export type BareCategoryCandidate = {
+  id: string; parentId: string | null; itemCount: number;
+};
+
+/** A bare category name ("LCD") can match both a top-level category and a
+ *  sub-category ("Spare Parts › LCD"). Pick the one actually in use: the
+ *  unique candidate with the most items. All empty: the top-level one (the
+ *  old behaviour). A tie between in-use candidates is ambiguous — the
+ *  caller must pass the full path. */
+export function chooseBareCategory(
+  candidates: BareCategoryCandidate[],
+): { kind: "none" } | { kind: "one"; id: string } | { kind: "ambiguous" } {
+  if (!candidates.length) return { kind: "none" };
+  if (candidates.length === 1) return { kind: "one", id: candidates[0].id };
+  const max = Math.max(...candidates.map((c) => c.itemCount));
+  if (max > 0) {
+    const winners = candidates.filter((c) => c.itemCount === max);
+    return winners.length === 1 ? { kind: "one", id: winners[0].id } : { kind: "ambiguous" };
+  }
+  const top = candidates.filter((c) => c.parentId === null);
+  return top.length === 1 ? { kind: "one", id: top[0].id } : { kind: "ambiguous" };
+}
+
 /** Resolve category / categoryId arguments to a category id (or undefined). */
 async function resolveCategory(
   tx: Tx, businessId: string, category?: string, categoryId?: string,
@@ -488,10 +511,47 @@ async function resolveCategory(
     return found.id;
   }
   if (category?.trim()) {
+    const parts = category.split("›").map((s) => s.trim()).filter(Boolean);
+    if (parts.length === 1) {
+      // Bare name: it may exist at more than one level (top-level "LCD"
+      // with no items beside "Spare Parts › LCD" holding them all). Never
+      // silently file into the empty top-level one.
+      const found = await tx.itemCategory.findMany({
+        where: { businessId, name: { equals: parts[0], mode: "insensitive" } },
+        select: {
+          id: true, name: true, parentId: true, active: true,
+          _count: { select: { items: { where: { deletedAt: null } } } },
+        },
+      });
+      const choice = chooseBareCategory(
+        found.map((c) => ({ id: c.id, parentId: c.parentId, itemCount: c._count.items })));
+      if (choice.kind === "ambiguous") {
+        const parentIds = [...new Set(found.map((c) => c.parentId).filter((v): v is string => Boolean(v)))];
+        const parents = parentIds.length
+          ? await tx.itemCategory.findMany({
+              where: { businessId, id: { in: parentIds } }, select: { id: true, name: true },
+            })
+          : [];
+        const parentName = new Map(parents.map((c) => [c.id, c.name]));
+        const paths = found.map((c) =>
+          `"${c.parentId ? `${parentName.get(c.parentId) ?? "?"} › ` : ""}${c.name}" (${c._count.items} items)`);
+        throw new McpToolError(
+          `Category "${parts[0]}" matches more than one category: ${paths.join(", ")}. ` +
+          `Pass the full path, e.g. category: "Parent › ${parts[0]}", or categoryId.`);
+      }
+      if (choice.kind === "one") {
+        const picked = found.find((c) => c.id === choice.id)!;
+        if (!picked.active) {
+          await tx.itemCategory.update({ where: { id: picked.id }, data: { active: true } });
+        }
+        return picked.id;
+      }
+      // No match at all: fall through and create it top-level, as before.
+    }
     // "Phone › Second" walks/creates the path one level at a time.
     let parentId: string | null = null;
     let id: string | undefined;
-    for (const part of category.split("›").map((s) => s.trim()).filter(Boolean)) {
+    for (const part of parts) {
       id = await categoryIdForName(tx, businessId, part, parentId);
       parentId = id;
     }
@@ -948,7 +1008,7 @@ const uploadItemImage = define({
       });
       if (existing.length >= MCP_MAX_IMAGES_PER_ITEM) {
         throw new McpToolError(
-          `${item.name} already has ${MCP_MAX_IMAGES_PER_ITEM} photos (the maximum); delete one in Online Shop settings first`);
+          `${item.name} already has ${MCP_MAX_IMAGES_PER_ITEM} photos (the maximum); delete one with delete_item_image first`);
       }
       const sort = existing.reduce((max, i) => Math.max(max, i.sort), -1) + 1;
       const image = await tx.itemImage.create({
@@ -976,6 +1036,53 @@ const uploadItemImage = define({
         after: {
           item: item.name, sku: item.sku, source, mime: decoded?.mime ?? null,
           bytes: decoded?.data.length ?? 0, onlineVisible, ...idemAfter(args.clientRef, result, args),
+        },
+      });
+      return idemReturn(args.clientRef, result);
+    });
+  },
+});
+
+const deleteItemImage = define({
+  name: "delete_item_image",
+  title: "Delete item image",
+  description: "DESTRUCTIVE (confirm:true or preview confirmToken, admin included): delete one Online Shop photo from an item, by imageId (from list_items/get_item images[].id). Optional itemId guards against deleting a photo of a different item. Use it to remove a wrong photo or free a slot (max 4 per item) before uploading a replacement. Pass clientRef to make a retry safe.",
+  scope: "write",
+  destructive: true,
+  inputSchema: jObj({
+    imageId: jStr("Image id, from list_items/get_item images[].id"),
+    itemId: jStr("Optional guard: the item the photo must belong to"),
+    confirm: jConfirm, preview: jPreview, confirmToken: jConfirmToken, clientRef: jClientRef,
+  }, ["imageId"]),
+  schema: z.strictObject({
+    imageId: idArg, itemId: idArg.optional(),
+    confirm: confirmArg, preview: previewArg, confirmToken: confirmTokenArg, clientRef: clientRefArg,
+  }),
+  run: async (ctx, args) => {
+    await actorId(ctx);
+    return idempotentTx(ctx, "delete_item_image", args.clientRef, args, async (tx) => {
+      const image = await tx.itemImage.findFirst({
+        where: { id: args.imageId, businessId: ctx.businessId },
+        select: { id: true, itemId: true, url: true, mime: true, sort: true },
+      });
+      if (!image) throw new McpToolError("Image not found in this business");
+      if (args.itemId && image.itemId !== args.itemId) {
+        throw new McpToolError("That image belongs to a different item; nothing was deleted");
+      }
+      const item = await requireItem(tx, ctx.businessId, image.itemId);
+      await tx.itemImage.delete({ where: { id: image.id } });
+      const imageCount = await tx.itemImage.count({ where: { itemId: item.id } });
+      const result = {
+        deleted: true, imageId: image.id, itemId: item.id, item: item.name, sku: item.sku,
+        external: Boolean(image.url), imageCount,
+      };
+      await idemRecord(tx, ctx, "delete_item_image", args.clientRef, image.id);
+      await auditMcp(tx, ctx, "delete_item_image", {
+        resourceType: "ItemImage", resourceId: image.id,
+        after: {
+          item: item.name, sku: item.sku, external: Boolean(image.url),
+          mime: image.mime, sort: image.sort, imageCount,
+          ...idemAfter(args.clientRef, result, args),
         },
       });
       return idemReturn(args.clientRef, result);
@@ -3056,7 +3163,7 @@ const exportReportCsv = define({
 
 export const writeTools: McpToolDef[] = [
   // write
-  createItem, updateItem, uploadItemImage, setItemOnlineVisibility, adjustStock,
+  createItem, updateItem, uploadItemImage, deleteItemImage, setItemOnlineVisibility, adjustStock,
   createCredit, createPayableTool,
   contactCreateTool("create_customer", "CUSTOMER"), contactUpdateTool("update_customer", "Customer"),
   contactCreateTool("create_supplier", "SUPPLIER"), contactUpdateTool("update_supplier", "Supplier"),

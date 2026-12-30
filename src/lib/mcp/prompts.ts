@@ -226,6 +226,8 @@ function guideText(): string {
     "- CSV imports: dry_run defaults true (report only); dry_run:false really imports.",
     "  Max 1000 rows and 2,000,000 csv characters per call; every row is reported;",
     "  clientRef dedupes a real import only.",
+    "- delete_item_image: delete one photo by imageId (images[].id),",
+    "  destructive (confirm:true or preview confirmToken).",
     "- upload_item_image: one photo per call, max 4 per item. Prefer",
     "  externalImageUrl (link only, no bytes stored: Google Drive share link,",
     "  Sheet cell link/=IMAGE formula, public https image) so data stays small;",

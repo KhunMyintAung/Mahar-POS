@@ -74,7 +74,7 @@ export function StatCard({ label, value, sub, onClick, tone }: {
       type="button"
       onClick={onClick}
       className={cn(
-        "relative w-full overflow-hidden rounded-xl border border-gray-200/80 p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:shadow-none sm:p-3.5",
+        "relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-gray-200/80 p-3 pl-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-night-750 dark:shadow-none sm:p-3.5",
         onClick ? "hover:border-gray-300 dark:hover:border-night-700" : "cursor-default active:scale-100",
         wash[tone ?? "default"],
       )}
@@ -82,7 +82,7 @@ export function StatCard({ label, value, sub, onClick, tone }: {
       <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", bars[tone ?? "default"])} />
       <div className="text-[11px] font-semibold leading-snug text-gray-500 dark:text-zinc-400">{label}</div>
       <div className={cn("mt-1 whitespace-nowrap text-lg font-bold tabular-nums leading-tight [overflow-wrap:normal] sm:text-xl", tones[tone ?? "default"])}>{value}</div>
-      {sub && <div className="mt-1 text-xs leading-snug text-gray-500 dark:text-zinc-400">{sub}</div>}
+      <div className="mt-auto min-h-8 pt-1 text-xs leading-snug text-gray-500 dark:text-zinc-400">{sub}</div>
     </button>
   );
 }

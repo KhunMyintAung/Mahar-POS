@@ -589,15 +589,15 @@ export default function BillersPage() {
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {billers.map((b) => (
-            <Card key={b.id} className={cn("space-y-1.5 !p-2.5", soldFrom.has(b.id) && "!border-brand-200/80 !bg-brand-50/50 dark:!border-brand-500/30 dark:!bg-brand-500/10")}>
+            <Card key={b.id} className={cn("flex h-full flex-col gap-1.5 !p-2.5", soldFrom.has(b.id) && "!border-brand-200/80 !bg-brand-50/50 dark:!border-brand-500/30 dark:!bg-brand-500/10")}>
               <div className="flex items-center gap-1.5">
                 <BrandChip name={b.name} logo={b.logoUrl} color={b.color} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <div className="truncate text-sm font-medium leading-tight" title={b.name}>{b.name}</div>
+                  <div className="truncate text-sm font-medium leading-tight" title={b.name}>{b.name}</div>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1">
                     <BillerKindTag type={b.type} className="shrink-0" />
+                    <span className="truncate text-[11px] text-gray-500 dark:text-zinc-400">{dealLabel(b).join(" · ") || "—"}{!b.active && " · off"}</span>
                   </div>
-                  <div className="truncate text-[11px] text-gray-500 dark:text-zinc-400">{dealLabel(b).join(" · ") || "—"}{!b.active && " · off"}</div>
                 </div>
                 {editMode && hasPerm("biller.manage") && (
                   <button
@@ -614,6 +614,7 @@ export default function BillersPage() {
               <div className={`text-base font-bold tabular-nums ${Number(b.currentBalance) < 0 ? "text-red-600 dark:text-red-400" : ""}`}>
                 {fmtMoney(b.currentBalance)}
               </div>
+              {!(b.type === "TOPUP_CARD" && (onHand[b.id] || hasPerm("biller.manage"))) && <div aria-hidden className="min-h-9" />}
               {b.type === "TOPUP_CARD" && (onHand[b.id] || hasPerm("biller.manage")) && cardsOpen !== b.id && (
                 <button type="button" onClick={() => setCardsOpen(b.id)} className="inline-flex min-h-9 items-center text-[11px] font-medium text-gray-500 dark:text-zinc-400 hover:text-brand-600 dark:hover:text-brand-300">
                   {`Cards${onHand[b.id] ? ` · ${Object.values(onHand[b.id]).reduce((a, n) => a + n, 0)}` : ""} ▾`}
@@ -634,10 +635,10 @@ export default function BillersPage() {
                 </div>
               )}
               {hasPerm("biller.trade") && b.active && (
-                <div className="flex flex-wrap gap-1 text-xs font-medium">
-                  <button type="button" onClick={() => startTrade(b, "SALE")} className="h-9 flex-1 whitespace-nowrap rounded-lg bg-brand-600 px-2 font-medium text-white transition hover:bg-brand-700 active:scale-[0.98]">Sell</button>
-                  <button type="button" onClick={() => startTrade(b, "TOPUP")} className="h-9 flex-1 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2 font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] dark:border-night-700 dark:bg-night-800 dark:text-zinc-200 dark:hover:bg-night-750">Buy float</button>
-                  {editMode && <button type="button" onClick={() => startTrade(b, "ADJUST")} className="h-9 flex-1 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2 font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] dark:border-night-700 dark:bg-night-800 dark:text-zinc-200 dark:hover:bg-night-750">Adjust</button>}
+                <div className="mt-auto grid grid-cols-2 gap-1 pt-0.5 text-[13px] font-medium">
+                  <button type="button" onClick={() => startTrade(b, "SALE")} className="h-9 min-w-0 truncate whitespace-nowrap rounded-lg bg-brand-600 px-1 font-medium text-white transition hover:bg-brand-700 active:scale-[0.98]">Sell</button>
+                  <button type="button" onClick={() => startTrade(b, "TOPUP")} className="h-9 min-w-0 truncate whitespace-nowrap rounded-lg border border-gray-300 bg-white px-1 font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] dark:border-night-700 dark:bg-night-800 dark:text-zinc-200 dark:hover:bg-night-750">Buy float</button>
+                  {editMode && <button type="button" onClick={() => startTrade(b, "ADJUST")} className="col-span-2 h-8 min-w-0 truncate whitespace-nowrap rounded-lg border border-gray-300 bg-white px-1 font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] dark:border-night-700 dark:bg-night-800 dark:text-zinc-200 dark:hover:bg-night-750">Adjust</button>}
                 </div>
               )}
             </Card>

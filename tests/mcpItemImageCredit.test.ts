@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from "vitest";
 // advertised schemas and the pure image validation, so stub the client out.
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { writeTools } from "../src/lib/mcp/writeTools";
+import { writeTools, chooseBareCategory } from "../src/lib/mcp/writeTools";
 import { readTools } from "../src/lib/mcp/readTools";
 import { fineScopeForTool } from "../src/lib/mcp/server";
 import {
@@ -171,5 +171,64 @@ describe("create_credit / create_payable tools", () => {
     })).toBe(false);
     expect(parses("create_payable", { person: { name: " " }, amount: 100 })).toBe(false);
     expect(parses("create_credit", { customerId: "c1", amount: 100, currency: "EUR" })).toBe(false);
+  });
+});
+
+describe("delete_item_image tool (review item 5)", () => {
+  it("is a destructive write tool with inventory:write fine scope", () => {
+    for (const key of ["imageId", "itemId", "confirm", "preview", "confirmToken", "clientRef"]) {
+      expect(props("delete_item_image")).toHaveProperty(key);
+    }
+    expect(tool("delete_item_image").scope).toBe("write");
+    expect(tool("delete_item_image").destructive).toBe(true);
+    expect(fineScopeForTool(tool("delete_item_image"))).toBe("inventory:write");
+  });
+
+  it("requires imageId; itemId guard and confirm fields parse", () => {
+    expect(parses("delete_item_image", { imageId: "img1", confirm: true })).toBe(true);
+    expect(parses("delete_item_image", { imageId: "img1", itemId: "i1", preview: true })).toBe(true);
+    expect(parses("delete_item_image", { confirm: true })).toBe(false);
+    expect(parses("delete_item_image", { imageId: "img1", bogus: 1 })).toBe(false);
+  });
+});
+
+describe("bare category name resolution (review item 4)", () => {
+  it("prefers the sub-category in use over an empty top-level namesake (LCD)", () => {
+    expect(chooseBareCategory([
+      { id: "top-lcd", parentId: null, itemCount: 0 },
+      { id: "spare-lcd", parentId: "spare", itemCount: 107 },
+    ])).toEqual({ kind: "one", id: "spare-lcd" });
+  });
+
+  it("single match wins; no match creates; all-empty keeps top-level", () => {
+    expect(chooseBareCategory([{ id: "a", parentId: "p", itemCount: 0 }]))
+      .toEqual({ kind: "one", id: "a" });
+    expect(chooseBareCategory([])).toEqual({ kind: "none" });
+    expect(chooseBareCategory([
+      { id: "top", parentId: null, itemCount: 0 },
+      { id: "sub", parentId: "p", itemCount: 0 },
+    ])).toEqual({ kind: "one", id: "top" });
+  });
+
+  it("a tie between in-use namesakes is ambiguous (full path required)", () => {
+    expect(chooseBareCategory([
+      { id: "top", parentId: null, itemCount: 5 },
+      { id: "sub", parentId: "p", itemCount: 5 },
+    ])).toEqual({ kind: "ambiguous" });
+    expect(chooseBareCategory([
+      { id: "sub1", parentId: "p1", itemCount: 0 },
+      { id: "sub2", parentId: "p2", itemCount: 0 },
+    ])).toEqual({ kind: "ambiguous" });
+  });
+});
+
+describe("list_suppliers / purchase payment status (review items 3, 6)", () => {
+  it("list_suppliers advertises creditors too", () => {
+    expect(tool("list_suppliers").description).toContain("CREDITOR");
+  });
+
+  it("list_purchases payment_status still parses; status is computed", () => {
+    expect(parses("list_purchases", { payment_status: "PAID" })).toBe(true);
+    expect(tool("list_purchases").description).toContain("payable");
   });
 });

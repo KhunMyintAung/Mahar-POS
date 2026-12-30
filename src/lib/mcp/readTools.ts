@@ -8,6 +8,7 @@ import { readPartnerWorkspace } from "@/services/partnerWorkspaceService";
 import { buildReport } from "@/services/reportService";
 import { computeDayExpense, computeDayIncome, computeDaySummary } from "@/services/summaryService";
 import { billerAuditList } from "@/services/billerAuditService";
+import { withPaymentsSince } from "@/lib/purchasePaid";
 import {
   MAX_LIST,
   McpToolError,
@@ -879,7 +880,7 @@ const listSuppliers = tool({
   name: "list_suppliers",
   title: "List suppliers",
   description:
-    "Suppliers with contact details, supplier_type (SALE = goods to sell, SERVICE = repair parts, null = not set yet — purchase_create will ask) and how much the shop still owes them (outstanding payables). Suppliers with no branch are shared and always included. Paginated with limit/offset. Money in currency units.",
+    "Suppliers and creditors (type SUPPLIER or CREDITOR — a person saved by create_payable is a CREDITOR) with contact details, supplier_type (SALE = goods to sell, SERVICE = repair parts, null = not set yet — purchase_create will ask) and how much the shop still owes them (outstanding payables). Contacts with no branch are shared and always included. Paginated with limit/offset. Money in currency units.",
   inputSchema: jObj({
     search: jStr("Match name, phone or Telegram"),
     branchId: jBranch,
@@ -896,7 +897,7 @@ const listSuppliers = tool({
     offset: offsetArg,
   }),
   run: async (ctx, args) => {
-    const { contacts, ...page } = await listContacts(ctx, ["SUPPLIER"], args);
+    const { contacts, ...page } = await listContacts(ctx, ["SUPPLIER", "CREDITOR"], args);
     return { ...page, suppliers: contacts };
   },
 });
@@ -1132,7 +1133,7 @@ const listPurchases = tool({
   name: "list_purchases",
   title: "List purchases",
   description:
-    "Stock purchases in a date range (default: last 30 days), newest first, with range totals. Filter by supplier_id, status or payment_status. Paginated with limit/offset. Money in currency units.",
+    "Stock purchases in a date range (default: last 30 days), newest first, with range totals. Filter by supplier_id, status or payment_status. paymentStatus/paid/balanceDue count money paid to the supplier since on the linked payable, not only at purchase. Paginated with limit/offset. Money in currency units.",
   inputSchema: jObj({
     from: jDate("Start date YYYY-MM-DD (default 29 days before to)"),
     to: jDate("End date YYYY-MM-DD (default today)"),
@@ -1172,32 +1173,28 @@ const listPurchases = tool({
         ...branchFilter(ctx, args.branchId),
         ...(supplierId ? { supplierId } : {}),
         ...(args.status ? { status: args.status } : {}),
-        ...(paymentStatus ? { paymentStatus } : {}),
+        // payment_status is NOT a DB filter: Purchase.paymentStatus only
+        // reflects payment at purchase, so a purchase whose payable was
+        // paid later would stay UNPAID. It is computed below instead.
         ...(args.search
           ? { OR: [{ txnNo: contains(args.search) }, { reference: contains(args.search) }] }
           : {}),
       };
-      const [total, rows, agg] = await Promise.all([
-        prisma.purchase.count({ where }),
-        prisma.purchase.findMany({
-          where,
-          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-          take: args.limit,
-          skip: args.offset,
-          select: {
-            id: true, txnNo: true, branchId: true, supplierId: true, date: true,
-            subtotal: true, discount: true, total: true, paidAmount: true,
-            paymentStatus: true, status: true, line: true, tradeIn: true,
-            reference: true, notes: true, createdAt: true,
-            _count: { select: { lines: true } },
-          },
-        }),
-        prisma.purchase.aggregate({
-          where: { ...where, status: args.status ?? "COMPLETED" },
-          _sum: { total: true, paidAmount: true },
-          _count: true,
-        }),
-      ]);
+      const all = await withPaymentsSince(ctx.businessId, await prisma.purchase.findMany({
+        where,
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        select: {
+          id: true, txnNo: true, branchId: true, supplierId: true, date: true,
+          subtotal: true, discount: true, total: true, paidAmount: true, payableId: true,
+          paymentStatus: true, status: true, line: true, tradeIn: true,
+          reference: true, notes: true, createdAt: true,
+          _count: { select: { lines: true } },
+        },
+      }));
+      const filtered = paymentStatus ? all.filter((p) => p.paymentStatus === paymentStatus) : all;
+      const total = filtered.length;
+      const rows = filtered.slice(args.offset, args.offset + args.limit);
+      const totalsRows = filtered.filter((p) => p.status === (args.status ?? "COMPLETED"));
       const [branches, suppliers] = await Promise.all([
         branchNames(ctx.businessId),
         contactNames(ctx.businessId, rows.map((r) => r.supplierId)),
@@ -1206,9 +1203,9 @@ const listPurchases = tool({
         from, to, total,
         ...pageFields(total, args.offset, args.limit, rows.length),
         totals: {
-          completedCount: agg._count,
-          total: m(agg._sum.total ?? 0n),
-          paid: m(agg._sum.paidAmount ?? 0n),
+          completedCount: totalsRows.length,
+          total: m(totalsRows.reduce((sum, p) => sum + p.total, 0n)),
+          paid: m(totalsRows.reduce((sum, p) => sum + p.paidAmount, 0n)),
         },
         purchases: rows.map((p) => ({
           id: p.id,
@@ -1226,6 +1223,8 @@ const listPurchases = tool({
           discount: m(p.discount),
           total: m(p.total),
           paid: m(p.paidAmount),
+          paidAtPurchase: m(p.paidAtPurchase),
+          paidSince: m(p.paidSince),
           balanceDue: m(p.total - p.paidAmount),
           lineCount: p._count.lines,
           reference: p.reference,
@@ -1280,6 +1279,7 @@ const purchaseDetail = tool({
       },
     });
     if (!purchase) throw new McpToolError("Purchase not found");
+    const [paidPurchase] = await withPaymentsSince(ctx.businessId, [purchase]);
     const [branches, suppliers, wallet, payable, serials] = await Promise.all([
       branchNames(ctx.businessId),
       contactNames(ctx.businessId, [purchase.supplierId]),
@@ -1327,14 +1327,16 @@ const purchaseDetail = tool({
       supplierId: purchase.supplierId,
       supplier: purchase.supplierId ? suppliers.get(purchase.supplierId) ?? null : null,
       status: purchase.status,
-      paymentStatus: purchase.paymentStatus,
+      paymentStatus: paidPurchase.paymentStatus,
       purpose: purchase.line,
       tradeIn: purchase.tradeIn,
       subtotal: m(purchase.subtotal),
       discount: m(purchase.discount),
       total: m(purchase.total),
-      paid: m(purchase.paidAmount),
-      balanceDue: m(purchase.total - purchase.paidAmount),
+      paid: m(paidPurchase.paidAmount),
+      paidAtPurchase: m(paidPurchase.paidAtPurchase),
+      paidSince: m(paidPurchase.paidSince),
+      balanceDue: m(purchase.total - paidPurchase.paidAmount),
       dueDate: payable?.dueDate ?? null,
       payable: payable
         ? {
@@ -2674,7 +2676,7 @@ const lookupImei = tool({
             where: { businessId: ctx.businessId, deletedAt: null, id: { in: purchaseIds }, ...bf },
             select: {
               id: true, txnNo: true, branchId: true, supplierId: true, date: true,
-              total: true, paidAmount: true, paymentStatus: true, status: true,
+              total: true, paidAmount: true, payableId: true, paymentStatus: true, status: true,
             },
           })
         : [],
@@ -2689,6 +2691,7 @@ const lookupImei = tool({
       }),
       branchNames(ctx.businessId),
     ]);
+    const paidPurchases = await withPaymentsSince(ctx.businessId, purchases);
     const saleMap = new Map([...salesById, ...noteSales].map((x) => [x.id, x]));
     const sales = [...saleMap.values()];
     const [customers, suppliers] = await Promise.all([
@@ -2722,7 +2725,7 @@ const lookupImei = tool({
         soldAt: iso(x.soldAt),
       })),
       sales: sales.map((x) => saleOut(x, branches, customers)),
-      purchases: purchases.map((x) => ({
+      purchases: paidPurchases.map((x) => ({
         id: x.id,
         purchaseNo: x.txnNo,
         date: x.date,
@@ -2734,6 +2737,8 @@ const lookupImei = tool({
         paymentStatus: x.paymentStatus,
         total: m(x.total),
         paid: m(x.paidAmount),
+        paidAtPurchase: m(x.paidAtPurchase),
+        paidSince: m(x.paidSince),
         balanceDue: m(x.total - x.paidAmount),
       })),
       repairs: repairs.map((r) => repairOut(r, branches)),

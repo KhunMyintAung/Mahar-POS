@@ -76,6 +76,7 @@ export const TOOL_FINE_SCOPES: Record<string, McpFineScope> = {
   create_credit: "customers:write",
   create_payable: "finance:write",
   upload_item_image: "inventory:write",
+  delete_item_image: "inventory:write",
   set_item_online_visibility: "inventory:write",
   list_audit_logs: "audit:read",
   lookup_imei: "inventory:read",

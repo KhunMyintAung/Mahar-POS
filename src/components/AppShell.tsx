@@ -218,10 +218,10 @@ const REPAIR_SUBS: NavTab[] = [
 
 // The order here is the order of the phone's bottom bar (its first four) too.
 const NAV: NavItem[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard.view", section: "Workspace" },
-  { href: "/pos", label: "Sales & POS", icon: ShoppingCart, perm: "sale.create", feature: "pos", section: "Workspace", group: "Sales" },
+  { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard, perm: "dashboard.view", section: "Workspace" },
+  { href: "/pos", label: "Sales & POS", short: "Sale", icon: ShoppingCart, perm: "sale.create", feature: "pos", section: "Workspace", group: "Sales" },
   { href: "/sales", label: "Sale History", short: "History", icon: History, perm: "sale.view", feature: "pos", section: "Workspace", parent: "/pos" },
-  { href: "/repairs", label: "Repair Jobs", icon: Wrench, perm: "repair.view", feature: "repair", section: "Workspace", subs: REPAIR_SUBS, group: "Repairs" },
+  { href: "/repairs", label: "Repair Jobs", short: "Repairs", icon: Wrench, perm: "repair.view", feature: "repair", section: "Workspace", subs: REPAIR_SUBS, group: "Repairs" },
   { href: "/items", label: "Items", icon: Package, perm: "item.view", feature: "items", section: "Workspace", group: "Stock" },
   { href: "/items/pawns", label: "Pawn items", icon: HandCoins, perm: "pawn.manage", feature: "items", section: "Workspace", parent: "/items" },
   { href: "/purchases", label: "Purchases", icon: Truck, perm: "purchase.view", feature: "purchases", section: "Workspace", parent: "/items" },
@@ -520,16 +520,32 @@ export function AppShell({ children }: { children: ReactNode }) {
   // No sign-out in the sidebar (Mahar asked for it removed); it lives in the
   // header. Sound/theme stay here on a phone, and device shops keep their label.
   const sidebarFooter = (
-    <div className={cn("relative z-10 flex shrink-0 items-center gap-1 border-t border-gray-200 bg-white px-2 py-1 dark:border-night-750 dark:bg-night-900", !deviceShop && "lg:hidden")}>
-      {deviceShop && (
-        <p className="flex h-8 flex-1 items-center gap-1.5 px-1 text-xs text-gray-500 dark:text-zinc-400">
+    <div className="relative z-10 shrink-0 space-y-1.5 border-t border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-900">
+      {deviceShop ? (
+        <p className="flex h-8 items-center gap-1.5 px-1 text-xs text-gray-500 dark:text-zinc-400">
           <HardDrive size={14} />{"This device only"}
         </p>
+      ) : me.plan && (
+        <Link
+          href="/settings#shop"
+          onClick={() => setDrawer(false)}
+          className="flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-50/70 px-2.5 py-1.5 text-xs font-medium text-brand-800 transition hover:bg-brand-50 dark:bg-brand-500/10 dark:text-brand-300 dark:hover:bg-brand-500/15"
+        >
+          <span className="truncate whitespace-nowrap">Mahar POS</span>
+          <PaidBadge plan={me.plan} />
+          {me.plan.plan !== "PRO" && <span className="shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-night-800 dark:text-zinc-300">Free</span>}
+          <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
+            {me.plan.plan === "PRO" ? `${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left` : "Upgrade"}
+          </span>
+        </Link>
       )}
-      <span className="ml-auto flex shrink-0 items-center lg:hidden">
-        <SoundToggle />
-        <ThemeToggle />
-      </span>
+      <div className="flex items-center gap-1">
+        <LanguageSwitch />
+        <span className="ml-auto flex shrink-0 items-center">
+          <SoundToggle />
+          <ThemeToggle />
+        </span>
+      </div>
     </div>
   );
 
@@ -688,7 +704,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={n.href}
                     href={n.href}
                     className={cn(
-                      "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2 text-[11px] font-medium leading-tight",
+                      "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 pb-1.5 pt-2 text-[10px] font-medium leading-tight",
                       active ? "text-brand-600 dark:text-brand-300" : "text-gray-500 dark:text-zinc-400"
                     )}
                   >

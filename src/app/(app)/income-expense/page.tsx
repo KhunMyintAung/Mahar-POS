@@ -336,15 +336,15 @@ export default function IncomeExpensePage() {
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <div className={typeFilter === "INCOME" ? "rounded-xl ring-2 ring-brand-500" : ""}>
+        <div className={typeFilter === "INCOME" ? "h-full rounded-xl ring-2 ring-brand-500" : "h-full"}>
           <StatCard label={otherIncomeLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={<Money value={totals.income} currency={cur} />} tone="green" onClick={() => pickType("INCOME")} sub={typeFilter === "INCOME" ? "Showing other income only" : "Not from till sales"} />
         </div>
-        <div className={typeFilter === "EXPENSE" ? "rounded-xl ring-2 ring-red-500" : ""}>
+        <div className={typeFilter === "EXPENSE" ? "h-full rounded-xl ring-2 ring-red-500" : "h-full"}>
           <StatCard label={otherExpenseLabel(allDates ? "all" : day === todayDate() ? "today" : "day")} value={<Money value={totals.expense} currency={cur} />} tone="red" onClick={() => pickType("EXPENSE")} sub={typeFilter === "EXPENSE" ? "Showing other expense only" : "Not the cost of goods sold"} />
         </div>
         <StatCard label="Income − expense" value={<Money value={(BigInt(totals.income) - BigInt(totals.expense)).toString()} currency={cur} />} tone={BigInt(totals.income) >= BigInt(totals.expense) ? "blue" : "red"} onClick={() => { setTypeFilter(""); setSearchPage(1); }} sub={typeFilter ? "Show all entries" : "Other income and expense only"} />
-        <div className={typeFilter === "WITHDRAW" ? "rounded-xl ring-2 ring-amber-500" : ""}>
-          <StatCard label="Withdrawals" value={<Money value={totals.withdraw ?? "0"} currency={cur} />} tone="amber" onClick={() => pickType("WITHDRAW")} />
+        <div className={typeFilter === "WITHDRAW" ? "h-full rounded-xl ring-2 ring-amber-500" : "h-full"}>
+          <StatCard label="Withdrawals" value={<Money value={totals.withdraw ?? "0"} currency={cur} />} tone="amber" onClick={() => pickType("WITHDRAW")} sub={typeFilter === "WITHDRAW" ? "Show all entries" : "Owner withdrawals"} />
         </div>
       </div>
 

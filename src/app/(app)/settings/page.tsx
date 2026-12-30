@@ -285,15 +285,17 @@ export default function SettingsPage() {
           onClick={() => { setShowUpgrade(true); setTimeout(() => document.getElementById("upgrade")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
           className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-3 py-2 text-left transition hover:bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10 dark:hover:bg-brand-500/15"
         >
-          <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-brand-800 dark:text-brand-300">
-            <Sparkles size={16} className="shrink-0" />Mahar POS Basic Plan
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-brand-800 dark:text-brand-300">
+            <Sparkles size={16} className="shrink-0" />
+            <span className="truncate whitespace-nowrap">Mahar POS</span>
             <PaidBadge plan={me.plan} />
+            {me.plan.plan !== "PRO" && <span className="shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-night-800 dark:text-zinc-300">Free</span>}
           </span>
-          <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs tabular-nums text-brand-700 dark:text-brand-300">
+          <span className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs tabular-nums text-brand-700 dark:text-brand-300">
             {me.plan.plan === "PRO"
-              ? `Basic Plan · ${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left`
-              : "Free — upgrade"}
-            <ChevronRight size={16} />
+              ? `${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left`
+              : "Upgrade"}
+            <ChevronRight size={16} className="shrink-0" />
           </span>
         </button>
       )}

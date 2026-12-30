@@ -219,6 +219,11 @@ object schema. In categories, the server offers:
     `payableId` for `pay_supplier` here).
   - `best_selling_items` — best sellers by quantity/revenue for a range.
   - `purchase_detail` — one purchase with its lines, IMEIs and due date.
+    `list_purchases`/`purchase_detail` `paymentStatus`, `paid` and
+    `balanceDue` include money paid later on the linked payable
+    (`paidAtPurchase` + `paidSince`), and the `payment_status` filter
+    matches that computed status. `list_suppliers` includes CREDITOR
+    contacts (e.g. a person saved by `create_payable`), not only SUPPLIER.
   - `wallet_ledger` — movements in one wallet.
   - `get_repair` — one repair job in full.
   - `lookup_imei` — find a serial/IMEI across stock, sales and purchases.
@@ -242,7 +247,8 @@ object schema. In categories, the server offers:
   - `list_stock_transfers` — branch-to-branch transfers with lines and value.
   - `list_trade_ins` — second-hand phones bought in, with each unit's IMEI
     and QC state.
-- **Write (22)** — `create_item`, `update_item`, `upload_item_image`,
+- **Write (23)** — `create_item`, `update_item`, `upload_item_image`,
+  `delete_item_image` (destructive),
   `set_item_online_visibility`, `create_credit`, `create_payable`,
   `adjust_stock`,
   `create_customer`, `update_customer`, `create_supplier`, `update_supplier`,
@@ -274,6 +280,9 @@ object schema. In categories, the server offers:
     `update_item`/`create_item` also take `onlineVisible`. `list_items`
     filters with `online_visible` and items carry `onlineVisible`,
     `imageCount` and `images` urls.
+  - `delete_item_image` — delete one photo by `imageId` (from
+    `images[].id`; optional `itemId` guard). Destructive: needs
+    `confirm: true` or a preview confirmToken.
   - `create_credit` / `create_payable` — record a new receivable/payable:
     `customerId`/`supplierId` or `person: {name, phone}` (saved as a
     DEBTOR/CREDITOR, matched by phone), `amount`, optional `branchId`,
