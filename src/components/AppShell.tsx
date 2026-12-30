@@ -518,13 +518,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   // No plan row in the sidebar (Mahar asked for it removed); the plan lives in
-  // Settings / Business profile. Language, sound, theme and sign-out sit at the
-  // end of the scrolling menu, below About — not pinned, so they only show
-  // after scrolling down, never all the time.
+  // Settings / Business profile. Sound, theme and sign-out sit at the end of
+  // the scrolling menu, below About — not pinned, so they only show after
+  // scrolling down, never all the time. Language stays in the header only;
+  // no MM/EN/TH buttons down here.
   const sidebarFooter = (
     <div className="border-t border-gray-200 p-2.5 dark:border-night-750">
       <div className="flex items-center gap-1">
-        <LanguageSwitch />
         <span className="ml-auto flex shrink-0 items-center">
           <SoundToggle />
           <ThemeToggle />
