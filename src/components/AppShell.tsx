@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Wallet, HandCoins, FileBarChart,
-  Users, UserCog, IdCard, Settings, ScrollText, Info, Menu, X, LogOut, HardDrive,
+  Users, UserCog, IdCard, Settings, ScrollText, Info, Menu, X, LogOut,
   Receipt, Plus, ShoppingCart, Package, Truck, MessageCircle,
   Wrench, Smartphone, Bot, History, PanelLeftClose, PanelLeftOpen, Store, ArrowLeftRight, ChevronDown, ClipboardList, Award,
 } from "lucide-react";
@@ -517,28 +517,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     </nav>
   );
 
-  // No sign-out in the sidebar (Mahar asked for it removed); it lives in the
-  // header. Sound/theme stay here on a phone, and device shops keep their label.
+  // No sign-out and no plan row in the sidebar (Mahar asked for both removed);
+  // sign-out lives in the header, the plan in Settings / Business profile.
+  // Only language, sound and theme sit at the sidebar bottom.
   const sidebarFooter = (
-    <div className="relative z-10 shrink-0 space-y-1.5 border-t border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-900">
-      {deviceShop ? (
-        <p className="flex h-8 items-center gap-1.5 px-1 text-xs text-gray-500 dark:text-zinc-400">
-          <HardDrive size={14} />{"This device only"}
-        </p>
-      ) : me.plan && (
-        <Link
-          href="/settings#shop"
-          onClick={() => setDrawer(false)}
-          className="flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-50/70 px-2.5 py-1.5 text-xs font-medium text-brand-800 transition hover:bg-brand-50 dark:bg-brand-500/10 dark:text-brand-300 dark:hover:bg-brand-500/15"
-        >
-          <span className="truncate whitespace-nowrap">Mahar POS</span>
-          <PaidBadge plan={me.plan} />
-          {me.plan.plan !== "PRO" && <span className="shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-night-800 dark:text-zinc-300">Free</span>}
-          <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
-            {me.plan.plan === "PRO" ? `${me.plan.daysLeft} day${me.plan.daysLeft === 1 ? "" : "s"} left` : "Upgrade"}
-          </span>
-        </Link>
-      )}
+    <div className="relative z-10 shrink-0 border-t border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-900">
       <div className="flex items-center gap-1">
         <LanguageSwitch />
         <span className="ml-auto flex shrink-0 items-center">
