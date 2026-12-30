@@ -517,16 +517,28 @@ export function AppShell({ children }: { children: ReactNode }) {
     </nav>
   );
 
-  // No sign-out and no plan row in the sidebar (Mahar asked for both removed);
-  // sign-out lives in the header, the plan in Settings / Business profile.
-  // Only language, sound and theme sit at the sidebar bottom.
+  // No plan row in the sidebar (Mahar asked for it removed); the plan lives in
+  // Settings / Business profile. Language, sound, theme and sign-out sit at the
+  // end of the scrolling menu, below About — not pinned, so they only show
+  // after scrolling down, never all the time.
   const sidebarFooter = (
-    <div className="relative z-10 shrink-0 border-t border-gray-200 bg-white p-2.5 dark:border-night-750 dark:bg-night-900">
+    <div className="border-t border-gray-200 p-2.5 dark:border-night-750">
       <div className="flex items-center gap-1">
         <LanguageSwitch />
         <span className="ml-auto flex shrink-0 items-center">
           <SoundToggle />
           <ThemeToggle />
+          {!deviceShop && (
+            <button
+              type="button"
+              onClick={logout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-night-700 dark:text-zinc-300 dark:hover:bg-night-800 dark:hover:text-zinc-50"
+            >
+              <LogOut size={18} />
+            </button>
+          )}
         </span>
       </div>
     </div>
@@ -566,8 +578,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               Telegram) are reachable however many menu items a shop has turned on. */}
           <aside className={cn("no-print sticky top-0 hidden h-dvh max-h-dvh w-60 shrink-0 flex-col self-start overflow-hidden border-r border-gray-200 bg-white text-gray-900 dark:border-night-750 dark:bg-night-900 dark:text-zinc-100", !sidebarHidden && "lg:flex")}>
             <div className="shrink-0 border-b border-gray-200 p-4 dark:border-night-750">{sidebarBrand}</div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{sidebar}</div>
-            {sidebarFooter}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{sidebar}{sidebarFooter}</div>
           </aside>
 
           {/* Mobile drawer */}
@@ -587,8 +598,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <ThemeToggle />
                   </div>
                 )}
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{sidebar}</div>
-                {sidebarFooter}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{sidebar}{sidebarFooter}</div>
               </aside>
             </div>
           )}
