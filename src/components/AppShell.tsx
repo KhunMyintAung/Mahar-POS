@@ -524,8 +524,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // no MM/EN/TH buttons down here.
   const sidebarFooter = (
     <div className="border-t border-gray-200 p-2.5 dark:border-night-750">
-      <div className="flex items-center gap-1">
-        <span className="ml-auto flex shrink-0 items-center">
+      <div className="flex items-center justify-center gap-1">
+        <span className="flex shrink-0 items-center justify-center">
           <SoundToggle />
           <ThemeToggle />
           {!deviceShop && (
