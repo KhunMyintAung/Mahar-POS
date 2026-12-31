@@ -6,19 +6,19 @@ within the limits you set, change — your shop's data: items, stock, sales, cus
 reports, imports and exports.
 
 - **Endpoint:** `https://app.maharpos.shop/api/mcp`
-- **Server version:** `1.1.0` (`serverInfo.version` in `initialize`, `whoami.server`)
+- **Server version:** `1.2.0` (`serverInfo.version` in `initialize`, `whoami.server`)
 - **Transport:** Streamable HTTP JSON-RPC 2.0 (`POST`; `GET` with
   `Accept: text/event-stream` opens an SSE heartbeat stream; `DELETE` ends a session).
   Protocol versions: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`.
 - **Auth, two ways:** (1) OAuth 2.1 — claude.ai / ChatGPT custom connectors discover
   it automatically from the endpoint URL and you approve access in the browser;
-  (2) a per-shop bearer token (`mcp_...`) created in **Settings → Account →
-  AI ချိတ်ဆက်ရန် (MCP Token)** for clients that take a header (Claude Code, Cursor,
+  (2) a per-shop bearer token (`mcp_...`) created on the **MCP Server** page
+  (menu → Settings → MCP Server) for clients that take a header (Claude Code, Cursor,
   Windsurf, Gemini CLI, VS Code).
 
 ## Create a token
 
-1. Open **Settings → Account** and find the MCP Token card (needs the
+1. Open **Menu → Settings → MCP Server** (needs the
    `settings.manage` permission; not available for a shop kept on one device only).
 2. Name the token after where it will live (e.g. "Claude Code laptop"), pick its
    **scopes** and, if the shop has branches, which branches it may touch
@@ -196,7 +196,7 @@ always shows exactly what that token can do. Tools may also declare an
 `outputSchema` describing their result; tools without one advertise a generic
 object schema. In categories, the server offers:
 
-65 tools in total, plus `whoami`:
+70 tools in total, plus `whoami` (71 advertised):
 
 - **`whoami`** — who this token is: business/shop name, token name, its
   scopes (coarse and fine-grained) and the branches it may touch (all
@@ -526,10 +526,19 @@ token; only give `sale` to a bot that really rings up sales.
 - Tests: `tests/mcpServer.test.ts`, `tests/mcpOauth.test.ts`,
   `tests/mcpReview.test.ts` (error sanitization, extra tools, pagination),
   `tests/mcpAuditC.test.ts` (branch validation, alias conflicts, read-tool
-  annotations).
+  annotations), `tests/mcpAuditA.test.ts`, `tests/mcpAuditB.test.ts`,
+  `tests/mcpReaudit.test.ts`, `tests/mcpUnit.test.ts`,
+  `tests/mcpItemImageCredit.test.ts` (item images, online visibility,
+  credit/payable creation) and `tests/botApi.test.ts`.
 
 ## Changelog
 
+- **1.2.0** (2026-12-30) — Online Shop and credit tools:
+  `upload_item_image` (including link-only external images),
+  `set_item_online_visibility`, `delete_item_image`, `create_credit` and
+  `create_payable`; purchase payment status now includes later payable
+  payments, duplicate category names resolve to the category holding the
+  most items, and `list_suppliers` includes CREDITOR contacts.
 - **1.1.0** (2026-12-20) — re-audit fixes: write-tool annotations corrected
   (`update_repair_status` is no longer advertised read-only/idempotent;
   read-only is decided by scope alone); `list_audit_logs` explicitly unlocked

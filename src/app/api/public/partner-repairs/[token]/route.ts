@@ -28,10 +28,14 @@ async function portal(req: NextRequest, context: Context) {
   const project = (current: PortalRecord): PortalRecord => workspace ? {
     ...current, rows: partnerPortalRows(workspace.jobs, record.partner), receipts: partnerPortalReceipts(workspace, record.partner),
   } : current;
-  return { id, row, record: project(record), project };
+  const shop = await prisma.business.findUnique({
+    where: { id: row.businessId },
+    select: { name: true, phone: true, address: true, city: true, logoUrl: true },
+  });
+  return { id, row, record: project(record), project, shop: shop ?? undefined };
 }
 
-function response(record: PortalRecord) {
+function response(record: PortalRecord, shop?: PublicPartnerPortal["shop"]) {
   const synced = new Set(record.rows.map((row) => row.requestId));
   const enteredPrices = new Map((record.customerPrices ?? []).map(({ no, amount }) => [no, amount]));
   const intakes = new Map(record.requests.map((request) => [request.requestId, request]));
@@ -40,6 +44,7 @@ function response(record: PortalRecord) {
   const vouchers = new Set(record.rows.map((row) => row.no));
   const data: PublicPartnerPortal = {
     partner: record.partner,
+    shop,
     currency: record.currency,
     rows: publicPortalRows(record.rows, record.decisions).map((row) => ({
       ...row,
@@ -66,8 +71,8 @@ function response(record: PortalRecord) {
 
 export async function GET(req: NextRequest, context: Context) {
   try {
-    const { record } = await portal(req, context);
-    return response(record);
+    const { record, shop } = await portal(req, context);
+    return response(record, shop);
   } catch (error) {
     return handleError(error);
   }
@@ -75,7 +80,7 @@ export async function GET(req: NextRequest, context: Context) {
 
 export async function POST(req: NextRequest, context: Context) {
   try {
-    const { id, row, project } = await portal(req, context);
+    const { id, row, project, shop } = await portal(req, context);
     const body = await parseBody(req, portalPublicOperation);
     const at = new Date().toISOString();
     const decisionCommentId = body.action === "decide" && body.comment ? randomUUID() : undefined;
@@ -139,7 +144,7 @@ export async function POST(req: NextRequest, context: Context) {
       const next = apply(project(current));
       return current.branchId ? { ...next, rows: current.rows, receipts: current.receipts } : next;
     });
-    return response(project(updated));
+    return response(project(updated), shop);
   } catch (error) {
     return handleError(error);
   }

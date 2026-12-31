@@ -5,7 +5,7 @@ import { Bell, Check, ChevronRight, MessageSquare } from "lucide-react";
 import { MaharLogo } from "@/components/MaharLogo";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import { Button, Card, Input, Modal, Table } from "@/components/ui";
-import { PartnerSettlementSlip } from "@/components/PartnerSettlementSlip";
+import { PartnerInvoiceModal, PartnerSettlementSlip, unpaidPartnerInvoiceNo } from "@/components/PartnerInvoice";
 import { minorToDecimalString, toMinor } from "@/lib/money";
 import { downloadCsv } from "@/lib/csv";
 import { todayBusinessDate } from "@/lib/dates";
@@ -40,6 +40,7 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
   const [draft, setDraft] = useState<IntakeItem[] | null>(null);
   const [priceDraft, setPriceDraft] = useState<{ no: string; price: string; comment: string; commentId: string } | null>(null);
   const [openReceipt, setOpenReceipt] = useState<PortalReceipt | null>(null);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [filter, setFilter] = useState<PortalFilter | "action">("active");
   const [marginOpen, setMarginOpen] = useState(false);
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
@@ -100,6 +101,7 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
 
   const validIntake = draft?.every(({ model, issue, comment, price }) => model.trim() && (issue.trim() || comment.trim()) && validPrice(price));
   const receiptByVoucher = new Map(record?.receipts.flatMap((receipt) => receipt.lines.map(({ no }) => [no, receipt] as const)));
+  const dueRows = record?.rows.filter((row) => row.due && !receiptByVoucher.has(row.no)) ?? [];
   const actionRows = record?.rows.filter(portalNeedsDecision) ?? [];
   const visibleRows = filter === "action" ? actionRows : record?.rows.filter((row) => filter === "all" || portalRowFilter(row, receiptByVoucher.has(row.no)) === filter) ?? [];
   const visibleRequests = filter === "active" || filter === "all" ? record?.requests ?? [] : [];
@@ -132,7 +134,10 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
       {record && <>
         <Card className="flex items-center justify-between gap-2 py-2">
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">ငွေရှင်းရန် စုစုပေါင်း</span>
-          <b className="text-sm tabular-nums text-gray-900 dark:text-gray-100">{fmtMoney(record.amountDue, record.currency)}</b>
+          <span className="flex items-center gap-2">
+            <b className="text-sm tabular-nums text-gray-900 dark:text-gray-100">{fmtMoney(record.amountDue, record.currency)}</b>
+            {dueRows.length > 0 && <Button size="sm" variant="secondary" onClick={() => setInvoiceOpen(true)}>Invoice ကြည့်မည်</Button>}
+          </span>
         </Card>
         <div aria-live="polite">
           {actionRows.length > 0 && <button type="button" aria-pressed={filter === "action"} onClick={() => setFilter("action")}
@@ -238,7 +243,7 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
           <h2 className="text-sm font-semibold">ငွေရှင်းစလစ်များ</h2>
           {record.receipts.map((receipt) => <Card key={receipt.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div><b>{receipt.id} · {fmtMoney(portalReceiptTotal(receipt), record.currency)}</b><p className="text-xs text-gray-500">{fmtDate(receipt.paidAt)} · {receipt.lines.length} ခု</p></div>
-            <Button size="sm" variant="secondary" onClick={() => setOpenReceipt(receipt)}>ငွေရှင်းစလစ် ကြည့်မည်</Button>
+            <Button size="sm" variant="secondary" onClick={() => setOpenReceipt(receipt)}>Invoice ကြည့်မည်</Button>
           </Card>)}
         </section>}
       </>}
@@ -330,7 +335,20 @@ export function PartnerRepairPortal({ token, shop }: { token: string; shop?: str
           </Table> : <p className="py-2 text-sm text-gray-500">ယူပြီးတဲ့ အလုပ် မရှိသေးပါ။</p>}
         </>}
       </Modal>
-      {record && openReceipt && <PartnerSettlementSlip receipt={openReceipt} partner={record.partner} currency={record.currency} onClose={() => setOpenReceipt(null)} />}
+      {record && invoiceOpen && <PartnerInvoiceModal onClose={() => setInvoiceOpen(false)} invoice={{
+        invoiceNo: unpaidPartnerInvoiceNo(record.partner),
+        issuedAt: new Date().toISOString(),
+        partner: record.partner,
+        status: "unpaid",
+        currency: record.currency,
+        lines: dueRows.map((row) => ({
+          no: row.no, receivedAt: row.receivedAt, deliveredAt: row.deliveredAt,
+          owner: row.owner || undefined, model: row.model, repair: row.work || undefined,
+          amount: row.due ?? "0",
+        })),
+        shop: record.shop ?? { name: "Mahar Shwe Mobile" },
+      }} />}
+      {record && openReceipt && <PartnerSettlementSlip receipt={openReceipt} partner={record.partner} currency={record.currency} shop={record.shop} onClose={() => setOpenReceipt(null)} />}
     </main>
   );
 }

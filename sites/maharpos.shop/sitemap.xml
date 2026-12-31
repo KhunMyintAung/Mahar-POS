@@ -824,5 +824,125 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/repair-track-customer"/>
     <changefreq>monthly</changefreq><priority>0.6</priority>
   </url>
+  <url>
+    <loc>https://maharpos.shop/manual/pricing-plans</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/pricing-plans"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/en/pricing-plans</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/pricing-plans"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/th/pricing-plans</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/pricing-plans"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/pricing-plans"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/pawn-items</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/pawn-items"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/en/pawn-items</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/pawn-items"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/th/pawn-items</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/pawn-items"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/pawn-items"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/partner-repairs</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/partner-repairs"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/en/partner-repairs</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/partner-repairs"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/th/partner-repairs</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/partner-repairs"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/partner-repairs"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/sales-tax</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/sales-tax"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/en/sales-tax</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/sales-tax"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/th/sales-tax</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/sales-tax"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/sales-tax"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/mcp-ai-connect</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/mcp-ai-connect"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/en/mcp-ai-connect</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/mcp-ai-connect"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://maharpos.shop/manual/th/mcp-ai-connect</loc>
+    <xhtml:link rel="alternate" hreflang="my" href="https://maharpos.shop/manual/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://maharpos.shop/manual/en/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://maharpos.shop/manual/th/mcp-ai-connect"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://maharpos.shop/manual/mcp-ai-connect"/>
+    <changefreq>monthly</changefreq><priority>0.6</priority>
+  </url>
   <url><loc>https://maharpos.shop/privacy/</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
 </urlset>

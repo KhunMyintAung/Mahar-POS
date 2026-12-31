@@ -57,7 +57,9 @@ export type PortalDecision = { no: string; quoteVersion: string; approved: boole
 export type PortalCustomerPrice = { no: string; amount: string | null };
 export type PortalComment = { id: string; no: string; text: string; at: string };
 export type PublicPartnerPortal = {
-  partner: string; currency: string; rows: (PortalRow & { customerPrice?: string })[]; requests: PortalIntake[];
+  partner: string; currency: string;
+  /** The shop issuing partner invoices, for the invoice sheet header/footer. */
+  shop?: { name: string; phone: string | null; address: string | null; city: string | null; logoUrl: string | null }; rows: (PortalRow & { customerPrice?: string })[]; requests: PortalIntake[];
   receipts: PortalReceipt[]; amountDue: string;
   comments?: PortalComment[];
 };

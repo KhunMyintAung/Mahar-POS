@@ -7,7 +7,7 @@ import { ActionsMenu } from "@/components/ActionsMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { RepairCostLines } from "@/components/RepairCostLines";
 import { RepairPartPicker } from "@/components/RepairPartPicker";
-import { PartnerSettlementSlip } from "@/components/PartnerSettlementSlip";
+import { PartnerInvoiceModal, PartnerSettlementSlip, unpaidPartnerInvoiceNo } from "@/components/PartnerInvoice";
 import { Button, Card, Empty, Input, Modal, Select, cn, useToast } from "@/components/ui";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import { api } from "@/lib/client";
@@ -171,6 +171,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
   const paymentRequest = useRef<{ key: string; id: string } | null>(null);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [receiptOpen, setReceiptOpen] = useState<Receipt | null>(null);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportMonth, setReportMonth] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -724,6 +725,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
         {canEdit && !partnerView && (filter === "အားလုံး" || filter === "ပြင်ရန်") && partner && <Button size="sm" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => startEditor("intake")}>ဖုန်းလက်ခံမည်</Button>}
         {canEdit && partner && !partnerView && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" disabled={portalBusy} onClick={openPartnerLink}>Partner Link</Button>}
         {!partnerView && canExport && shopJobs.length > 0 && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" disabled={exporting} onClick={exportRepairs}>Excel ထုတ်မည်</Button>}
+        {!partnerView && filter === "ယူပြီး မရှင်းရသေး" && unpaid.length > 0 && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => setInvoiceOpen(true)}>Invoice ထုတ်မည်</Button>}
         {!partnerView && canViewFinance && filter === "ယူပြီး မရှင်းရသေး" && <Button size="sm" variant="secondary" className="min-h-9 px-2 py-1 text-xs sm:min-h-8" onClick={() => {
           setReportMonth(todayBusinessDate().slice(0, 7));
           setReportOpen(true);
@@ -844,7 +846,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
             <b>{receipt.id} · {display(BigInt(receipt.amount))}</b>
             <p>{fmtDateTime(receipt.paidAt)} · {receipt.lines.map((line) => line.no).join(" · ")}</p>
           </div>
-          <Button size="sm" variant="secondary" onClick={() => setReceiptOpen(receipt)}>ငွေရှင်းစလစ် ကြည့်မည်</Button>
+          <Button size="sm" variant="secondary" onClick={() => setReceiptOpen(receipt)}>Invoice ကြည့်မည်</Button>
         </Card>
       ))}
 
@@ -917,7 +919,7 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
             if (!receipt) return;
             setActiveJobNo(null);
             setReceiptOpen(receipt);
-          }}>ငွေရှင်းစလစ် ကြည့်မည်</Button>}
+          }}>Invoice ကြည့်မည်</Button>}
           {!partnerView && activeJob.approval && <div className="text-xs text-gray-600 dark:text-zinc-300">
             <p>{approvalLabels[activeJob.approval.method]} · {activeJob.approval.contact} · {fmtDateTime(activeJob.approval.at)}</p>
             {activeJob.approval.note && <p>{activeJob.approval.note}</p>}
@@ -1074,8 +1076,22 @@ export function PartnerShopsPreview({ initialPartnerSlug }: { initialPartnerSlug
           <p className="text-sm">ရွေးထားသော စုစုပေါင်း <b className="tabular-nums">{display(total(picked))}</b></p>
         </div>
       </Modal>
+      {invoiceOpen && <PartnerInvoiceModal onClose={() => setInvoiceOpen(false)} invoice={{
+        invoiceNo: unpaidPartnerInvoiceNo(shop),
+        issuedAt: new Date().toISOString(),
+        partner: shop,
+        status: "unpaid",
+        currency,
+        lines: (picked.length ? picked : unpaid).map((job) => ({
+          no: job.no, receivedAt: job.receivedAt, deliveredAt: job.deliveredAt,
+          owner: job.owner || undefined, model: job.model,
+          repair: job.work.map((line) => line.name).join(", ") || undefined,
+          amount: toMinor(job.quote).toString(),
+        })),
+        shop: me?.business ?? { name: "Mahar Shwe Mobile" },
+      }} />}
       {receiptOpen && <PartnerSettlementSlip receipt={portalReceiptWithDetails(receiptOpen, sharedRowsByVoucher)}
-        partner={receiptOpen.shop} currency={currency} onClose={() => setReceiptOpen(null)} />}
+        partner={receiptOpen.shop} currency={currency} shop={me?.business ?? undefined} onClose={() => setReceiptOpen(null)} />}
     </div>
   );
 }

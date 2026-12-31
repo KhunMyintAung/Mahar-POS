@@ -37,7 +37,7 @@ export type { McpStructuredError } from "./errors";
  *  version when it is one of these and otherwise answers with the latest. The
  *  route rejects an MCP-Protocol-Version header outside this list with 400. */
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
-export const MCP_SERVER_INFO = { name: "mahar-pos", title: "Mahar POS", version: "1.1.0" };
+export const MCP_SERVER_INFO = { name: "mahar-pos", title: "Mahar POS", version: "1.2.0" };
 
 export function isSupportedProtocolVersion(value: string): boolean {
   return (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(value);

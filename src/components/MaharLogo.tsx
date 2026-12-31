@@ -2,13 +2,9 @@ import Image from "next/image";
 import { isNewYearSeason } from "@/lib/newYear";
 import maharMark from "../../public/mahar-mark.png";
 
+/** Public URL of the full Mahar POS logo, used where a stable path is required
+ *  (for example the service worker precache and generated print documents). */
 export const MAHAR_LOGO_SRC = "/mahar-pos-logo.png";
-/** Icon-only mark (green/orange, no wordmark) — the real transparent PNG file
- *  (public/mahar-mark.png), imported statically so Next emits it with the hashed
- *  static assets; a deployment that misses the public copy can no longer leave
- *  the login/create logo as a broken image. Rendered with no background box of
- *  its own, so the PNG's transparency shows instead of a white square; a caller
- *  that wants a tile passes its own bg class. */
 
 /** Party hat drawn over the logo's top-right corner during the New Year theme. */
 function PartyHat({ size }: { size: number }) {
@@ -31,6 +27,14 @@ function PartyHat({ size }: { size: number }) {
   );
 }
 
+/**
+ * Icon-only mark (green/orange, no wordmark) — the real transparent PNG file
+ * (public/mahar-mark.png), imported statically so Next emits it with the hashed
+ * static assets; a deployment that misses the public copy can no longer leave
+ * the login/create logo as a broken image. Rendered with no background box of
+ * its own, so the PNG's transparency shows instead of a white square; a caller
+ * that wants a tile passes its own bg class.
+ */
 export function MaharLogo({ size, className, alt = "Mahar POS", festive = true }: { size: number; className?: string; alt?: string; festive?: boolean }) {
   return (
     <span

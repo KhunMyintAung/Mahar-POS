@@ -31,10 +31,11 @@ it("prints a saved payment reference and its allocation with the PNG fallback lo
       id: "receipt-1", createdAt: "2026-12-13T18:00:00Z", action: "PAY_INTEREST", received: "800000",
       interest: "600000", prepaid: "200000", prepaidApplied: "0", principal: "0", refund: "0",
       remainingInterest: "0", prepaidBalance: "200000", deadline: "2027-01-14", walletId: "cash", walletName: "Internal cash",
+      interestDiscount: "0", note: null,
     },
     printableRef: null,
   }));
-  expect(html).toContain("/mahar-pos-logo.png");
+  expect(html).toContain("mahar-mark.png");
   expect(html).toContain("PWN-000007");
   expect(html).toContain("receipt-1");
   expect(html).toContain("14 Dec");

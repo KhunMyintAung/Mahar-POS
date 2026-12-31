@@ -2,7 +2,29 @@
   "name": "mahar-mini-pos",
   "version": "0.1.0",
   "private": true,
+  "description": "Mahar POS — multi-tenant cloud POS and business records for small shops (Mini Mart, phone shops and services).",
   "license": "MIT",
+  "author": "Khun Myint Aung",
+  "homepage": "https://maharpos.shop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KhunMyintAung/Mahar-POS.git"
+  },
+  "bugs": {
+    "url": "https://github.com/KhunMyintAung/Mahar-POS/issues"
+  },
+  "keywords": [
+    "pos",
+    "point-of-sale",
+    "inventory",
+    "myanmar",
+    "nextjs",
+    "prisma",
+    "mcp"
+  ],
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",
@@ -11,6 +33,10 @@
     "build:standalone-assets": "node scripts/prepare-standalone.mjs",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "support-screens:check": "node scripts/gen-support-screens.mjs --check",
+    "check": "npm run lint && npm run typecheck && npm run support-screens:check && npm test",
+    "verify": "npm run check && npm run build",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",

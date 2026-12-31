@@ -64,13 +64,13 @@ describe("re-audit: audit:read visibility", () => {
 });
 
 describe("re-audit: version + guide", () => {
-  it("server version is 1.1.0 in initialize", async () => {
-    expect(MCP_SERVER_INFO.version).toBe("1.1.0");
+  it("server version is 1.2.0 in initialize", async () => {
+    expect(MCP_SERVER_INFO.version).toBe("1.2.0");
     const res = (await handleMcpRequest(ctx(["read"]), {
       jsonrpc: "2.0", id: 1, method: "initialize",
       params: { protocolVersion: "2025-06-18" },
     }, [])) as Rpc;
-    expect(res.result?.serverInfo?.version).toBe("1.1.0");
+    expect(res.result?.serverInfo?.version).toBe("1.2.0");
     expect(res.result?.instructions).toContain("confirmToken");
     expect(res.result?.instructions).toContain("Batch requests");
     expect(res.result?.instructions).toContain("stateless");
