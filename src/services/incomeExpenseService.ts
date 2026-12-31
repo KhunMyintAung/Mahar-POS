@@ -188,7 +188,7 @@ export async function recordFloatExpense(tx: Tx, opts: { businessId: string; use
  *  the float record it moves no money — the purchase paid (or owes) the supplier — and in
  *  Reports it stands in for that side's cost. One per purchase; asking again with the other
  *  side moves the record there. */
-export async function recordPurchaseExpense(tx: Tx, opts: { businessId: string; userId: string; purchaseId: string; line?: "SALE" | "SERVICE" }) {
+export async function recordPurchaseExpense(tx: Tx, opts: { businessId: string; userId: string; purchaseId: string; line?: "SALE" | "SERVICE"; backfill?: boolean }) {
   const purchase = await tx.purchase.findFirst({ where: { id: opts.purchaseId, businessId: opts.businessId, deletedAt: null } });
   // No explicit side: the purchase's own side (set from the supplier type at buying).
   const line = opts.line ?? (purchase?.line === "SERVICE" ? "SERVICE" : "SALE");
@@ -222,13 +222,20 @@ export async function recordPurchaseExpense(tx: Tx, opts: { businessId: string; 
   // Expense is money actually paid: what was paid at purchase. A purchase on credit goes in
   // as the supplier is paid (recordPayablePaymentExpense), so it is not asked about here.
   // Nothing paid yet: only the side is kept, for when the supplier is paid.
-  if (purchase.paidAmount <= 0n) return later[0] ?? null;
+  if (purchase.paidAmount <= 0n) {
+    if (opts.backfill) throw new ApiError(422, `${purchase.txnNo} has no paid amount to link to expense`);
+    return later[0] ?? null;
+  }
   // A new expense goes on the purchase's own day, so only today's purchase: an older day has
   // already been reported (and may be closed), and adding to it now changes those figures.
-  if (purchase.date !== todayBusinessDate()) {
-    throw new ApiError(422, `${purchase.txnNo} is from ${purchase.date}. Only today's purchase can be added to expense, so reports already given do not change.`);
+  // The explicit backfill path (MCP link_purchase_expense) is the one exception: it links an
+  // existing paid purchase whose wallet outgoing already happened, moving no money again.
+  if (!opts.backfill) {
+    if (purchase.date !== todayBusinessDate()) {
+      throw new ApiError(422, `${purchase.txnNo} is from ${purchase.date}. Only today's purchase can be added to expense, so reports already given do not change.`);
+    }
+    await assertDateOpen(tx, purchase.branchId, purchase.date);
   }
-  await assertDateOpen(tx, purchase.branchId, purchase.date);
   // The wallet that paid, or for a purchase on credit the branch's first MMK wallet.
   const wallet = purchase.walletId
     ? await tx.wallet.findUnique({ where: { id: purchase.walletId } })
@@ -263,7 +270,7 @@ export async function recordPurchaseExpense(tx: Tx, opts: { businessId: string; 
   await audit(tx, {
     businessId: opts.businessId, userId: opts.userId, branchId: purchase.branchId,
     action: "CREATE", module: "income_expense", resourceType: "IncomeExpense", resourceId: it.id,
-    after: { txnNo: it.txnNo, type: "EXPENSE", category: categoryName, amount: purchase.paidAmount, purchase: purchase.txnNo },
+    after: { txnNo: it.txnNo, type: "EXPENSE", category: categoryName, amount: purchase.paidAmount, purchase: purchase.txnNo, ...(opts.backfill ? { backfill: true } : {}) },
   });
   return it;
 }

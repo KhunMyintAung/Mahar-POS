@@ -196,7 +196,7 @@ always shows exactly what that token can do. Tools may also declare an
 `outputSchema` describing their result; tools without one advertise a generic
 object schema. In categories, the server offers:
 
-70 tools in total, plus `whoami` (71 advertised):
+71 tools in total, plus `whoami` (72 advertised):
 
 - **`whoami`** — who this token is: business/shop name, token name, its
   scopes (coarse and fine-grained) and the branches it may touch (all
@@ -247,7 +247,7 @@ object schema. In categories, the server offers:
   - `list_stock_transfers` — branch-to-branch transfers with lines and value.
   - `list_trade_ins` — second-hand phones bought in, with each unit's IMEI
     and QC state.
-- **Write (23)** — `create_item`, `update_item`, `upload_item_image`,
+- **Write (24)** — `create_item`, `update_item`, `upload_item_image`,
   `delete_item_image` (destructive),
   `set_item_online_visibility`, `create_credit`, `create_payable`,
   `adjust_stock`,
@@ -262,7 +262,15 @@ object schema. In categories, the server offers:
   on today, shop time — a past/future `date` is ignored and reported back
   as `dateNote`; the paid part is filed automatically as the
   outgoing/expense record (Daily Sale/Service, result `expenseId`) — do not
-  add another expense for it), plus:
+  add another expense for it), `link_purchase_expense`, plus:
+  - `link_purchase_expense` — backfill an existing paid purchase
+    (`purchaseId` or `txnNo` like `PUR-000027`) whose wallet already shows
+    the purchase payment outgoing but which has no expense record. Creates/
+    links the Daily Sale/Service Expense (amount = paid amount, date =
+    purchase date, description carries the PUR number and supplier) moving
+    **no wallet money** — never use `record_expense` for this, it deducts
+    the wallet again. One expense per purchase; repeating returns the
+    existing one. Older purchases allowed.
   - `pay_supplier` — pay a supplier, reducing the payable (unlike
     `record_expense` with `supplierId`, which only tags an expense). By
     `payableId`, or by `supplierId` + amount applied to the oldest open

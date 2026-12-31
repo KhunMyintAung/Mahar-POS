@@ -24,7 +24,7 @@ import {
 import { normalizeExternalImageUrl } from "@/lib/itemImageUrl";
 import { createTransfer, postLedger } from "@/services/walletService";
 import { recordBillerTxn } from "@/services/billerService";
-import { createIncomeExpenseEntry } from "@/services/incomeExpenseService";
+import { createIncomeExpenseEntry, recordPurchaseExpense } from "@/services/incomeExpenseService";
 import { createRepairJob, updateRepairStatus, updateRepairDetails, payRepairBalance, repairRecordOnly } from "@/services/repairService";
 import { cleanImeis, receiveSerials, removeSerials } from "@/services/serialService";
 import { readPartnerWorkspace, savePartnerWorkspace } from "@/services/partnerWorkspaceService";
@@ -2211,6 +2211,62 @@ const purchaseCreate = define({
   },
 });
 
+const linkPurchaseExpense = define({
+  name: "link_purchase_expense",
+  title: "Link purchase to expense",
+  description: "Backfill: link an existing paid purchase (purchaseId or txnNo like PUR-000027) to its Daily Sale/Service Expense record without moving wallet money again. Use when the wallet already shows the purchase payment outgoing but no expense exists; never use record_expense for that (it deducts the wallet again). Amount = the purchase paidAmount, date = purchase date, description carries the PUR number and supplier. One expense per purchase; repeating returns the existing one. Older purchases allowed. Pass clientRef to make a retry safe.",
+  scope: "write",
+  inputSchema: jObj({
+    purchaseId: jStr("Purchase id (alternative to txnNo)"),
+    txnNo: jStr("Purchase number, e.g. PUR-000027 (alternative to purchaseId)"),
+    purpose: { type: "string", enum: ["SALE", "SERVICE"], description: "Report side; omit to use the purchase's own side" },
+    clientRef: jClientRef,
+  }),
+  schema: z.strictObject({
+    purchaseId: idArg.optional(), txnNo: text(40).min(1).optional(),
+    purpose: z.enum(["SALE", "SERVICE"]).optional(), clientRef: clientRefArg,
+  }).refine((v) => Boolean(v.purchaseId || v.txnNo), { message: "purchaseId or txnNo is required" }),
+  run: async (ctx, args) => {
+    const userId = await actorId(ctx);
+    return idempotentTx(ctx, "link_purchase_expense", args.clientRef, args, async (tx) => {
+      const purchase = await tx.purchase.findFirst({
+        where: {
+          businessId: ctx.businessId, deletedAt: null,
+          ...(args.purchaseId ? { id: args.purchaseId } : { txnNo: args.txnNo }),
+        },
+        select: { id: true, txnNo: true, branchId: true, paidAmount: true, date: true, line: true },
+      });
+      if (!purchase) throw new McpToolError("Purchase not found in this business");
+      if (args.purchaseId && args.txnNo && purchase.txnNo !== args.txnNo) {
+        throw new McpToolError("purchaseId and txnNo name different purchases; nothing was linked");
+      }
+      assertBranchInScope(ctx, purchase.branchId, "Purchase");
+      const before = await tx.incomeExpense.findUnique({
+        where: { purchaseId: purchase.id }, select: { id: true, status: true },
+      });
+      const expense = await recordPurchaseExpense(tx, {
+        businessId: ctx.businessId, userId, purchaseId: purchase.id,
+        line: args.purpose, backfill: true,
+      });
+      if (!expense) throw new McpToolError(`${purchase.txnNo} has no paid amount to link to expense`);
+      const result = {
+        purchaseId: purchase.id, txnNo: purchase.txnNo,
+        expenseId: expense.id, expenseTxnNo: expense.txnNo,
+        category: expense.categoryName, amount: out(expense.amount),
+        date: expense.date, description: expense.description,
+        walletId: expense.walletId, walletMoved: false,
+        alreadyLinked: Boolean(before && before.status !== "REVERSED"),
+      };
+      await idemRecord(tx, ctx, "link_purchase_expense", args.clientRef, expense.id);
+      await auditMcp(tx, ctx, "link_purchase_expense", {
+        branchId: purchase.branchId, resourceType: "IncomeExpense", resourceId: expense.id,
+        after: { purchase: purchase.txnNo, expense: expense.txnNo, category: expense.categoryName, amount: out(expense.amount), alreadyLinked: result.alreadyLinked, ...idemAfter(args.clientRef, result, args) },
+      });
+      return idemReturn(args.clientRef, result);
+    });
+  },
+});
+
 const paySupplier = define({
   name: "pay_supplier",
   title: "Pay supplier",
@@ -3172,7 +3228,7 @@ export const writeTools: McpToolDef[] = [
   contactCreateTool("create_supplier", "SUPPLIER"), contactUpdateTool("update_supplier", "Supplier"),
   incomeExpenseTool("record_expense", "EXPENSE"), incomeExpenseTool("record_income", "INCOME"),
   createRepair, updateRepairStatusTool, payRepair, partnerJobUpdate,
-  walletTransfer, walletAdjust, billerTopup, purchaseCreate, paySupplier,
+  walletTransfer, walletAdjust, billerTopup, purchaseCreate, linkPurchaseExpense, paySupplier,
   // sale
   createSaleTool, cancelSale, collectCredit,
   // import

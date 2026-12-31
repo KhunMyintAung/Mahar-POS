@@ -192,6 +192,27 @@ describe("delete_item_image tool (review item 5)", () => {
   });
 });
 
+describe("link_purchase_expense tool (purchase expense backfill)", () => {
+  it("is a write tool with finance:write fine scope, not destructive", () => {
+    for (const key of ["purchaseId", "txnNo", "purpose", "clientRef"]) {
+      expect(props("link_purchase_expense")).toHaveProperty(key);
+    }
+    expect(tool("link_purchase_expense").scope).toBe("write");
+    expect(tool("link_purchase_expense").destructive).toBeFalsy();
+    expect(fineScopeForTool(tool("link_purchase_expense"))).toBe("finance:write");
+    expect(tool("link_purchase_expense").description).toContain("without moving wallet money");
+  });
+
+  it("takes purchaseId or txnNo, requires one, rejects unknown fields", () => {
+    expect(parses("link_purchase_expense", { txnNo: "PUR-000027" })).toBe(true);
+    expect(parses("link_purchase_expense", { purchaseId: "p1", clientRef: "k1" })).toBe(true);
+    expect(parses("link_purchase_expense", { txnNo: "PUR-000027", purpose: "SERVICE" })).toBe(true);
+    expect(parses("link_purchase_expense", {})).toBe(false);
+    expect(parses("link_purchase_expense", { txnNo: "PUR-000027", amount: 100 })).toBe(false);
+    expect(parses("link_purchase_expense", { txnNo: "PUR-000027", walletId: "w1" })).toBe(false);
+  });
+});
+
 describe("bare category name resolution (review item 4)", () => {
   it("prefers the sub-category in use over an empty top-level namesake (LCD)", () => {
     expect(chooseBareCategory([

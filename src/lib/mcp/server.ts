@@ -83,6 +83,7 @@ export const TOOL_FINE_SCOPES: Record<string, McpFineScope> = {
   purchase_detail: "inventory:read",
   list_purchases: "inventory:read",
   purchase_create: "inventory:write",
+  link_purchase_expense: "finance:write",
   pay_supplier: "finance:write",
   list_payables: "finance:read",
   list_pawns: "finance:read",
