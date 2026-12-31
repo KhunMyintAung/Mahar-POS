@@ -2196,6 +2196,9 @@ const purchaseCreate = define({
         paidAmount: out(purchase.paidAmount), unpaidAmount: out(purchase.total - purchase.paidAmount),
         paymentStatus: purchase.paymentStatus, walletId: wallet?.id ?? null,
         payableId: purchase.payableId ?? null, date: purchase.date, purpose: purchase.line,
+        // The paid part is already filed as the outgoing/expense record
+        // (Daily Sale/Service) by createPurchase — nothing more to add.
+        expenseId: purchase.expenseId ?? null,
         ...(purchase.dateAdjusted ? { dateNote: purchaseDateNote(purchase.requestedDate, purchase.date) } : {}),
       };
       await idemRecord(tx, ctx, "purchase_create", args.clientRef, purchase.id);

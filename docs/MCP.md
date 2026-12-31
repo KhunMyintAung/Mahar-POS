@@ -260,7 +260,9 @@ object schema. In categories, the server offers:
   type set returns an error asking Sale or Service — ask the user, pass
   `purpose`, and save it via `update_supplier`; a purchase is always recorded
   on today, shop time — a past/future `date` is ignored and reported back
-  as `dateNote`), plus:
+  as `dateNote`; the paid part is filed automatically as the
+  outgoing/expense record (Daily Sale/Service, result `expenseId`) — do not
+  add another expense for it), plus:
   - `pay_supplier` — pay a supplier, reducing the payable (unlike
     `record_expense` with `supplierId`, which only tags an expense). By
     `payableId`, or by `supplierId` + amount applied to the oldest open

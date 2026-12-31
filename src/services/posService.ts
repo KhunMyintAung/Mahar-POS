@@ -14,6 +14,7 @@ import { recordBillerTxn, voidBillerTxn } from "@/services/billerService";
 import { purchaseLineDefault } from "@/lib/purchasePurpose";
 import { resolvePurchaseDate } from "@/lib/purchaseDate";
 import { computeTax, loadTaxSettings } from "@/lib/tax";
+import { recordPurchaseExpense } from "./incomeExpenseService";
 
 // Purchases and sales tie inventory to the money system:
 // - purchase: stock in; paid part leaves a wallet, unpaid part becomes a Payable
@@ -281,7 +282,18 @@ export async function createPurchase(
     after: { txnNo, total, paidAmount: opts.paidAmount, lines: opts.lines.length, tradeIn: opts.tradeIn ?? false },
   });
 
-  return { ...purchase, date, payableId, requestedDate: entry.requestedDate, dateAdjusted: entry.dateAdjusted };
+  // Money paid out must show as an outgoing record, not only leave the wallet:
+  // the paid part is filed as Daily Sale/Service expense in the same
+  // transaction (it moves no money again — the wallet post above did that).
+  // The unpaid part goes into expense as the supplier is paid
+  // (recordPayablePaymentExpense). Doing it here, not in each caller, means
+  // the app, MCP and trade-in paths all record it; recordPurchaseExpense is
+  // one-per-purchase, so a caller asking again cannot double it.
+  const expense = opts.paidAmount > 0n
+    ? await recordPurchaseExpense(tx, { businessId: opts.businessId, userId: opts.userId, purchaseId: purchase.id, line })
+    : null;
+
+  return { ...purchase, date, payableId, expenseId: expense?.id ?? null, requestedDate: entry.requestedDate, dateAdjusted: entry.dateAdjusted };
 }
 
 export async function createSale(

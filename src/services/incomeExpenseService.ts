@@ -182,7 +182,9 @@ export async function recordFloatExpense(tx: Tx, opts: { businessId: string; use
 }
 
 /** Records a stock purchase as an expense — Daily Sale Expense for goods to sell, Daily
- *  Service Expense for parts used in repairs — on the owner's say-so after saving it. Like
+ *  Service Expense for parts used in repairs. createPurchase calls this itself for the
+ *  paid part, so every path (app, MCP, trade-in) shows the outgoing record; the
+ *  /purchases/[id]/expense route remains for moving the side. Like
  *  the float record it moves no money — the purchase paid (or owes) the supplier — and in
  *  Reports it stands in for that side's cost. One per purchase; asking again with the other
  *  side moves the record there. */

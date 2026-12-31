@@ -217,6 +217,8 @@ function guideText(): string {
     "  supplier_type decides, and an unset type errors asking Sale or Service (ask",
     "  the user, pass purpose, save it via update_supplier). Always recorded today",
     "  (shop time); a past/future date is ignored and reported as dateNote.",
+    "  The paid part is filed automatically as the outgoing/expense record",
+    "  (Daily Sale/Service, result `expenseId`) — do not add another expense.",
     "- create_sale: clientRef required/idempotent; payment.mode cash/credit/partial;",
     "  apply_tax omitted follows shop tax settings, true forces (refused if tax off),",
     "  false sells without tax.",
