@@ -352,8 +352,8 @@ export default function RepairsPage() {
     if (q.trim()) params.set("q", q.trim());
     if (status) params.set("status", status);
     if (month) params.set("month", month);
-    // The list is the same month as the counts. A search looks through every month, so a
-    // customer's old job is still found.
+    // The list is the same month as the counts, plus every job still in the shop:
+    // open work from last month carries over. A search looks through every month.
     const oneMonth = !q.trim();
     if (oneMonth) params.set("listMonth", "1");
     const all = "/api/v1/repairs?pageSize=1000";

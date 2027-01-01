@@ -188,8 +188,11 @@ describe("the list with kept changes", () => {
     expect(filterJobs(jobs, { status: "RETURNED_UNFIXED" }).map((j) => j.id)).toEqual(["3"]);
     expect(filterJobs(jobs, { q: "aung" }).map((j) => j.id)).toEqual(["1"]);
     // The everyday list hides handed-back/cancelled; All statuses and a search still find them.
-    expect(filterJobs(jobs, { month: "2026-10" }).map((j) => j.id)).toEqual([]);
-    expect(filterJobs(jobs, { status: "ALL", month: "2026-10" }).map((j) => j.id)).toEqual(["3"]);
+    // The month never hides open work: November's ပြင်ဆဲ/ပြီးပြီ jobs show in October's
+    // list too; only handed-back/cancelled are month-only (3 is October's delivered).
+    expect(filterJobs(jobs, { month: "2026-10" }).map((j) => j.id)).toEqual(["1", "2", "4"]);
+    expect(filterJobs(jobs, { status: "ALL", month: "2026-10" }).map((j) => j.id)).toEqual(["1", "2", "3", "4"]);
+    expect(filterJobs(jobs, { status: "DELIVERED", month: "2026-11" }).map((j) => j.id)).toEqual([]);
     expect(filterJobs(jobs, {}).map((j) => j.id)).toEqual(["1", "2", "4"]);
     expect(filterJobs(jobs, { q: "MS0100" }).length).toBe(5);
     const s = summarize(jobs, "2026-11");

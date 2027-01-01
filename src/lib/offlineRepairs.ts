@@ -225,7 +225,9 @@ export function filterJobs<J extends LocalJob>(jobs: J[], f: { q?: string; statu
   const q = f.q?.trim().toLowerCase();
   return jobs.filter((j) => {
     if (q && ![j.jobNo, j.customerName, j.customerPhone, j.deviceBrand, j.deviceModel, j.imei].some((v) => v?.toLowerCase().includes(q))) return false;
-    if (f.month && !q && monthOf(j.receivedAt) !== f.month) return false;
+    // The month never hides a job still in the shop (မပေးရသေး): last month's open
+    // work shows in this month's list. Handed-back/cancelled stay month-only.
+    if (f.month && !q && monthOf(j.receivedAt) !== f.month && (j.status === "DELIVERED" || j.status === "CANCELLED")) return false;
     switch (f.status) {
       // Same as the server: the everyday list hides handed-back/cancelled; a search finds them.
       case undefined: case "": return Boolean(q) || (j.status !== "DELIVERED" && j.status !== "CANCELLED");
@@ -249,9 +251,10 @@ function owes(j: LocalJob): boolean {
   return (j.status === "DONE" || j.status === "DELIVERED") && Number(j.finalCost ?? 0) > Number(j.paidAmount ?? 0);
 }
 
-/** The counts above the list, for a month, from a kept list. */
+/** The counts above the list, for a month, from a kept list: the month's intake plus
+ *  every job still in the shop, matching the list (open work is never month-hidden). */
 export function summarize(jobs: LocalJob[], month: string) {
-  const inMonth = jobs.filter((j) => monthOf(j.receivedAt) === month);
+  const inMonth = jobs.filter((j) => monthOf(j.receivedAt) === month || (j.status !== "DELIVERED" && j.status !== "CANCELLED"));
   const count = (statuses: readonly string[]) => inMonth.filter((j) => statuses.includes(j.status)).length;
   return {
     total: inMonth.length,

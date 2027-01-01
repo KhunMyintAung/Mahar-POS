@@ -38,7 +38,8 @@ export const GET = withAuth("repair.view", async ({ req, user }) => {
   const scope = { businessId: user.businessId, deletedAt: null, ...branchScope(user) };
   // Money owed on a job: its price is more than what was taken on it.
   const OWES = { status: { in: ["DONE", "DELIVERED"] }, finalCost: { gt: prisma.repairJob.fields.paidAmount } };
-  // The summary cards count one month of intake, this month unless another is asked for.
+  // The summary cards count one month of intake plus every job still in the shop: a
+  // ပြင်ဆဲ/ပြီးပြီ job not yet handed back (မပေးရသေး) shows whatever month it came in.
   const monthParam = sp.get("month");
   const month = monthParam && isValidMonth(monthParam) ? monthParam : todayBusinessDate().slice(0, 7);
   const where = {
@@ -58,8 +59,12 @@ export const GET = withAuth("repair.view", async ({ req, user }) => {
       // jobs stay out of it. Picking Delivered / All statuses, or searching, still finds them.
       : q ? {} : { status: { notIn: ["DELIVERED", "CANCELLED"] } }),
     ...(imei ? { imei: { equals: imei, mode: "insensitive" as const } } : {}),
-    // ?listMonth=1: the list too is the month's intake, matching the counts above it.
-    ...(sp.get("listMonth") === "1" ? { receivedAt: monthRangeUtc(month) } : {}),
+    // ?listMonth=1: the month's intake, matching the counts above it — but a job still
+    // in the shop (not handed back/cancelled) is never hidden by the month, so last
+    // month's open work carries into this month's list. Returned jobs stay month-only.
+    ...(sp.get("listMonth") === "1"
+      ? { AND: [{ OR: [{ receivedAt: monthRangeUtc(month) }, { status: { notIn: ["DELIVERED", "CANCELLED"] } }] }] }
+      : {}),
     ...(q
       ? {
           OR: [
@@ -79,10 +84,10 @@ export const GET = withAuth("repair.view", async ({ req, user }) => {
     prisma.repairJob.count({ where }),
     prisma.repairJob.groupBy({
       by: ["status"],
-      where: { ...scope, receivedAt: monthRangeUtc(month) },
+      where: { ...scope, OR: [{ receivedAt: monthRangeUtc(month) }, { status: { notIn: ["DELIVERED", "CANCELLED"] } }] },
       _count: { _all: true },
     }),
-    prisma.repairJob.count({ where: { ...scope, receivedAt: monthRangeUtc(month), ...OWES } }),
+    prisma.repairJob.count({ where: { ...scope, AND: [{ OR: [{ receivedAt: monthRangeUtc(month) }, { status: { notIn: ["DELIVERED", "CANCELLED"] } }] }], ...OWES } }),
   ]);
 
   const count = (statuses: string[]) =>
