@@ -53,16 +53,16 @@ export function reportSheets(r: SheetReport, forFile: "download" | "sheet"): She
   const width = parts.length + 2;
   // Tax collected is not income and not in the net; its own column, last, when there is any.
   const showTax = (t.taxCollected ?? 0n) > 0n;
-  const head1: Cell[] = ["", "Income", ...Array(width - 1).fill(""), "Expense", ...Array(width - 1).fill(""), "", ...(showTax ? [""] : [])];
+  const head1: Cell[] = ["", "Income", ...Array(width - 1).fill(""), "Expense", ...Array(width).fill(""), "", ...(showTax ? [""] : [])];
   const head2: Cell[] = [r.groupBy === "day" ? "Date" : "Month",
     ...parts.map(([, en]) => en), "Other income", "Total income",
-    ...parts.map(([, , cost]) => cost), "Other Expense", "Total Expense", "Net Profit / Loss",
+    ...parts.map(([, , cost]) => cost), "Bill expenses", "Other Expense", "Total Expense", "Net Profit / Loss",
     ...(showTax ? ["ကောက်ခံထားသော အခွန်"] : [])];
   const line = (x: SummaryRow, label: string): Cell[] => {
     const totals = summaryStatement(x);
     return [
       label, ...parts.map(([k]) => n(x.inc[k])), n(totals.otherIncome), n(x.inc.total),
-      ...parts.map(([k]) => n(x.exp[k])), n(totals.otherExpense), n(totals.expense), n(totals.net),
+      ...parts.map(([k]) => n(x.exp[k])), n(totals.billExpense), n(totals.otherExpense), n(totals.expense), n(totals.net),
       ...(showTax ? [n(x.taxCollected ?? 0n)] : []),
     ];
   };

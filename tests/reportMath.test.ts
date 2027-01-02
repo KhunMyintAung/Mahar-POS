@@ -19,12 +19,12 @@ describe("report maths", () => {
   it.each(["day", "month"] as const)("keeps income, payroll and biller costs balanced in the %s summary and spreadsheet", (groupBy) => {
     const source = counted(row({ sales: 10_000n, salesCost: 4_000n, topup: 3_000n, topupMargin: 300n, otherIncome: 500n, expGeneral: 100n, salary: 800n }));
     const totals = { ...source, ...incomeExpenseOf(source) };
-    expect(summaryStatement(totals)).toEqual({ otherIncome: 3_500n, otherExpense: 3_600n, expense: 7_600n, net: 5_900n });
+    expect(summaryStatement(totals)).toEqual({ otherIncome: 3_500n, billExpense: 2_700n, otherExpense: 900n, expense: 7_600n, net: 5_900n });
     const report = { groupBy, settings: DEFAULT_REPORT_SETTINGS, shown: { sales: true, service: false, topup: true }, totals, rows: [totals], stock: [], stockByBrand: false };
     const [sheet] = reportSheets(report, "download");
     expect(sheet.rows[1]).not.toContain("Top-up");
-    expect(sheet.rows[2]).toEqual([totals.period, 100, 35, 135, 40, 36, 76, 59]);
-    expect(sheet.rows[3]).toEqual(["TOTAL", 100, 35, 135, 40, 36, 76, 59]);
+    expect(sheet.rows[2]).toEqual([totals.period, 100, 35, 135, 40, 27, 9, 76, 59]);
+    expect(sheet.rows[3]).toEqual(["TOTAL", 100, 35, 135, 40, 27, 9, 76, 59]);
   });
 
   it("rejects nonexistent calendar days and keeps leap-day month boundaries", () => {

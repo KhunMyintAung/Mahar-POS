@@ -5,7 +5,8 @@ export const summarySections = [
 
 type Minor = bigint | string;
 
-/** The compact summary groups biller amounts under Other and includes payroll in net profit. */
+/** The compact summary shows bill (biller) expense on its own line, split out of
+ *  Other expense, and includes payroll in net profit. Totals are unchanged. */
 export function summaryStatement(row: {
   inc: { other: Minor; topup: Minor; total: Minor };
   exp: { other: Minor; topup: Minor; total: Minor };
@@ -15,7 +16,8 @@ export function summaryStatement(row: {
   const expense = BigInt(row.exp.total) + salary;
   return {
     otherIncome: BigInt(row.inc.other) + BigInt(row.inc.topup),
-    otherExpense: BigInt(row.exp.other) + BigInt(row.exp.topup) + salary,
+    billExpense: BigInt(row.exp.topup),
+    otherExpense: BigInt(row.exp.other) + salary,
     expense,
     net: BigInt(row.inc.total) - expense,
   };

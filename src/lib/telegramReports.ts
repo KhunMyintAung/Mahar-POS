@@ -169,7 +169,7 @@ export interface DailyReportFigures {
   currency: string;
   shown: { sales: boolean; service: boolean };
   income: { sales: bigint; service: bigint; other: bigint };
-  expense: { sales: bigint; service: bigint; other: bigint };
+  expense: { sales: bigint; service: bigint; bill: bigint; other: bigint };
   repairs: { received: number; finished: number };
   wallets: { name: string; currency: string; balance: bigint }[];
   /** Outstanding now (when the report is sent), not at the end of `date`. */
@@ -182,7 +182,7 @@ const LABELS: Record<AppLanguage, Record<string, string>> = {
     title: "နေ့စဉ် အစီရင်ခံစာ", allBranches: "ဆိုင်ခွဲ အားလုံး",
     income: "ဝင်ငွေ", sales: "အရောင်း", service: "ဝန်ဆောင်မှု", otherIncome: "အခြား ဝင်ငွေ", totalIncome: "ဝင်ငွေ စုစုပေါင်း",
     expense: "ထွက်ငွေ", salesCost: "အရောင်း ကုန်ကျစရိတ်", serviceCost: "ဝန်ဆောင်မှု ကုန်ကျစရိတ်",
-    otherExpense: "အခြား ထွက်ငွေ", totalExpense: "ထွက်ငွေ စုစုပေါင်း",
+    billExpense: "ဘေလ် ထွက်ငွေ", otherExpense: "အခြား ထွက်ငွေ", totalExpense: "ထွက်ငွေ စုစုပေါင်း",
     netProfit: "အသားတင် အမြတ်", netLoss: "အသားတင် အရှုံး",
     repairsReceived: "ပြင်ဆင်မှု လက်ခံ", finished: "ပြီး", repairs: "ပြင်ဆင်မှု", received: "လက်ခံ", result: "ရလဒ်",
     current: "လက်ရှိ အခြေအနေ", wallets: "Wallet များ", noWallets: "Wallet မရှိပါ",
@@ -192,7 +192,7 @@ const LABELS: Record<AppLanguage, Record<string, string>> = {
     title: "Daily report", allBranches: "All branches",
     income: "Income", sales: "Sales", service: "Service", otherIncome: "Other income", totalIncome: "Total income",
     expense: "Expense", salesCost: "Sales costs", serviceCost: "Service costs",
-    otherExpense: "Other expense", totalExpense: "Total expense",
+    billExpense: "Bill expenses", otherExpense: "Other expense", totalExpense: "Total expense",
     netProfit: "Net profit", netLoss: "Net loss",
     repairsReceived: "Repairs received", finished: "finished", repairs: "Repairs", received: "Received", result: "Result",
     current: "Current balances", wallets: "Wallets", noWallets: "No wallets",
@@ -202,7 +202,7 @@ const LABELS: Record<AppLanguage, Record<string, string>> = {
     title: "รายงานประจำวัน", allBranches: "ทุกสาขา",
     income: "รายรับ", sales: "ขาย", service: "บริการ", otherIncome: "รายรับอื่น", totalIncome: "รวมรายรับ",
     expense: "รายจ่าย", salesCost: "ต้นทุนขาย", serviceCost: "ต้นทุนบริการ",
-    otherExpense: "รายจ่ายอื่น", totalExpense: "รวมรายจ่าย",
+    billExpense: "ค่าใช้จ่ายบิล", otherExpense: "รายจ่ายอื่น", totalExpense: "รวมรายจ่าย",
     netProfit: "กำไรสุทธิ", netLoss: "ขาดทุนสุทธิ",
     repairsReceived: "รับซ่อม", finished: "เสร็จ", repairs: "งานซ่อม", received: "รับเข้า", result: "ผลลัพธ์",
     current: "ยอดปัจจุบัน", wallets: "กระเป๋าเงิน", noWallets: "ไม่มีกระเป๋าเงิน",
@@ -221,7 +221,7 @@ export function formatDailyReport(f: DailyReportFigures): string {
   const parts = (["sales", "service"] as const).filter((k) => f.shown[k]);
   const amt = (v: bigint, currency = f.currency) => `${money(v)} ${currency}`;
   const incomeTotal = parts.reduce((sum, k) => sum + f.income[k], f.income.other);
-  const expenseTotal = parts.reduce((sum, k) => sum + f.expense[k], f.expense.other);
+  const expenseTotal = parts.reduce((sum, k) => sum + f.expense[k], f.expense.bill + f.expense.other);
   const net = incomeTotal - expenseTotal;
 
   const income = tgSection(t.income, tgTable([
@@ -233,6 +233,7 @@ export function formatDailyReport(f: DailyReportFigures): string {
     // The expense side of a part is what it cost (goods at cost, service costs),
     // not the part's takings again, so it is labelled as a cost.
     ...parts.map((k): [string, string] => [k === "sales" ? t.salesCost : t.serviceCost, amt(f.expense[k])]),
+    [t.billExpense, amt(f.expense.bill)],
     [t.otherExpense, amt(f.expense.other)],
     [t.totalExpense, amt(expenseTotal)],
   ]));
@@ -298,7 +299,7 @@ export async function buildDailyReport(businessId: string, date: string): Promis
       currency: day.currency,
       shown: { sales: day.shown.sales, service: day.shown.service },
       income: { sales: t.inc.sales, service: t.inc.service, other: totals.otherIncome },
-      expense: { sales: t.exp.sales, service: t.exp.service, other: totals.otherExpense },
+      expense: { sales: t.exp.sales, service: t.exp.service, bill: totals.billExpense, other: totals.otherExpense },
       repairs: { received: repairsReceived, finished: repairsFinished },
       wallets: wallets.map((w: { name: string; currency: string; currentBalance: bigint }) => ({ name: w.name, currency: w.currency, balance: w.currentBalance })),
       creditOutstanding: summary.credit.outstanding,

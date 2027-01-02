@@ -110,7 +110,7 @@ const figures = (patch: Partial<DailyReportFigures> = {}): DailyReportFigures =>
   shown: { sales: true, service: true },
   // Minor units: 1,234,567.89 of sales, and so on.
   income: { sales: 123_456_789n, service: 50_000_00n, other: 25_050n },
-  expense: { sales: 80_000_00n, service: 10_000_00n, other: 5_000_00n },
+  expense: { sales: 80_000_00n, service: 10_000_00n, bill: 2_000_00n, other: 3_000_00n },
   repairs: { received: 7, finished: 5 },
   wallets: [
     { name: "Cash", currency: "MMK", balance: 999_999_00n },
@@ -166,7 +166,7 @@ describe("daily report text", () => {
   it("names a loss as a loss, without a minus sign as well", () => {
     const text = formatDailyReport(figures({
       income: { sales: 10_000_00n, service: 0n, other: 0n },
-      expense: { sales: 12_500_50n, service: 0n, other: 0n },
+      expense: { sales: 12_500_50n, service: 0n, bill: 0n, other: 0n },
     }));
     expect(text).toContain("<b>အသားတင် အရှုံး: 2,500.50 MMK</b>");
     expect(text).not.toContain("-2,500.50");
@@ -176,7 +176,7 @@ describe("daily report text", () => {
     const text = formatDailyReport(figures({
       shown: { sales: true, service: false },
       income: { sales: 100_00n, service: 999_00n, other: 50_00n },
-      expense: { sales: 60_00n, service: 999_00n, other: 10_00n },
+      expense: { sales: 60_00n, service: 999_00n, bill: 0n, other: 10_00n },
     }));
     expect(text).not.toContain("ဝန်ဆောင်မှု");
     expect(text).toContain("150 MMK");

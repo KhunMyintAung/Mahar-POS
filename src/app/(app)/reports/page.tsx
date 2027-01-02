@@ -176,11 +176,11 @@ export default function ReportsPage() {
                   <tr>
                     <th />
                     <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-brand-700 dark:border-night-750 dark:text-brand-300">Income</th>
-                    <th colSpan={parts.length + 2} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-red-700 dark:border-night-750 dark:text-red-400">Expense</th>
+                    <th colSpan={parts.length + 3} className="border-l border-gray-200 px-1.5 pt-1.5 text-center font-semibold uppercase tracking-wide text-red-700 dark:border-night-750 dark:text-red-400">Expense</th>
                     <th className="border-l border-gray-200 dark:border-night-750" />
                   </tr>
                   <tr className="border-b border-gray-200 dark:border-night-750">
-                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([, , cost]) => cost), "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
+                    {[report.groupBy === "day" ? "Date" : "Month", ...parts.map(([, l]) => l), "Other income", "Total income", ...parts.map(([, , cost]) => cost), "Bill expenses", "Other expense", "Total expense", "Net profit / loss"].map((h, i, all) => (
                       <th key={i} className={cn("px-1.5 py-1.5 align-bottom font-medium leading-tight", i > 0 && "text-right", (i === 1 || i === parts.length + 3 || i === all.length - 1) && "border-l border-gray-200 dark:border-night-750")}>{h}</th>
                     ))}
                   </tr>
@@ -190,7 +190,7 @@ export default function ReportsPage() {
                     const total = r.period === "Total";
                     const sums = summaryStatement(r);
                     const empty = !total && isQuiet(r);
-                    const cells = [...parts.map(([k]) => r.inc[k]), sums.otherIncome, r.inc.total, ...parts.map(([k]) => r.exp[k]), sums.otherExpense, sums.expense];
+                    const cells = [...parts.map(([k]) => r.inc[k]), sums.otherIncome, r.inc.total, ...parts.map(([k]) => r.exp[k]), sums.billExpense, sums.otherExpense, sums.expense];
                     const half = parts.length + 2;
                     return (
                       <tr key={r.period} className={cn(total && "bg-gray-50 font-semibold dark:bg-night-800/60", empty && "text-gray-400")}>
@@ -203,7 +203,7 @@ export default function ReportsPage() {
                           const serviceCell = parts[i]?.[0] === "service" && (report.serviceBy?.[r.period]?.length ?? 0) > 0;
                           const link = "whitespace-nowrap tabular-nums text-brand-600 underline decoration-dotted underline-offset-2 dark:text-brand-300";
                           return (
-                            <td key={i} className={cn("px-1.5 py-1.5 text-right tabular-nums", (i === 0 || i === half) && "border-l border-gray-100 dark:border-night-750", (i === half - 1 || i === 2 * half - 1) && "font-semibold")}>
+                            <td key={i} className={cn("px-1.5 py-1.5 text-right tabular-nums", (i === 0 || i === half) && "border-l border-gray-100 dark:border-night-750", (i === half - 1 || i === half + parts.length + 2) && "font-semibold")}>
                               {tappable
                                 ? <button type="button" className={link} onClick={() => setOtherFor(r.period)}>{fmtMoney(v)}</button>
                                 : serviceCell
