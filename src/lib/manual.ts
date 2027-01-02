@@ -333,7 +333,7 @@ export const MANUAL: ManualGuide[] = [
     steps: [
       { t: "စာရင်း အသစ်", d: "ဝင်ငွေ/ထွက်ငွေ → New entry နှိပ်ပါ။ Type (Income / Expense) ရွေး၊ Category၊ Amount၊ Wallet၊ Description ထည့်ပြီး Save နှိပ်ပါ။" },
       { t: "တခြားရက်နဲ့ မှတ်ခြင်း", d: "Date (ရက်စွဲ) ကို Owner / Admin သာ ပြောင်းနိုင်ပါသည် — ဝန်ထမ်းများ ဒီနေ့သာ မှတ်နိုင်ပါသည်။ ဒီနေ့ မဟုတ်တဲ့ ရက် ရွေးလျှင် 'သေချာလား' မေးပြီးမှ သိမ်းပါမည်။ နောက်ရက် (မရောက်သေးသည့်ရက်) ဖြင့် မှတ်၍ မရပါ။" },
-      { t: "Category များ", d: "Categories တွင် စံ Category များ (Daily Service / Sale / Bill / General Income / Expense…) ကို အမည်ပြောင်းနိုင်ပြီး ကိုယ်ပိုင် Category အသစ် ထည့်နိုင်ပါသည်။ ဝန်ထမ်းလစာကို Staff Salary ဖြင့် မှတ်ပါ။" },
+      { t: "Category များ", d: "Categories တွင် စံ Category များ (Daily Service / Sale / Bill / General Income / Expense…) ကို အမည်ပြောင်းနိုင်ပြီး ကိုယ်ပိုင် Category အသစ် ထည့်နိုင်ပါသည်။ ဝန်ထမ်းလစာသည် လချုပ်ကုန်ကျစရိတ်ဖြစ်ပြီး Report တွင် သက်ဆိုင်ရာလအတွက် တစ်ခါသာ ပါဝင်သည် — လစာပေးချိန်တွင် အထွက်စာရင်းထဲ မထည့်ပါနှင့်။" },
       { t: "Supplier အလိုက်", d: "အသုံးစရိတ်ကို Supplier နှင့် ချိတ်မှတ်လျှင် By supplier တွင် Supplier တစ်ခုချင်း ကုန်ကျငွေ ကြည့်နိုင်ပါသည်။" },
       { t: "နေ့ စုစုပေါင်း", d: "TODAY'S INCOME / EXPENSE / INCOME − EXPENSE ကတ်များကို နှိပ်လျှင် သက်ဆိုင်ရာ စာရင်းများ ပြပါသည်။ Day / All dates ဖြင့် ပြောင်းကြည့်ပါ။" },
       { t: "Void", d: "မှားမှတ်ထားလျှင် Void နှိပ်ပြီး အကြောင်းပြချက် ရေးပါ — ငွေစာရင်းကို ပြန်ပြင်ပေးပါမည်။" },

@@ -11,6 +11,7 @@ import { businessCurrency } from "@/services/currencyService";
 import { countsRepairJobParts } from "@/lib/repairAccounting";
 import { withDescendants } from "@/lib/categoryTree";
 import { PAWN_INTEREST_LABEL } from "@/lib/pawnTerms";
+import { monthClosingSalary, monthEndDate } from "@/lib/reportSummary";
 
 /** The business report for any period: a day, a month, a year or a range.
  *
@@ -370,7 +371,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
   const phoneShop = isPhoneShop(access);
   const salarySet = new Set(settings.salaryCategories.map((c) => c.toLowerCase()));
 
-  const [sales, saleLines, ledger, billerSales, entries, keyedCats, jobsIn, jobsDone, jobsDelivered, jobsCancelled, wallets, purchases, pawnCredit] = await Promise.all([
+  const [sales, saleLines, ledger, billerSales, entries, keyedCats, jobsIn, jobsDone, jobsDelivered, jobsCancelled, wallets, purchases, pawnCredit, salaryPayments] = await Promise.all([
     prisma.sale.findMany({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, select: { date: true, total: true, taxAmount: true, totalCost: true } }),
     prisma.saleLine.findMany({
       where: { sale: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch } },
@@ -397,6 +398,12 @@ export async function buildReport(businessId: string, from: string, to: string, 
     prisma.purchase.aggregate({ where: { businessId, deletedAt: null, status: "COMPLETED", date: { gte: from, lte: to }, ...branch }, _sum: { total: true }, _count: true }),
     prisma.pawnInterestCreditApplication.groupBy({
       by: ["date"], where: { date: { gte: from, lte: to }, pawn: { businessId, currency: main, ...branch } }, _sum: { amount: true },
+    }),
+    // Salary is a month-closing cost: payments whose for-month closes inside the
+    // period, counted once there — not as an outgoing entry on payday.
+    prisma.staffSalaryPayment.findMany({
+      where: { businessId, voidedAt: null, month: { gte: from.slice(0, 7), lte: to.slice(0, 7) } },
+      select: { id: true, month: true, net: true, advanceDeduction: true, deposit: true, expenseId: true, walletId: true },
     }),
   ]);
 
@@ -548,6 +555,37 @@ export async function buildReport(businessId: string, from: string, to: string, 
     }
   }
 
+  // Month-closing salary: once, on the closing day of the month it is for.
+  // Older payments already filed a Staff Salary expense on payday (expenseId set),
+  // so monthClosingSalary leaves those to that entry; an older advance's expense
+  // entry is taken off the same way, so nothing is counted twice.
+  const legacyAdvanceByPayment = new Map<string, bigint>();
+  const newPaymentIds = salaryPayments.filter((pay) => !pay.expenseId).map((pay) => pay.id);
+  if (newPaymentIds.length) {
+    const legacyAdvances = await prisma.staffAdvance.findMany({
+      where: { businessId, salaryPaymentId: { in: newPaymentIds }, expenseId: { not: null }, voidedAt: null },
+      select: { salaryPaymentId: true, amount: true },
+    });
+    for (const a of legacyAdvances) {
+      if (a.salaryPaymentId) legacyAdvanceByPayment.set(a.salaryPaymentId, (legacyAdvanceByPayment.get(a.salaryPaymentId) ?? 0n) + a.amount);
+    }
+  }
+  const salaryWallets = new Map((await prisma.wallet.findMany({
+    where: { businessId, id: { in: [...new Set(salaryPayments.map((pay) => pay.walletId))] } },
+    select: { id: true, branchId: true, currency: true },
+  })).map((w) => [w.id, w]));
+  for (const pay of salaryPayments) {
+    const wallet = salaryWallets.get(pay.walletId);
+    if (!wallet || wallet.currency !== main) continue;
+    if (branchIds && !(wallet.branchId && branchIds.includes(wallet.branchId))) continue;
+    const closingDay = monthEndDate(pay.month);
+    if (closingDay < from || closingDay > to) continue;
+    const amount = monthClosingSalary(pay, legacyAdvanceByPayment.get(pay.id) ?? 0n);
+    if (amount <= 0n) continue;
+    at(closingDay).salary += amount;
+    expenseCats.set("Staff Salary", (expenseCats.get("Staff Salary") ?? 0n) + amount);
+  }
+
   // A shop buying parts per repair job (Settings → Repairs): each job's parts cost comes off
   // service profit on the day it was paid. A shop taking parts from stock counted them when
   // it bought them (a Service purchase), so not again. Record-only jobs keep their costs
@@ -634,7 +672,7 @@ export async function buildReport(businessId: string, from: string, to: string, 
     otherIncomeBy: Object.fromEntries([...otherBy].map(([period, m]) => [period, [...m].map(([label, amount]) => ({ label, amount }))])),
     serviceBy: Object.fromEntries([...serviceBy].map(([period, list]) => [period, [...list].sort((a, b) => a.date.localeCompare(b.date))])),
     incomeByCategory: [...incomeCats].map(([name, amount]) => ({ name, amount })).sort((a, b) => Number(b.amount - a.amount)),
-    expenseByCategory: [...expenseCats].map(([name, amount]) => ({ name, amount, salary: salarySet.has(name.toLowerCase()) })).sort((a, b) => Number(b.amount - a.amount)),
+    expenseByCategory: [...expenseCats].map(([name, amount]) => ({ name, amount, salary: salarySet.has(name.toLowerCase()) || name === "Staff Salary" })).sort((a, b) => Number(b.amount - a.amount)),
     salesByItem: [...byItem.values()].map((i) => ({ ...i, profit: i.revenue - i.cost })).sort((a, b) => Number(b.revenue - a.revenue)),
     repairs: { received: jobsIn, finished: jobsDone, delivered: jobsDelivered, cancelled: jobsCancelled, collected: sum.service },
     wallets: wallets.map((w) => {

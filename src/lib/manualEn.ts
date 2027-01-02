@@ -316,7 +316,7 @@ export const MANUAL_EN: Record<string, ManualText> = {
     steps: [
       { t: "New entry", d: "Income & Expense → New entry. Choose the Type (Income / Expense), then Category, Amount, Wallet and Description, and press Save." },
       { t: "Recording for another day", d: "Only an Owner or Admin can change the Date — staff can record for today only. For a day other than today the app asks 'are you sure' before saving. A future day cannot be used." },
-      { t: "Categories", d: "Under Categories the standard categories (Daily Service / Sale / Bill / General Income / Expense…) can be renamed and your own added. Record staff pay under Staff Salary." },
+      { t: "Categories", d: "Under Categories the standard categories (Daily Service / Sale / Bill / General Income / Expense…) can be renamed and your own added. Staff salary is a month-closing cost counted once in Reports for the month it is for — do not add it to the outgoing list when paying." },
       { t: "By supplier", d: "When an expense is linked to a supplier, By supplier shows what each supplier has cost." },
       { t: "Day totals", d: "Press the TODAY'S INCOME / EXPENSE / INCOME − EXPENSE cards to see the entries behind them. Switch with Day / All dates." },
       { t: "Void", d: "For a wrong entry press Void and write the reason — the wallet is put right." },

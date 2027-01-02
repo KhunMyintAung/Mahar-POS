@@ -1,8 +1,9 @@
 import { prisma, type Tx } from "@/lib/prisma";
 import { ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
+import { assertDateOpen } from "@/services/closeGuard";
 import { createIncomeExpenseEntry, reverseIncomeExpense } from "@/services/incomeExpenseService";
-import { reverseLedgerEntries } from "@/services/walletService";
+import { postLedger, reverseLedgerEntries } from "@/services/walletService";
 import { technicianPerformance } from "@/services/technicianService";
 import { businessNoon } from "@/lib/backdate";
 import { todayBusinessDate } from "@/lib/dates";
@@ -131,9 +132,9 @@ async function activeStaff(tx: Tx, businessId: string, staffId: string) {
   return s;
 }
 
-/** Money given before payday. It leaves the wallet on this date and is a Staff Salary
- *  expense on this same date. It still comes off the next salary, which is its own expense
- *  on the day that salary is paid. */
+/** Money given before payday. It leaves the wallet on this date but is not an expense
+ *  entry: salary is a month-closing cost, counted once in Reports for the month it is
+ *  for (see buildReport), never in the outgoing list when money is handed over. */
 export async function giveAdvance(tx: Tx, opts: {
   businessId: string; userId: string; staffId: string; amount: bigint; walletId: string; date: string; note?: string;
 }) {
@@ -141,17 +142,18 @@ export async function giveAdvance(tx: Tx, opts: {
   const s = await activeStaff(tx, opts.businessId, opts.staffId);
   if (!s.active) throw new ApiError(422, "This staff member is switched off");
   const branchId = await walletBranch(tx, opts.businessId, opts.walletId);
-  const expense = await createIncomeExpenseEntry(tx, {
-    businessId: opts.businessId, branchId, userId: opts.userId, type: "EXPENSE",
-    categoryName: STAFF_SALARY_CATEGORY, amount: opts.amount, walletId: opts.walletId, date: opts.date,
-    description: `Advance · ${s.name}${opts.note ? ` · ${opts.note}` : ""}`,
-    ledgerAt: opts.date === todayBusinessDate() ? undefined : businessNoon(opts.date),
-  });
+  await assertDateOpen(tx, branchId, opts.date);
   const a = await tx.staffAdvance.create({
     data: {
       businessId: opts.businessId, staffId: s.id, amount: opts.amount, date: opts.date,
-      walletId: opts.walletId, expenseId: expense.id, note: opts.note, createdById: opts.userId,
+      walletId: opts.walletId, expenseId: null, note: opts.note, createdById: opts.userId,
     },
+  });
+  await postLedger(tx, {
+    businessId: opts.businessId, walletId: opts.walletId, direction: "CREDIT", amount: opts.amount,
+    refType: "STAFF_ADVANCE", refId: a.id, description: `Advance · ${s.name}`,
+    createdById: opts.userId,
+    ...(opts.date === todayBusinessDate() ? {} : { createdAt: businessNoon(opts.date) }),
   });
   await audit(tx, {
     businessId: opts.businessId, userId: opts.userId, branchId, action: "CREATE", module: "staff",
@@ -174,8 +176,8 @@ export async function voidAdvance(tx: Tx, opts: { businessId: string; userId: st
  *  open advances, other deductions and the deposit come off, and commission and any other
  *  bonus are added. The deposit goes into the held balance. The no-days-off bonus is paid
  *  now, with the salary, on the salary's own date — it does not move an advance onto that
- *  day. The Staff Salary expense on payday is the net paid that day. An advance keeps the
- *  date it was given. One payment per person per month. */
+ *  day. Paying creates no outgoing/expense entry: salary is a month-closing cost,
+ *  counted once in Reports for opts.month. One payment per person per month. */
 export async function paySalary(tx: Tx, opts: {
   businessId: string; userId: string; staffId: string; month: string; walletId: string; date: string;
   commission: bigint; bonus: bigint; otherDeduction: bigint; absentDays?: number; note?: string;
@@ -215,41 +217,20 @@ export async function paySalary(tx: Tx, opts: {
   });
 
   const branchId = await walletBranch(tx, opts.businessId, opts.walletId);
-  // An advance from before this rule left the wallet without an expense. Record that
-  // expense on the advance's date, without moving the wallet again. A closed day is left
-  // alone: the amount is not moved onto payday.
-  for (const a of advances) {
-    if (a.expenseId || a.amount <= 0n) continue;
-    const wallet = await tx.wallet.findFirst({
-      where: { id: a.walletId, businessId: opts.businessId, deletedAt: null },
-      select: { branchId: true },
-    });
-    if (!wallet?.branchId) continue;
-    const close = await tx.dailyClose.findUnique({ where: { branchId_date: { branchId: wallet.branchId, date: a.date } } });
-    if (close && (close.status === "CLOSED" || close.status === "APPROVED")) continue;
-    const advanceExpense = await createIncomeExpenseEntry(tx, {
-      businessId: opts.businessId, branchId: wallet.branchId, userId: opts.userId, type: "EXPENSE",
-      categoryName: STAFF_SALARY_CATEGORY, amount: a.amount, moneyOut: 0n, walletId: a.walletId, date: a.date,
-      reference: a.id, description: `Advance · ${s.name}`,
-      ledgerAt: a.date === todayBusinessDate() ? undefined : businessNoon(a.date),
-    });
-    await tx.staffAdvance.update({ where: { id: a.id }, data: { expenseId: advanceExpense.id } });
-  }
-  const expense = posted.salary.amount > 0n
-    ? await createIncomeExpenseEntry(tx, {
-        businessId: opts.businessId, branchId, userId: opts.userId, type: "EXPENSE",
-        categoryName: STAFF_SALARY_CATEGORY, amount: posted.salary.amount, walletId: opts.walletId, date: posted.salary.date,
-        reference: opts.month, description: `Salary ${opts.month} · ${s.name}`,
-        ledgerAt: posted.salary.date === todayBusinessDate() ? undefined : businessNoon(posted.salary.date),
-      })
-    : null;
+  if (posted.salary.amount > 0n) await assertDateOpen(tx, branchId, posted.salary.date);
   const payment = await tx.staffSalaryPayment.create({
     data: {
       businessId: opts.businessId, staffId: s.id, month: opts.month, baseSalary: s.salary,
       absentDays: off, absentDeduction: deduction, advanceDeduction: advance,
       commission: opts.commission, bonus: opts.bonus, attendanceBonus, bonusHeld: 0n, otherDeduction: opts.otherDeduction, deposit, net,
-      walletId: opts.walletId, expenseId: expense?.id, note: opts.note, createdById: opts.userId,
+      walletId: opts.walletId, expenseId: null, note: opts.note, createdById: opts.userId,
     },
+  });
+  if (posted.salary.amount > 0n) await postLedger(tx, {
+    businessId: opts.businessId, walletId: opts.walletId, direction: "CREDIT", amount: posted.salary.amount,
+    refType: "STAFF_SALARY", refId: payment.id, description: `Salary ${opts.month} · ${s.name}`,
+    createdById: opts.userId,
+    ...(posted.salary.date === todayBusinessDate() ? {} : { createdAt: businessNoon(posted.salary.date) }),
   });
   if (advances.length) {
     await tx.staffAdvance.updateMany({ where: { id: { in: advances.map((a) => a.id) } }, data: { salaryPaymentId: payment.id } });
@@ -262,11 +243,13 @@ export async function paySalary(tx: Tx, opts: {
   return payment;
 }
 
-/** Cancels a salary payment: its expense is reversed and its advances are open again. */
+/** Cancels a salary payment: the wallet money goes back and its advances are open again.
+ *  Older payments filed an expense entry; those are reversed as before. */
 export async function voidSalary(tx: Tx, opts: { businessId: string; userId: string; id: string; reason: string }) {
   const p = await tx.staffSalaryPayment.findFirst({ where: { id: opts.id, businessId: opts.businessId } });
   if (!p || p.voidedAt) throw new ApiError(404, "Salary payment not found");
   if (p.expenseId) await reverseIncomeExpense(tx, { id: p.expenseId, reason: opts.reason || "Salary cancelled", userId: opts.userId, businessId: opts.businessId });
+  else await reverseLedgerEntries(tx, opts.businessId, "STAFF_SALARY", p.id, opts.userId, opts.reason || "Salary cancelled");
   await tx.staffAdvance.updateMany({ where: { salaryPaymentId: p.id }, data: { salaryPaymentId: null } });
   await tx.staffSalaryPayment.update({ where: { id: p.id }, data: { voidedAt: new Date() } });
   await audit(tx, {
@@ -388,10 +371,10 @@ export async function heldBalances(db: Tx | typeof prisma, businessId: string) {
 /** Kept for older callers: the held balances. */
 export const depositBalances = heldBalances;
 
-/** Withdraws from the held balance, at any time — there is no waiting period. The profit
- *  bonus part is a withdrawal (that profit was counted already); the rest — no days off
- *  bonus, then deposit — is a Staff Salary expense, since it is pay held back. What is
- *  not withdrawn stays in the balance and keeps showing until it is taken out. */
+/** Withdraws from the held balance, at any time — there is no waiting period. No part
+ *  is an expense entry: the profit bonus was counted already, and the deposit was
+ *  counted in the month-closing salary of the month it was held back. What is not
+ *  withdrawn stays in the balance and keeps showing until it is taken out. */
 export async function returnDeposit(tx: Tx, opts: {
   businessId: string; userId: string; staffId: string; amount: bigint; walletId: string; date: string; note?: string; early?: boolean;
 }) {
@@ -410,19 +393,21 @@ export async function returnDeposit(tx: Tx, opts: {
         description: `Profit bonus withdrawn · ${label}`,
       })
     : null;
-  const expense = salaryPart > 0n
-    ? await createIncomeExpenseEntry(tx, {
-        businessId: opts.businessId, branchId, userId: opts.userId, type: "EXPENSE",
-        categoryName: STAFF_SALARY_CATEGORY, amount: salaryPart, walletId: opts.walletId, date: opts.date,
-        description: `Held balance withdrawn · ${label}`,
-      })
-    : null;
   const record = await tx.staffDepositReturn.create({
     data: {
       businessId: opts.businessId, staffId: s.id, amount: opts.amount, profitAmount: profitPart, date: opts.date,
-      walletId: opts.walletId, expenseId: expense?.id, withdrawId: withdraw?.id, note: opts.note, createdById: opts.userId,
+      walletId: opts.walletId, expenseId: null, withdrawId: withdraw?.id, note: opts.note, createdById: opts.userId,
     },
   });
+  if (salaryPart > 0n) {
+    await assertDateOpen(tx, branchId, opts.date);
+    await postLedger(tx, {
+      businessId: opts.businessId, walletId: opts.walletId, direction: "CREDIT", amount: salaryPart,
+      refType: "STAFF_DEPOSIT_RETURN", refId: record.id, description: `Held balance withdrawn · ${label}`,
+      createdById: opts.userId,
+      ...(opts.date === todayBusinessDate() ? {} : { createdAt: businessNoon(opts.date) }),
+    });
+  }
   await audit(tx, {
     businessId: opts.businessId, userId: opts.userId, branchId, action: "CREATE", module: "staff",
     resourceType: "StaffDepositReturn", resourceId: record.id,
@@ -436,6 +421,7 @@ export async function voidDepositReturn(tx: Tx, opts: { businessId: string; user
   if (!d || d.voidedAt) throw new ApiError(404, "Not found");
   const reason = opts.reason || "Withdrawal cancelled";
   if (d.expenseId) await reverseIncomeExpense(tx, { id: d.expenseId, reason, userId: opts.userId, businessId: opts.businessId });
+  else await reverseLedgerEntries(tx, opts.businessId, "STAFF_DEPOSIT_RETURN", d.id, opts.userId, reason);
   if (d.withdrawId) await reverseIncomeExpense(tx, { id: d.withdrawId, reason, userId: opts.userId, businessId: opts.businessId });
   await tx.staffDepositReturn.update({ where: { id: d.id }, data: { voidedAt: new Date() } });
 }
