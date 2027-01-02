@@ -2624,6 +2624,7 @@ export const TH: Record<string, string> = {
   "Show salary": "แสดงเงินเดือน",
   "Hide salary": "ซ่อนเงินเดือน",
   "Pay date": "วันจ่ายเงินเดือน",
+  "Salary for month": "เงินเดือนของเดือน",
   "Top-up cards need the internet. Connect and try again.": "บัตรเติมเงินต้องใช้อินเทอร์เน็ต เชื่อมต่อแล้วลองอีกครั้ง",
   "Staff, attendance, advances and salaries. Each advance and each salary is a Staff Salary expense on its own date. The eye beside a name shows that person only.": "พนักงาน การเข้างาน เงินเบิกล่วงหน้า และเงินเดือน เงินเบิกและเงินเดือนเป็นรายจ่ายเงินเดือนพนักงานคนละวัน ตาข้างชื่อแสดงเฉพาะคนนั้น",
   "An advance leaves the wallet on the day it is given and is an expense that day. It still comes off the next salary. The salary, including the attendance bonus, is an expense on the day it is paid.": "เงินเบิกออกจากกระเป๋าเงินในวันที่ให้ และเป็นรายจ่ายวันนั้น ยังหักจากเงินเดือนครั้งถัดไป เงินเดือนรวมโบนัสเข้างานเป็นรายจ่ายในวันที่จ่าย",

@@ -2655,6 +2655,7 @@ const MM: Record<string, string> = {
   "Show salary": "လစာ ပြမည်",
   "Hide salary": "လစာ ဖုံးမည်",
   "Pay date": "လစာရက်",
+  "Salary for month": "လစာအတွက် လ",
   "Top-up cards need the internet. Connect and try again.": "Top-up card သည် အင်တာနက် လိုသည်။ ချိတ်ပြီး ထပ်ကြိုးစားပါ။",
   "Staff, attendance, advances and salaries. Each advance and each salary is a Staff Salary expense on its own date. The eye beside a name shows that person only.": "ဝန်ထမ်း၊ အလုပ်ဆင်း၊ ကြိုတင်ငွေနှင့် လစာ။ ကြိုတင်ငွေနှင့် လစာကို မိမိရက်နှင့်မိမိ Staff Salary ထွက်ငွေအဖြစ် မှတ်သည်။ နာမည်ဘေးက မျက်လုံးသည် ထိုသူတစ်ဦးတည်းကိုသာ ပြသည်။",
   "An advance leaves the wallet on the day it is given and is an expense that day. It still comes off the next salary. The salary, including the attendance bonus, is an expense on the day it is paid.": "ကြိုတင်ငွေသည် ပေးသည့်နေ့တွင် ငွေစာရင်းမှ ထွက်ပြီး ထိုနေ့၏ ထွက်ငွေ ဖြစ်သည်။ နောက်လစာထဲမှ နုတ်ဆဲ ဖြစ်သည်။ လစာ (ခွင့်မယူ ဘောနပ် အပါအဝင်) သည် ပေးသည့်နေ့၏ ထွက်ငွေ ဖြစ်သည်။",

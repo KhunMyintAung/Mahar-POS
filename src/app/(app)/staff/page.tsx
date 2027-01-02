@@ -737,7 +737,7 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
   const [month, setMonth] = useState(today().slice(0, 7));
   const [rows, setRows] = useState<PayRow[] | null>(null);
   const [paying, setPaying] = useState<PayRow | null>(null);
-  const [form, setForm] = useState({ walletId: "", commission: "", bonus: "", attendanceBonus: "", deposit: "", otherDeduction: "", absentDays: "", note: "", date: today() });
+  const [form, setForm] = useState({ month: today().slice(0, 7), walletId: "", commission: "", bonus: "", attendanceBonus: "", deposit: "", otherDeduction: "", absentDays: "", note: "", date: today() });
   const [voiding, setVoiding] = useState<PayRow | null>(null);
   const [busy, setBusy] = useState(false);
   const { push } = useToast();
@@ -749,9 +749,23 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
   function open(r: PayRow) {
     setPaying(r);
     setForm({
-      walletId: wallets[0]?.id ?? "", commission: minorToInput(r.commission), bonus: "", attendanceBonus: minorToInput(r.attendanceBonus ?? "0"),
+      month, walletId: wallets[0]?.id ?? "", commission: minorToInput(r.commission), bonus: "", attendanceBonus: minorToInput(r.attendanceBonus ?? "0"),
       deposit: minorToInput(r.deposit ?? "0"), otherDeduction: "", absentDays: String(r.absentDays), note: "", date: today(),
     });
+  }
+  // The month the salary is for can differ from the pay date (e.g. December salary
+  // paid in January): reload that month's figures for this person before paying.
+  async function changePayMonth(m: string) {
+    if (!paying || !m) return;
+    setForm((f) => ({ ...f, month: m }));
+    try {
+      const d = await api<{ rows: PayRow[] }>(`/api/v1/staff/payroll?month=${m}`);
+      const r = d.rows.find((x) => x.staff.id === paying.staff.id);
+      if (r) {
+        setPaying(r);
+        setForm((f) => ({ ...f, month: m, commission: minorToInput(r.commission), attendanceBonus: minorToInput(r.attendanceBonus ?? "0"), deposit: minorToInput(r.deposit ?? "0"), absentDays: String(r.absentDays) }));
+      }
+    } catch (e) { push(e instanceof Error ? e.message : "Failed", "error"); }
   }
   async function run(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
@@ -764,7 +778,7 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
   // deductions and the deposit come off; commission and any other bonus are added.
   const preview = (() => {
     if (!paying) return 0n;
-    const [y, m] = month.split("-").map(Number);
+    const [y, m] = form.month.split("-").map(Number);
     const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const basic = BigInt(paying.staff.salary);
     const tenths = BigInt(Math.round(num(form.absentDays) * 10));
@@ -792,7 +806,7 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
       shopAddress: shopAddressLine(me?.business),
       shopPhone: me?.business?.phone ?? undefined,
       staffName: r.staff.name,
-      month,
+      month: paid?.month ?? month,
       currency: cur,
       basic,
       attendanceBonus,
@@ -886,20 +900,25 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
           </Card>
         </>
       )}
-      <Modal open={Boolean(paying)} onClose={() => setPaying(null)} title={paying ? `Pay salary · ${paying.staff.name} · ${month}` : "Pay salary"}
+      <Modal open={Boolean(paying)} onClose={() => setPaying(null)} title={paying ? `Pay salary · ${paying.staff.name} · ${form.month}` : "Pay salary"}
         footer={<>
           <Button variant="secondary" onClick={() => setPaying(null)}>Cancel</Button>
-          <Button disabled={busy || !form.walletId || preview < 0n} onClick={() => paying && void run(() => api("/api/v1/staff/payroll", {
+          <Button disabled={busy || !form.walletId || preview < 0n || Boolean(paying?.payment)} onClick={() => paying && void run(() => api("/api/v1/staff/payroll", {
             method: "POST",
             body: {
-              staffId: paying.staff.id, month, walletId: form.walletId, date: form.date, commission: form.commission || "0", bonus: form.bonus || "0",
+              staffId: paying.staff.id, month: form.month, walletId: form.walletId, date: form.date, commission: form.commission || "0", bonus: form.bonus || "0",
               otherDeduction: form.otherDeduction || "0", absentDays: num(form.absentDays), note: form.note || undefined,
               attendanceBonus: form.attendanceBonus || "0", deposit: form.deposit || "0",
             },
-          }), "Salary paid")}>Pay</Button>
+          }).then(() => { if (form.month !== month) setMonth(form.month); }), "Salary paid")}>Pay</Button>
         </>}>
         {paying && (
           <div className="space-y-3">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <Input label="Salary for month" type="month" value={form.month} onChange={(e) => void changePayMonth(e.target.value)} />
+              <Input label="Pay date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+            </div>
+            {paying.payment && <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">{`${form.month} · Paid · ${payAmount(paying.payment.net, true, cur, true)}`}</p>}
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
               <span>Basic salary</span><span className="text-right tabular-nums">{payAmount(paying.staff.salary, true, cur)}</span>
               <span>Attendance bonus</span><span className="text-right tabular-nums">{payAmount(BigInt(Math.round(num(form.attendanceBonus) * 100)), true, cur)}</span>
@@ -919,7 +938,6 @@ function PayrollTab({ wallets, showPay, togglePay }: { wallets: Wallet[]; showPa
               <Select label="Paid from" value={form.walletId} onChange={(e) => setForm({ ...form, walletId: e.target.value })}>
                 {wallets.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </Select>
-              <Input label="Pay date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
               <div className="sm:col-span-2"><Input label="Note" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
             </div>
             <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-2.5 py-2 text-sm font-semibold dark:bg-night-800">
